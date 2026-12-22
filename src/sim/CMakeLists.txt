@@ -17,6 +17,7 @@ kr_add_module(sim
         src/command_codec.cpp
         src/deliver.cpp
         src/delivery_target.cpp
+        src/dig_ground.cpp
         src/event_state.cpp
         src/field_growth.cpp
         src/fog.cpp

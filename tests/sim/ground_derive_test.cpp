@@ -1,7 +1,6 @@
 #include <kr/data/map_elements.hpp>
 #include <kr/data/terrain_kinds.hpp>
 #include <kr/sim/ground_derive.hpp>
-#include <kr/sim/stone_dig.hpp>
 #include <kr/sim/terrain_state.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -32,7 +31,7 @@ namespace {
 
 }
 
-TEST_CASE("The derived ground is what mining the stone south to north and west to east leaves",
+TEST_CASE("The ground under stone is derived from the stone mined south to north and west to east",
           "[sim][stone]") {
     Terrain terrain(8, 8);
     // Two stone tiles side by side with different ground south of them, raised above it.
@@ -55,22 +54,21 @@ TEST_CASE("The derived ground is what mining the stone south to north and west t
         terrain.setVertexKind(x, y, TerrainKind::Stone);
     }
 
-    kr::sim::TerrainState mined(terrain, rules());
-    for (const TilePos tile : {TilePos{0, 7}, TilePos{2, 3}, TilePos{3, 3}}) {
-        while (kr::sim::digStone(mined, tile)) {
-        }
-    }
-
     const Terrain before = terrain;
     kr::sim::deriveGround(terrain, rules());
 
-    for (const auto [x, y] :
-         std::array<std::array<std::int32_t, 2>, 6>{{{2, 3}, {3, 3}, {4, 3}, {2, 4}, {3, 4}, {4, 4}}}) {
-        CHECK(terrain.groundAt(x, y) == mined.terrain().kindAt(x, y));
-        CHECK(terrain.targetAt(x, y) == mined.terrain().heightAt(x, y));
-    }
     CHECK(terrain.groundAt(2, 3) == TerrainKind::Dirt);
     CHECK(terrain.groundAt(3, 3) == TerrainKind::Snow); // shared: the tile mined last decides
+    CHECK(terrain.groundAt(4, 3) == TerrainKind::Snow);
+    CHECK(terrain.groundAt(2, 4) == TerrainKind::Dirt);
+    CHECK(terrain.groundAt(3, 4) == TerrainKind::Snow);
+    CHECK(terrain.groundAt(4, 4) == TerrainKind::Snow);
+    CHECK(terrain.targetAt(2, 3) == 48);
+    CHECK(terrain.targetAt(3, 3) == 41);
+    CHECK(terrain.targetAt(4, 3) == 61);
+    CHECK(terrain.targetAt(2, 4) == 48);
+    CHECK(terrain.targetAt(3, 4) == 41);
+    CHECK(terrain.targetAt(4, 4) == 61);
     CHECK(terrain.targetAt(3, 3) != terrain.heightAt(3, 3));
     CHECK(terrain.groundAt(5, 3) == TerrainKind::Dirt); // coal only
     CHECK(terrain.targetAt(5, 3) == terrain.heightAt(5, 3));

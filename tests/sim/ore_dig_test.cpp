@@ -17,9 +17,8 @@
 #include <utility>
 #include <vector>
 
-// A miner's ore pick and dig (economy-g3-production.md D2, D4; research economy-g3-deposits.md DP:7-49):
-// the richest stage wins with the poor stages kept off the rect's rim; one stage per dig, iron and gold end
-// exhausted, coal ends as Dirt ground.
+// A miner's ore pick and dig: the richest stage wins with the poor stages kept off the rect's rim; one
+// stage per dig, iron and gold end exhausted, coal uncovers the ground under it.
 
 using kr::data::Deposit;
 using kr::data::DepositResource;
@@ -45,19 +44,30 @@ namespace {
 
 }
 
-TEST_CASE("The last coal dig leaves no deposit and Dirt on all four corners", "[sim][ore]") {
+TEST_CASE("The last coal dig leaves no deposit, uncovers the ground and keeps mine places beside it",
+          "[sim][ore]") {
     Terrain fixture(8, 8);
+    for (const auto [x, y] : {TilePos{3, 3}, TilePos{4, 3}, TilePos{3, 4}, TilePos{4, 4}}) {
+        fixture.setVertexKind(x, y, TerrainKind::Stone);
+        fixture.setVertexGround(x, y, TerrainKind::Dirt);
+    }
+    fixture.setVertexGround(3, 3, TerrainKind::Snow);
     setOre(fixture, 3, 3, DepositResource::Coal, 1);
+    setOre(fixture, 4, 2, DepositResource::Stone, 2); // shares only vertex (4, 3) with the coal
     fixture.setVertexHeight(3, 3, kr::sim::scaleMapHeight(20));
+    fixture.setMineSite(2, 3, kr::sim::kMineSiteIron);
+    fixture.setMineSite(3, 3, kr::sim::kMineSiteGold);
     const Terrain before = fixture;
     kr::sim::TerrainState state(std::move(fixture), rules());
     const Terrain& terrain = state.terrain();
     REQUIRE(kr::sim::digOre(state, {3, 3}, DepositResource::Coal));
     CHECK(terrain.depositAt(3, 3) == kr::sim::kDepositNone);
-    for (const auto [x, y] : {TilePos{3, 3}, TilePos{4, 3}, TilePos{3, 4}, TilePos{4, 4}}) {
-        CHECK(terrain.kindAt(x, y) == TerrainKind::Dirt);
-    }
-    CHECK(terrain.kindAt(5, 5) != TerrainKind::Dirt);
+    CHECK(terrain.kindAt(3, 3) == TerrainKind::Snow);
+    CHECK(terrain.kindAt(4, 3) == TerrainKind::Stone);
+    CHECK(terrain.kindAt(3, 4) == TerrainKind::Dirt);
+    CHECK(terrain.kindAt(4, 4) == TerrainKind::Dirt);
+    CHECK(terrain.mineSiteAt(2, 3) == kr::sim::kMineSiteIron);
+    CHECK(terrain.mineSiteAt(3, 3) == 0);
     CHECK(std::ranges::equal(terrain.heights(), before.heights()));
     CHECK(state.pending().mask == (TerrainDirtyMask::Deposit | TerrainDirtyMask::Kind));
     CHECK(state.pending().rect == kr::sim::VertexRect{3, 3, 5, 5});

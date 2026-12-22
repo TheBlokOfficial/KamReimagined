@@ -437,6 +437,8 @@ namespace kr::content {
     enum class ScenarioField : std::uint8_t { None, Corn, Wine };
     enum class ScenarioHouseState : std::uint8_t { None, Fenced, Wood, Stone, Done };
     enum class ScenarioPlan : std::uint8_t { None, House, Road, Corn, Wine };
+    // The mines the tile is good for; the values are the sim mine-site bits.
+    enum class ScenarioMineSite : std::uint8_t { None, Iron, Gold, Both };
 
     // The state of one tile. houseState and the progress and health bounds read the house covering the tile
     // (none, or a failure for the bounds, when no house stands there); fieldStage fails without a field;
@@ -456,6 +458,7 @@ namespace kr::content {
         std::uint8_t kindId = 0; // filled at load from `kind`
         std::optional<ScenarioOverlay> overlay;
         std::optional<ScenarioLock> lock;
+        std::optional<ScenarioMineSite> mineSite;
         std::optional<ScenarioField> field;
         std::optional<std::uint8_t> fieldStage;
         std::optional<std::uint8_t> fieldAge; // fails without a field, like fieldStage
