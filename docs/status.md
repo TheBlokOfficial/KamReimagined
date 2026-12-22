@@ -33,8 +33,8 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Format mapy | [0055](decisions/0055-own-map-format.md) | 8/9 | w toku |
 | Nakładki | [0056](decisions/0056-gizmo-module.md) | 6/6 | ✓ |
 | Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 7/7 | ✓ |
-| Edytor: teren | | 1/4 | w toku |
-| Edytor: baza i gracze | | 0/3 | |
+| Edytor: teren | | 2/4 | w toku |
+| Edytor: baza i gracze | | 1/3 | w toku |
 | Edytor: menu i sprawdzanie | | 3/5 | w toku |
 
 ## Plasterki
@@ -48,14 +48,12 @@ F6 (`sim`) dostaje mapę przed startem.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| B3 | Edytor: baza i gracze | Strona graczy (dodawanie, usuwanie, drużyny i kolory są gotowe w dokumencie mapy); po C4 | 300/250 | | | |
-| C1 | Edytor: menu i sprawdzanie | Strona menu: nowa mapa (tworzenie, także lekko urozmaiconej, jest gotowe w dokumencie mapy), otwieranie, zapis; po C4 | 450/250 | | | |
-| A2 | Edytor: teren | Strona wysokości (pędzle są gotowe); po C4 | 200/150 | | | |
-| B1 | Edytor: baza i gracze | Domy, drogi, pola; po B3 | 750/400 | | | |
-| A3 | Edytor: teren | Złoża i obiekty; po A2 | 400/300 | | | |
-| A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor`; po A2 | 500/-400 | | | |
+| C1 | Edytor: menu i sprawdzanie | Strona menu: nowa mapa (tworzenie, także lekko urozmaiconej, jest gotowe w dokumencie mapy), otwieranie, zapis; otwarta mapa zaczyna na domyślnym graczu, nie na ostatnim | 450/250 | | | |
+| B1 | Edytor: baza i gracze | Domy, drogi, pola | 750/400 | | | |
+| A3 | Edytor: teren | Złoża i obiekty | 400/300 | | | |
+| A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor` | 500/-400 | | | |
 | B2 | Edytor: baza i gracze | Jednostki, oddziały (także obrót, szyk i zmiana liczebności postawionego), towary, edycja postawionego domu; najpierw obrazki strony do wyboru; po B1 | 900/500 | | | |
-| C2 | Edytor: menu i sprawdzanie | Sprawdzanie błędów mapy (co nie pozwala jej ruszyć lub straciło miejsce po malowaniu), lista i F3; po B3 | 250/200 | | | |
+| C2 | Edytor: menu i sprawdzanie | Sprawdzanie błędów mapy (co nie pozwala jej ruszyć lub straciło miejsce po malowaniu), lista i F3 | 250/200 | | | |
 | F6 | Format mapy | Osiadanie góry i grunt po węglu, miejsce na kopalnię obok węgla ([ADR-0059](decisions/0059-mining-reveals-the-ground.md), [mapa](recon/mining-ground-recon/f6-map.md)) | 1000/400 | w toku | 215 | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
@@ -72,4 +70,4 @@ cudzych plików (`content`), dokument mapy i cofanie (`mapdoc`), ekran edytora i
 (`content`, `game`, `server`), grunt pod górami i zapis v95 (`sim`, `content`), ciche usuwanie domów, jednostek i pól (`sim`),
 zapis mapy i test z edytora (`mapdoc`, `game`), bezpieczne nadpisywanie mapy, kopia mapy z Remake i zamknięte miejsca
 (`content`, `mapdoc`), pędzle rodzaju i wysokości, gracze w dokumencie mapy (`mapdoc`), minimapa, okienko warstw i strona
-terenu w edytorze (`game`, `gizmo`, `data`), nowa mapa z urozmaiceniem (`mapdoc`), podgląd map obu formatów (`content`, `menu`), panel edytora (`game`).
+terenu w edytorze (`game`, `gizmo`, `data`), nowa mapa z urozmaiceniem (`mapdoc`), podgląd map obu formatów (`content`, `menu`), panel edytora ze stronami terenu, wysokości i graczy (`game`).
