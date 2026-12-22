@@ -91,3 +91,18 @@ TEST_CASE("own texts: the shipped file has English for every constant", "[data][
         REQUIRE(result.libraries[0].find(id) != nullptr);
     }
 }
+
+TEST_CASE("own texts: the shipped file has every text in English and Polish", "[data][texts]") {
+    const auto path = std::filesystem::path(KR_TEXTS_ASSETS_DIR) / "ui_texts.json";
+    const auto english = readOwnTexts(path, {"eng"});
+    const auto polish = readOwnTexts(path, {"pol"});
+    REQUIRE(english.ok());
+    REQUIRE(polish.ok());
+    const TextLibrary& eng = english.libraries[0];
+    const TextLibrary& pol = polish.libraries[0];
+    CHECK(eng.idCount() == pol.idCount());
+    for (std::uint32_t id = 0; id < eng.idCount(); ++id) {
+        INFO(id);
+        CHECK((eng.find(id) != nullptr) == (pol.find(id) != nullptr));
+    }
+}

@@ -1,104 +1,197 @@
 #include <kr/gizmo/toggle_panel.hpp>
+#include <kr/ui/text_layout.hpp>
 
 #include <algorithm>
-#include <format>
-#include <string>
+#include <utility>
 
 namespace kr::gizmo {
 
     namespace {
 
-        constexpr int kPadding = 8;
-        constexpr int kRowHeight = 20;
-        constexpr int kLegendRowHeight = 16;
-        constexpr int kLegendIndent = 12;
+        constexpr int kPadding = 8; // between the frame and everything in it, on all four sides
+        constexpr int kRowHeight = 18;
+        constexpr int kGroupGap = 4;
+        constexpr int kLegendRowHeight = 14;
+        constexpr int kLegendIndent = 8;
+        constexpr int kSwatch = 8;
+        constexpr int kSwatchGap = 4;
+        constexpr int kSwatchDrop = 3; // from the top of a legend row to its square, level with the letters
         // Darker than a panel bevel: it lies on the map, which would show through the captions.
-        constexpr float kBackAlpha = 0.65F;
+        constexpr float kBackAlpha = 0.85F;
+        constexpr std::uint32_t kRimColour = 0xFF909090U;
+        constexpr ui::FontId kLegendFont = ui::FontId::Grey;
+        constexpr std::uint32_t kBoxRimColour = 0xFF606060U;
 
-        // Group ids are lower case; the heading is for reading.
-        std::string heading(std::string_view group) {
-            std::string text(group);
-            if (!text.empty() && text.front() >= 'a' && text.front() <= 'z') {
-                text.front() = static_cast<char>(text.front() - 'a' + 'A');
-            }
-            return text;
+        int textWidth(const ui::UiTree& tree, std::string_view text) {
+            const ui::UiFont& source = tree.assets().fonts[static_cast<std::size_t>(kLegendFont)];
+            return source.font == nullptr ? 0 : ui::measureText(*source.font, source.atlasSet, text).width;
         }
 
-        // The entries as one marked-up text, each name in its own colour.
-        std::string legendText(std::span<const LegendEntry> legend, int& lines) {
-            std::string text;
-            lines = 1;
-            for (const LegendEntry& entry : legend) {
-                if (!text.empty()) {
-                    if (entry.newLine) {
-                        text += '|';
-                        ++lines;
-                    } else {
-                        text += ' ';
-                    }
+        // The edge of a checkbox's square, which the widget sizes from the height of its font.
+        int checkSide(const ui::UiTree& tree) {
+            const ui::UiFont& source = tree.assets().fonts[static_cast<std::size_t>(kLegendFont)];
+            return source.font == nullptr ? 0
+                                          : ui::measureText(*source.font, source.atlasSet, "x").height - 3;
+        }
+
+        // A filled square: a frame as thick as half its edge covers all of it.
+        void addSquare(ui::UiTree& tree, ui::ControlId parent, ui::Box box, render::Rgba8 colour) {
+            const ui::ControlId square = tree.addFrame(box, parent);
+            tree.control(square).frameWidth = box.width / 2;
+            // Opaque, unlike on the map, so that dark colours stay apart from the box.
+            tree.control(square).frameColor = 0xFF000000U | std::uint32_t{colour.b} << 16U |
+                                              std::uint32_t{colour.g} << 8U | std::uint32_t{colour.r};
+        }
+
+        // Fills `panel` with the legend of one layer, `width` wide, and returns its height.
+        int addLegend(ui::UiTree& tree, ui::ControlId panel, std::span<const LegendEntry> legend, int width,
+                      const data::LocalizedTexts& texts) {
+            const auto isScale =
+                std::ranges::any_of(legend, [](const LegendEntry& e) { return e.name == 0; });
+            if (isScale) {
+                const std::string first = texts.text(legend.front().name);
+                const std::string last = texts.text(legend.back().name);
+                int x = 0;
+                tree.addLabel({x, 0, textWidth(tree, first), kLegendRowHeight}, first, kLegendFont, panel);
+                x += textWidth(tree, first) + kSwatchGap;
+                for (const LegendEntry& entry : legend) {
+                    addSquare(tree, panel, {x, kSwatchDrop, kSwatch, kSwatch}, entry.colour);
+                    x += kSwatch;
                 }
-                // The colour tag is blue, green, red.
-                text += std::format("[${:02X}{:02X}{:02X}]{}", entry.colour.b, entry.colour.g, entry.colour.r,
-                                    entry.name);
+                x += kSwatchGap;
+                tree.addLabel({x, 0, width - x, kLegendRowHeight}, last, kLegendFont, panel);
+                return kLegendRowHeight;
             }
-            return text;
+
+            // Two columns where every name fits half the width, else one.
+            const int half = width / 2;
+            const bool narrow = std::ranges::all_of(legend, [&](const LegendEntry& entry) {
+                const int needed = textWidth(tree, texts.text(entry.name));
+                return needed > 0 && needed + kSwatch + 2 + kSwatchGap <= half;
+            });
+            const int columns = narrow ? 2 : 1;
+            const int cell = width / columns;
+            int index = 0;
+            for (const LegendEntry& entry : legend) {
+                const int x = index % columns * cell;
+                const int y = index / columns * kLegendRowHeight;
+                const ui::ControlId rim =
+                    tree.addFrame({x, y + kSwatchDrop - 1, kSwatch + 2, kSwatch + 2}, panel);
+                tree.control(rim).frameColor = kRimColour;
+                addSquare(tree, panel, {x + 1, y + kSwatchDrop, kSwatch, kSwatch}, entry.colour);
+                const int textX = x + kSwatch + 2 + kSwatchGap;
+                tree.addLabel({textX, y, x + cell - textX, kLegendRowHeight}, texts.text(entry.name),
+                              kLegendFont, panel);
+                ++index;
+            }
+            return (index + columns - 1) / columns * kLegendRowHeight;
         }
 
     }
 
     TogglePanel::TogglePanel(ui::UiTree& tree, ui::ControlId parent, ui::Box box, const Registry& registry,
-                             Needs available) {
-        const ui::ControlId background = tree.addBevel({box.x, box.y, box.width, 0}, parent);
-        tree.control(background).backAlpha = kBackAlpha;
-        tree.control(background).interactive = true; // the gaps between the rows hold the pointer too
+                             Needs available, const data::LocalizedTexts& texts)
+        : m_tree(&tree) {
+        m_background = tree.addBevel({box.x, box.y, box.width, 0}, parent);
+        tree.control(m_background).backAlpha = kBackAlpha;
+        tree.control(m_background).interactive = true; // the gaps between the rows hold the pointer too
 
         const auto offered = [available](const LayerInfo& info) {
             return (info.needs & available) == info.needs;
         };
-        std::vector<std::string_view> groups;
+        const int width = box.width - 2 * kPadding;
+        std::vector<std::uint32_t> titles;
         for (const auto& layer : registry.layers()) {
             const LayerInfo& info = layer->info();
-            if (offered(info) && std::ranges::find(groups, info.group) == groups.end()) {
-                groups.push_back(info.group);
+            if (offered(info) && std::ranges::find(titles, info.group) == titles.end()) {
+                titles.push_back(info.group);
             }
         }
 
-        const int width = box.width - 2 * kPadding;
-        int y = kPadding;
-        for (const std::string_view group : groups) {
-            tree.addLabel({kPadding, y, width, kRowHeight}, heading(group), ui::FontId::Outline, background);
-            y += kRowHeight;
+        for (const std::uint32_t title : titles) {
+            Group group;
+            group.title = texts.text(title);
+            group.band = tree.addBevel({kPadding, 0, width, kRowHeight - 2}, m_background);
+            group.label = tree.addLabel({kPadding + 4, 0, width - 8, kRowHeight - 2}, {}, ui::FontId::Outline,
+                                        m_background);
+            // Draws nothing and takes the clicks of the heading.
+            group.button = tree.addImage({kPadding, 0, width, kRowHeight}, render::kNoUiSprite, m_background);
+            tree.control(group.button).interactive = true;
             for (const auto& layer : registry.layers()) {
                 const LayerInfo& info = layer->info();
-                if (info.group != group || !offered(info)) {
+                if (info.group != title || !offered(info)) {
                     continue;
                 }
-                const ui::ControlId control =
-                    tree.addCheckbox({kPadding, y, width, kRowHeight}, std::string(info.name), background);
-                tree.control(control).value = registry.enabled(info.id) ? 1 : 0;
-                m_entries.push_back({control, info.id});
-                y += kRowHeight;
+                Row row;
+                row.id = info.id;
+                row.check =
+                    tree.addCheckbox({kPadding, 0, width, kRowHeight}, texts.text(info.name), m_background);
+                tree.control(row.check).font = kLegendFont;
+                // The square's own bevel is all but invisible on the dark box.
+                row.rim = tree.addFrame({kPadding, 0, checkSide(tree), checkSide(tree)}, m_background);
+                tree.control(row.rim).frameColor = kBoxRimColour;
                 if (!info.legend.empty()) {
-                    int lines = 0;
-                    std::string text = legendText(info.legend, lines);
-                    tree.addLabel(
-                        {kPadding + kLegendIndent, y, width - kLegendIndent, lines * kLegendRowHeight},
-                        std::move(text), ui::FontId::Outline, background);
-                    y += lines * kLegendRowHeight;
+                    row.legend =
+                        tree.addPanel({kPadding + kLegendIndent, 0, width - kLegendIndent, 0}, m_background);
+                    row.legendHeight = addLegend(tree, row.legend, info.legend, width - kLegendIndent, texts);
+                }
+                group.open = group.open || registry.enabled(info.id);
+                group.rows.push_back(row);
+            }
+            m_groups.push_back(std::move(group));
+        }
+        layout(registry);
+    }
+
+    void TogglePanel::layout(const Registry& registry) {
+        ui::UiTree& tree = *m_tree;
+        int y = kPadding;
+        for (const Group& group : m_groups) {
+            if (&group != &m_groups.front()) {
+                y += kGroupGap;
+            }
+            tree.control(group.band).box.y = y;
+            tree.control(group.label).box.y = y;
+            tree.control(group.label).text = (group.open ? "- " : "+ ") + group.title;
+            tree.control(group.button).box.y = y;
+            y += kRowHeight;
+            for (const Row& row : group.rows) {
+                const bool enabled = registry.enabled(row.id);
+                ui::Control& check = tree.control(row.check);
+                check.visible = group.open;
+                check.value = enabled ? 1 : 0;
+                check.box.y = y;
+                tree.control(row.rim).visible = group.open;
+                tree.control(row.rim).box.y = y;
+                y += group.open ? kRowHeight : 0;
+                if (row.legend != ui::kNoControl) {
+                    ui::Control& legend = tree.control(row.legend);
+                    legend.visible = group.open && enabled;
+                    legend.box.y = y;
+                    y += legend.visible ? row.legendHeight : 0;
                 }
             }
         }
         m_height = y + kPadding;
-        tree.control(background).box.height = m_height;
+        tree.control(m_background).box.height = m_height;
     }
 
-    void TogglePanel::handle(std::span<const ui::UiCheckChange> changes, Registry& registry) const {
-        for (const ui::UiCheckChange& change : changes) {
-            const auto entry = std::ranges::find(m_entries, change.control, &Entry::control);
-            if (entry != m_entries.end()) {
-                registry.setEnabled(entry->id, change.checked);
+    void TogglePanel::handle(const ui::UiUpdate& update, Registry& registry) {
+        for (const ui::UiCheckChange& change : update.checkChanges) {
+            for (const Group& group : m_groups) {
+                const auto row = std::ranges::find(group.rows, change.control, &Row::check);
+                if (row != group.rows.end()) {
+                    registry.setEnabled(row->id, change.checked);
+                }
             }
         }
+        for (const ui::UiClick& click : update.clicks) {
+            const auto group = std::ranges::find(m_groups, click.control, &Group::button);
+            if (group != m_groups.end() && click.button == platform::MouseButton::Left) {
+                group->open = !group->open;
+            }
+        }
+        layout(registry);
     }
 
 }

@@ -35,6 +35,54 @@ namespace kr::data {
     // The same line when that file could not be written.
     inline constexpr std::uint32_t kTextDiagnosticSaveFailed = kOwnTextBase + 15;
 
+    // The box of the map's debug layers: group titles, layer names, then the words of their legends.
+    inline constexpr std::uint32_t kTextGizmoMovement = kOwnTextBase + 100;
+    inline constexpr std::uint32_t kTextGizmoTiles = kOwnTextBase + 101;
+    inline constexpr std::uint32_t kTextGizmoTerrain = kOwnTextBase + 102;
+    inline constexpr std::uint32_t kTextGizmoPeople = kOwnTextBase + 103;
+    inline constexpr std::uint32_t kTextGizmoWolves = kOwnTextBase + 104;
+    inline constexpr std::uint32_t kTextGizmoFish = kOwnTextBase + 105;
+    inline constexpr std::uint32_t kTextGizmoCrabs = kOwnTextBase + 106;
+    inline constexpr std::uint32_t kTextGizmoRoadsOnly = kOwnTextBase + 107;
+    inline constexpr std::uint32_t kTextGizmoAreas = kOwnTextBase + 108;
+    inline constexpr std::uint32_t kTextGizmoCorners = kOwnTextBase + 109;
+    inline constexpr std::uint32_t kTextGizmoReserved = kOwnTextBase + 110;
+    inline constexpr std::uint32_t kTextGizmoRoadWorks = kOwnTextBase + 111;
+    inline constexpr std::uint32_t kTextGizmoFixedLook = kOwnTextBase + 112;
+    inline constexpr std::uint32_t kTextGizmoDeposits = kOwnTextBase + 113;
+    inline constexpr std::uint32_t kTextGizmoMineSites = kOwnTextBase + 114;
+    inline constexpr std::uint32_t kTextGizmoGrid = kOwnTextBase + 115;
+    inline constexpr std::uint32_t kTextGizmoHeight = kOwnTextBase + 116;
+    inline constexpr std::uint32_t kTextGizmoGround = kOwnTextBase + 117;
+    inline constexpr std::uint32_t kTextGizmoSteepness = kOwnTextBase + 118;
+    inline constexpr std::uint32_t kTextGizmoHouse = kOwnTextBase + 119;
+    inline constexpr std::uint32_t kTextGizmoFence = kOwnTextBase + 120;
+    inline constexpr std::uint32_t kTextGizmoDigging = kOwnTextBase + 121;
+    inline constexpr std::uint32_t kTextGizmoRoad = kOwnTextBase + 122;
+    inline constexpr std::uint32_t kTextGizmoField = kOwnTextBase + 123;
+    inline constexpr std::uint32_t kTextGizmoVineyard = kOwnTextBase + 124;
+    inline constexpr std::uint32_t kTextGizmoPlainTile = kOwnTextBase + 125;
+    inline constexpr std::uint32_t kTextGizmoBlendedTile = kOwnTextBase + 126;
+    inline constexpr std::uint32_t kTextGizmoStone = kOwnTextBase + 127;
+    inline constexpr std::uint32_t kTextGizmoCoal = kOwnTextBase + 128;
+    inline constexpr std::uint32_t kTextGizmoIron = kOwnTextBase + 129;
+    inline constexpr std::uint32_t kTextGizmoGold = kOwnTextBase + 130;
+    inline constexpr std::uint32_t kTextGizmoSpent = kOwnTextBase + 131;
+    inline constexpr std::uint32_t kTextGizmoBoth = kOwnTextBase + 132;
+    inline constexpr std::uint32_t kTextGizmoLow = kOwnTextBase + 133;
+    inline constexpr std::uint32_t kTextGizmoHigh = kOwnTextBase + 134;
+    inline constexpr std::uint32_t kTextGizmoNoHouse = kOwnTextBase + 135;
+    inline constexpr std::uint32_t kTextGizmoNoWalk = kOwnTextBase + 136;
+    inline constexpr std::uint32_t kTextGizmoGrass = kOwnTextBase + 137;
+    inline constexpr std::uint32_t kTextGizmoSand = kOwnTextBase + 138;
+    inline constexpr std::uint32_t kTextGizmoDirt = kOwnTextBase + 139;
+    inline constexpr std::uint32_t kTextGizmoRock = kOwnTextBase + 140;
+    inline constexpr std::uint32_t kTextGizmoSnow = kOwnTextBase + 141;
+    inline constexpr std::uint32_t kTextGizmoWater = kOwnTextBase + 142;
+    inline constexpr std::uint32_t kTextGizmoSwamp = kOwnTextBase + 143;
+    inline constexpr std::uint32_t kTextGizmoLava = kOwnTextBase + 144;
+    inline constexpr std::uint32_t kTextGizmoOres = kOwnTextBase + 145;
+
     struct OwnTextsResult {
         // One library per code of the requested chain, in that order; meaningful only when ok().
         std::vector<TextLibrary> libraries;

@@ -36,7 +36,7 @@ namespace {
 
 }
 
-TEST_CASE("the walk layer tints passable and impassable tiles differently", "[gizmo]") {
+TEST_CASE("the walk layer tints only the blocked tiles", "[gizmo]") {
     const kr::sim::Terrain terrain = pondTerrain();
     kr::sim::PassabilityCache cache;
     cache.rebuild(terrain, testRules());
@@ -52,9 +52,8 @@ TEST_CASE("the walk layer tints passable and impassable tiles differently", "[gi
     REQUIRE(list.field.colours.size() == 64);
     const kr::render::Rgba8 grass = list.field.colours[0];
     const kr::render::Rgba8 water = list.field.colours[3 * 8 + 3];
-    CHECK(grass.a != 0);
+    CHECK(grass.a == 0);
     CHECK(water.a != 0);
-    CHECK_FALSE(grass == water);
 
     // A source that lacks what the layer needs composes nothing, also over an earlier result.
     kr::gizmo::compose(registry, {&terrain, nullptr, nullptr}, {0, 0, 8, 8}, 32.0F, list);

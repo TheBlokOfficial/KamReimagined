@@ -47,9 +47,11 @@ namespace kr::game {
         // Feeds the panel this frame's mouse and switches the layers clicked. The panel sits in the top right
         // corner of a window `logicalWidth` UI pixels wide at the UI scale `scale` (percent). `uiCaptured`:
         // the match's own UI, which is drawn over the panel, has the mouse. True when the panel has it, so
-        // the map must not see it. `assets` are read on the first call and their fonts must outlive this.
+        // the map must not see it. `assets` and `texts` are read on the first call; the fonts of `assets`
+        // must outlive this.
         [[nodiscard]] bool updatePanel(const platform::Input& input, const ui::UiAssets& assets,
-                                       int logicalWidth, int scale, bool uiCaptured);
+                                       const data::LocalizedTexts& texts, int logicalWidth, int scale,
+                                       bool uiCaptured);
 
         [[nodiscard]] const gizmo::Registry& registry() const noexcept { return m_registry; }
 

@@ -604,7 +604,8 @@ namespace kr::game {
         if (MatchGizmo* gizmo = m_session.gizmo(); gizmo != nullptr && m_ui != nullptr) {
             layerPanel = [this, gizmo, &hotkeys](bool uiCaptured) {
                 const int logicalWidth = m_window.framebufferSize().width * 100 / m_uiScale;
-                return gizmo->updatePanel(hotkeys, m_ui->assets(), logicalWidth, m_uiScale, uiCaptured);
+                return gizmo->updatePanel(hotkeys, m_ui->assets(), m_ui->texts(), logicalWidth, m_uiScale,
+                                          uiCaptured);
             };
         }
         m_input.update(hotkeys, static_cast<float>(frame.elapsedNs) * 1.0e-9F,
