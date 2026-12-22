@@ -47,7 +47,6 @@ Opis każdego plasterka jest w tabeli jego projektu: F w [map-format.md](design/
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| K1 | Kompilacje | Pomiar prekompilowanych nagłówków, a po nim decyzja o rozbiciu nagłówków `sim`: samo rozbicie zmniejsza przebudowę po zmianie `world.hpp` tylko z 314 do ok. 210 plików, za ok. 8000 linii czytania ([mapa](recon/build-recon/k1-header-split.md)) | 300/30 | | | |
 | B1 | Edytor: baza i gracze | Domy, drogi, pola | 750/400 | | | |
 | A3 | Edytor: teren | Strona obiektów: kamienie, ruiny i reszta obok drzew (złoża są już w Malowaniu) | 400/250 | | | |
 | A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor` | 500/-400 | | | |
