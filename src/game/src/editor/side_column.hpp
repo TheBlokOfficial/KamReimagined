@@ -54,6 +54,7 @@ namespace kr::game {
         ui::ControlId m_stripStone = ui::kNoControl;
         ui::ControlId m_tabRow = ui::kNoControl;
         std::array<ui::ControlId, kEditorTabCount> m_tabs{};
+        ui::ControlId m_tabFrame = ui::kNoControl;
         TerrainPage m_terrain;
         TownPage m_town;
         PlayersPage m_players;

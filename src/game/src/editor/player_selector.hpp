@@ -5,7 +5,8 @@
 
 namespace kr::game {
 
-    // The first row of the fixed strip: the active player. Shows its number and cannot switch it yet.
+    // The first row of the fixed strip: the active player's colour and number. It cannot switch the player,
+    // so it is drawn as information rather than as a button.
     class PlayerSelector {
     public:
         // Makes its controls under `strip`, inside `box`.
@@ -17,7 +18,8 @@ namespace kr::game {
 
     private:
         std::string m_text; // "Player %d"
-        ui::ControlId m_button = ui::kNoControl;
+        ui::ControlId m_swatch = ui::kNoControl;
+        ui::ControlId m_label = ui::kNoControl;
     };
 
 }

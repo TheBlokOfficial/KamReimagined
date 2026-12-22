@@ -1,5 +1,7 @@
 #include "menu_page.hpp"
 
+#include <kr/data/own_texts.hpp>
+
 #include <string>
 
 namespace kr::game {
@@ -7,13 +9,10 @@ namespace kr::game {
     namespace {
 
         constexpr std::uint32_t kTitleText = 285; // "Map Editor"
-        constexpr std::uint32_t kTryText = 1076;
-        constexpr std::uint32_t kQuitText = 117;
-        constexpr std::uint32_t kMapText = 1102;
-        constexpr int kTryY = ui::kSidePageTop + ui::kSidePageTitleHeight + ui::kSidePageGap;
-        constexpr int kQuitY = kTryY + ui::kSidePageButtonStep + 30; // apart, as in a match
-        constexpr int kMapLabelY = kQuitY + ui::kSidePageButtonHeight + ui::kSidePageGap;
-        constexpr int kMapValueY = kMapLabelY + ui::kSidePageLabelStep;
+        constexpr std::uint32_t kCloseText = 172; // "Close": short enough for the button in every language
+        constexpr int kMapNameY = ui::kSidePageTop + ui::kSidePageLabelStep;
+        constexpr int kTryY = kMapNameY + ui::kSidePageLabelHeight + 2 * ui::kSidePageGap;
+        constexpr int kQuitY = kTryY + ui::kSidePageButtonStep + ui::kSidePageButtonHeight; // apart
 
     }
 
@@ -25,11 +24,10 @@ namespace kr::game {
         };
         addLine(ui::kSidePageTop, texts.text(kTitleText), ui::FontId::Outline);
         m_try = tree.addGameButton({0, kTryY, ui::kSidePageWidth, ui::kSidePageButtonHeight},
-                                   texts.text(kTryText), root());
+                                   texts.text(data::kTextEditorTry), root());
         m_quit = tree.addGameButton({0, kQuitY, ui::kSidePageWidth, ui::kSidePageButtonHeight},
-                                    texts.text(kQuitText), root());
-        addLine(kMapLabelY, texts.text(kMapText), ui::FontId::Outline);
-        m_mapName = addLine(kMapValueY, {}, ui::FontId::Grey);
+                                    texts.text(kCloseText), root());
+        m_mapName = addLine(kMapNameY, {}, ui::FontId::Grey);
     }
 
     void EditorMenuPage::handle(const ui::UiUpdate& update, const platform::Input&, EditorSession&) {

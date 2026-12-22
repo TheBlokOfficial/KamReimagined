@@ -4,9 +4,15 @@
 
 namespace kr::game {
 
+    namespace {
+
+        constexpr std::int32_t kLayersSprite = 382; // a grid of coloured map squares
+
+    }
+
     Layers::Layers(ui::UiTree& tree, ui::ControlId strip, ui::Box button, const EditorContext& context) {
-        const ui::ControlId opener =
-            tree.addGameButton(button, context.ui.texts().text(data::kTextEditorLayers), strip);
+        const ui::ControlId opener = tree.addButton(button, tree.gui(kLayersSprite), strip);
+        tree.control(opener).hint = context.ui.texts().text(data::kTextEditorLayers);
         tree.control(opener).enabled = false;
         m_box = tree.addPanel({0, kBoxMargin, kBoxWidth, 0});
         tree.control(m_box).visible = false;

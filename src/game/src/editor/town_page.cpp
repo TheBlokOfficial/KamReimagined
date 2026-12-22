@@ -6,7 +6,7 @@ namespace kr::game {
 
     namespace {
 
-        constexpr std::uint32_t kTitleText = 892; // "Village Planning"
+        constexpr std::uint32_t kTitleText = 268; // "Houses", which fits the page in every language
 
     }
 

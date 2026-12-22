@@ -37,6 +37,7 @@ namespace kr::game {
 
     private:
         ui::ControlId m_treesButton = ui::kNoControl;
+        ui::ControlId m_treesFrame = ui::kNoControl;
         bool m_treesChosen = true;
         TreeTool m_trees;
     };

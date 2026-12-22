@@ -4,7 +4,9 @@
 
 #include <kr/content/match_assembly.hpp>
 #include <kr/content/world_assembly.hpp>
+#include <kr/data/own_texts.hpp>
 #include <kr/game/fixed_step_loop.hpp>
+#include <kr/game/panel_layout.hpp>
 #include <kr/game/pending_view.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/render/sprite_renderer.hpp>
@@ -20,6 +22,7 @@ namespace kr::game {
     namespace {
 
         constexpr int kLoadingText = 314;
+        constexpr int kReadoutMargin = 8;
 
         // Connectivity is relabelled over the whole map, which a larger map only affords once per stroke.
         constexpr std::int64_t kLiveSettleTiles = std::int64_t{256} * 256;
@@ -34,6 +37,8 @@ namespace kr::game {
         m_tree.control(m_background).tileY = true;
         m_page = menu::addFramedPage(m_tree);
         m_column.emplace(m_tree, m_context);
+        m_readout =
+            m_tree.addLabel({kPanelWidth + kReadoutMargin, kReadoutMargin, 320, 20}, {}, ui::FontId::Outline);
         m_loading =
             m_tree.addLabel({212, 354, 600, 20}, {}, ui::FontId::Outline, m_page, ui::TextAlign::Center);
         m_errorHeader = m_tree.addLabel({212, 364, 600, 20}, texts.text(315), ui::FontId::Outline, m_page,
@@ -150,6 +155,7 @@ namespace kr::game {
             endStroke();
         }
         m_column->show(m_tree, view == View::Editing);
+        m_tree.control(m_readout).visible = false; // until the pointer is over the map again
         // Editing shows the map where the other views have their background and framed page.
         m_tree.control(m_background).visible = view != View::Editing;
         m_tree.control(m_page).visible = view != View::Editing;
@@ -245,6 +251,7 @@ namespace kr::game {
             }
             updatePointer(input, overUi, static_cast<std::int32_t>(seconds * 1000.0F));
             m_column->refresh(m_tree, *m_session);
+            refreshReadout();
         } else {
             m_camera.dragging = false;
         }
@@ -283,6 +290,21 @@ namespace kr::game {
         m_hover = point ? render::pickTerrain(m_display->world().terrainView(), m_camera.terrainCamera(),
                                               m_mapRect.size, *point)
                         : std::nullopt;
+    }
+
+    void EditorScreen::refreshReadout() {
+        ui::Control& readout = m_tree.control(m_readout);
+        readout.visible = m_hover && m_mapHovered;
+        if (!readout.visible) {
+            return;
+        }
+        const sim::TerrainView terrain = m_display->world().terrainView();
+        const auto vertex =
+            static_cast<std::size_t>(m_hover->tileY) * static_cast<std::size_t>(terrain.width + 1) +
+            static_cast<std::size_t>(m_hover->tileX);
+        readout.text = "X " + std::to_string(m_hover->tileX) + "   Y " + std::to_string(m_hover->tileY) +
+                       "   " + m_context.ui.texts().text(data::kTextEditorHeight) + " " +
+                       std::to_string(terrain.heights[vertex]);
     }
 
     void EditorScreen::updatePointer(const platform::Input& input, bool overUi, std::int32_t elapsedMs) {

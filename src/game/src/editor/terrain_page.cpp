@@ -1,5 +1,6 @@
 #include "terrain_page.hpp"
 
+#include <kr/game/panel_layout.hpp>
 #include <kr/mapdoc/brush.hpp>
 
 #include <algorithm>
@@ -14,6 +15,7 @@ namespace kr::game {
         constexpr std::uint8_t kTreeDensityPercent = 50;
         constexpr std::uint32_t kTitleText = 368; // "Terrain editing"
         constexpr std::uint32_t kTreesText = 1347;
+        constexpr std::int32_t kTreesSprite = 666;
         constexpr int kFirstRowY = ui::kSidePageTop + ui::kSidePageTitleHeight + ui::kSidePageGap;
 
     }
@@ -53,8 +55,10 @@ namespace kr::game {
         const data::LocalizedTexts& texts = context.ui.texts();
         tree.addLabel({0, ui::kSidePageTop, ui::kSidePageWidth, ui::kSidePageTitleHeight},
                       texts.text(kTitleText), ui::FontId::Outline, root(), ui::TextAlign::Center);
-        m_treesButton = tree.addGameButton({0, kFirstRowY, ui::kSidePageWidth, ui::kSidePageButtonHeight},
-                                           texts.text(kTreesText), root());
+        const ui::Box button{0, kFirstRowY, kTabWidth, kTabHeight}; // the size of the tabs below the strip
+        m_treesButton = tree.addButton(button, tree.gui(kTreesSprite), root());
+        tree.control(m_treesButton).hint = texts.text(kTreesText);
+        m_treesFrame = addSelectionFrame(tree, button, root());
     }
 
     void TerrainPage::handle(const ui::UiUpdate& update, const platform::Input&, EditorSession&) {
@@ -67,6 +71,7 @@ namespace kr::game {
 
     void TerrainPage::refresh(ui::UiTree& tree, const EditorSession&) {
         tree.control(m_treesButton).down = m_treesChosen;
+        tree.control(m_treesFrame).visible = m_treesChosen;
     }
 
     bool TerrainPage::escape() {

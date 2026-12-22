@@ -270,35 +270,48 @@ draw from the kinds": `tileLook` and `depositTileLook` treat it as no saved look
 placing a deposit, sets it and clears `tileBase`, and undo restores both. It lands with whichever of A3 and B1 merges
 first. Rejected: another layer.
 
-**Host screen.** `game::EditorScreen` (today a placeholder) gets the run's parts, like `LaunchContext`:
+**Host screen.** `game::EditorScreen` gets the run's parts, like `LaunchContext`:
 
 ```cpp
-struct EditorContext {
-    const StartupAssets& assets; const RunPaths& paths;
+struct EditorContext {                          // ed/editor_context.hpp
+    const StartupAssets& assets;                // S2b adds `const RunPaths& paths`
     render::TerrainRenderer& terrain; render::WorldSpriteLayer* sprites;   // may be null
     platform::Window& window; platform::Clock& clock; core::Logger& log;
-    GameUi& ui; data::Settings& settings;
+    GameUi& ui; data::Settings& settings; std::uint64_t mapSeed; std::optional<Camera> camera;
 };
-struct EditorSession { mapdoc::EditorDocument& document; mapdoc::DisplayWorld& display; std::uint8_t player; };
-class MapTool {          // what the pointer does on the map
+struct EditorSession {
+    mapdoc::EditorDocument& document; mapdoc::DisplayWorld& display; std::uint8_t player;
+    std::filesystem::path mapPath;              // empty for a new map
+    std::function<void(const mapdoc::Change&)> apply;   // shows an edit made outside a map tool
+};
+class MapTool {          // what the pointer does on the map; the screen opens the stroke around press() / release()
 public:
     virtual ~MapTool() = default;
     virtual void press(EditorSession&, sim::TilePos, platform::MouseButton) = 0;
     virtual void drag(EditorSession&, sim::TilePos, std::int32_t elapsedMs) = 0;
+    virtual void leave() {}                     // the stroke's pointer is off the map
     virtual void release(EditorSession&) = 0;
+    [[nodiscard]] virtual bool takesWheel() const noexcept;   // Ctrl and Shift wheel are the tool's
     virtual void drawCursor(const EditorSession&, render::TerrainRenderer&, const render::TerrainCamera&,
                             render::Viewport, sim::TilePos) const = 0;
 };
-class EditorPage {       // one tab of the side panel
+class EditorPage {       // one page of the side panel; owns its root control
 public:
-    virtual ~EditorPage() = default;
-    virtual void place(ui::UiTree&, int x, int y) = 0;
-    virtual void handle(const ui::UiUpdate&, const platform::Input&, EditorSession&) = 0;
-    virtual void refresh(ui::UiTree&, const EditorSession&) = 0;
-    [[nodiscard]] virtual MapTool* tool() noexcept = 0;              // null: a left click selects
+    virtual void place(ui::UiTree&, int x, int y);
+    virtual void handle(const ui::UiUpdate&, const platform::Input&, EditorSession&);
+    virtual void refresh(ui::UiTree&, const EditorSession&);
+    [[nodiscard]] virtual MapTool* tool() noexcept;                  // null: a left click selects
+    virtual bool escape();                                           // lets go of the tool
+    [[nodiscard]] virtual bool textFocus(const ui::UiTree&) const;   // a text field has the keyboard
+};
+class TablessPage : public EditorPage {     // replaces the tab's page while open
+public:
+    [[nodiscard]] virtual bool isOpen() const noexcept = 0;
+    virtual void close() noexcept = 0;
 };
 ```
 
+A page asks the screen to try, close or reopen through `EditorRequest` (Try, Quit, Open).
 `onEnter` uploads field grounds, wine soil, the terrain with its look and seed, and team colours, as
 `GameSession::bindRenderers` does, so it also restores the view after a test match. The camera, `TerrainRenderer`,
 `WorldSpriteLayer`, `render::pickTerrain` and `buildWorldDrawList` are used as they are; `makeMapRect` and
@@ -316,23 +329,28 @@ The panel on the left is that of a match: the same background, width (`kPanelWid
 graphics. The background and minimap code of `PanelUi` moves to a shared piece; the editor does not add modes to
 `PanelUi` itself, whose pages and overlays belong to matches.
 
-**Fixed strip.** Between the minimap and the tab row, shown on every page, built from existing widgets, the buttons
-carrying text. Three rows of 20 to 24 px:
+**Fixed strip.** Between the minimap and the tab row, shown on every page, centred in the height of the swords
+decoration, which it covers with plain stone:
 
-1. player selector with colours, showing the slots the map uses: the active player, switched with one click;
-2. Undo, Redo;
-3. Layers, with the number of layers on ("Layers 2"), and the problem count (errors, warnings), which opens the
+1. the active player: a colour square and "Player N", drawn as text; on a click it becomes the selector of the slots
+   the map uses (B3);
+2. four icon buttons of the tabs' size on the tabs' grid: Undo (GUI 23), Redo (24), Layers (382), Problems (54). The
+   number of layers on (C3) and the problem count (C2) are written on their buttons; the problem button opens the
    validation list.
 
-The strip covers the swords decoration. It fits at every window size the game allows (`panel_layout.hpp`).
-On the Players page the selector lists every slot, the unused ones dimmed, so a slot can be marked used.
+The strip fits at every window size the game allows (`panel_layout.hpp`). On the Players page the selector lists every
+slot, the unused ones dimmed, so a slot can be marked used.
 
+**Pictures and words.** A control is a picture with its name in the hint bar where an original sprite says it clearly,
+as the tab and tool buttons; the Menu page's actions are words, since they are rare and must be unmistakable. A
+disabled button has no hint, as in a match. The open tab and the chosen tool are pressed and outlined in white. Every
+text exists in English and Polish, the game's own where one fits, else an own text.
 | Tab (GUI sprite) | Page |
 |---|---|
-| Terrain (381) | tool buttons Kind, Height, Deposit, Tree, Object; circle or square; the tool's own controls. Kind: size, picture swatches in rows by family, the name of the chosen one. Height: size, slope and speed track bars, a list of modes (raise / lower, flatten, smooth, constant height), a height level for the last. Tree and Object: size, density. Deposit and Tree: beside the controls, the count of deposits or trees near the active player's start |
+| Terrain (381) | picture buttons for the tools Kind, Height, Deposit, Tree (666), Object; circle or square; the tool's own controls. Kind: size, picture swatches in rows by family, the name of the chosen one. Height: size, slope and speed track bars, a list of modes (raise / lower, flatten, smooth, constant height), a height level for the last. Tree and Object: size, density. Deposit and Tree: beside the controls, the count of deposits or trees near the active player's start |
 | Town (439) | switch Houses / Units in the title row; Houses is `ui::BuildPanel` (road, field, vineyard, erase, 28 houses); Units lists citizens, warriors (count, columns) and animals |
 | Players (392) | settings of the active player: slot used, human, AI, team, colour, set start; that player's counters and warnings |
-| Menu (442) | New, Open, Save, Save as, Try, Settings, Quit |
+| Menu (442) | the map's name under the heading; New, Open, Save, Save as, Try, Settings; Close apart at the end |
 
 Two pages have no tab and replace the current one: the **validation list**, opened by the problem count, and the
 **selected house or group**.
@@ -341,7 +359,8 @@ Two pages have no tab and replace the current one: the **validation list**, open
 list) a left click selects, and returning to the tool's tab restores the tool. The brush outline on the ground and the
 highlighted tool button show that a tool is active.
 
-The pointer's tile and height are written over the map's top left corner; the text takes no clicks. What Remake's pages
+The pointer's tile and height are written over the map's top left corner in the outlined font, while the pointer is
+over the map; the text takes no clicks. What Remake's pages
 look like, and what is worth taking from them: [editor-panels.md](../research/kam-remake/editor-panels.md).
 
 Selecting a placed house or unit opens the game's house or group panel (`housePanelModel`, `groupPanelModel` with the
@@ -361,7 +380,7 @@ passability and world. Slice A4 adds a steepness layer (too steep to walk, too s
   The box cannot be dragged, so one key must clear it from a map corner the camera cannot scroll out from under it.
 - **Remembered.** Open or closed and the enabled layers are kept per user, across sessions and across Try.
 
-The sprite numbers are Remake's and were not looked at in game. TODO: whether the UI can draw terrain kind swatches
+TODO: whether the UI can draw terrain kind swatches
 from the tileset (else names only), and whether the Houses / Units switch fits the build page's title row.
 
 ## Input
@@ -382,7 +401,7 @@ from the tileset (else names only), and whether the Houses / Units switch fits t
 | F3 | camera to the next problem, with the validation list open or not |
 | Esc | cancel the running stroke, else the tool or selection, else open the Menu page |
 
-TODO (S2a): check 1 to 8 and F3 against the developer keys.
+The developer keys of a match are F5 to F12, so the editor's 1 to 8 and F3 meet none of them.
 
 Quit, New and Open ask only when there are unsaved changes ([deviation #112](deviations.md#d112)). Save never
 overwrites a map that shipped with the game: such a map is saved under a new name among the player's maps.
@@ -506,7 +525,16 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 - S2a: the strip and the shortcuts reach tracks B and C through stubs, so those tracks edit neither `side_column.cpp` nor
   `editor_screen.cpp`: the selector and 1 to 8 in `ed/player_selector.cpp`, the problem count, the list, the counters
   view and F3 in `ed/check_view.cpp`, the Layers button, L and G in `ed/layers.cpp`. The counters view stays a stub
-  until C2; A3 adds its call in `ed/terrain_page.cpp`.
+  until C2; A3 adds its call in `ed/terrain_page.cpp`. `ed/minimap_view.cpp` (C3) hides its control and the Layers
+  button and box (C3) are disabled and hidden until then.
+- S2b: `EditorScreen::frame` answers `EditorRequest::Try` by playing the file on disk. Save needs a new
+  `EditorRequest::Kind` and a button in `ed/menu_page.cpp`; `EditorContext` gets `paths`.
+- A1 to A3: the tools live in `ed/terrain_page.cpp`; read Alt for picking in `TerrainPage::handle`, which runs before
+  the press. A3 places a `CountersView` from `ed/check_view.hpp`.
+- B3: the active player is `session.player`; a page edit is stroke, `session.apply(stroke.takeChange())`,
+  `endStroke`. The screen uploads changed player colours.
+- C1: `EditorRequest::Open` already reopens the editor on another map.
+- A4: a new gizmo source file needs its line in the gizmo CMake list.
 - C3: the grid layer that G toggles arrives with G3.
 - B1: `EditorScreen::applyChange` returns early when a change has no terrain part, so entity changes never reach `DisplayWorld::mirror`;
   B1 removes that. Fill `Change::removed` with the old values and `added` with the new ones; `rebuild` is only for what these

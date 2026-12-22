@@ -38,6 +38,10 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorLayers = kOwnTextBase + 16;
     inline constexpr std::uint32_t kTextEditorProblems = kOwnTextBase + 17;
     inline constexpr std::uint32_t kTextEditorNotReady = kOwnTextBase + 18;
+    // The word before the height of the pointer's tile, over the map.
+    inline constexpr std::uint32_t kTextEditorHeight = kOwnTextBase + 19;
+    // The button that plays the edited map.
+    inline constexpr std::uint32_t kTextEditorTry = kOwnTextBase + 20;
 
     struct OwnTextsResult {
         // One library per code of the requested chain, in that order; meaningful only when ok().

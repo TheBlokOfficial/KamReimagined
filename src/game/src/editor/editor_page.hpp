@@ -37,6 +37,13 @@ namespace kr::game {
         menu::EditorSource source;
     };
 
+    // The outline around the chosen tab or tool of the column.
+    inline ui::ControlId addSelectionFrame(ui::UiTree& tree, ui::Box box, ui::ControlId parent) {
+        const ui::ControlId frame = tree.addFrame(box, parent);
+        tree.control(frame).frameWidth = 2;
+        return frame;
+    }
+
     // One page of the side panel. It makes its controls under root(), which the column shows while the page
     // is the shown one, at coordinates from the page's top left corner.
     class EditorPage {

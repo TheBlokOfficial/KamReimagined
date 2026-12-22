@@ -13,16 +13,22 @@ namespace kr::game {
         constexpr std::array<std::uint32_t, kEditorTabCount> kTabHints{891, 892, 520, 397};
         constexpr std::uint32_t kUndoText = 783;
         constexpr std::uint32_t kRedoText = 782;
+        constexpr std::int32_t kUndoSprite = 23;
+        constexpr std::int32_t kRedoSprite = 24;
 
-        // The strip's three rows, in the sword sockets' height between the minimap and the tabs.
-        constexpr int kStripRowHeight = 24;
-        constexpr int kStripRowStep = 36;
-        constexpr int kStripTop = 236;
-        constexpr int kStripGap = 6;
-        constexpr int kHalfWidth = (ui::kSidePageWidth - kStripGap) / 2;
+        // The strip holds the player's row and a row of buttons on the tabs' grid, centred in the sword
+        // sockets' height between the minimap and the tabs.
+        constexpr int kPlayerRowHeight = 30;
+        constexpr int kStripRowGap = 16;
+        constexpr int kStripHeight = kPlayerRowHeight + kStripRowGap + kTabHeight;
+        constexpr int kStripBottom = panelControlsTop(kSwordsMinHeight) + kTabOffsetY;
+        constexpr int kStripTop = kSidebarSwordsY + (kStripBottom - kSidebarSwordsY - kStripHeight) / 2;
+        constexpr ui::Box kPlayerRow{kGroupPageX, kStripTop, ui::kSidePageWidth, kPlayerRowHeight};
 
-        constexpr ui::Box stripRow(int row, int x = 0, int width = ui::kSidePageWidth) {
-            return {kGroupPageX + x, kStripTop + row * kStripRowStep, width, kStripRowHeight};
+        constexpr ui::Box stripButton(int index) {
+            ui::Box box = tabInRow(index);
+            box.y = kStripTop + kPlayerRowHeight + kStripRowGap;
+            return box;
         }
 
         // Plain stone over the sword sockets, which the strip stands on.
@@ -50,12 +56,10 @@ namespace kr::game {
           m_tabRow(addStonePanel(tree, tabRowBox(kSwordsMinHeight))), m_terrain(tree, context),
           m_town(tree, context), m_players(tree, context), m_menu(tree, context), m_selection(tree, context),
           m_strip(addStonePanel(tree, {0, 0, kPanelWidth, panelControlsTop(kSwordsMinHeight)})),
-          m_selector(tree, m_strip, stripRow(0), context),
-          m_undo(tree.addGameButton(stripRow(1, 0, kHalfWidth), context.ui.texts().text(kUndoText), m_strip)),
-          m_redo(tree.addGameButton(stripRow(1, kHalfWidth + kStripGap, kHalfWidth),
-                                    context.ui.texts().text(kRedoText), m_strip)),
-          m_checks(tree, m_strip, stripRow(2, kHalfWidth + kStripGap, kHalfWidth), context),
-          m_layers(tree, m_strip, stripRow(2, 0, kHalfWidth), context),
+          m_selector(tree, m_strip, kPlayerRow, context),
+          m_undo(tree.addButton(stripButton(0), tree.gui(kUndoSprite), m_strip)),
+          m_redo(tree.addButton(stripButton(1), tree.gui(kRedoSprite), m_strip)),
+          m_checks(tree, m_strip, stripButton(3), context), m_layers(tree, m_strip, stripButton(2), context),
           m_minimap(tree, m_backdrop.minimap, context),
           m_pages({&m_terrain, &m_town, &m_players, &m_menu}, m_selection, m_checks.list()) {
         for (int i = 0; i < kEditorTabCount; ++i) {
@@ -63,6 +67,10 @@ namespace kr::game {
             m_tabs[index] = tree.addButton(tabInRow(i), tree.gui(kTabSprites[index]), m_tabRow);
             tree.control(m_tabs[index]).hint = context.ui.texts().text(kTabHints[index]);
         }
+        // Over the tabs, to outline the open one: a pressed tab alone is hard to tell from the others.
+        m_tabFrame = addSelectionFrame(tree, tabInRow(kTerrainTab), m_tabRow);
+        tree.control(m_undo).hint = context.ui.texts().text(kUndoText);
+        tree.control(m_redo).hint = context.ui.texts().text(kRedoText);
         tree.control(m_backdrop.swords).visible = false;
     }
 
@@ -144,6 +152,9 @@ namespace kr::game {
         for (int i = 0; i < kEditorTabCount; ++i) {
             tree.control(m_tabs[static_cast<std::size_t>(i)]).down = m_pages.showsTab() && i == m_pages.tab();
         }
+        ui::Control& frame = tree.control(m_tabFrame);
+        frame.visible = m_pages.showsTab();
+        frame.box = tabInRow(m_pages.tab());
         tree.control(m_undo).enabled = session.document.canUndo();
         tree.control(m_redo).enabled = session.document.canRedo();
         m_selector.refresh(tree, session, m_pages.showsTab() && m_pages.tab() == kPlayersTab);
