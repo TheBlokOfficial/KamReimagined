@@ -1,0 +1,29 @@
+// The game finds its data beside the executable; the working directory only resolves relative paths given in "args".
+// KR_KAM_REMAKE_DIR is needed by the build step alone, which gets it from tools/env.ps1. No "env" here on purpose: GDB
+// replaces the whole environment of the game with it.
+[
+  {
+    "label": "Game (GDB)",
+    "adapter": "GDB",
+    "request": "launch",
+    "build": {
+      "command": "pwsh",
+      "args": ["-NoProfile", "-File", "tools/kr.ps1", "build", "kam_reimagined"]
+    },
+    "program": "$ZED_WORKTREE_ROOT/build/debug/src/app/kam_reimagined.exe",
+    "args": [],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  },
+  {
+    "label": "Game (CodeLLDB)",
+    "adapter": "CodeLLDB",
+    "request": "launch",
+    "build": {
+      "command": "pwsh",
+      "args": ["-NoProfile", "-File", "tools/kr.ps1", "build", "kam_reimagined"]
+    },
+    "program": "$ZED_WORKTREE_ROOT/build/debug/src/app/kam_reimagined.exe",
+    "args": [],
+    "cwd": "$ZED_WORKTREE_ROOT"
+  }
+]
