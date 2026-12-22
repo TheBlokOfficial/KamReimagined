@@ -30,7 +30,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Etap | ADR | Plasterki (zrobione/wszystkie) | Status |
 |---|---|:---:|:---:|
 | Research i projekt | | 5/5 | ✓ |
-| Format mapy | [0055](decisions/0055-own-map-format.md) | 8/9 | w toku |
+| Format mapy | [0055](decisions/0055-own-map-format.md) | 9/9 | ✓ |
 | Nakładki | [0056](decisions/0056-gizmo-module.md) | 6/6 | ✓ |
 | Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 7/7 | ✓ |
 | Edytor: teren | | 2/4 | w toku |
@@ -44,7 +44,6 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie`; `?` to plasterek niezma
 
 Opis każdego plasterka jest w tabeli jego projektu: F w [map-format.md](design/map-format.md), G w
 [gizmo.md](design/gizmo.md), S, A, B i C w [editor.md](design/editor.md#slices). Rozmiary to szacunki z projektów;
-F6 (`sim`) dostaje mapę przed startem.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
@@ -54,7 +53,6 @@ F6 (`sim`) dostaje mapę przed startem.
 | A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor` | 500/-400 | | | |
 | B2 | Edytor: baza i gracze | Jednostki, oddziały (także obrót, szyk i zmiana liczebności postawionego), towary, edycja postawionego domu; najpierw obrazki strony do wyboru; po B1 | 900/500 | | | |
 | C2 | Edytor: menu i sprawdzanie | Sprawdzanie błędów mapy (co nie pozwala jej ruszyć lub straciło miejsce po malowaniu), lista i F3 | 250/200 | | | |
-| F6 | Format mapy | Osiadanie góry i grunt po węglu, miejsce na kopalnię obok węgla ([ADR-0059](decisions/0059-mining-reveals-the-ground.md), [mapa](recon/mining-ground-recon/f6-map.md)) | 1000/400 | w toku | 215 | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
 [ADR-0054](decisions/0054-scope-of-1-0.md).
@@ -70,4 +68,4 @@ cudzych plików (`content`), dokument mapy i cofanie (`mapdoc`), ekran edytora i
 (`content`, `game`, `server`), grunt pod górami i zapis v95 (`sim`, `content`), ciche usuwanie domów, jednostek i pól (`sim`),
 zapis mapy i test z edytora (`mapdoc`, `game`), bezpieczne nadpisywanie mapy, kopia mapy z Remake i zamknięte miejsca
 (`content`, `mapdoc`), pędzle rodzaju i wysokości, gracze w dokumencie mapy (`mapdoc`), minimapa, okienko warstw i strona
-terenu w edytorze (`game`, `gizmo`, `data`), nowa mapa z urozmaiceniem (`mapdoc`), podgląd map obu formatów (`content`, `menu`), panel edytora ze stronami terenu, wysokości i graczy (`game`).
+terenu w edytorze (`game`, `gizmo`, `data`), nowa mapa z urozmaiceniem (`mapdoc`), podgląd map obu formatów (`content`, `menu`), panel edytora ze stronami terenu, wysokości i graczy (`game`), kopanie odsłaniające grunt i schodzenie z pola, które zrobiło się strome (`sim`, `render`).
