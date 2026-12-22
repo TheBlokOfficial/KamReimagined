@@ -323,7 +323,8 @@ namespace kr::game {
         // A network match that waits for MatchBegin is built but not run: the menu's frame draws the loading
         // page, and its lobby frame services the router and steps the test guest.
         const bool waiting = m_match && m_awaitingBegin;
-        if (m_match && !waiting) {
+        // A finished match only waits to be closed: nothing is sent to it or saved from it.
+        if (m_match && !waiting && !m_match->finished()) {
             applyLive(); // the settings form of the match edits them in place
             m_match->setScrollSpeed(scrollSpeedOfPosition(m_settings.input.scrollSpeed));
             if (m_router) {
@@ -377,12 +378,12 @@ namespace kr::game {
                 if (returnPassed) {
                     returnAfterVote();
                 } else if (m_match->takeDevReturn() && !playerMode()) {
-                    returnToLobby();
+                    endIntoLobby({});
                 }
             }
             if (m_remote) {
                 if (std::optional<Transition> ended = serviceGuestMatch()) {
-                    return *std::move(ended);
+                    m_match->finish(*std::move(ended));
                 }
             }
         }
@@ -549,7 +550,7 @@ namespace kr::game {
         // The UI is shared by the menu and the match; without it there is no menu either.
         if (m_ui && !m_options.startMatch) {
             openMenu();
-        } else if (std::string error; !startMatch(error)) {
+        } else if (std::string error; !startMatch(MatchOrigin::CommandLine, error)) {
             return 1;
         }
         std::int64_t frames = 0;
@@ -559,98 +560,15 @@ namespace kr::game {
                 transition = std::move(*std::exchange(m_liveTransition, std::nullopt));
             }
             m_liveTransition.reset();
-            switch (transition.kind) {
-            case Transition::Kind::Quit:
-                return 0;
-            case Transition::Kind::StartMission:
-                if (m_menu && !m_pendingStart) {
-                    // The loading page is drawn by the next menu frame, which then builds the match.
-                    m_menu->showLoading();
-                    m_pendingStart = true;
-                } else if (std::string error; !startMatch(error)) {
-                    return 1;
-                }
-                break;
-            case Transition::Kind::EndMatch: {
-                const std::optional<menu::CampaignRef> campaign =
-                    std::exchange(m_matchCampaign, std::nullopt);
-                if (!campaign) {
-                    if (m_matchFromLobby && m_lobby) {
-                        returnToLobby();
-                    } else {
-                        endMatch();
-                        if (m_remote || m_lobby) {
-                            dropLobby();
-                        }
-                    }
-                    break;
-                }
-                // Only a win changes the progress; Quit and Lost leave it as it was.
-                closeMatch();
-                if (transition.result == MatchResult::Won && !m_menu->recordCampaignWin(*campaign)) {
-                    m_log.log(core::LogLevel::Warning, "cannot write the progress of campaign {}",
-                              campaign->id);
-                }
-                if (transition.toCampaign) {
-                    m_menu->showCampaignMap(campaign->id); // reopens it, so the newly opened flag shows
-                } else {
-                    m_menu->showMain();
-                }
-                break;
+            std::optional<MatchExit> running;
+            if (m_match) {
+                running = MatchExit{.origin = m_match->origin(), .campaign = m_match->campaign()};
             }
-            case Transition::Kind::Restart:
-                // Only menu matches carry a Restart, so the menu exists; it draws the loading page, then the
-                // next frame builds the match as StartMission does.
-                m_menuCampaign = m_matchCampaign; // a restart is the same mission
-                if (m_matchFromLobby && m_router) {
-                    // The room stays with the local restart, but its router must release this match's host.
-                    m_router->endMatch(host::KeepPeers{}, {});
-                }
-                m_lobbyStartPending = m_matchFromLobby; // a solo lobby's restart still returns to the lobby
-                endMatch();
-                m_menu->showLoading();
-                if (transition.request) {
-                    m_menuRequest = std::move(transition.request);
-                    m_pendingStart = true;
-                } else {
-                    m_pendingLoad = std::move(transition.path);
-                }
-                break;
-            case Transition::Kind::ShowError:
-                if (!m_menu) {
-                    m_log.log(core::LogLevel::Error, "{}", transition.text);
-                    return 1;
-                }
-                endMatch();
-                dropLobby();
-                m_menu->showError(transition.text);
-                break;
-            case Transition::Kind::None:
-                if (m_pendingStart) {
-                    m_pendingStart = false;
-                    if (std::string error; !startMatch(error)) {
-                        dropLobby();
-                        m_menu->showError(std::move(error)); // the menu keeps running
-                    }
-                } else if (m_pendingLoad) {
-                    const std::filesystem::path path = std::move(*m_pendingLoad);
-                    m_pendingLoad.reset();
-                    if (std::string error; !loadMatch(path, error)) {
-                        m_menu->showError(std::move(error));
-                    }
-                }
-                break;
-            case Transition::Kind::LoadSave:
-                // From a running match (the sidebar Load page) the match closes silently first. The loading
-                // page is drawn by the next menu frame, which then loads the save.
-                if (m_match) {
-                    closeMatch();
-                }
-                dropLobby();
-                m_menu->setLastSave(transition.path.stem().string());
-                m_menu->showLoading();
-                m_pendingLoad = transition.path;
-                break;
+            if (transition.kind == Transition::Kind::ShowError && !canShowMenu()) {
+                m_log.log(core::LogLevel::Error, "{}", transition.text); // no error page to show it on
+            }
+            if (const std::optional<int> code = m_flow.apply(std::move(transition), running)) {
+                return *code;
             }
             if (m_options.maxFrames && ++frames >= *m_options.maxFrames) {
                 break;
@@ -675,8 +593,9 @@ namespace kr::game {
         applyLive(); // the Options page changes it live
         switch (request.kind) {
         case menu::MenuRequest::Kind::StartMission:
-            m_menuRequest = request.match;
-            m_menuCampaign = m_menu->takeStartedCampaign();
+            m_flow.queue({.request = request.match,
+                          .origin = MatchOrigin::Menu,
+                          .campaign = m_menu->takeStartedCampaign()});
             return Transition::startMission();
         case menu::MenuRequest::Kind::Quit:
             return Transition::quit();
@@ -760,11 +679,11 @@ namespace kr::game {
         }
         joinFrame();
         remoteLobbyFrame();
-        const bool startLobbyMatch = lobbyFrame();
+        std::optional<content::MatchRequest> lobbyStart = lobbyFrame();
         // Read clicks against the list drawn on the previous frame before applying discovery updates.
         serviceDiscovery();
-        if (startLobbyMatch) {
-            m_menuCampaign.reset();
+        if (lobbyStart) {
+            m_flow.queue({.request = std::move(lobbyStart), .origin = MatchOrigin::Lobby});
             return Transition::startMission();
         }
         playBriefing();
@@ -839,7 +758,7 @@ namespace kr::game {
             break;
         case host::RouterPhase::Match:
             m_hostBeaconSnapshot.state =
-                m_pendingStart || m_pendingLoad ? net::BeaconState::Loading : net::BeaconState::Game;
+                m_flow.launching() ? net::BeaconState::Loading : net::BeaconState::Game;
             break;
         }
         const net::LobbyState& lobby = m_lobby->room().state();
@@ -859,9 +778,9 @@ namespace kr::game {
         }
     }
 
-    bool Shell::lobbyFrame() {
+    std::optional<content::MatchRequest> Shell::lobbyFrame() {
         if (!m_lobby) {
-            return false;
+            return std::nullopt;
         }
         // The router is the only reader of the room's endpoints, so it runs first: what it routes reaches
         // the owner within this poll.
@@ -889,7 +808,7 @@ namespace kr::game {
             std::ranges::reverse(shown);
             events = std::move(shown);
         }
-        bool startsMatch = false;
+        std::optional<content::MatchRequest> started;
         for (LobbyEvent& event : events) {
             if (auto* players = std::get_if<menu::LobbyPlayers>(&event)) {
                 updateLobbyPlayers(std::move(*players), !m_awaitingBegin);
@@ -904,12 +823,10 @@ namespace kr::game {
                 // event. The room stays, inert, for the lobby the match returns to. The chat lines that
                 // follow the start in this batch are still delivered.
                 m_netStart = *m_lobby->room().matchStart();
-                m_menuRequest = std::move(*start);
-                m_lobbyStartPending = true;
-                startsMatch = true;
+                started = std::move(*start);
             }
         }
-        return startsMatch;
+        return started;
     }
 
     void Shell::updateLobbyPlayers(menu::LobbyPlayers players, bool announceRoster) {
@@ -1039,10 +956,7 @@ namespace kr::game {
             closeMatch();
         }
         m_awaitingBegin = false;
-        m_pendingStart = false;
-        m_menuRequest.reset();
-        m_lobbyStartPending = false;
-        m_matchFromLobby = false;
+        m_flow.cancel();
         // The router reopened the room already; the owner's view only has to catch up with it.
         m_lobby->syncState();
         m_menu->returnToLobby(m_lobby->players());
@@ -1220,9 +1134,7 @@ namespace kr::game {
             if (const std::string name(kPausedSaveName); !m_match->saveNamed(name)) {
                 m_log.log(core::LogLevel::Warning, "cannot write the save {}", name);
             }
-            closeMatch();
-            m_menu->returnToLobby(m_remote->players());
-            return Transition::none();
+            return Transition::returnToLobby({});
         }
         passTurnsToMatch();
         const auto* wait = std::get_if<WaitMode>(&update);
@@ -1384,8 +1296,6 @@ namespace kr::game {
             return;
         }
         GuestMatch& match = *load.match;
-        m_matchFromLobby = false;
-        m_matchCampaign.reset();
         m_saveTemplate.reset();
         // A guest saves its own match too, so that after a lost host one of the guests can host it on.
         if (m_rulesFingerprint) {
@@ -1433,17 +1343,22 @@ namespace kr::game {
         m_devGuest.reset();
         m_lobby.reset();
         m_listener.reset();
-        m_lobbyStartPending = false;
-        m_matchFromLobby = false;
     }
 
-    void Shell::returnToLobby(const net::ReturnToLobby& notice) {
+    void Shell::releaseRoom() {
         // The guests are told and stay in the room: one left in the match would wait for turns forever.
         if (m_router) {
-            m_router->endMatch(host::KeepPeers{}, notice);
+            m_router->endMatch(host::KeepPeers{}, {});
         }
-        closeMatch();
-        m_matchFromLobby = false;
+    }
+
+    void Shell::endIntoLobby(const net::ReturnToLobby& notice) {
+        // Ended before the screen is closed, so the guests stop waiting for turns that will not come.
+        m_router->endMatch(host::KeepPeers{}, notice);
+        m_match->finish(Transition::returnToLobby(notice));
+    }
+
+    void Shell::reopenLobby(const net::ReturnToLobby& notice) {
         m_lobby->reopen(roomEntropy());
         if (!notice.saveName.empty()) {
             selectReturnSave(notice.saveName);
@@ -1460,7 +1375,7 @@ namespace kr::game {
             m_router->failReturnVote();
             return;
         }
-        returnToLobby({.saveName = name, .tick = m_match->worldTick()});
+        endIntoLobby({.saveName = name, .tick = m_match->worldTick()});
     }
 
     void Shell::selectReturnSave(const std::string& name) {
@@ -1621,21 +1536,53 @@ namespace kr::game {
         }
     }
 
-    void Shell::endMatch() {
-        closeMatch();
-        m_menu->onMatchEnded();
+    void Shell::show(Destination destination, const std::string& campaignId) {
+        switch (destination) {
+        case Destination::SinglePlayer:
+            m_menu->onMatchEnded();
+            break;
+        case Destination::MainMenu:
+            m_menu->showMain();
+            break;
+        case Destination::CampaignMap:
+            m_menu->showCampaignMap(campaignId);
+            break;
+        case Destination::Lobby:
+            if (m_remote) {
+                m_menu->returnToLobby(m_remote->players());
+            }
+            break;
+        case Destination::Editor:
+            break;
+        }
     }
 
-    bool Shell::startMatch(std::string& pageText) {
+    void Shell::recordCampaignWin(const menu::CampaignRef& campaign) {
+        if (!m_menu->recordCampaignWin(campaign)) {
+            m_log.log(core::LogLevel::Warning, "cannot write the progress of campaign {}", campaign.id);
+        }
+    }
+
+    bool Shell::launch(const PendingLaunch& launch, std::string& pageText) {
+        if (!launch.request) {
+            return loadMatch(launch.save, launch.origin, pageText);
+        }
+        m_menuRequest = launch.request;
+        m_menuCampaign = launch.campaign;
+        return startMatch(launch.origin, pageText);
+    }
+
+    bool Shell::startMatch(MatchOrigin origin, std::string& pageText) {
         saveSettings(); // a crash in the match must not lose what the menu changed
         std::string error;
         // Either the scenario's world or the map to build one from (--scenario excludes --map).
         std::optional<content::Scenario> scenario;
         std::optional<content::MatchSetup> setup;
-        const host::LobbySave* saved = m_lobbyStartPending && m_lobby->room().saveDescription()
+        const host::LobbySave* saved = origin == MatchOrigin::Lobby && m_lobby->room().saveDescription()
                                            ? &*m_lobby->room().saveDescription()
                                            : nullptr;
-        m_matchFromLobby = false;
+        bool fromLobby = false;
+        std::optional<menu::CampaignRef> campaign;
         std::uint64_t matchSeed = 0;
         bool fromMenu = false;             // only menu matches are saved, never --map or --scenario
         std::optional<Transition> restart; // what the results screen's Restart does; none: no button
@@ -1648,9 +1595,9 @@ namespace kr::game {
             }
         } else {
             fromMenu = m_menuRequest.has_value();
-            m_matchCampaign = fromMenu ? std::exchange(m_menuCampaign, std::nullopt) : std::nullopt;
+            campaign = std::exchange(m_menuCampaign, std::nullopt);
             content::MatchRequest request = m_menuRequest ? *m_menuRequest : commandLineRequest(m_options);
-            m_matchFromLobby = fromMenu && std::exchange(m_lobbyStartPending, false);
+            fromLobby = fromMenu && origin == MatchOrigin::Lobby;
             const auto humans = std::ranges::count_if(request.slots, [](const content::MatchSlot& slot) {
                 return slot.kind == content::SlotKind::Human;
             });
@@ -1664,7 +1611,7 @@ namespace kr::game {
             m_menuRequest.reset();
             // A lobby start brings the room's seed, which every peer of the match must share; --seed reaches
             // it as the room's entropy instead of replacing it here.
-            if (m_options.matchSeed && !m_matchFromLobby) {
+            if (m_options.matchSeed && !fromLobby) {
                 request.seed = *m_options.matchSeed;
             } else if (request.seed == 0 && !saved) {
                 request.seed = drawPlatformEntropy();
@@ -1686,7 +1633,7 @@ namespace kr::game {
             }
         }
         // The hosted lobby's start; a Restart of its match has none, and runs on this machine alone.
-        const std::optional<net::MatchStart> netStart = m_matchFromLobby ? m_netStart : std::nullopt;
+        const std::optional<net::MatchStart> netStart = fromLobby ? m_netStart : std::nullopt;
         // The players of other machines; the developer's test guest only stands in for one.
         const bool remoteHumans =
             netStart && std::ranges::any_of(netStart->slots, [this](const net::MatchStartSlot& slot) {
@@ -1787,16 +1734,16 @@ namespace kr::game {
                 // Kept in every save of the match, so the next resume can still seat a player on such a hand.
                 save.session.netMatch.hands = std::move(savedStart->absentHands);
             }
-            if (m_matchCampaign) {
-                save.session.campaignId = m_matchCampaign->id;
-                save.session.campaignMission = static_cast<std::uint8_t>(m_matchCampaign->mission);
+            if (campaign) {
+                save.session.campaignId = campaign->id;
+                save.session.campaignMission = static_cast<std::uint8_t>(campaign->mission);
             }
         }
         // A scenario has no mission colours of its own: player_colors.json's.
         const std::array<data::Rgb8, content::kMaxPlayers> playerColors =
             setup ? setup->playerColors : content::defaultPlayerColors(m_assets.importData);
         // A lobby match's seed comes from the room, so --seed would change the room's entropy, not this seed.
-        if (m_matchFromLobby) {
+        if (fromLobby) {
             std::printf("match seed %s\n", std::to_string(matchSeed).c_str());
         } else {
             std::printf("match seed %s (replay with --seed %s)\n", std::to_string(matchSeed).c_str(),
@@ -1848,8 +1795,9 @@ namespace kr::game {
                    setup ? setup->startTile : std::nullopt,
                    savedStart || remoteHumans ? netStart->inputDelay : 1U,
                    netStart ? netStart->speedTenths : host::kNormalSpeed, std::nullopt, netStart);
-        m_match->setCampaign(m_matchCampaign.has_value());
-        m_match->setFromLobby(m_matchFromLobby);
+        // A scenario started for a lobby is no lobby match.
+        m_match->setOrigin(origin == MatchOrigin::Lobby && !fromLobby ? MatchOrigin::Menu : origin,
+                           std::move(campaign));
         if (netStart) {
             std::array<std::string, sim::kMaxPlayers> names;
             for (const net::MatchStartSlot& slot : netStart->slots) {
@@ -1881,7 +1829,7 @@ namespace kr::game {
         return true;
     }
 
-    bool Shell::loadMatch(const std::filesystem::path& path, std::string& pageText) {
+    bool Shell::loadMatch(const std::filesystem::path& path, MatchOrigin origin, std::string& pageText) {
         saveSettings();
         content::LoadSaveResult loaded =
             content::loadSave(path, m_assets.sim, m_rulesFingerprint.value_or(0));
@@ -1927,17 +1875,15 @@ namespace kr::game {
         const std::array<data::Rgb8, content::kMaxPlayers> playerColors = save.session.playerColors;
         const std::uint8_t localHand = save.session.localHand;
         data::SavedTerrainLook look = save.session.look;
-        // The save carries its own campaign; a Restart of a loaded campaign match left its copy here.
-        m_menuCampaign.reset();
-        m_matchCampaign.reset();
+        std::optional<menu::CampaignRef> campaign;
         if (!save.session.campaignId.empty()) {
-            m_matchCampaign =
+            campaign =
                 menu::CampaignRef{.id = save.session.campaignId, .mission = save.session.campaignMission};
         }
         m_saveTemplate = std::move(save); // header and session as saved; the next autosave refreshes the rest
         enterMatch(std::move(*loaded.world), std::move(look), playerColors, localHand, nullptr, {},
                    std::move(restored), missionPath, std::move(*controllers));
-        m_match->setCampaign(m_matchCampaign.has_value());
+        m_match->setOrigin(origin, std::move(campaign));
         m_match->setRestart(Transition::restart(path)); // the save as it is on disk when Restart is clicked
         installMatch();
         return true;

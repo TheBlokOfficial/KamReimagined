@@ -1,0 +1,112 @@
+#include "screen_flow.hpp"
+
+#include <utility>
+
+namespace kr::game {
+
+    std::optional<int> ScreenFlow::apply(Transition transition, const std::optional<MatchExit>& match,
+                                         const std::string& loadingTitle) {
+        const MatchOrigin origin = match ? match->origin : MatchOrigin::Menu;
+        switch (transition.kind) {
+        case Transition::Kind::Quit:
+            return 0;
+        case Transition::Kind::StartMission:
+            m_stack.top().showLoading(loadingTitle);
+            break;
+        case Transition::Kind::LoadSave:
+            // From a running match (the sidebar Load page) the match closes silently first.
+            if (match) {
+                m_actions.closeMatch();
+            }
+            m_actions.leaveLobby();
+            m_actions.setLastSave(transition.path.stem().string());
+            queue({.save = std::move(transition.path),
+                   .origin = origin == MatchOrigin::Editor ? MatchOrigin::Editor : MatchOrigin::Menu});
+            m_stack.top().showLoading(loadingTitle);
+            break;
+        case Transition::Kind::Restart:
+            // The room stays through a solo lobby's restart, but its router must let go of this match.
+            if (origin == MatchOrigin::Lobby) {
+                m_actions.releaseRoom();
+            }
+            m_actions.closeMatch();
+            queue({.request = std::move(transition.request),
+                   .save = std::move(transition.path),
+                   .origin = origin,
+                   .campaign = match ? match->campaign : std::nullopt});
+            m_stack.top().showLoading(loadingTitle);
+            break;
+        case Transition::Kind::EndMatch:
+            // Without the UI files there is no menu to go back to.
+            if (!m_actions.canShowMenu()) {
+                return 0;
+            }
+            endMatch(transition, match);
+            break;
+        case Transition::Kind::ReturnToLobby:
+            m_actions.closeMatch();
+            if (origin == MatchOrigin::Lobby) {
+                m_actions.reopenLobby(transition.notice);
+            } else {
+                m_actions.show(Destination::Lobby, {}); // a guest: the room is the host's
+            }
+            break;
+        case Transition::Kind::ShowError:
+            if (!m_actions.canShowMenu()) {
+                return 1;
+            }
+            m_actions.closeMatch();
+            m_actions.leaveLobby();
+            m_stack.top().showLaunchError(transition.text);
+            break;
+        case Transition::Kind::None:
+            launchPending();
+            break;
+        }
+        return std::nullopt;
+    }
+
+    void ScreenFlow::queue(PendingLaunch launch) {
+        m_pending = std::move(launch);
+    }
+
+    void ScreenFlow::endMatch(const Transition& transition, const std::optional<MatchExit>& match) {
+        const MatchOrigin origin = match ? match->origin : MatchOrigin::Menu;
+        const std::optional<menu::CampaignRef> campaign = match ? match->campaign : std::nullopt;
+        // Only a win changes the progress.
+        if (campaign && transition.result == MatchResult::Won) {
+            m_actions.recordCampaignWin(*campaign);
+        }
+        const Destination destination = destinationOf(origin, campaign.has_value(), transition.toCampaign);
+        if (destination == Destination::Lobby) {
+            m_actions.releaseRoom();
+        }
+        m_actions.closeMatch();
+        if (destination == Destination::Lobby) {
+            m_actions.reopenLobby({});
+        } else if (destination != Destination::Editor) {
+            // Reopening the campaign map shows the newly opened flag.
+            m_actions.show(destination, campaign ? campaign->id : std::string{});
+            // A guest's match, or a lobby still open, does not outlive this way out.
+            if (destination == Destination::SinglePlayer) {
+                m_actions.leaveLobby();
+            }
+        }
+    }
+
+    void ScreenFlow::launchPending() {
+        if (!m_pending) {
+            return;
+        }
+        // Out of the flow before the call: a hosted start that fails inside it cancels the queued launch.
+        const PendingLaunch launch = *std::exchange(m_pending, std::nullopt);
+        std::string pageText;
+        if (!m_actions.launch(launch, pageText)) {
+            if (launch.request) {
+                m_actions.leaveLobby();
+            }
+            m_stack.top().showLaunchError(pageText);
+        }
+    }
+
+}

@@ -218,7 +218,14 @@ namespace kr::game {
     }
 
     Transition MatchScreen::frame() {
+        if (finished()) {
+            return *m_latch.get();
+        }
         phaseWindow();
+        // Polling the window can run a whole frame of its own (a window drag), which may end the match.
+        if (finished()) {
+            return *m_latch.get();
+        }
         const FrameContext context = beginFrame();
         phaseInput(context);
         phaseSimulation(context);
@@ -233,12 +240,13 @@ namespace kr::game {
                                  ? " | " + m_session.fogAnimation().panelText()
                                  : std::string()));
         if (m_restarting && m_restart) {
-            return *m_restart;
+            finish(*m_restart);
+        } else if (!m_loadPath.empty()) {
+            finish(Transition::loadSave(m_loadPath));
+        } else if (m_ended) {
+            finish(Transition::endMatch(*m_ended, m_continued));
         }
-        if (!m_loadPath.empty()) {
-            return Transition::loadSave(std::move(m_loadPath)); // the shell closes this match silently
-        }
-        return m_ended ? Transition::endMatch(*m_ended, m_continued) : Transition::none();
+        return m_latch.get().value_or(Transition::none());
     }
 
     // The results screen is a pause source of its own and blocks the player like the hold popup.
@@ -589,8 +597,8 @@ namespace kr::game {
             for (std::uint8_t hand = 0; hand < sim::kMaxPlayers; ++hand) {
                 charts.colors[hand] = m_session.playerColor(hand).value_or(data::Rgb8{255, 255, 255});
             }
-            m_ui->panel().setCampaignResults(m_campaign);
-            m_ui->panel().setLobbyResults(m_fromLobby);
+            m_ui->panel().setCampaignResults(m_campaign.has_value());
+            m_ui->panel().setLobbyResults(m_origin == MatchOrigin::Lobby);
             m_ui->panel().showResults(m_results, m_restart.has_value(),
                                       m_session.world().handStats(viewHand()), charts, size.width,
                                       size.height);

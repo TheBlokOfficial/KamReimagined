@@ -5,9 +5,11 @@
 #include "join_flow.hpp"
 #include "lan_room.hpp"
 #include "lobby_session.hpp"
+#include "match_origin.hpp"
 #include "match_screen.hpp"
 #include "menu_screen.hpp"
 #include "remote_lobby.hpp"
+#include "screen_flow.hpp"
 #include "screen_stack.hpp"
 #include "startup_assets.hpp"
 #include "transition.hpp"
@@ -46,9 +48,9 @@ namespace kr::game {
     void applyAudioSettings(audio::Audio& audio, const data::AudioSettings& settings);
 
     // What lives for the whole run: the window, the game data, the UI services, the renderers, the menu and
-    // the stack of screens. A frame returns a Transition, which the shell applies between frames; screens
-    // never create screens.
-    class Shell {
+    // the stack of screens. A frame returns a Transition, which ScreenFlow applies between frames through
+    // the shell; screens never create screens.
+    class Shell : private FlowActions {
     public:
         // Destroys the screens while everything they borrow still lives.
         ~Shell();
@@ -82,9 +84,9 @@ namespace kr::game {
         void serviceDiscovery();
         // Advertises the hosted room's current phase and connected players on the LAN.
         void serviceHostBeacon();
-        // Passes the lobby room's answers to the lobby page; true when the room started the match, whose
-        // request is then in m_menuRequest and its MatchStart in m_netStart; the room stays for the match.
-        [[nodiscard]] bool lobbyFrame();
+        // Passes the lobby room's answers to the lobby page; when the room started the match, its request,
+        // with the MatchStart in m_netStart; the room stays for the match.
+        [[nodiscard]] std::optional<content::MatchRequest> lobbyFrame();
         // Offers up to kMaxOfferedSaves valid multiplayer save names, newest first, in the hosted room.
         void refreshLobbySaves();
         // Answers the hosted room's pending save selection using the current header and session on disk.
@@ -93,7 +95,7 @@ namespace kr::game {
         // returns to the lobby page (abortToLobby).
         void serviceRouter();
         // Ends the network start under way after the router abandoned it (`aborts`, which may be empty):
-        // drops the match waiting for MatchBegin or the pending start, shows the reopened lobby and, per
+        // drops the match waiting for MatchBegin or the queued launch, shows the reopened lobby and, per
         // abort, a chat line naming the player at fault and why; the host's log gets the same.
         void abortToLobby(const std::vector<host::StartAbort>& aborts);
         // The entropy a lobby room draws its locations and match seeds from: --seed when given (so a lobby
@@ -116,7 +118,8 @@ namespace kr::game {
         void addLobbyChatLine(const LobbyChat& line);
         void addLobbySystemLine(std::string line);
         // During a guest's running match: reads the link to the host and gives the turns to the match. The
-        // transition that ends the match when the host is gone (its text), else empty.
+        // transition that ends the match when the host returned it to the lobby (after writing the guest's
+        // paused save) or is gone (with its text), else empty.
         [[nodiscard]] std::optional<Transition> serviceGuestMatch();
         // Appends a chat line relayed during the match to the shared log, named by the lobby rows of
         // `players`; a muted sender's line is dropped.
@@ -139,23 +142,34 @@ namespace kr::game {
         // Listens for the freshly opened lobby on `port`, wires the router and advertises the room as
         // `name`. On hosting failure returns the reason and leaves no router or listener.
         [[nodiscard]] std::optional<std::string> startHosting(int port, std::string_view name);
-        // Closes the ended match and shows the lobby again, in the same room with a new seed's entropy. With
-        // a save named in `notice` the room enters save mode on it (selectReturnSave()).
-        void returnToLobby(const net::ReturnToLobby& notice = {});
         // A return vote passed: writes the paused save at the match's tick and returns to the lobby with it
         // selected. When the write fails the vote fails and the match goes on.
         void returnAfterVote();
+        // Tells the router and the guests that the hosted match is over and latches the screen with the
+        // return to the lobby.
+        void endIntoLobby(const net::ReturnToLobby& notice);
         // Offers the multiplayer saves again and puts the room in save mode on `name`, which seats each
         // kept peer on the hand of its name; the save stays unselected when it cannot be read.
         void selectReturnSave(const std::string& name);
         // Builds the match from the menu's request or the options; false with the error on stderr when the
         // world cannot be made. pageText then holds the message for the menu's error page. A start of the
-        // hosted lobby (m_netStart) is packed into the start snapshot and played from its loaded world, and
-        // handed to the router; when it fails, the start is abandoned back to the lobby and the call still
-        // returns true.
-        [[nodiscard]] bool startMatch(std::string& pageText);
+        // hosted lobby (origin Lobby, m_netStart) is packed into the start snapshot and played from its
+        // loaded world, and handed to the router; when it fails, the start is abandoned back to the lobby
+        // and the call still returns true.
+        [[nodiscard]] bool startMatch(MatchOrigin origin, std::string& pageText);
         // Continues the save at `path`; false with the message for the menu's error page.
-        [[nodiscard]] bool loadMatch(const std::filesystem::path& path, std::string& pageText);
+        [[nodiscard]] bool loadMatch(const std::filesystem::path& path, MatchOrigin origin,
+                                     std::string& pageText);
+        // FlowActions; the contracts are there.
+        [[nodiscard]] bool canShowMenu() const override { return m_ui.has_value(); }
+        [[nodiscard]] bool launch(const PendingLaunch& launch, std::string& pageText) override;
+        void closeMatch() override;
+        void releaseRoom() override;
+        void leaveLobby() override { dropLobby(); }
+        void reopenLobby(const net::ReturnToLobby& notice) override;
+        void show(Destination destination, const std::string& campaignId) override;
+        void recordCampaignWin(const menu::CampaignRef& campaign) override;
+        void setLastSave(const std::string& name) override { m_menu->setLastSave(name); }
         // What a loaded match brings from its file besides the world.
         struct RestoredStart {
             std::vector<std::byte> snapshot;
@@ -184,9 +198,6 @@ namespace kr::game {
         [[nodiscard]] data::LocalizedTexts missionTexts(const std::string& mapPath) const;
         // Puts the match enterMatch() built on the screen stack; nothing when none waits for that.
         void installMatch();
-        // Destroys the match, shown or still waiting, with no menu page change.
-        void closeMatch();
-        void endMatch();
         // Directory used by the running match's Save page and its writes.
         [[nodiscard]] const std::filesystem::path& saveDirectory(const GameSession& session) const noexcept;
         // Writes the running match from m_saveTemplate as the newest autosave; a failure is a warning.
@@ -241,13 +252,10 @@ namespace kr::game {
         data::WindowMode m_appliedMode = data::WindowMode::Windowed;
         std::string m_pendingLanguage; // the loading page is up; the next menu frame switches to this code
         std::optional<Transition> m_liveTransition; // a transition a live frame produced, for runLoop
-        bool m_pendingStart = false; // the loading page is up; the next menu frame builds the match
-        std::optional<std::filesystem::path> m_pendingLoad; // likewise for the save to continue
-        // The campaign mission of the pending start (from the menu or a Restart) and of the running match;
-        // none for any other match. A loaded save restores the one its session carries.
+        // What launch() hands to startMatch(): the menu's or a Restart's request (none = the options) and
+        // its campaign mission.
         std::optional<menu::CampaignRef> m_menuCampaign;
-        std::optional<menu::CampaignRef> m_matchCampaign;
-        std::optional<content::MatchRequest> m_menuRequest; // what the menu asked for; none = the options
+        std::optional<content::MatchRequest> m_menuRequest;
         // The multiplayer maps the menu's lobby lists; the lobby room looks its map keys up here.
         content::MapCatalog m_mpMaps;
         // The library is created on first network use and must outlive every transport and beacon socket.
@@ -263,10 +271,6 @@ namespace kr::game {
         // The lobby room the player hosts while the lobby page is shown and while a match started from it
         // runs; dropped on Back and when that match ends elsewhere than at the lobby.
         std::optional<LobbySession> m_lobby;
-        // The pending start comes from the lobby (a Restart of such a match carries it over), and the running
-        // match does: its end then reopens the lobby.
-        bool m_lobbyStartPending = false;
-        bool m_matchFromLobby = false;
         // The room's MatchStart of the hosted lobby's start under way, from the room's Start until MatchBegin
         // or the start's abort; none otherwise (a Restart included, which runs on this machine alone).
         std::optional<net::MatchStart> m_netStart;
@@ -298,6 +302,8 @@ namespace kr::game {
         std::optional<host::PeerRouter> m_router;
         // The shown screens: the menu at the bottom (or a command-line match alone), a running match on top.
         ScreenStack m_stack;
+        // Applies the frames' transitions to m_stack and holds the launch waiting for its loading page.
+        ScreenFlow m_flow{m_stack, *this};
         // A built match that is not on the stack yet: a network match waiting for MatchBegin.
         std::unique_ptr<MatchScreen> m_pendingMatch;
         // The built match, in m_pendingMatch or on the stack; not owning, null without one.

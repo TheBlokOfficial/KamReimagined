@@ -4,17 +4,20 @@
 #include "game_session.hpp"
 #include "game_ui.hpp"
 #include "map_view.hpp"
+#include "match_origin.hpp"
 #include "message_stack.hpp"
 #include "minimap.hpp"
 #include "notice_log.hpp"
 #include "screen.hpp"
 #include "sound_director.hpp"
 #include "transition.hpp"
+#include "transition_latch.hpp"
 
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/settings.hpp>
 #include <kr/game/alert_tracker.hpp>
 #include <kr/menu/lobby_players.hpp>
+#include <kr/menu/menu.hpp>
 #include <kr/platform/clock.hpp>
 #include <kr/platform/window.hpp>
 
@@ -98,8 +101,13 @@ namespace kr::game {
                     const std::string& scenarioDescription, Autosave autosave = {}, SaveAs saveAs = {});
 
         // One frame, from polling the window to presenting. EndMatch once the player left the results
-        // screen, Restart when they asked for it there.
+        // screen, Restart when they asked for it there, LoadSave from the sidebar. Once finished() it
+        // simulates, writes and draws nothing and returns the latched transition.
         [[nodiscard]] Transition frame() override;
+        // Ends the match with `transition` (TransitionLatch::set()); the screen is destroyed later, between
+        // frames. Safe to call from inside this screen's frame.
+        void finish(Transition transition) { m_latch.set(std::move(transition)); }
+        [[nodiscard]] bool finished() const noexcept { return m_latch.get().has_value(); }
         void onEnter() override;
         void onLeave() override;
         [[nodiscard]] ui::ClickSound takeClickSound() override;
@@ -109,9 +117,15 @@ namespace kr::game {
         // What the results screen's Restart button asks for; without it (--map, --scenario) there is no
         // button.
         void setRestart(Transition restart) { m_restart = std::move(restart); }
-        // The match is a campaign mission: its results screen has Continue (to the campaign map).
-        void setCampaign(bool campaign) noexcept { m_campaign = campaign; }
-        void setFromLobby(bool fromLobby) noexcept { m_fromLobby = fromLobby; }
+        // Where the match was started from (Menu until set) and its campaign mission, if it is one: the
+        // results screen of a mission has Continue (to the campaign map), and a lobby match's Back says it
+        // returns to the lobby.
+        void setOrigin(MatchOrigin origin, std::optional<menu::CampaignRef> campaign) {
+            m_origin = origin;
+            m_campaign = std::move(campaign);
+        }
+        [[nodiscard]] MatchOrigin origin() const noexcept { return m_origin; }
+        [[nodiscard]] const std::optional<menu::CampaignRef>& campaign() const noexcept { return m_campaign; }
         // The nickname of each hand's human, which the waiting overlay lists on the host machine.
         void setPlayerNames(std::array<std::string, sim::kMaxPlayers> names) {
             m_playerNames = std::move(names);
@@ -325,11 +339,12 @@ namespace kr::game {
         bool m_verdictTitled = false;         // the scenario's expectation verdict is in the title
         std::optional<ResultsKind> m_results; // the results screen is up with this headline
         std::optional<Transition> m_restart;  // empty: no Restart button
-        bool m_campaign = false;              // results offer Continue to the campaign map
-        bool m_fromLobby = false;             // results' Back says it returns to the lobby
-        bool m_decisionShown = false;         // the hold popup of a multiplayer decision was raised
-        bool m_continued = false;             // Continue (not Back to Menu) ended the match
-        bool m_restarting = false;            // Restart was clicked: the frame returns m_restart
+        MatchOrigin m_origin = MatchOrigin::Menu;
+        std::optional<menu::CampaignRef> m_campaign;
+        TransitionLatch m_latch;
+        bool m_decisionShown = false; // the hold popup of a multiplayer decision was raised
+        bool m_continued = false;     // Continue (not Back to Menu) ended the match
+        bool m_restarting = false;    // Restart was clicked: the frame returns m_restart
         std::array<std::string, sim::kMaxPlayers> m_playerNames; // nickname per hand; empty: unknown
         std::vector<host::LostPeer> m_dropped;                   // confirmed drops not yet taken by the shell
         std::vector<std::uint8_t> m_guestDrops;

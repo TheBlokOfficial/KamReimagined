@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/content/match_request.hpp>
+#include <kr/net/message.hpp>
 
 #include <cstdint>
 #include <filesystem>
@@ -13,10 +14,19 @@ namespace kr::game {
     // How a match ended.
     enum class MatchResult : std::uint8_t { Quit, Won, Lost };
 
-    // What a screen's frame asks of the shell; the shell applies it between frames (ADR-0024 "Screens"), so a
-    // screen never creates or destroys a screen.
+    // What a screen's frame asks for; ScreenFlow applies it between frames, so a screen never creates or
+    // destroys a screen.
     struct Transition {
-        enum class Kind : std::uint8_t { None, StartMission, LoadSave, EndMatch, Restart, Quit, ShowError };
+        enum class Kind : std::uint8_t {
+            None,
+            StartMission,
+            LoadSave,
+            EndMatch,
+            Restart,
+            Quit,
+            ShowError,
+            ReturnToLobby
+        };
 
         Kind kind = Kind::None;
         MatchResult result = MatchResult::Quit;       // EndMatch
@@ -24,6 +34,12 @@ namespace kr::game {
         std::filesystem::path path;                   // LoadSave, Restart of a loaded match
         std::optional<content::MatchRequest> request; // Restart of a menu match
         std::string text;                             // ShowError
+        net::ReturnToLobby notice;                    // ReturnToLobby
+
+        // The network session ended the match, not the player.
+        [[nodiscard]] bool fromSession() const noexcept {
+            return kind == Kind::ReturnToLobby || kind == Kind::ShowError;
+        }
 
         [[nodiscard]] static Transition none() { return {}; }
         [[nodiscard]] static Transition startMission() { return ofKind(Kind::StartMission); }
@@ -55,6 +71,12 @@ namespace kr::game {
         [[nodiscard]] static Transition showError(std::string text) {
             Transition transition = ofKind(Kind::ShowError);
             transition.text = std::move(text);
+            return transition;
+        }
+        // The match goes back to the lobby room; `notice` names the save the host wrote for it, if any.
+        [[nodiscard]] static Transition returnToLobby(net::ReturnToLobby notice) {
+            Transition transition = ofKind(Kind::ReturnToLobby);
+            transition.notice = std::move(notice);
             return transition;
         }
 
