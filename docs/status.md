@@ -32,7 +32,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Research i projekt | | 5/5 | ✓ |
 | Format mapy | [0055](decisions/0055-own-map-format.md) | 2/9 | w toku |
 | Nakładki | [0056](decisions/0056-gizmo-module.md) | 1/6 | w toku |
-| Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 1/4 | w toku |
+| Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 2/4 | w toku |
 | Edytor: teren | | 0/4 | |
 | Edytor: baza i gracze | | 0/3 | |
 | Edytor: menu i sprawdzanie | | 0/3 | |
@@ -48,8 +48,7 @@ S1, F5 i G1 (zapis, `sim` albo nowy moduł) dostają mapę przed startem.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| S1a | Edytor: szkielet | Malowanie i usuwanie drzew i obiektów w edytorze, moduł dokumentu mapy ([mapa](recon/mapdoc-recon/s1.md)); po F1 | 1200/700 | w toku | 212 | |
-| S1b | Edytor: szkielet | Cofanie i ponawianie, pomiar przebudowy świata; po S1a | 800/450 | | | |
+| S1b | Edytor: szkielet | Cofanie i ponawianie, pomiar przebudowy świata ([mapa](recon/mapdoc-recon/s1.md)) | 800/450 | w toku | 212 | |
 | F2 | Format mapy | Domy, jednostki, gracze i teksty w mapie, sprawdzanie poprawności; po F1 | 500/600 | w toku | 212 | |
 | G1b | Nakładki | Pierwsza nakładka widoczna w meczu (przechodniość); po G1a | 800/410 | w toku | 212 | |
 | F3a | Format mapy | Granie na naszej mapie dla jednego gracza, nasze mapy na listach; po F2 | 700/300 | | | |
