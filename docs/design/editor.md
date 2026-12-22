@@ -125,8 +125,8 @@ that a kind stroke removes a deposit whose ground it replaces.
 **A mountain stands on ground of its own** ([ADR-0058](../decisions/0058-ground-under-every-mountain.md)). Painting a
 mountain kind or a deposit keeps the ground kind and height under it; painting a ground kind over a mountain replaces
 both. A height brush on a mountain moves the mountain only, elsewhere the ground. Erasing a mountain shows its ground
-again, and changing barren rock into stone needs no height work. The kind brush does this; A3 brings it to the height brush, because
-the two layers arrive with F5.
+again, and changing barren rock into stone needs no height work. A mountain is not held above its ground: a height brush
+may take its height below `target`.
 
 **Mine sites are recomputed around every vertex whose kind a stroke changes** with `content::mineSiteFromCorners`
 ([map-format.md](map-format.md) "Mine sites"), because a kind write clears them. A usable site is a south-facing
@@ -230,10 +230,11 @@ namespace kr::mapdoc {
 
     enum class Shape : std::uint8_t { Circle, Square };
     struct BrushArea { Shape shape = Shape::Circle; std::int32_t radius = 2; };   // tiles, 0..16; 0: one vertex
-    enum class HeightMode : std::uint8_t { Raise, Lower, Flatten, Smooth };
-    enum class Falloff : std::uint8_t { Hard, Smooth };
+    enum class HeightMode : std::uint8_t { Raise, Lower, Flatten, Smooth, Constant };
     struct KindBrush { sim::TerrainKind kind; };
-    struct HeightBrush { HeightMode mode; std::int32_t unitsPerSecond; Falloff falloff; };
+    // Speed 1..150 height units a second at the centre (default 40), slope 1..15 (default 5, a cone); the
+    // weight at distance d is (1 - d / (radius + 1)) ^ ((slope + 1) / 6). `level` is the Constant height.
+    struct HeightBrush { HeightMode mode; std::int32_t unitsPerSecond, slope; std::uint8_t level; };
     struct DepositBrush { data::DepositResource resource; std::uint8_t stage; };
     struct TreeBrush { std::uint8_t densityPercent; std::uint32_t seed; };
     struct ObjectBrush { std::uint8_t object; };        // sim::Terrain::kNoObject erases
@@ -259,8 +260,14 @@ namespace kr::mapdoc {
 }
 ```
 
-Trees use a density target decided by a hash of tile and stroke seed, so holding the brush converges. Flatten takes the
-height under the pointer at the press. Smooth blends towards the four neighbours and the two along the mesh diagonal.
+Trees use a density target decided by a hash of tile and stroke seed, so holding the brush converges.
+
+The height brush works on the vertices around the one under the pointer and advances in fixed 10 ms steps; the stroke
+keeps the time and the fractions not yet applied, so the result does not depend on the frame rate. Flatten takes the
+height under the pointer at the press. Smooth moves towards the mean of the four neighbours and the two along the mesh
+diagonal, all read before the step writes. Constant sets the level at once. Erasing swaps raise and lower and leaves the
+other modes as they are. `elapsedMs` is the time one `paint` call stands for, so a tool that paints several places in a
+frame divides it.
 
 **History limit:** 256 MB and 500 steps, oldest dropped first; a shared `Entities` copy counts once.
 
@@ -528,7 +535,7 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 | S2c | Close the loop: saving over a map never loses the earlier save, the slow copy test of the installed maps, documents | content, mapdoc | `kr_map.cpp`, tests | 400/150 | S2b |
 | S3 | Erase one house, unit or field from the display world without rebuilding it; an edit at 256x256 takes at most 33 ms, and the result equals a rebuilt world | sim, mapdoc | sim's house, unit and field stores, `display_world.cpp`, tests | 700/350 | none |
 | A1 | Kind brush with mine sites; `ground` and `target` in the stroke and in kind writes, erasing a mountain | mapdoc, game | `mapdoc/src/brush_kind.cpp`, `ed/terrain_page.cpp` | 650/380 | S2a, F5 |
-| A2 | Height brushes, moving `target` where no mountain stands | mapdoc, game | `brush_height.cpp`, `ed/terrain_page.cpp` | 300/300 | A1 |
+| A2 | Height brushes, moving `target` where no mountain stands (`mapdoc` done; the controls on the page remain) | mapdoc, game | `brush_height.cpp`, `ed/terrain_page.cpp` | 300/300 | A1 |
 | A3 | Deposit brush; tree and object controls; the call of the counters view beside Deposit and Tree; the ground under a deposit; erased pictures | mapdoc, game, render | `brush_objects.cpp`, `brush_deposit.cpp`, `ed/terrain_page.cpp`, `terrain_appearance.cpp` | 400/300 | A2, F5 |
 | A4 | Steepness layer | gizmo | `gizmo` slope layer | 250/80 | G1 |
 | A5 | Remove the old terrain brush: `--terrain-editor` with `SetVertexHeight`, `AdjustVertexHeight` and `SetVertexKind`; changes the command format, so it runs the full quick suite | sim, game | | 500/400 removed | A2 |
@@ -561,7 +568,8 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 - B1: `EditorScreen::applyChange` returns early when a change has no terrain part, so entity changes never reach `DisplayWorld::mirror`;
   B1 removes that. Fill `Change::removed` with the old values and `added` with the new ones; `rebuild` is only for what these
   cannot say. Groups always rebuild, and so does a house added over a field.
-- A2: a height brush has to keep `target` to the height; `Stroke::setHeight` leaves it stale.
+- A2: the height tool passes a frame's time to `paint` once, also when the pointer crossed several vertices, and outlines
+  `mapdoc::brushHeightVertices`.
 - A mirrored display world does not update its tree registry, so its state hash may differ from a rebuilt one once trees
   were painted. Drawing reads the terrain and is not affected.
 - A tree may be painted on the top and left map edge and on a diagonal trap, where a match would refuse to plant one.

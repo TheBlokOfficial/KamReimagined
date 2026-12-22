@@ -1,3 +1,4 @@
+#include "brush_height.hpp"
 #include "brush_kind.hpp"
 
 #include <kr/core/random.hpp>
@@ -136,11 +137,13 @@ namespace kr::mapdoc {
     }
 
     void paint(Stroke& stroke, const sim::World& display, const Brush& brush, BrushArea area,
-               sim::TilePos centre, std::int32_t /*elapsedMs*/, bool erase) {
+               sim::TilePos centre, std::int32_t elapsedMs, bool erase) {
         std::visit(
             [&](const auto& which) {
                 if constexpr (std::is_same_v<std::decay_t<decltype(which)>, KindBrush>) {
                     paintKind(stroke, display, which, area, centre, erase);
+                } else if constexpr (std::is_same_v<std::decay_t<decltype(which)>, HeightBrush>) {
+                    paintHeight(stroke, display, which, area, centre, elapsedMs, erase);
                 } else {
                     for (const sim::TilePos pos :
                          brushTiles(stroke.data().map.terrain.view(), area, centre)) {

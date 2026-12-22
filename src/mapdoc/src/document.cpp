@@ -55,6 +55,9 @@ namespace kr::mapdoc {
         }
         recordVertex(x, y);
         state.height = height;
+        if (!isMountainKind(static_cast<sim::TerrainKind>(state.kind))) {
+            state.target = height;
+        }
         writeVertex(x, y, state);
     }
 

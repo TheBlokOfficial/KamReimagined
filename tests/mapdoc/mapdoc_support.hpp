@@ -3,15 +3,23 @@
 #include "game_packs.hpp"
 #include "test_logger.hpp"
 
+#include <kr/content/kr_map.hpp>
 #include <kr/content/match_assembly.hpp>
 #include <kr/content/world_assembly.hpp>
+#include <kr/core/state_hasher.hpp>
 #include <kr/mapdoc/brush.hpp>
 #include <kr/mapdoc/display_world.hpp>
 #include <kr/mapdoc/editor_document.hpp>
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/interfaces/catch_interfaces_capture.hpp>
 
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <iterator>
+#include <string>
 #include <utility>
 
 namespace kr::mapdoc::testing {
@@ -61,6 +69,40 @@ namespace kr::mapdoc::testing {
             map.terrain.setTileOverlay(x, 4, sim::TileOverlay::Road);
         }
         return content::MapDocument{.map = std::move(map)};
+    }
+
+    // Both files the document saves as, one after the other; requires that it can be saved.
+    inline std::string fileBytes(const EditorDocument& document) {
+        // Test cases run as parallel processes, so each needs a folder of its own.
+        const std::size_t testCase = std::hash<std::string>{}(Catch::getResultCapture().getCurrentTestName());
+        const std::filesystem::path folder =
+            std::filesystem::temp_directory_path() / ("kr_mapdoc_bytes_" + std::to_string(testCase));
+        const GameData& data = gameData();
+        const content::KrMapRules rules{.tiles = data.import.tileDefinitions,
+                                        .houses = data.sim.houseTypes,
+                                        .units = data.sim.unitDefinitions.types,
+                                        .wares = data.sim.wares,
+                                        .fieldStages = data.sim.fieldStages,
+                                        .playerColors = data.import.playerColors};
+        const auto issues = content::writeKrMap(folder, "bytes", document.data(), rules);
+        for (const auto& issue : issues) {
+            UNSCOPED_INFO(issue.where << ": " << issue.message);
+        }
+        REQUIRE(issues.empty());
+        std::string bytes;
+        for (const char* name : {"bytes.krmap", "bytes.krlayers"}) {
+            std::ifstream file(folder / name, std::ios::binary);
+            REQUIRE(file);
+            bytes.append(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+        }
+        std::filesystem::remove_all(folder);
+        return bytes;
+    }
+
+    inline std::uint64_t stateHash(const sim::World& world) {
+        core::StateHasher hasher;
+        world.hashState(hasher);
+        return hasher.value();
     }
 
 }

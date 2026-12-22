@@ -1,53 +1,19 @@
 #include "mapdoc_support.hpp"
 
-#include <kr/content/kr_map.hpp>
 #include <kr/content/mine_sites.hpp>
-#include <kr/core/state_hasher.hpp>
 
-#include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <string>
 #include <vector>
 
 using namespace kr;
 using namespace kr::mapdoc;
+using kr::mapdoc::testing::fileBytes;
 using kr::mapdoc::testing::kEdge;
+using kr::mapdoc::testing::stateHash;
 
 namespace {
 
     using Kind = sim::TerrainKind;
-
-    std::string fileBytes(const EditorDocument& document) {
-        const std::filesystem::path folder =
-            std::filesystem::temp_directory_path() / "kr_mapdoc_kind_brush_test";
-        const testing::GameData& data = testing::gameData();
-        const content::KrMapRules rules{.tiles = data.import.tileDefinitions,
-                                        .houses = data.sim.houseTypes,
-                                        .units = data.sim.unitDefinitions.types,
-                                        .wares = data.sim.wares,
-                                        .fieldStages = data.sim.fieldStages,
-                                        .playerColors = data.import.playerColors};
-        const auto issues = content::writeKrMap(folder, "kinds", document.data(), rules);
-        for (const auto& issue : issues) {
-            UNSCOPED_INFO(issue.where << ": " << issue.message);
-        }
-        REQUIRE(issues.empty());
-        std::string bytes;
-        for (const char* name : {"kinds.krmap", "kinds.krlayers"}) {
-            std::ifstream file(folder / name, std::ios::binary);
-            REQUIRE(file);
-            bytes.append(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-        }
-        std::filesystem::remove_all(folder);
-        return bytes;
-    }
-
-    std::uint64_t stateHash(const sim::World& world) {
-        core::StateHasher hasher;
-        world.hashState(hasher);
-        return hasher.value();
-    }
 
     // The furnished map as a converted one could be: a saved look, a base override and a mine site that
     // only the tile's picture explains, and a deposit on a slope.

@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <unordered_map>
 #include <variant>
 #include <vector>
@@ -85,6 +86,14 @@ namespace kr::mapdoc {
         bool rebuild = false;          // more changed than these lists and the terrain say
     };
 
+    // What the height brush carries from one sample of a stroke to the next.
+    struct HeightProgress {
+        std::int32_t pendingMs = 0;            // time reported and not yet applied
+        std::optional<std::uint8_t> flattenTo; // the height a flattening stroke goes to
+        // Per vertex index, the part of a height unit not yet applied, in the brush's own scale.
+        std::unordered_map<std::uint32_t, std::int64_t> fraction;
+    };
+
     // One press-to-release of editing, and the only way to write the document. Made by
     // EditorDocument::beginStroke().
     class Stroke {
@@ -102,8 +111,11 @@ namespace kr::mapdoc {
         // Writes the tile. Preconditions: (x, y) is a tile of the map and every byte is valid for the
         // sim::Terrain setter that takes it.
         void setTile(std::int32_t x, std::int32_t y, const TileState& state);
-        // Writes the height of vertex (x, y). Precondition: 0 <= x <= width, 0 <= y <= height.
+        // Writes the height of vertex (x, y). Where the vertex's kind is no mountain the target follows;
+        // under a mountain it stays. Precondition: 0 <= x <= width, 0 <= y <= height.
         void setHeight(std::int32_t x, std::int32_t y, std::uint8_t height);
+        // The height brush's state for this stroke.
+        [[nodiscard]] HeightProgress& heightProgress() noexcept { return m_heightProgress; }
         // Writes the kind of vertex (x, y); the height stays. A kind that is no mountain becomes the
         // vertex's ground too, with the height as its target. A mountain kind keeps the ground and target of
         // a mountain already there, and otherwise takes them from what it covers. A changed kind clears the
@@ -139,6 +151,7 @@ namespace kr::mapdoc {
         std::unordered_map<std::uint32_t, std::size_t> m_tileIndex;   // tile -> place in m_edit.tiles
         std::unordered_map<std::uint32_t, std::size_t> m_vertexIndex; // vertex -> place in m_edit.vertices
         Change m_change;
+        HeightProgress m_heightProgress;
     };
 
 }
