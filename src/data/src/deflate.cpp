@@ -97,6 +97,7 @@ namespace kr::data {
                 outcome = InflateStatus::Corrupt;
             }
         }
+        result.inputUsed = consumed - z.avail_in;
         inflateEnd(&z);
 
         if (outcome == InflateStatus::Ok && out.size() > maxOutput) {

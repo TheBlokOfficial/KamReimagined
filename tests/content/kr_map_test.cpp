@@ -1,3 +1,5 @@
+#include "scenario_support.hpp"
+
 #include <kr/content/kr_map.hpp>
 #include <kr/core/binary_stream.hpp>
 #include <kr/core/state_hasher.hpp>
@@ -9,6 +11,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <functional>
@@ -20,11 +23,44 @@ namespace {
     using kr::content::MapError;
     using kr::sim::TerrainKind;
 
-    constexpr std::int32_t kWidth = 5;
-    constexpr std::int32_t kHeight = 3;
+    constexpr std::int32_t kWidth = 12;
+    constexpr std::int32_t kHeight = 10;
 
     const std::vector<kr::data::TileDefinition> kTiles(300);
-    const kr::content::KrMapRules kRules{.tiles = kTiles};
+    template <class Result> Result checked(Result result) {
+        INFO(result.error.toString());
+        REQUIRE(result.ok());
+        return result;
+    }
+
+    const kr::content::KrMapRules& rules() {
+        static const auto houses = checked(kr::data::readHouseTypes(KR_HOUSES_ASSETS_DIR "/houses.json"));
+        static const auto units = checked(kr::data::readUnitTypes(KR_UNITS_ASSETS_DIR "/units.json"));
+        static const auto wares = checked(kr::data::readWares(KR_ASSETS_DIR "/wares/wares.json"));
+        static const auto objects =
+            checked(kr::data::readMapObjectRules(KR_OBJECTS_ASSETS_DIR "/map_objects.json"));
+        static const std::vector<kr::data::Rgb8> colors{{200, 0, 0}, {0, 200, 0}, {0, 0, 200}};
+        static const kr::content::KrMapRules result{.tiles = kTiles,
+                                                    .houses = houses.table,
+                                                    .units = units.table,
+                                                    .wares = wares.table,
+                                                    .fieldStages = objects.table.fields,
+                                                    .playerColors = colors};
+        return result;
+    }
+
+    std::uint8_t houseType(const char* key) {
+        const auto& types = rules().houses.types;
+        const auto found = std::ranges::find(types, std::string(key), &kr::data::HouseTypeDefinition::key);
+        REQUIRE(found != types.end());
+        return found->id;
+    }
+
+    kr::sim::UnitType unitType(const char* key) {
+        const auto id = rules().units.idOfKey(key);
+        REQUIRE(id);
+        return static_cast<kr::sim::UnitType>(*id);
+    }
 
     fs::path freshDir(const char* name) {
         const fs::path dir = fs::temp_directory_path() / name;
@@ -57,6 +93,149 @@ namespace {
                         .fields = {}}};
     }
 
+    // Every section of the .krmap file, with every optional value set somewhere.
+    void addContent(MapDocument& document) {
+        using kr::content::MissionGoalKind;
+        using kr::sim::Direction;
+        document.meta = {.title = "Twin Lakes",
+                         .description = "Two players,\none ford \xC5\x82",
+                         .author = "us",
+                         .playableAsSp = true,
+                         .special = true,
+                         .coop = true,
+                         .blockTeams = true,
+                         .blockColors = true,
+                         .blockFullMapPreview = true,
+                         .locations = {{.human = true, .advancedAi = true}, {.classicAi = true}},
+                         .defaultHuman = 1};
+        auto& map = document.map;
+        for (std::size_t i = 0; i < rules().playerColors.size(); ++i) {
+            map.playerColors[i] = rules().playerColors[i];
+        }
+        map.playerColors[0] = {1, 2, 3};
+        map.centerScreens[1] = kr::sim::TilePos{kWidth, kHeight};
+        map.fightMode = true;
+
+        kr::content::MissionHouse store{.type = houseType("storehouse"), .owner = 0, .x = 3, .y = 5};
+        store.stock[0] = 65535;
+        store.stock[27] = 1;
+        store.recruits = 2;
+        store.repair = true;
+        kr::content::MissionHouse mill{.type = houseType("mill"), .owner = 1, .x = 8, .y = 5};
+        mill.input[9] = 4;
+        mill.output[10] = 5;
+        map.houses = {store, mill};
+
+        const std::int32_t full = rules().units.rules.maxCondition;
+        map.units = {{.command = 0,
+                      .type = unitType("serf"),
+                      .owner = 0,
+                      .tile = {0, 7},
+                      .direction = Direction::NW,
+                      .condition = full},
+                     {.command = 2,
+                      .type = static_cast<kr::sim::UnitType>(*rules().units.rules.fishType),
+                      .owner = kr::sim::kNatureOwner,
+                      .tile = {11, 9},
+                      .condition = 1,
+                      .fishCount = 9}};
+        const kr::sim::UnitType militia = unitType("militia");
+        map.groups = {{.command = 1,
+                       .owner = 1,
+                       .direction = Direction::E,
+                       .unitsPerRow = 2,
+                       .members = {{militia, {5, 7}, 50}, {militia, {6, 7}, 50}}},
+                      {.command = 3, .owner = 0, .members = {{militia, {1, 8}, 0}}}};
+        map.groupOrders = {{.group = 0, .tile = {kWidth, 2}, .direction = Direction::W},
+                           {.group = 1, .tile = {2, 2}, .direction = std::nullopt}};
+        map.fields = {{.tile = {10, 0}, .kind = kr::sim::FieldKind::Corn, .stage = 1},
+                      {.tile = {0, 9}, .kind = kr::sim::FieldKind::Wine, .stage = 0}};
+        map.alliances = {{.hand = 0, .other = 1, .alliance = kr::sim::Alliance::Ally},
+                         {.hand = 1, .other = 26, .alliance = kr::sim::Alliance::Enemy}};
+        map.houseLocks = {{.hand = 0, .type = houseType("mill"), .mode = kr::sim::HouseLock::Blocked},
+                          {.hand = 1, .mode = kr::sim::HouseLock::Granted, .all = true}};
+        map.unlockRules = {{.hand = 0,
+                            .when = houseType("mill"),
+                            .type = houseType("storehouse"),
+                            .mode = kr::sim::HouseLock::Default}};
+        map.goals = {{.hand = 0, .kind = MissionGoalKind::Victory, .condition = 3, .target = 1},
+                     {.hand = 1, .kind = MissionGoalKind::Survive, .condition = 4, .target = 1}};
+        map.clearUps = {{.hand = 0, .all = true, .at = {}, .radius = 0},
+                        {.hand = 1, .all = false, .at = {2, 3}, .radius = 12}};
+        kr::data::AiSetup ai;
+        ai.startX = 4;
+        ai.startY = 6;
+        ai.troops[2] = {.groupSize = 12, .unitsPerRow = 4};
+        ai.defence = {{.x = 7,
+                       .y = 8,
+                       .direction = 6,
+                       .groupType = kr::data::UnitGroupType::Ranged,
+                       .radius = 20,
+                       .backLine = true}};
+        ai.attacks = {{.type = kr::data::AiAttackType::Repeating,
+                       .counter = 4'000'000'000U,
+                       .total = 30,
+                       .groupAmounts = {1, 2, 3, 4},
+                       .takeAll = true,
+                       .target = kr::data::AiAttackTarget::Position,
+                       .x = 3,
+                       .y = 4}};
+        ai.armyType = kr::data::AiArmyType::Iron;
+        ai.equipRateIron = 1;
+        ai.equipRateLeather = 2;
+        ai.maxSoldiers = -1;
+        ai.noBuild = true;
+        map.aiSetups[1] = ai;
+    }
+
+    // Everything of OriginalMap the files hold besides terrain and look, and the meta data. Command numbers
+    // only order units and groups, so their order is compared.
+    void checkSameContent(const MapDocument& a, const MapDocument& b) {
+        const auto& left = a.map;
+        const auto& right = b.map;
+        CHECK(a.meta == b.meta);
+        CHECK(left.houses == right.houses);
+        CHECK(left.playerColors == right.playerColors);
+        CHECK(left.centerScreens == right.centerScreens);
+        CHECK(left.fightMode == right.fightMode);
+        CHECK(left.aiSetups == right.aiSetups);
+        CHECK(left.fields == right.fields);
+        CHECK(left.alliances == right.alliances);
+        CHECK(left.houseLocks == right.houseLocks);
+        CHECK(left.unlockRules == right.unlockRules);
+        CHECK(left.goals == right.goals);
+        CHECK(left.clearUps == right.clearUps);
+        CHECK(left.groupOrders == right.groupOrders);
+        REQUIRE(left.units.size() == right.units.size());
+        REQUIRE(left.groups.size() == right.groups.size());
+        for (std::size_t i = 0; i < left.units.size(); ++i) {
+            INFO("unit " << i);
+            kr::content::MissionUnit unit = right.units[i];
+            unit.command = left.units[i].command;
+            CHECK(left.units[i] == unit);
+        }
+        for (std::size_t i = 0; i < left.groups.size(); ++i) {
+            INFO("group " << i);
+            const auto& x = left.groups[i];
+            const auto& y = right.groups[i];
+            CHECK(x.owner == y.owner);
+            CHECK(x.direction == y.direction);
+            CHECK(x.unitsPerRow == y.unitsPerRow);
+            REQUIRE(x.members.size() == y.members.size());
+            for (std::size_t m = 0; m < x.members.size(); ++m) {
+                CHECK(x.members[m].type == y.members[m].type);
+                CHECK(x.members[m].tile == y.members[m].tile);
+                CHECK(x.members[m].condition == y.members[m].condition);
+            }
+            // The groups stand between the same units.
+            const auto before = [](const std::vector<kr::content::MissionUnit>& units,
+                                   std::uint32_t command) {
+                return std::ranges::count_if(units, [&](const auto& u) { return u.command < command; });
+            };
+            CHECK(before(left.units, x.command) == before(right.units, y.command));
+        }
+    }
+
     // Every layer holds something other than its default, a Custom vertex and a tile without a saved look
     // included.
     MapDocument makeDocument() {
@@ -82,6 +261,7 @@ namespace {
                          .blendingLvl = 15,
                          .layers = {{{.kind = 2, .maskImage = 19, .rotation = 3, .corners = 15}}}};
         look.kindSnapshot.assign((kWidth + 1) * (kHeight + 1), 4);
+        addContent(document);
         return document;
     }
 
@@ -100,6 +280,7 @@ namespace {
         CHECK(std::ranges::equal(left.deposits(), right.deposits()));
         CHECK(a.map.look.looks == b.map.look.looks);
         CHECK(a.map.look.kindSnapshot == b.map.look.kindSnapshot);
+        checkSameContent(a, b);
         CHECK(right.tileWrites().empty());
         CHECK(right.vertexWrites().empty());
     }
@@ -177,7 +358,9 @@ namespace {
             layer.raw = std::move(inflated.bytes);
         }
         REQUIRE(reader.ok());
-        parts.json = R"({"formatVersion": 1, "size": [5, 3], "layersHash": "{hash}"})";
+        parts.json = readFile(dir / "m.krmap");
+        const std::size_t hash = parts.json.find("\"layersHash\": \"") + 15;
+        parts.json.replace(hash, 16, "{hash}");
         return parts;
     }
 
@@ -189,6 +372,24 @@ namespace {
 
     std::function<void(Parts&)> json(std::string text) {
         return [text = std::move(text)](Parts& parts) { parts.json = text; };
+    }
+
+    // Replaces the first `from` of the JSON file; the case is void when there is none.
+    std::function<void(Parts&)> edit(std::string from, std::string to) {
+        return [from = std::move(from), to = std::move(to)](Parts& parts) {
+            const std::size_t at = parts.json.find(from);
+            INFO("looking for " << from);
+            REQUIRE(at != std::string::npos);
+            parts.json.replace(at, from.size(), to);
+        };
+    }
+
+    std::string repeated(std::string_view text, int times) {
+        std::string result;
+        for (int i = 0; i < times; ++i) {
+            result += text;
+        }
+        return result;
     }
 
     std::function<void(Parts&)> byteOf(const char* layer, std::size_t at, int value) {
@@ -223,14 +424,14 @@ TEST_CASE("a map reads back as written and writes the same bytes again", "[conte
         document.map.terrain.clearTileWrites();
         document.map.terrain.clearVertexWrites();
     }
-    REQUIRE(kr::content::writeKrMap(dir / "first", "m", document, kRules).empty());
+    REQUIRE(kr::content::writeKrMap(dir / "first", "m", document, rules()).empty());
 
-    const auto read = kr::content::readKrMap(dir / "first" / "m.krmap", kRules);
+    const auto read = kr::content::readKrMap(dir / "first" / "m.krmap", rules());
     REQUIRE(read.ok());
     CHECK(read.issues.empty());
     checkSame(document, *read.document);
 
-    REQUIRE(kr::content::writeKrMap(dir / "second", "m", *read.document, kRules).empty());
+    REQUIRE(kr::content::writeKrMap(dir / "second", "m", *read.document, rules()).empty());
     for (const char* file : {"m.krmap", "m.krlayers"}) {
         CHECK(readFile(dir / "first" / file) == readFile(dir / "second" / file));
     }
@@ -238,30 +439,28 @@ TEST_CASE("a map reads back as written and writes the same bytes again", "[conte
 
 TEST_CASE("a broken map file is refused with its error", "[content][kr_map]") {
     const fs::path dir = freshDir("kr_map_broken");
-    REQUIRE(kr::content::writeKrMap(dir, "m", makeDocument(), kRules).empty());
+    REQUIRE(kr::content::writeKrMap(dir, "m", makeDocument(), rules()).empty());
     const Parts valid = takeApart(dir);
     // The harness itself must give a readable pair, or every case below would pass for nothing.
-    REQUIRE(kr::content::readKrMap(valid.write(dir), kRules).ok());
+    REQUIRE(kr::content::readKrMap(valid.write(dir), rules()).ok());
 
     const std::vector<Broken> cases{
         {"not JSON", MapError::BadJson, json("{")},
         {"root", MapError::BadJson, json("[]")},
         {"duplicate key", MapError::BadJson,
-         json(R"({"formatVersion": 1, "size": [5, 3], "size": [5, 3], "layersHash": "{hash}"})")},
-        {"unknown key", MapError::UnknownKey,
-         json(R"({"formatVersion": 1, "size": [5, 3], "layersHash": "{hash}", "sise": 1})")},
-        {"no version", MapError::BadValue, json(R"({"size": [5, 3], "layersHash": "{hash}"})")},
+         json(R"({"formatVersion": 1, "size": [12, 10], "size": [12, 10], "layersHash": "{hash}"})")},
+        {"unknown key", MapError::UnknownKey, edit("\"size\"", "\"sise\": 1, \"size\"")},
+        {"no version", MapError::BadValue, json(R"({"size": [12, 10], "layersHash": "{hash}"})")},
         {"version 0", MapError::UnsupportedVersion, json(R"({"formatVersion": 0})")},
         {"newer version", MapError::UnsupportedVersion, json(R"({"formatVersion": 2, "new": 1})")},
-        {"size shape", MapError::BadValue, json(R"({"formatVersion": 1, "size": [5], "layersHash": ""})")},
+        {"size shape", MapError::BadValue, json(R"({"formatVersion": 1, "size": [12], "layersHash": ""})")},
         {"size type", MapError::BadValue,
-         json(R"({"formatVersion": 1, "size": [5.5, 3], "layersHash": ""})")},
-        {"size 0", MapError::BadSize, json(R"({"formatVersion": 1, "size": [0, 3], "layersHash": ""})")},
+         json(R"({"formatVersion": 1, "size": [5.5, 10], "layersHash": ""})")},
+        {"size 0", MapError::BadSize, json(R"({"formatVersion": 1, "size": [0, 10], "layersHash": ""})")},
         {"size over the edge", MapError::BadSize,
-         json(R"({"formatVersion": 1, "size": [5, 1025], "layersHash": ""})")},
-        {"no hash", MapError::BadValue, json(R"({"formatVersion": 1, "size": [5, 3]})")},
-        {"wrong hash", MapError::LayerMismatch,
-         json(R"({"formatVersion": 1, "size": [5, 3], "layersHash": "0000000000000000"})")},
+         json(R"({"formatVersion": 1, "size": [12, 1025], "layersHash": ""})")},
+        {"no hash", MapError::BadValue, json(R"({"formatVersion": 1, "size": [12, 10]})")},
+        {"wrong hash", MapError::LayerMismatch, edit("{hash}", "0000000000000000")},
         {"another size", MapError::LayerMismatch, [](Parts& p) { p.width = 6; }},
         {"magic", MapError::BadMagic, [](Parts& p) { p.magic ^= 1; }},
         {"layer version", MapError::UnsupportedVersion, [](Parts& p) { p.version = 2; }},
@@ -299,12 +498,69 @@ TEST_CASE("a broken map file is refused with its error", "[content][kr_map]") {
         {"look layer rotation", MapError::BadValue, byteOf("look", 6, 4)},
         {"look corners", MapError::BadValue, byteOf("look", 7, 16)},
         {"look kinds", MapError::BadValue, byteOf("lookKinds", 0, 30)},
+        {"bytes after a stream", MapError::LayerCorrupt,
+         [](Parts& p) {
+             Layer& layer = p.layer("height");
+             layer.stream = kr::data::deflate(layer.raw);
+             layer.stream.push_back(std::byte{0});
+         }},
+        {"nested duplicate key", MapError::BadJson, edit("\"title\"", "\"title\": \"\", \"title\"")},
+        {"nested too deeply", MapError::BadJson,
+         edit("\"title\": \"Twin Lakes\"", "\"title\": " + std::string(40, '[') + std::string(40, ']'))},
+        {"missing section", MapError::BadValue, edit("\"goals\"", "\"clearUps2\": 0, \"goals2\"")},
+        {"unknown key of an entry", MapError::UnknownKey, edit("\"repair\"", "\"repairs\"")},
+        {"text type", MapError::BadValue, edit("\"us\"", "1")},
+        {"title length", MapError::BadValue, edit("Twin Lakes", std::string(201, 'a'))},
+        {"description length", MapError::BadValue, edit("Two players", std::string(4001, 'a'))},
+        {"control character", MapError::BadValue, edit("Twin Lakes", "a\\tb")},
+        {"flag type", MapError::BadValue, edit("\"coop\": true", "\"coop\": 1")},
+        {"too many locations", MapError::BadValue,
+         edit("\"locations\": [", "\"locations\": [" + repeated("0,", 27))},
+        {"colour", MapError::BadValue, edit("#010203", "#01020g")},
+        {"camera", MapError::OutOfMap, edit("\"camera\":[12,10]", "\"camera\":[13,10]")},
+        {"default human", MapError::BadValue, edit("\"defaultHuman\": 1", "\"defaultHuman\": 2")},
+        {"house type", MapError::BadValue, edit("\"storehouse\"", "\"castle\"")},
+        {"house owner", MapError::BadValue, edit("\"storehouse\",\"owner\":0", "\"storehouse\",\"owner\":2")},
+        {"house off the map", MapError::OutOfMap, edit("\"tile\":[3,5]", "\"tile\":[0,5]")},
+        {"house far off the map", MapError::OutOfMap, edit("\"tile\":[3,5]", "\"tile\":[2147483647,5]")},
+        {"houses overlap", MapError::Overlap, edit("\"tile\":[8,5]", "\"tile\":[4,5]")},
+        {"stock amount", MapError::BadValue, edit("65535", "65536")},
+        {"ware", MapError::BadValue, edit("\"stock\":{\"", "\"stock\":{\"x")},
+        {"recruits", MapError::BadValue, edit("\"recruits\":2", "\"recruits\":256")},
+        {"unit type", MapError::BadValue, edit("\"serf\"", "\"king\"")},
+        {"unit owner", MapError::BadValue, edit("\"serf\",\"owner\":0", "\"serf\",\"owner\":\"nature\"")},
+        {"animal owner", MapError::BadValue, edit("\"owner\":\"nature\"", "\"owner\":0")},
+        {"unit off the map", MapError::OutOfMap, edit("\"tile\":[0,7]", "\"tile\":[12,7]")},
+        {"units on one tile", MapError::Overlap, edit("\"tile\":[0,7]", "\"tile\":[5,7]")},
+        {"unit direction", MapError::BadValue, edit("\"NW\"", "\"NNW\"")},
+        {"condition", MapError::BadValue, edit("\"condition\":1,", "\"condition\":-1,")},
+        {"fish count", MapError::BadValue, edit("\"fish\":9", "\"fish\":256")},
+        {"group of citizens", MapError::BadValue, edit("\"group\":\"militia\"", "\"group\":\"serf\"")},
+        {"per row", MapError::BadValue, edit("\"perRow\":2", "\"perRow\":3")},
+        {"no members", MapError::BadValue, edit("\"members\":[[1,8]]", "\"members\":[]")},
+        {"member off the map", MapError::OutOfMap, edit("[6,7]", "[6,10]")},
+        {"march off the map", MapError::OutOfMap, edit("\"walkTo\":[2,2]", "\"walkTo\":[2,11]")},
+        {"facing without march", MapError::BadValue, edit("\"walkTo\":[12,2],", "")},
+        {"field off the map", MapError::OutOfMap, edit("\"tile\":[10,0]", "\"tile\":[10,-1]")},
+        {"two fields on a tile", MapError::Overlap, edit("\"tile\":[10,0]", "\"tile\":[0,9]")},
+        {"field under a house", MapError::Overlap, edit("\"tile\":[10,0]", "\"tile\":[3,5]")},
+        {"field stage", MapError::BadValue, edit("\"stage\":1", "\"stage\":200")},
+        {"alliance player", MapError::BadValue, edit("\"other\":26", "\"other\":27")},
+        {"lock mode", MapError::BadValue, edit("\"blocked\"", "\"closed\"")},
+        {"release with a type", MapError::BadValue,
+         edit("\"releaseAll\":true", "\"releaseAll\":true,\"type\":\"mill\"")},
+        {"goal condition", MapError::BadValue, edit("\"condition\":3", "\"condition\":5")},
+        {"clear-up radius", MapError::BadValue, edit("\"radius\":12", "\"radius\":-1")},
+        {"computer player", MapError::BadValue, edit("\"player\": 1,", "\"player\": 2,")},
+        {"computer start", MapError::OutOfMap, edit("\"start\": [4,6]", "\"start\": [40,6]")},
+        {"computer defence", MapError::OutOfMap, edit("\"tile\":[7,8]", "\"tile\":[70,8]")},
+        {"troops", MapError::BadValue, edit("[12,4]", "[12]")},
     };
     for (const Broken& broken : cases) {
         INFO(broken.rule);
         Parts parts = valid;
         broken.apply(parts);
-        const auto result = kr::content::readKrMap(parts.write(dir), kRules);
+        const auto result = kr::content::readKrMap(parts.write(dir), rules());
         CHECK_FALSE(result.document);
         REQUIRE_FALSE(result.issues.empty());
         CHECK(result.issues.front().error == broken.error);
@@ -313,12 +569,12 @@ TEST_CASE("a broken map file is refused with its error", "[content][kr_map]") {
 
 TEST_CASE("a cut, missing or oversized map file is refused", "[content][kr_map]") {
     const fs::path dir = freshDir("kr_map_cut");
-    REQUIRE(kr::content::writeKrMap(dir, "m", makeDocument(), kRules).empty());
+    REQUIRE(kr::content::writeKrMap(dir, "m", makeDocument(), rules()).empty());
     const fs::path krmap = dir / "m.krmap";
     const std::string jsonText = readFile(krmap);
     const std::string layers = readFile(dir / "m.krlayers");
     const auto error = [&] {
-        const auto result = kr::content::readKrMap(krmap, kRules);
+        const auto result = kr::content::readKrMap(krmap, rules());
         REQUIRE_FALSE(result.document);
         REQUIRE_FALSE(result.issues.empty());
         return result.issues.front().error;
@@ -350,8 +606,13 @@ TEST_CASE("a cut, missing or oversized map file is refused", "[content][kr_map]"
 TEST_CASE("a document the files cannot hold is not written", "[content][kr_map]") {
     const fs::path dir = freshDir("kr_map_refused");
     const std::vector<std::function<void(MapDocument&)>> breakers{
-        [](MapDocument& d) { d.map.houses.emplace_back(); },
-        [](MapDocument& d) { d.map.playerColors[0].r = 1; },
+        [](MapDocument& d) { d.map.defaultGoals = kr::content::DefaultGoals::Build; },
+        [](MapDocument& d) { d.map.events.events.emplace_back(); },
+        [](MapDocument& d) { d.meta.title = "\xFF"; },
+        [](MapDocument& d) { d.map.playerColors[2].g = 1; }, // no location 2
+        [](MapDocument& d) { d.map.houses.emplace_back(d.map.houses.front()); },
+        [](MapDocument& d) { d.map.groups[0].members[1].condition = 1; },
+        [](MapDocument& d) { d.map.groupOrders.push_back(d.map.groupOrders.back()); },
         [](MapDocument& d) { d.map.terrain.setTileLock(0, 0, kr::sim::TileLock::House); },
         [](MapDocument& d) { d.map.look.looks.pop_back(); },
         [](MapDocument& d) { d.map.look.looks[0].rotation = 4; },
@@ -361,8 +622,58 @@ TEST_CASE("a document the files cannot hold is not written", "[content][kr_map]"
         INFO("breaker " << i);
         MapDocument document = makeDocument();
         breakers[i](document);
-        CHECK_FALSE(kr::content::writeKrMap(dir, "m", document, kRules).empty());
+        CHECK_FALSE(kr::content::writeKrMap(dir, "m", document, rules()).empty());
     }
-    CHECK_FALSE(kr::content::writeKrMap(dir, "a/b", makeDocument(), kRules).empty());
+    CHECK_FALSE(kr::content::writeKrMap(dir, "a/b", makeDocument(), rules()).empty());
     CHECK(fs::is_empty(dir));
+}
+
+// Every mission of the installation, as imported, must come back unchanged. Events and default goals are not
+// stored and are dropped first.
+TEST_CASE("installed maps read back as imported", "[content][kr_map][kam][slow]") {
+    const auto* data = kr::content::testing::scenarioData();
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (data == nullptr || kamDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    const kr::content::KrMapRules gameRules{.tiles = data->import.tileDefinitions,
+                                            .houses = data->sim.houseTypes,
+                                            .units = data->sim.unitDefinitions.types,
+                                            .wares = data->sim.wares,
+                                            .fieldStages = data->sim.fieldStages,
+                                            .playerColors = data->import.playerColors};
+    const auto missionRules = kr::content::makeMissionRules(data->sim, data->import);
+    const fs::path dir = freshDir("kr_map_installed");
+    std::size_t maps = 0;
+    for (const char* root : {"Campaigns", "Maps", "MapsMP"}) {
+        std::error_code error;
+        for (const auto& entry : fs::recursive_directory_iterator(fs::path(kamDir) / root, error)) {
+            fs::path path = entry.path();
+            if (path.extension() != ".map" || !fs::exists(fs::path(path).replace_extension(".dat"))) {
+                continue;
+            }
+            std::string note;
+            auto loaded = kr::content::loadMapFile(path, data->import.transitions, &missionRules, note);
+            if (!loaded.ok() || !note.empty()) {
+                continue;
+            }
+            ++maps;
+            MapDocument document{.map = std::move(*loaded.map)};
+            document.map.events = {};
+            document.meta.locations.resize(kr::content::kMaxPlayers);
+            const auto issues = kr::content::writeKrMap(dir, "m", document, gameRules);
+            INFO(path.string());
+            if (!issues.empty()) {
+                for (const auto& issue : issues) {
+                    UNSCOPED_INFO(issue.where << ": " << issue.message);
+                }
+                CHECK(issues.empty());
+                continue;
+            }
+            const auto read = kr::content::readKrMap(dir / "m.krmap", gameRules);
+            REQUIRE(read.ok());
+            checkSame(document, *read.document);
+        }
+    }
+    CHECK(maps > 0);
 }

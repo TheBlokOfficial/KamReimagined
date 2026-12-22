@@ -149,8 +149,13 @@ namespace kr::data {
     // Whole file as bytes; nullopt when it cannot be opened. Shared by the readers of JSON data files.
     [[nodiscard]] std::optional<std::string> readTextFile(const std::filesystem::path& path);
 
-    // Minimal JSON writer over yyjson's mutable document, for small fixed-schema files (settings). Nesting
-    // follows begin/end calls; inside an array the key argument is ignored. Output is pretty-printed.
+    // How a container is written: Pretty puts each member on a line of its own, Compact writes the container
+    // and everything in it on one line without spaces.
+    enum class JsonLayout : std::uint8_t { Pretty, Compact };
+
+    // Minimal JSON writer over yyjson's mutable document, for fixed-schema files (settings, maps). Nesting
+    // follows begin/end calls; inside an array the key argument is ignored. Output is pretty-printed unless
+    // a container asks to be compact.
     class JsonWriter {
     public:
         JsonWriter();
@@ -158,9 +163,10 @@ namespace kr::data {
         JsonWriter(const JsonWriter&) = delete;
         JsonWriter& operator=(const JsonWriter&) = delete;
 
-        void beginObject(std::string_view key = {}); // the first call opens the root
+        // The first call opens the root, which is always pretty.
+        void beginObject(std::string_view key = {}, JsonLayout layout = JsonLayout::Pretty);
         void endObject();
-        void beginArray(std::string_view key);
+        void beginArray(std::string_view key, JsonLayout layout = JsonLayout::Pretty);
         void endArray();
         void addInt(std::string_view key, std::int64_t value);
         void addBool(std::string_view key, bool value);

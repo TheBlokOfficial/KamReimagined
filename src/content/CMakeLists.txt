@@ -3,7 +3,7 @@ kr_add_module(content
         SOURCES
         src/campaign_catalog.cpp
         src/command_loop.cpp
-        src/kr_map.cpp
+        src/kr_map.cpp src/kr_map_json.cpp
         src/map_catalog.cpp
         src/map_locations.cpp
         src/map_preview.cpp

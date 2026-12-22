@@ -13,8 +13,9 @@
 #include <vector>
 
 // The project's own map format: two files in one folder. <name>.krmap is JSON with the format version, the
-// size in tiles and the hash of the other file; <name>.krlayers holds the terrain and the saved look as
-// zlib-compressed byte layers, little-endian.
+// size in tiles, the hash of the other file and everything that stands on or rules the map: texts, flags,
+// locations, houses, units, fields, player rules and computer player settings. <name>.krlayers holds the
+// terrain and the saved look as zlib-compressed byte layers, little-endian.
 namespace kr::content {
 
     // Version of the file pair. Readers accept 1..this; writers write this one.
@@ -24,10 +25,16 @@ namespace kr::content {
     inline constexpr std::size_t kKrMapMaxLayerBytes = 64U * 1024U * 1024U;
     inline constexpr std::size_t kKrMapMaxLayers = 64;
 
-    // Game data a map's values are checked against.
+    // Game data a map's values are checked against. Not owned: it must outlive the call.
     struct KrMapRules {
         // Indexed by tile id: a saved look may name these tiles only, or 0xFFFF for "no saved look".
         std::span<const data::TileDefinition> tiles;
+        const data::HouseTypeTable& houses;
+        const data::UnitTypeTable& units;
+        const data::WareTable& wares;
+        const data::FieldStages& fieldStages;
+        // The flag colour of each player number unless the map says otherwise; black past the end.
+        std::span<const data::Rgb8> playerColors;
     };
 
     enum class MapError : std::uint8_t {
@@ -48,7 +55,7 @@ namespace kr::content {
 
     struct MapIssue {
         MapError error;
-        std::string where;   // the file, the JSON key or "layers/<name>"
+        std::string where; // the file, a path of JSON keys and indices ("houses/3/owner") or "layers/<name>"
         std::string message; // for a person; not stable
     };
 
@@ -64,9 +71,14 @@ namespace kr::content {
     // size.
     [[nodiscard]] KrMapReadResult readKrMap(const std::filesystem::path& krmapPath, const KrMapRules& rules);
 
-    // Empty when the document can be written and read back: no tile locks, nothing besides terrain and look,
-    // every look value in range, a look covering the whole map or none, and terrain kind Custom only on a
-    // map with a look.
+    // Empty when the document can be written, read back and played:
+    // - no tile locks, events or default goals;
+    // - every look value in range, a look covering the whole map or none, terrain kind Custom only with one;
+    // - texts, list lengths, keys and values in range; owners of houses, units and groups are locations of
+    //   the map, or nature for animals; other player numbers are below kMaxPlayers;
+    // - everything on the map; house plans overlap neither each other nor fields, one unit and one field per
+    //   tile; a group is warriors of one type and condition, with at most one march order;
+    // - group orders listed by group.
     [[nodiscard]] std::vector<MapIssue> validateMap(const MapDocument& document, const KrMapRules& rules);
 
     // Writes <folder>/<name>.krlayers, then <folder>/<name>.krmap, each through a temporary file and a
