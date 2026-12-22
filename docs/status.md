@@ -35,7 +35,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 7/7 | ✓ |
 | Edytor: teren | | 1/4 | w toku |
 | Edytor: baza i gracze | | 0/3 | |
-| Edytor: menu i sprawdzanie | | 2/5 | w toku |
+| Edytor: menu i sprawdzanie | | 3/5 | w toku |
 
 ## Plasterki
 
@@ -48,7 +48,6 @@ F6 (`sim`) dostaje mapę przed startem.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| C4 | Edytor: menu i sprawdzanie | Lewy panel ([projekt](design/editor-panel.md)): wygląd B5 przyjęty; ikony, gracze, zakładki, podzakładki i stopka, potem strona terenu | 700/500 | w toku | 215 | |
 | B3 | Edytor: baza i gracze | Strona graczy (dodawanie, usuwanie, drużyny i kolory są gotowe w dokumencie mapy); po C4 | 300/250 | | | |
 | C1 | Edytor: menu i sprawdzanie | Strona menu: nowa mapa (tworzenie, także lekko urozmaiconej, jest gotowe w dokumencie mapy), otwieranie, zapis; po C4 | 450/250 | | | |
 | A2 | Edytor: teren | Strona wysokości (pędzle są gotowe); po C4 | 200/150 | | | |
@@ -73,4 +72,4 @@ cudzych plików (`content`), dokument mapy i cofanie (`mapdoc`), ekran edytora i
 (`content`, `game`, `server`), grunt pod górami i zapis v95 (`sim`, `content`), ciche usuwanie domów, jednostek i pól (`sim`),
 zapis mapy i test z edytora (`mapdoc`, `game`), bezpieczne nadpisywanie mapy, kopia mapy z Remake i zamknięte miejsca
 (`content`, `mapdoc`), pędzle rodzaju i wysokości, gracze w dokumencie mapy (`mapdoc`), minimapa, okienko warstw i strona
-terenu w edytorze (`game`, `gizmo`, `data`), nowa mapa z urozmaiceniem (`mapdoc`), podgląd map obu formatów (`content`, `menu`).
+terenu w edytorze (`game`, `gizmo`, `data`), nowa mapa z urozmaiceniem (`mapdoc`), podgląd map obu formatów (`content`, `menu`), panel edytora (`game`).

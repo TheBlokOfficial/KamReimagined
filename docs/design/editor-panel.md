@@ -101,17 +101,18 @@ A ground swatch is tileset sprite `baseTiles[kind].tileId + 1` (`src/game/src/ga
 | Player square k (from 0), number k+1 | 8 + 23*(k%8) | 192 + 23*(k/8) | 21x21 | player square; the one part the match does not have |
 | Plus (k = count) | as the squares | | 21x21 | flat field, icon `plus` |
 | Tabs Terrain, Town, Players, Menu | 9 + 46i | T | 42x36 | stone, icon 24; the match's tabs (`kTab*`) |
-| Title | 9 | T+44 | 180x16 | title; where the match puts its page title |
+| Title | 9 | T+82 under sub-tabs, T+44 on Players and Menu | 180x16 | title; right above the content it names |
 
-Titles: "Teren: rodzaj podłoża", "Teren: wysokość", "Teren: złoża", "Teren: drzewa", "Teren: obiekty", "Wieś: domy",
-"Wieś: jednostki", "Gracz N: ustawienia", "Menu". The build page also keeps its house-name title.
+Titles: "Teren: rodzaj podłoża", "Teren: wysokość", "Teren: złoża", "Teren: drzewa", "Teren: obiekty",
+"Wieś: jednostki", "Gracz N: ustawienia", "Menu". On Town with houses the title is the chosen house's name, as in the match.
+The title never stands between the tabs and the sub-tabs, because there it separates the two rows.
 
 ## Sub-tabs
 
 | Row | x | y | w x h | Style |
 |---|---|---|---|---|
-| Terrain: kind, height, deposit, tree, object | 14 + 35i | T+68 | 30x26 | stone, icon 20 |
-| Town: "Domy", "Jednostki" | 9, 101 | T+68 | 88x26 | stone, Grey caption |
+| Terrain: kind, height, deposit, tree, object | 14 + 35i | T+40 | 30x26 | stone, icon 20 |
+| Town: "Domy", "Jednostki" | 9, 101 | T+40 | 88x26 | stone, Grey caption |
 
 Players and Menu have none.
 
@@ -168,7 +169,7 @@ Rejected: choosing the family first and then its kind, because the second row di
 
 ### Town
 
-**Houses** (ends 310): the match's build page unchanged (180x312), its house-name title at (9, -2); inside it the cost
+**Houses** (ends 310): the match's build page unchanged (180x312), its house-name title at (9, -2) as the page's only title; inside it the cost
 icons are at +22, the road, field, vineyard and erase row at +60, the house grid at +100.
 
 **Units:** not designed. Remake's page needs about 390 px, more than there is, so it needs its own design (scrolling, or
