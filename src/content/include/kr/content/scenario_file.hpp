@@ -237,8 +237,8 @@ namespace kr::content {
         std::int8_t turn = 0;                              // Formation: 45-degree steps clockwise
         std::int16_t rows = 0;                             // Formation: change of units per row
         std::string target;   // AttackUnit: id of a unit or group; Kill: id of a unit; Link: id of a group;
-                              // AttackHouse, Repair,
-                              // Demolish and the school orders: id of a house
+                              // AttackHouse, Repair, Demolish (empty when `at` names a tile) and the school
+                              // orders: id of a house
         std::string unitType; // SchoolEnqueue, EquipWarriors: key of units.json
         std::uint8_t unitTypeId = 0; // SchoolEnqueue, EquipWarriors: the parser leaves 0, `game` fills it
         std::uint8_t count = 1;      // SchoolEnqueue: 1..6; EquipWarriors: 1..100

@@ -288,6 +288,14 @@ namespace kr::content {
                    p.integerMember(body, "value", path, order.value, std::uint8_t{0}, std::uint8_t{255});
         }
 
+        // The house by its id, or by a tile it covers: a house built from a plan during the run has no id.
+        bool parseDemolish(Parser& p, const JsonValue& body, const std::string& path, ScenarioOrder& order) {
+            if (p.isObject(body, path) && body.find("at").valid()) {
+                return p.keys(body, path, {"at"}) && requiredPoint(p, body, path, order.at);
+            }
+            return parseHouseOnly(p, body, path, order);
+        }
+
         // Command functions. A house order is dropped when its house is gone.
 
         template <typename Make>
@@ -384,6 +392,10 @@ namespace kr::content {
 
         Cmd demolishCommand(const sim::World& world, const ScenarioOrder& order, GroupId,
                             const ScenarioIds& ids) {
+            if (order.target.empty()) {
+                const auto house = world.houseAt({order.at.x, order.at.y});
+                return house.empty() ? std::nullopt : Cmd{sim::DemolishHouse{house}};
+            }
             return withHouse(world, order, ids,
                              [&](sim::EntityId<sim::House> house) { return sim::DemolishHouse{house}; });
         }
@@ -687,7 +699,7 @@ namespace kr::content {
             {"removeHousePlan", Kind::RemoveHousePlan, true, parsePlanRemoval, removeHousePlanCommand},
             {"removeFieldPlan", Kind::RemoveFieldPlan, true, parsePlanRemoval, removeFieldPlanCommand},
             {"repair", Kind::Repair, true, parseRepair, repairCommand},
-            {"demolish", Kind::Demolish, true, parseHouseOnly, demolishCommand},
+            {"demolish", Kind::Demolish, true, parseDemolish, demolishCommand},
             {"schoolEnqueue", Kind::SchoolEnqueue, true, parseSchoolEnqueue, schoolEnqueueCommand,
              resolveUnit},
             {"schoolRemove", Kind::SchoolRemove, true, parseSchoolRemove, schoolRemoveCommand},

@@ -1411,3 +1411,20 @@ TEST_CASE("scenario file: saveAt and the pendingOrders group condition", "[data]
     rejects("", R"({ "at": 3, "group": "g", "pendingOrders": true })", "pendingOrders");
     rejects("", R"({ "at": 3, "units": "militia", "pendingOrders": 1, "min": 0 })", "pendingOrders");
 }
+
+TEST_CASE("scenario file: demolish names a house or a tile, not both", "[data][scenario]") {
+    const std::string head =
+        R"({"format": 1, "seed": 5, "terrain": {"legend": {".": "grass"}, "rows": ["..", ".."]},
+        "players": [ { "hand": 0 } ], "orders": [ { "tick": 0, "hand": 0, "demolish": )";
+    const auto byTile = parseScenario(head + R"({ "at": [1, 0] } } ] })");
+    INFO(byTile.error.toString());
+    REQUIRE(byTile.ok());
+    CHECK(byTile.scenario.orders[0].kind == ScenarioOrderKind::Demolish);
+    CHECK(byTile.scenario.orders[0].target.empty());
+    CHECK(byTile.scenario.orders[0].at.x == 1);
+    CHECK(byTile.scenario.orders[0].at.y == 0);
+
+    const auto both = parseScenario(head + R"({ "at": [1, 0], "house": "store" } } ] })");
+    REQUIRE_FALSE(both.ok());
+    CHECK(both.error.message.find("orders[0].demolish: unknown key 'house'") != std::string::npos);
+}
