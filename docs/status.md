@@ -30,7 +30,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Etap | ADR | Plasterki (zrobione/wszystkie) | Status |
 |---|---|:---:|:---:|
 | Research i projekt | | 5/5 | ✓ |
-| Format mapy | [0055](decisions/0055-own-map-format.md) | 2/9 | w toku |
+| Format mapy | [0055](decisions/0055-own-map-format.md) | 3/9 | w toku |
 | Nakładki | [0056](decisions/0056-gizmo-module.md) | 3/6 | w toku |
 | Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 2/4 | w toku |
 | Edytor: teren | | 0/4 | |
@@ -49,8 +49,7 @@ S1, F5 i G1 (zapis, `sim` albo nowy moduł) dostają mapę przed startem.
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
 | S1b | Edytor: szkielet | Cofanie i ponawianie, pomiar przebudowy świata ([mapa](recon/mapdoc-recon/s1.md)) | 800/450 | w toku | 212 | |
-| F2 | Format mapy | Domy, jednostki, gracze i teksty w mapie, sprawdzanie poprawności; po F1 | 500/600 | w toku | 212 | |
-| F3a | Format mapy | Granie na naszej mapie dla jednego gracza, nasze mapy na listach; po F2 | 700/300 | | | |
+| F3a | Format mapy | Granie na naszej mapie dla jednego gracza, nasze mapy na listach | 700/300 | | | |
 | S2 | Edytor: szkielet | Cała pętla: zapisz, zagraj, wróć; kolumna z zakładkami; po S1b i F3a | 900/450 | | | |
 | F5 | Format mapy | Grunt pod złożem i docelowe wysokości w `sim`, zapis v95; po F3a | 700/400 | | | |
 | F3b | Format mapy | Nasza mapa w lobby: hash, miejsca graczy, serwer dedykowany; po F3a | 500/200 | | | |
