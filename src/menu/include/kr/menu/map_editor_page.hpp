@@ -23,8 +23,10 @@ namespace kr::menu {
     enum class MapEditorAction : std::uint8_t { None, Create, Load, Back, Store };
 
     // The page the editor is entered from, laid out as KaM Remake's: map filters and the size of a new map
-    // on the left, the map list in the middle, the selected map's preview and description on the right. The
-    // list kind, each list's selection, the size and the favourites are remembered through MenuMemory; the
+    // on the left, the map list in the middle, the selected map's preview and description on the right. A map
+    // is selected whenever the list shows one: the remembered one, else the first; a selected map stays
+    // while listed and gives way to the first when a filter hides it. The list kind, the map the player last
+    // picked or loaded in each list, the size and the favourites are remembered through MenuMemory; the
     // filters and the sorting last as long as the page. Rename, Delete and "View readme" are shown disabled,
     // as is the list of downloaded maps.
     class MapEditorPage {
@@ -51,12 +53,9 @@ namespace kr::menu {
 
         [[nodiscard]] ui::ControlId list() const noexcept { return m_list; }
 
-        // Call when the page is shown: takePreview() hands the current preview out again, as other pages
-        // use the same image in between.
-        void open() noexcept {
-            m_previewPending = !m_preview.rgba.empty();
-            m_listKeysOff = false;
-        }
+        // Call when the page is shown: scrolls the selected map into view, and takePreview() hands the
+        // current preview out again, as other pages use the same image in between.
+        void open(ui::UiTree& tree);
 
         // The selected map's preview at one pixel per tile, once per selection or opening; empty otherwise.
         [[nodiscard]] std::optional<content::MapPreviewImage> takePreview();
@@ -68,9 +67,11 @@ namespace kr::menu {
         // The favourite flags of the shown kind's maps, by catalogue index.
         [[nodiscard]] std::vector<bool> favouriteFlags() const;
         void sortShownKind();
-        // Fills the list with the shown kind's maps that pass the filter and selects the remembered one.
+        // Fills the list with the shown kind's maps that pass the filter and selects one of them, if any.
         // With `keepScroll` the view stays where it was instead of going to the selection.
         void refill(ui::UiTree& tree, bool keepScroll = false);
+        // Makes the map on show the remembered one of its list. Needs a map on show.
+        void rememberShown();
         void showSelection(ui::UiTree& tree);
         void showPreview(ui::UiTree& tree, const content::MapEntry& entry);
         void updateSizes(ui::UiTree& tree, const platform::Input& input, const ui::UiUpdate& update);
@@ -78,7 +79,8 @@ namespace kr::menu {
         std::array<std::vector<content::MapEntry>, kKindCount> m_entries;
         // Catalogue indices in the list's order, the filtered-out maps included.
         std::array<std::vector<int>, kKindCount> m_order;
-        // The selected map of each list by name, also while the filter hides it.
+        // The map the player last picked or loaded in each list, by name. A selection made for them does not
+        // replace it, so a map a filter hides or that is not installed is found again.
         std::array<std::string, data::kEditorMapKindCount> m_selected;
         std::vector<std::string> m_favourites; // "<maps folder>/<map name>"
         MapEditorFilter m_filter;              // as the list was last filled

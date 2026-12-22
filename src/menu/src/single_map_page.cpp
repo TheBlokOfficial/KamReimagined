@@ -175,25 +175,42 @@ namespace kr::menu {
         restoreSelection(tree); // the catalogue's A-Z order is Remake's default sort
     }
 
-    // Remake keeps one map per radio: the row of the remembered map is selected and scrolled into view when
-    // it is in the filtered list, else nothing is selected (a map removed since is simply not found).
+    // Each map type keeps its own remembered map. Without one, or with it gone, the first listed map is
+    // selected, so there is always one to start.
     void SingleMapPage::restoreSelection(ui::UiTree& tree) {
-        const int filter = tree.radioSelected(m_radio);
-        const std::string& name = m_memory.mapPerRadio[static_cast<std::size_t>(filter)];
-        m_selected = ui::kNoListKey;
-        for (std::size_t i = 0; i < m_entries.size() && !name.empty(); ++i) {
-            if (m_entries[i].name == name && passesFilter(m_entries[i], filter)) {
-                m_selected = static_cast<int>(i);
-                break;
+        ui::ColumnListState& list = tree.columnList(m_list);
+        list.setSelectedKey(ui::kNoListKey);
+        list.topRow = 0;
+        refill(tree);
+        const std::string& name = m_memory.mapPerRadio[static_cast<std::size_t>(tree.radioSelected(m_radio))];
+        m_selected = list.rows().empty() ? ui::kNoListKey : list.rows().front().key;
+        for (const ui::ListRow& row : list.rows()) {
+            if (m_entries[static_cast<std::size_t>(row.key)].name == name) {
+                m_selected = row.key;
             }
         }
-        ui::ColumnListState& list = tree.columnList(m_list);
         list.setSelectedKey(m_selected);
-        list.topRow = 0;
+        scrollToSelection(tree);
         showLocations(tree);
         showSelection(tree);
         showPreview(tree);
-        refill(tree); // scrolls the selected row into view
+    }
+
+    void SingleMapPage::scrollToSelection(ui::UiTree& tree) {
+        ui::ColumnListState& list = tree.columnList(m_list);
+        if (list.selectedRow() >= 0) {
+            list.scrollIntoView(list.selectedRow(), tree.control(m_list).box.height);
+        }
+    }
+
+    void SingleMapPage::open(ui::UiTree& tree) {
+        m_previewPending = !m_preview.rgba.empty();
+        scrollToSelection(tree);
+    }
+
+    void SingleMapPage::rememberSelected() {
+        m_memory.mapPerRadio[static_cast<std::size_t>(m_memory.mapRadio)] =
+            m_entries[static_cast<std::size_t>(m_selected)].name;
     }
 
     void SingleMapPage::updateStart(ui::UiTree& tree) {
@@ -437,9 +454,7 @@ namespace kr::menu {
         }
         list.sortColumn = m_sortColumn;
         list.sortDescending = m_sortDescending;
-        if (list.selectedRow() >= 0) {
-            list.scrollIntoView(list.selectedRow(), tree.control(m_list).box.height);
-        }
+        scrollToSelection(tree);
     }
 
     void SingleMapPage::sortBy(ui::UiTree& tree, int column) {
@@ -453,8 +468,7 @@ namespace kr::menu {
             if (select.control == m_list) {
                 m_selected = select.key;
                 if (m_selected != ui::kNoListKey) {
-                    m_memory.mapPerRadio[static_cast<std::size_t>(m_memory.mapRadio)] =
-                        m_entries[static_cast<std::size_t>(m_selected)].name;
+                    rememberSelected();
                 }
                 showLocations(tree);
                 showSelection(tree);
@@ -493,6 +507,7 @@ namespace kr::menu {
         // A double-click or Enter on a row is Start, which a disabled Start ignores.
         for (const ui::UiListActivate& activate : update.activations) {
             if (activate.control == m_list && tree.control(m_start).enabled) {
+                rememberSelected();
                 return SingleMapAction::Start;
             }
         }
@@ -514,6 +529,7 @@ namespace kr::menu {
                 }
             }
             if (click.control == m_start) {
+                rememberSelected();
                 return SingleMapAction::Start;
             }
             if (click.control == m_back) {
