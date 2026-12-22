@@ -63,3 +63,11 @@ our terrain (`docs/recon/phase9-recon/terrain-and-closure.md` at commit `3e5e003
   same numbers check generated maps. The owner may add screenshots of hand-made maps.
 - In the editor every stage is a layer that can be previewed, locked and regenerated with other parameters; manual
   edits lie on top as a mask, so regenerating a lower layer keeps them (non-destructive stack).
+- Working in the editor (the owner's direction of 2026-12-22, live on the map, about 8 layers, each with a mask that can
+  be edited by hand; to be settled in phase 11). Open is how to go through the layers:
+  - the owner's idea A: step by step, a layer is applied when the next one starts, and editing an earlier layer clears
+    the later ones;
+  - the owner's idea B: set the parameters and run all layers at once;
+  - recommended to the owner, not yet accepted: B first, then any layer can be opened and changed, and the later ones
+    are recomputed instead of cleared, keeping hand edits that still fit the new ground; a final step turns the result
+    into an ordinary map.

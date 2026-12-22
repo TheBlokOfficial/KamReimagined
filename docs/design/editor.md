@@ -58,9 +58,9 @@ The order is the order of work wherever the slices leave a choice.
 | AI defence positions, scripted attacks, AI building settings | our AI decides by itself on any map |
 
 **Place for the generator.** The generator is a separate module of phase 11 that returns a map document; the editor is
-only its interface. Its entry is the New map page, as one more way to start beside plain grass and simple variety, so
-that page is built to take another option with its own settings. Until the generator exists the page shows no empty
-button for it. How its stages are previewed and regenerated inside the editor is decided in phase 11.
+only its interface. It works live on the open map as a tab of its own in the left panel, so the tab row must be able to
+take one more tab. Until the generator exists there is no empty tab for it. How it works inside the editor:
+[editor-generator.md](editor-generator.md#generator).
 
 Ideas of our own for later: balance analysis with the generator, peacetime barriers. Mirroring belongs to the
 generator, not to editing by hand.
