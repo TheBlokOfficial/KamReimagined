@@ -69,7 +69,9 @@ Every build and test run goes through `tools/check.ps1`, which lets at most thre
 waiting in its queue is normal. The script blocks until its run ends: call it in the
 foreground with the longest tool timeout (600000 ms); if the run may take longer, start it in the background and wait
 for the completion notification. Never sleep, poll or tail its log while waiting.
-A slice runs only its area's tests (`-Filter`). Done means a formatted, warning-free build, green area tests, and the
+A slice runs only its area's tests (`-Filter`), one module per run in the form `^module\.` without `|`, because only
+that form skips building the other test programs. An implementer finishes the code before the first build and reports
+the number of builds. Done means a formatted, warning-free build, green area tests, and the
 CLAUDE.md code and test rules met. The full quick suite runs on the merged `main` once per sector (a group of related
 slices), and always before a push to `origin/main`, by a `verifier` in a free slot; a failure is fixed before the next
 merge. A slice that changes save or network formats, or shared test or build files, still runs the full quick suite
