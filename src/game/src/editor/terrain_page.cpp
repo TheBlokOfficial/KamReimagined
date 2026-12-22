@@ -271,7 +271,7 @@ namespace kr::game {
             m_kinds.setKind(static_cast<Kind>(*show.kind));
         }
         if (show.size) {
-            setRadius(*show.size);
+            setBrushSize(*show.size);
         }
         if (show.squareBrush) {
             m_area.shape = *show.squareBrush ? mapdoc::Shape::Square : mapdoc::Shape::Circle;

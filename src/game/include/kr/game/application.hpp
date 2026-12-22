@@ -40,7 +40,7 @@ namespace kr::game {
         enum class Page : std::uint8_t { Painting, Height, Objects, Houses, Units, Players, Menu };
         std::optional<Page> page;
         std::optional<std::uint8_t> kind; // number of a ground kind the Painting page offers
-        std::optional<std::int32_t> size; // the brush size, 0..mapdoc::kMaxBrushRadius
+        std::optional<std::int32_t> size; // the value of the brush bar, cut to its range
         std::optional<bool> squareBrush;  // false: the circle
         std::optional<sim::TilePos> tile; // the pointer stays on this tile, counted from 0
         bool paint = false; // one left click of the page's tool at `tile`, held for a second; needs `tile`

@@ -162,7 +162,7 @@ namespace kr::game {
                 show.kind = static_cast<std::uint8_t>(*kind);
             } else if (key == "size") {
                 const auto size = parseUnsigned(value);
-                if (!size || *size > mapdoc::kMaxBrushRadius) {
+                if (!size || *size > mapdoc::kMaxBrushSize) {
                     return false;
                 }
                 show.size = static_cast<std::int32_t>(*size);
@@ -197,7 +197,7 @@ namespace kr::game {
                     return "--editor-show: bad '" + std::string(item) +
                            "'; it takes tab=painting|height|objects|houses|units|players|menu, kind=N (a "
                            "ground kind of the Painting page), size=0.." +
-                           std::to_string(mapdoc::kMaxBrushRadius) + ", shape=circle|square, at=X:Y, paint";
+                           std::to_string(mapdoc::kMaxBrushSize) + ", shape=circle|square, at=X:Y, paint";
                 }
                 if (comma == std::string_view::npos) {
                     break;

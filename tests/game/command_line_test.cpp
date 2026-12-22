@@ -66,7 +66,7 @@ TEST_CASE("parseCommandLine takes --editor-show: it reads its list and refuses w
     CHECK(show.tile->y == 41);
     CHECK(show.paint);
 
-    for (const char* bad : {"tab=town", "kind=0", "size=17", "shape=star", "at=40", "paint",
+    for (const char* bad : {"tab=town", "kind=0", "size=33", "shape=star", "at=40", "paint",
                             "tab=players,at=1:1,paint", "size=3,"}) {
         INFO(bad);
         CHECK_FALSE(parse({"--editor", "new", "--editor-show", bad}).ok());
