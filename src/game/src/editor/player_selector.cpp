@@ -18,12 +18,6 @@ namespace kr::game {
         constexpr int kY = 192;
         constexpr int kStep = 23; // both ways
         constexpr int kSize = 21;
-        // A map may hold more players than the editor adds; a fourth row would reach under the tabs.
-        constexpr int kCrowdedColumns = 9;
-        constexpr int kCrowdedX = 9;
-        constexpr int kCrowdedStep = 20;
-        constexpr int kCrowdedWidth = 19;
-        static_assert(content::kMaxPlayers <= 3 * kCrowdedColumns);
 
         void addPlayer(EditorSession& session) {
             if (session.document.strokeOpen()) {
@@ -40,12 +34,8 @@ namespace kr::game {
 
     }
 
-    ui::Box PlayerSelector::squareBox(std::size_t index, std::size_t players) noexcept {
+    ui::Box PlayerSelector::squareBox(std::size_t index) noexcept {
         const int i = static_cast<int>(index);
-        if (players > mapdoc::kMaxMapPlayers) {
-            return {kCrowdedX + i % kCrowdedColumns * kCrowdedStep, kY + i / kCrowdedColumns * kStep,
-                    kCrowdedWidth, kSize};
-        }
         return {kX + i % kColumns * kStep, kY + i / kColumns * kStep, kSize, kSize};
     }
 
@@ -53,14 +43,14 @@ namespace kr::game {
         std::string name = context.ui.texts().text(kPlayerText);
         const std::size_t at = name.find("%d");
         for (std::size_t i = 0; i < m_squares.size(); ++i) {
-            m_squares[i] = tree.addFlatButton(squareBox(i, 0), render::kNoUiSprite, parent);
+            m_squares[i] = tree.addFlatButton(squareBox(i), render::kNoUiSprite, parent);
             ui::Control& square = tree.control(m_squares[i]);
             square.text = std::to_string(i + 1);
             square.font = ui::FontId::Grey;
             square.hint =
                 at == std::string::npos ? name : std::string(name).replace(at, 2, std::to_string(i + 1));
         }
-        m_plus = tree.addFlatButton(squareBox(0, 0), editorIcon(tree, EditorIcon::Plus), parent);
+        m_plus = tree.addFlatButton(squareBox(0), editorIcon(tree, EditorIcon::Plus), parent);
         tree.control(m_plus).hint = context.ui.texts().text(data::kTextEditorAddPlayer);
     }
 
@@ -94,7 +84,6 @@ namespace kr::game {
         const auto& colors = session.document.data().map.playerColors;
         for (std::size_t i = 0; i < m_squares.size(); ++i) {
             ui::Control& square = tree.control(m_squares[i]);
-            square.box = squareBox(i, count);
             square.visible = i < count;
             square.down = i == session.player;
             const data::Rgb8 color = colors[i];
@@ -102,7 +91,7 @@ namespace kr::game {
                           std::uint32_t{color.r};
         }
         tree.control(m_plus).visible = count < mapdoc::kMaxMapPlayers;
-        tree.control(m_plus).box = squareBox(std::min(count, mapdoc::kMaxMapPlayers - 1), count);
+        tree.control(m_plus).box = squareBox(std::min(count, m_squares.size() - 1));
     }
 
 }
