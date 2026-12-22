@@ -172,8 +172,13 @@ namespace kr::ui {
         constexpr std::uint32_t kOrderPlusHintText = 146;
 
         // The editor's controls: the health steps over the bar, the amount row under the cells.
-        constexpr Box kHealthMinusBox{120, 31, 27, 18};
-        constexpr Box kHealthPlusBox{148, 31, 27, 18};
+        constexpr Box kHealthMinusBox{120, 32, 27, 18};
+        constexpr Box kHealthPlusBox{148, 32, 27, 18};
+        // A stock row is an order row with more room for the number: a house may hold five digits of a ware.
+        constexpr Box kStockMinusBox{0, 1, 18, 19};
+        constexpr Box kStockNumberBox{18, 4, 36, 15};
+        constexpr Box kStockPlusBox{54, 1, 18, 19};
+        constexpr Box kStockWareBox{74, 0, 106, kRowHeight};
         constexpr int kStorePickY = kCellsTop + 5 * 42 + 40;
         constexpr int kBarracksPickY = kCommonTop + 96;
         constexpr Box kFlagPointBox{20, kBarracksPickY + 48, 140, 30};
@@ -362,10 +367,10 @@ namespace kr::ui {
         for (OrderRow& row : m_stockRows) {
             row.panel = tree.addPanel({0, 0, kPageWidth, kRowHeight}, m_page);
             tree.control(row.panel).visible = false;
-            row.minus = addStep(kOrderMinusBox, "-", row.panel);
-            row.plus = addStep(kOrderPlusBox, "+", row.panel);
-            row.number = tree.addLabel(kOrderNumberBox, {}, FontId::Grey, row.panel, TextAlign::Center);
-            row.ware = buildLine(tree, row.panel, kOrderWareBox);
+            row.minus = addStep(kStockMinusBox, "-", row.panel);
+            row.plus = addStep(kStockPlusBox, "+", row.panel);
+            row.number = tree.addLabel(kStockNumberBox, {}, FontId::Grey, row.panel, TextAlign::Center);
+            row.ware = buildLine(tree, row.panel, kStockWareBox);
         }
         m_pickFrame = tree.addFrame({}, m_page);
         tree.control(m_pickFrame).frameColor = kPickFrameColor;
@@ -626,7 +631,9 @@ namespace kr::ui {
                 tree.control(stockRow.panel).box.y =
                     kCommonTop + kLineBase + static_cast<int>(i) * kLineHeight;
                 tree.control(stockRow.number).text = std::to_string(*data.stock);
-                fillRow(tree, stockRow.ware, data.text, data.icon, data.count);
+                tree.control(stockRow.ware.panel).visible = true;
+                // No ware icons: they would cover the name in so narrow a row, and the number says it all.
+                fillRow(tree, stockRow.ware, data.text, data.icon, 0);
             }
             m_lineWares[i] = used && !model->lines[i].caption ? model->lines[i].ware : -1;
             if (used) {

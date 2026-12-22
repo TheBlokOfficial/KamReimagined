@@ -1,5 +1,7 @@
 #include "selection.hpp"
 
+#include "unit_tool.hpp"
+
 #include <kr/data/house_footprint.hpp>
 #include <kr/data/own_texts.hpp>
 #include <kr/game/group_panel.hpp>
@@ -498,12 +500,21 @@ namespace kr::game {
             addRows(plan.outputs, true);
         }
     }
+
     void SelectionPage::addUnitControls(ui::GroupPanelModel& model, const EditorSession& session,
                                         const sim::Unit& unit) {
         const data::UnitRules& rules = session.display.world().unitDefinitions().types.rules;
         const content::MapDocument& document = session.document.data();
         const std::size_t index = *resolveSelection(document, *m_target);
         const bool group = m_target->kind == SelectionTarget::Kind::Group;
+        model.editorLayout = true;
+        const data::UnitTypeTable& types = session.display.world().unitDefinitions().types;
+        const auto type = static_cast<std::size_t>(unit.type);
+        // An animal has a name of its own list and no picture to show.
+        if (type < types.types.size() && types.types[type].kind == data::UnitKind::Animal) {
+            model.unitNameText = animalNameText(types, unit.type);
+            model.scrollSprite = 0;
+        }
         if (!group && unit.owner >= document.map.playerColors.size()) {
             if (rules.fishType == static_cast<std::uint8_t>(unit.type)) {
                 model.amount = document.map.units[index].fishCount;

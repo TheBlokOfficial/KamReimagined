@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- In the map editor the selected house, unit, group or shoal can be edited: a house's health, repair, delivery, worker, wares and barracks flag point; a unit's condition; a group's direction, columns and size; a shoal's fish.
 - In the map editor, a click with no tool in hand selects a house, unit, warrior group or animal and shows its values in the match's panel.
 - Imported Remake missions start their houses as the script sets them: damaged, closed to the worker, not taking or giving out wares, and with the barracks' flag point.
 - The map editor's Town tab places and erases citizens, warrior groups and animals.
@@ -13,7 +14,7 @@ until the first complete public release; the version lives in the top-level `pro
 - Roads take their owner's colour on the minimap and in the menu's map preview; saved maps keep who owns a road.
 - Citizens are shown on the minimap, in a match, when spectating and in the map editor.
 - On the map editor's Players page the minimap shows each player's start as a numbered circle in their colour, with lines joining a team.
-- The map editor marks a player's start with a small house, which follows the pointer while the start is being set.
+- The map editor marks a player's start with a small grey house, which follows the pointer while the start is being set.
 - A map can forbid a player to train given units and to trade given wares; Remake missions with such blocks now apply them.
 - In the map editor, the height brush's speed goes up to 255, the largest height.
 - In the map editor, the height brush also moves the ground under houses; a house stays in place and follows the ground.
@@ -58,7 +59,7 @@ until the first complete public release; the version lives in the top-level `pro
 - The map editor shows a minimap of the edited map with its roads, houses, warriors and the camera's view; clicking or dragging on it moves the camera.
 - The map editor has a box of map layers (the Layers button or L; G for the grid): passability and grid, remembered between sessions.
 - The map editor's left panel has a new layout: player squares with a plus, tabs and tool buttons, all ground kinds at once in rows by family, and undo, redo, layers, problems and "Try map" at the bottom.
-- The map editor's Players page sets up each player: human or computer, team, colour and start (a flag on the map shows it), and removes a player with their houses and units; Ctrl+Z brings them back.
+- The map editor's Players page sets up each player: human or computer, team, colour and start (a small grey house on the map shows it), and removes a player with their houses and units; Ctrl+Z brings them back.
 - In the map editor's height tool, Flatten has its opposite: the left button roughens the ground and the right button flattens it.
 - The map editor's brushes show one outline of their whole circle or square, following the ground; the height brush also marks each vertex it will change with a red dot that fades where it changes less.
 - A new map in the map editor starts as grass on slightly uneven ground, different each time, instead of completely flat.

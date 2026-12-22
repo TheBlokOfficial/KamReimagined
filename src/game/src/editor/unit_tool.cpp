@@ -13,11 +13,19 @@
 
 namespace kr::game {
 
-    std::vector<UnitField> editorUnitFields(const content::SimData& sim) {
-        // GUI.rxx button pictures of the animals run in type order, and so do their names, which are not
-        // found by unit.dat record.
-        constexpr std::int32_t kFirstAnimalIcon = 71;
+    std::uint32_t animalNameText(const data::UnitTypeTable& table, sim::UnitType type) {
+        // The animals' names are a run of texts in type order.
         constexpr std::uint32_t kFirstAnimalNameText = 698;
+        const auto before = std::ranges::count_if(table.types, [type](const data::UnitTypeDefinition& other) {
+            return other.kind == data::UnitKind::Animal && other.id < static_cast<std::uint8_t>(type);
+        });
+        return kFirstAnimalNameText + static_cast<std::uint32_t>(before);
+    }
+
+    std::vector<UnitField> editorUnitFields(const content::SimData& sim) {
+        // GUI.rxx button pictures of the animals run in type order, as their names do; neither is found by
+        // unit.dat record.
+        constexpr std::int32_t kFirstAnimalIcon = 71;
 
         const data::UnitTypeTable& table = sim.unitDefinitions.types;
         std::vector<UnitField> fields;
@@ -43,7 +51,7 @@ namespace kr::game {
                                   .group = UnitField::Group::Animals,
                                   .shoal = table.rules.fishType == type.id,
                                   .icon = kFirstAnimalIcon + animals,
-                                  .nameText = kFirstAnimalNameText + static_cast<std::uint32_t>(animals)});
+                                  .nameText = animalNameText(table, static_cast<sim::UnitType>(type.id))});
                 ++animals;
             }
         }
