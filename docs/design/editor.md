@@ -33,7 +33,7 @@ The order is the order of work wherever the slices leave a choice.
 | 11 | Map check: missing starts, no way between players, no usable mine site | no | C2 |
 | 12 | Resource and building ground counters per player | no | C2 |
 | 13 | Layers over the map: passability, grid, steepness | yes | A4, C3 |
-| 14 | New map with a chosen size | yes | C1 |
+| 14 | New map with a chosen size, all grass; an option adds simple random variety (gentle heights, grass kinds, scattered trees) from a seed | partly (generator window) | C1 |
 
 ### From Remake, put off
 
@@ -367,7 +367,7 @@ disjoint files: S2 creates and registers every file below as a stub, so no track
 | B1 | Extract house placement effects; place houses, roads, fields | content, mapdoc, game | `content/src/mission_terrain.cpp`, `mapdoc/src/place.cpp`, `ed/town_page.cpp` | 1100/550 | S2, F7 |
 | B2 | Units and groups; selected house and group editing | mapdoc, game, ui | `place.cpp`, `ed/{town_page,selection}.cpp`, build panel title seam | 900/500 | B1 |
 | B3 | Players page: slots, teams, colours, starts | game | `ed/players_page.cpp` | 400/300 | S2 |
-| C1 | Menu page: undo, redo, new, open, save as, unsaved prompts, shipped-map guard | game | `ed/menu_page.cpp` | 600/350 | S2 |
+| C1 | Menu page: undo, redo, new (grass, optional random variety that never makes ground unwalkable), open, save as, unsaved prompts, shipped-map guard | mapdoc, game | `mapdoc/src/new_map.cpp`, `ed/menu_page.cpp` | 650/480 | S2 |
 | C2 | Validation and counters | mapdoc, game | `mapdoc/src/validate.cpp`, `ed/check_view.cpp` | 500/350 | S2; shown on B3's page |
 | C3 | Minimap with houses and units; layer toggles | game | `minimap.{hpp,cpp}`, `ed/{minimap_view,layers}.cpp` | 500/200 | S2, gizmo G2 and G4 |
 
