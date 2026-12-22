@@ -262,10 +262,10 @@ namespace kr::sim {
         EntityId<Group> group;
         EntityId<Group> target;
     };
-    // docs/design/multiplayer.md: the player of `target` left the match. It only reports the departure
-    // (HandDropped in this command's tick, so every machine shows it on the same tick); the hand keeps its
-    // outcome, houses and units, because the network never decides an outcome. Only the match's host
-    // issues it, with kNoHand; a target outside kMaxPlayers is dropped.
+    // The player of `target` left the match. It only reports the departure (HandDropped in this command's
+    // tick, so every machine shows it on the same tick); the hand keeps its outcome, houses and units,
+    // because the network never decides an outcome. Only the match's host issues it, with kNoHand; a target
+    // outside kMaxPlayers is dropped.
     struct HandLeft {
         std::uint8_t target = 0;
     };

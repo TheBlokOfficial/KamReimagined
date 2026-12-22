@@ -66,8 +66,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 
 ## Infrastructure
 
-- **B-098** (2026-12-19) Enforce the dedicated server's [`max-players` limit](../src/server/include/kr/server/serve_options.hpp) on admission. [The transport](../src/server/src/lobby_server.cpp) reserves four extra connections for pending handshakes, but [the room](../src/host/src/lobby_room.cpp) can admit players into those slots up to the room capacity.
-
 - **B-040** (2026-12-01) Phase 4 risk audit leftovers (session 139).
   - The pending-command view replays the queue in insertion order while `World::tick` stable-sorts by hand first, and computes `SetDeliveryMode` with the pre-tick `m_tick` (display only).
   - A match saved after it was decided does not reopen its results screen on load.
@@ -98,7 +96,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - (b) Remake's per-hand input streams: equal and small lag, but it undoes ADR-0041 decision 1 and rewrites `TurnScheduler`, `TurnInbox`, `TurnBundle`, `SavedTurns`: 2-3 opus slices and a new ADR. D would then use Remake's sum of the two worst pings.
   - Whichever is chosen, `Host::adjustDelay` (8.4d) stays the single place D is set.
 - **B-092** (2026-12-14) Phase 8 network gaps left by the phase 7 audit (report `docs/recon/phase7-audit-recon/host-pipeline.md` in git at `50a4190c`); planned for stages 8.1-8.2.
-  - A start refused for a map-hash mismatch is dropped silently: no log line, no notice to the player. The same holds for a room owner's SetMap refused for a hash mismatch ([8.5a3 map](recon/server-recon/8.5a3-map.md)).
+  - The owner of a dedicated room gets no notice when their SetMap is refused for a map-hash mismatch (the server only logs it): it needs a new refusal message on the wire and a line of text for the lobby chat.
   - MP outcome lines name hands by `handOwnerName`, not nicknames (e.g. `match_screen.cpp` ~422); `MatchStart` slots now carry the nickname, so this is unblocked.
 - **B-100** (2026-12-21) A match chat line that arrives in the same network batch as a rejoin acceptance is dropped, and the guest's `RemoteLobby` chat path has no test. [aa2b5d50](../src/game/src/remote_lobby.cpp)
 - **B-101** (2026-12-21) Phase 8 audit leftovers in saved multiplayer matches (not fixed at the close).
@@ -106,10 +104,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - A save stores the lobby's start speed (`SaveNetMatch::speedTenths`), not the speed in force at the save, and a guest save records the match's start D, not the adaptive D. Both are pacing only (no hash effect). Open design question: keep two values (the lobby default and the one overridden in play) and restore the overridden one, or document the field as the start speed.
   - The Results pause gate counts the host's own peer: with the host defeated and one guest still playing, the host reading statistics holds the scheduler and freezes that guest. Unclear whether intended (the header says reading statistics never freezes a live match).
 - **B-102** (2026-12-21) Phase 8 audit nits left as they are.
-  - `src/sim/include/kr/sim/command.hpp` (the `HandLeft` comment) cites a project document, against the comment rules; reword it self-contained.
-  - `EnetTransport::disconnect` uses `enet_peer_disconnect_later`, so for an already lost peer the `Disconnected` event arrives only at ENet's timeout (30 s); only a delay in freeing the slot. Use `enet_peer_disconnect_now` for a peer already declared lost, after checking that no caller waits for the event.
-  - The server `--help` does not say that `data-dir` and `maps-dir` in `server.properties` resolve against the exe dir while the same flags on the command line resolve against the cwd.
-  - `Beacon::tick` returns false both for an invalid snapshot and for a send failure, so the log cannot tell them apart.
+  - `EnetTransport::disconnect` uses `enet_peer_disconnect_later`, so for an already lost peer the `Disconnected` event arrives only at ENet's timeout (30 s); only a delay in freeing the slot. `enet_peer_disconnect_now` raises no event, and callers wait for it (`PeerRouter` forgets the peer and reports the loss on it, the server logs `disconnect`), so the transport would have to queue a `Disconnected` entry of its own.
   - A scenario goal tree `All(Lost(h1), Lost(h2))` holds with only h1 absent (`World::updateGoals`); real missions name one other hand, so only hand-written scenario trees can hit it.
 - **B-103** (2026-12-22) The multiplayer plumbing stays in `Shell` until a multiplayer feature needs it moved (ADR-0054); the maps for a `MultiplayerSession`, with their known gaps, are `docs/recon/phase9-recon/mp-session-a.md` and `mp-session-b.md` at commit `958142af`.
 - **B-104** (2026-12-22) Asset ids and UI sound clean-up, deferred by the owner: it changes nothing for the player. Do it when our own sounds, graphics or texts replace the originals; until then new texts and sounds get a named constant.

@@ -65,7 +65,11 @@ namespace kr::game {
     };
 
     // What the room answered, in arrival order: a new state for the page, a chat line, or the match to start.
-    using LobbyEvent = std::variant<menu::LobbyPlayers, LobbyChat, content::MatchRequest>;
+    // The room sent its MatchStart, but this machine cannot build it: its copy of the map is gone, cannot be
+    // read or differs from the one the room picked.
+    struct LobbyStartRefused {};
+
+    using LobbyEvent = std::variant<menu::LobbyPlayers, LobbyChat, content::MatchRequest, LobbyStartRefused>;
 
     // The lobby of a host on this machine: the room (host::LobbyRoom) and the local owner, who talks to it
     // over a loopback pair like any other peer, so the requests and answers go through the wire codec. The

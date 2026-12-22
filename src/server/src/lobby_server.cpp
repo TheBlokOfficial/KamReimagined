@@ -132,6 +132,8 @@ namespace kr::server {
           m_router(m_room, std::nullopt, {}, &log) {
         m_room.setJoinPolicy(std::move(setup.policy));
         m_room.setRemoteOwner();
+        // The listener holds more links than this, for peers that hold no slot yet.
+        m_room.setPlayerLimit(setup.maxPlayers);
         m_room.keepRelayedPosts();
         m_router.addEndpoint(m_tap);
         refreshOfferedSaves();
@@ -155,11 +157,9 @@ namespace kr::server {
         }
         const auto players = static_cast<std::uint8_t>(
             std::ranges::count(state().slots, net::LobbySlotKind::Human, &net::LobbySlotState::kind));
-        // Pending connection slots can become seated players beyond the configured limit. Advertise
-        // a full room in that case, since the wire format cannot represent more players than seats.
         return {.state = phase,
                 .players = players,
-                .maxPlayers = std::max(players, options.maxPlayers),
+                .maxPlayers = options.maxPlayers,
                 .locked = state().locked,
                 .name = net::lanLabel(options.name, net::kMaxBeaconNameBytes),
                 .gamePort = port()};
@@ -204,6 +204,10 @@ namespace kr::server {
                       chatModeName(post.mode), logValue(post.text));
         }
         static_cast<void>(m_router.takeLost());
+        if (const auto refused = m_room.takeRefusedMap()) {
+            m_log.log(core::LogLevel::Info, "event=map_refused reason=hash key={} theirs={:08x} ours={:08x}",
+                      logValue(refused->key), refused->offered, refused->held);
+        }
         logChanges(before);
         if (state().owner != before.owner) {
             // Peer ids start at kFirstPeer, so 0 stands for "no owner" on either side.

@@ -34,8 +34,9 @@ namespace kr::server {
         std::vector<content::MapEntry> maps; // the maps the owner may pick; their names are the map keys
         std::uint64_t entropy = 0;           // seeds the room's Random locations and match seed
         MatchData data; // the game data matches are built from; without `sim` every Start is aborted
-        // How many peers may be connected at once, besides the few that wait without a slot; at most
-        // net::kMaxLobbySlots. A connection beyond that is not accepted.
+        // How many players the room seats at once, at most net::kMaxLobbySlots; a join beyond it is refused
+        // as RoomFull. The listener also holds the few peers that wait without a slot, and accepts no
+        // connection past those.
         std::size_t maxPlayers = net::kMaxLobbySlots;
         // Where the network save "paused" a passed return vote writes is kept and offered from. Empty: none
         // is offered, and a passed vote fails as its save cannot be written.
@@ -52,7 +53,8 @@ namespace kr::server {
     // return vote instead saves the match as "paused" in savesMpDir and returns its players to the room,
     // which keeps them seated and selects that save; "paused" is the only save the room offers, and a Start
     // with it continues the match at its tick. Every event is logged as one "event=<name> key=value ..."
-    // line: connect, disconnect, join, leave, map, ready, chat, owner (from= and to= peer ids, 0 for none),
+    // line: connect, disconnect, join, leave, map, map_refused (the owner's copy of a map differs from the
+    // server's), ready, chat, owner (from= and to= peer ids, 0 for none),
     // start, start_aborted, match_end, match_saved (name= and tick=), save_failed and lobby_reopened, and
     // the match's "tick=N event=hash hash=<16 hex>" every ServerMatch::kHashEveryTicks ticks. Not simulation
     // state.
