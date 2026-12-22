@@ -36,8 +36,8 @@ namespace kr::sim {
         }
     }
 
-    void World::growFields(TerrainDirty& dirty) {
-        std::erase_if(m_fieldWheel[m_tick % kFieldGrowthPeriod], [this, &dirty](std::uint32_t tile) {
+    void World::growFields() {
+        std::erase_if(m_fieldWheel[m_tick % kFieldGrowthPeriod], [this](std::uint32_t tile) {
             // Road and dig erase registry entries without touching the wheel.
             const auto field = std::ranges::lower_bound(m_fields, tile, {}, &FieldEntry::tile);
             if (field == m_fields.end() || field->tile != tile || !growing(*field)) {
@@ -58,12 +58,12 @@ namespace kr::sim {
                 // Journalled like setField, so a hand that does not see the tile remembers the old stage.
                 m_fieldWrites.emplace_back(tile, old);
                 if (!stages[*after].keepObject) {
-                    setTreeObject(tile, stages[*after].object, dirty);
+                    setTreeObject(tile, stages[*after].object);
                 }
                 // The renderer draws a field's ground from the registry.
                 const auto width = static_cast<std::uint32_t>(terrain().width());
-                dirty.include(static_cast<std::int32_t>(tile % width),
-                              static_cast<std::int32_t>(tile / width), TerrainDirtyMask::Field);
+                m_terrainState.markField(static_cast<std::int32_t>(tile % width),
+                                         static_cast<std::int32_t>(tile / width));
             }
             return field->age == 255;
         });

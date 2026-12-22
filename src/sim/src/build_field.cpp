@@ -65,35 +65,30 @@ namespace kr::sim {
     }
 
     void World::refreshFieldWork(TilePos tile) {
-        m_terrainState.legacyPassability().update(terrain(), passabilityRules(), roadRect(tile));
+        m_terrainState.settleNow(roadRect(tile));
         markLogisticsDirty();
     }
 
     void World::setTileOverlay(TilePos tile, TileOverlay overlay) noexcept {
-        if (terrain().overlayAt(tile.x, tile.y) == overlay) {
-            return;
-        }
-        m_terrainState.legacyTerrain().setTileOverlay(tile.x, tile.y, overlay);
-        // A vertex rectangle covers the tiles [x0 - 1, x1), so the tile's top-left corner covers the tile.
-        m_terrainState.legacyPending().include(tile.x, tile.y, TerrainDirtyMask::Overlay);
+        m_terrainState.setOverlay(tile.x, tile.y, overlay);
     }
 
     void World::updateCornWork(Unit& unit, BuildTask& task) {
         const TilePos tile = task.tile;
         if (task.step == 1) {
-            // F3 phase 1 takes no time: the first hit starts in the same update.
-            m_terrainState.legacyTerrain().setTileLock(tile.x, tile.y, TileLock::FieldWork);
+            // Taking the tile costs no time: the first hit starts in the same update.
+            m_terrainState.setLock(tile.x, tile.y, TileLock::FieldWork);
             refreshFieldWork(tile);
             task.step = 2;
         }
         if (task.step < kCornPlowStep) {
-            // Phase 2's hits, each effect at the start of its hit.
+            // Each hit's effect shows as the hit starts.
             const int hit = task.step - 1;
             if (hit == 2) {
                 setTileOverlay(tile, TileOverlay::None);
             } else if (hit == 6) {
                 if (m_treeRules.isWineOrCorn(terrain().objectAt(tile.x, tile.y))) {
-                    m_terrainState.legacyTerrain().setTileObject(tile.x, tile.y, Terrain::kNoObject);
+                    m_terrainState.setObject(tile.x, tile.y, Terrain::kNoObject);
                     refreshFieldWork(tile);
                 }
                 setTileOverlay(tile, TileOverlay::Dig1);
@@ -102,20 +97,20 @@ namespace kr::sim {
             }
             unit.action = fieldStay(kCornHitTicks, data::UnitAction::Work1);
         } else if (task.step == kCornPlowStep) {
-            // Phase 3: the field at age 0 without stubble (F7); its plowed tile is the age's stage look, its
-            // object the stage's unless the stage keeps the tile's. The build thought lasts until here.
+            // The new field is unsown: age 0 without stubble. That age's stage gives the plowed look, and the
+            // object unless the stage keeps the tile's. The build thought lasts until here.
             unit.thought = UnitThought::None;
             setTileOverlay(tile, TileOverlay::None);
             if (const auto index = data::fieldStageIndex(m_fieldStages.corn, 0, false)) {
                 const data::FieldStage& stage = m_fieldStages.corn[*index];
                 if (!stage.keepObject) {
-                    m_terrainState.legacyTerrain().setTileObject(tile.x, tile.y, stage.object);
+                    m_terrainState.setObject(tile.x, tile.y, stage.object);
                 }
                 setField({.tile = static_cast<std::uint32_t>(terrain().tileIndex(tile.x, tile.y)),
                           .kind = FieldKind::Corn,
                           .age = 0});
             }
-            m_terrainState.legacyTerrain().setTileLock(tile.x, tile.y, TileLock::None);
+            m_terrainState.setLock(tile.x, tile.y, TileLock::None);
             refreshFieldWork(tile);
             unit.action = fieldStay(kCornLastTicks, data::UnitAction::Walk);
         } else {
@@ -135,11 +130,12 @@ namespace kr::sim {
             unit.thought = UnitThought::None;
             return;
         }
-        // Remake thinks of building only on the walk, of the wood from the init until the hand-over.
+        // The building thought shows only on the walk, the wood thought from the plowed soil to the
+        // hand-over.
         switch (task.step) {
         case 1:
             unit.thought = UnitThought::None;
-            m_terrainState.legacyTerrain().setTileLock(tile.x, tile.y, TileLock::FieldWork);
+            m_terrainState.setLock(tile.x, tile.y, TileLock::FieldWork);
             setTileOverlay(tile, TileOverlay::None);
             refreshFieldWork(tile);
             task.wareDemand = true;
@@ -151,8 +147,8 @@ namespace kr::sim {
             setTileOverlay(tile, TileOverlay::Dig2);
             break;
         case 4:
-            // Init wine: Remake lays the plowed soil (stage 0's tile) without grapes; the sim stores no
-            // tile ids, so an overlay carries it until the field's own ground takes over at step 7.
+            // Plowed soil without grapes; the sim stores no tile ids, so an overlay carries it until the
+            // field's own ground takes over at step 7.
             setTileOverlay(tile, TileOverlay::WineSoil);
             unit.thought = UnitThought::Wood;
             break;
@@ -160,17 +156,16 @@ namespace kr::sim {
             unit.thought = UnitThought::None;
             break;
         case 7:
-            // The field at age 1 (F7): its stage's object replaces whatever stands on the tile, and its
-            // ground replaces the soil overlay (a field with an overlay is not worked, W2).
+            // The field starts at age 1: its stage's object replaces whatever stands on the tile, and its
+            // ground replaces the soil overlay, since a field with an overlay is not worked.
             if (const auto index = data::fieldStageIndex(m_fieldStages.wine, 1, false)) {
                 setTileOverlay(tile, TileOverlay::None);
-                m_terrainState.legacyTerrain().setTileObject(tile.x, tile.y,
-                                                             m_fieldStages.wine[*index].object);
+                m_terrainState.setObject(tile.x, tile.y, m_fieldStages.wine[*index].object);
                 setField({.tile = static_cast<std::uint32_t>(terrain().tileIndex(tile.x, tile.y)),
                           .kind = FieldKind::Wine,
                           .age = 1});
             }
-            m_terrainState.legacyTerrain().setTileLock(tile.x, tile.y, TileLock::None);
+            m_terrainState.setLock(tile.x, tile.y, TileLock::None);
             refreshFieldWork(tile);
             break;
         default:
@@ -186,7 +181,7 @@ namespace kr::sim {
                                            : task.step == 6          ? data::UnitAction::Work2
                                                                      : data::UnitAction::Walk);
         }
-        // The step stays: only the hand-over moves it on (F9).
+        // The step stays: only the hand-over moves it on.
         if (task.step != kWineWaitStep) {
             ++task.step;
         }
@@ -202,17 +197,17 @@ namespace kr::sim {
             return;
         }
         const TilePos tile = task.tile;
-        // Remake plays Work1 up to the wait, holds its first frame through the wait, plays Work2 after it and
-        // holds the walk frame in the last stay.
+        // Work1 up to the wait, its first frame held through the wait, so the builder does not dig without
+        // stone, Work2 after it, and the walk frame held in the last stay.
         const auto stay = [&](std::uint16_t ticks, data::UnitAction anim) {
             unit.action = fieldStay(ticks, anim);
         };
         const auto refresh = [&] { refreshFieldWork(tile); };
-        // Remake thinks of building only on the walk, of the stone through the wait.
+        // The building thought shows only on the walk, the stone thought through the wait.
         switch (task.step) {
         case 1:
             unit.thought = UnitThought::None;
-            m_terrainState.legacyTerrain().setTileLock(tile.x, tile.y, TileLock::RoadWork);
+            m_terrainState.setLock(tile.x, tile.y, TileLock::RoadWork);
             refresh();
             task.wareDemand = true;
             stay(kRoadPhaseTicks, data::UnitAction::Work1);
@@ -227,7 +222,7 @@ namespace kr::sim {
             stay(kRoadPhaseTicks, data::UnitAction::Work1);
             break;
         case kRoadWaitStep:
-            // The step stays: only the hand-over moves it on (F9).
+            // The step stays: only the hand-over moves it on.
             waitStay(unit, kRoadWaitTicks);
             unit.thought = UnitThought::Stone;
             return;
@@ -242,17 +237,17 @@ namespace kr::sim {
         case 7: {
             setTileOverlay(tile, TileOverlay::Dig4);
             flattenSiteTile(tile);
-            // Only a crop goes now; the field under the road ends with it (P15).
+            // Only a crop goes now; the field under the road ends with it.
             if (m_treeRules.isWineOrCorn(terrain().objectAt(tile.x, tile.y))) {
-                m_terrainState.legacyTerrain().setTileObject(tile.x, tile.y, Terrain::kNoObject);
+                m_terrainState.setObject(tile.x, tile.y, Terrain::kNoObject);
             }
             const auto index = static_cast<std::uint32_t>(terrain().tileIndex(tile.x, tile.y));
             if (const auto field = std::ranges::lower_bound(m_fields, index, {}, &FieldEntry::tile);
                 field != m_fields.end() && field->tile == index) {
                 m_fieldWrites.emplace_back(index, *field);
                 m_fields.erase(field);
-                m_terrainState.legacyPassability().setCropField(index, false);
-                m_terrainState.legacyPending().include(tile.x, tile.y, TerrainDirtyMask::Field);
+                m_terrainState.setCropField(index, false);
+                m_terrainState.markField(tile.x, tile.y);
             }
             refresh();
             stay(kRoadPhaseTicks, data::UnitAction::Work2);
@@ -261,7 +256,7 @@ namespace kr::sim {
         case 8:
             setTileOverlay(tile, TileOverlay::Road);
             killObjectsByRoad(tile);
-            m_terrainState.legacyTerrain().setTileLock(tile.x, tile.y, TileLock::None);
+            m_terrainState.setLock(tile.x, tile.y, TileLock::None);
             refresh();
             stay(kRoadLastTicks, data::UnitAction::Walk);
             break;
@@ -280,7 +275,7 @@ namespace kr::sim {
             terrain().lockAt(task.tile.x, task.tile.y) != fieldWorkLock(task.kind)) {
             return;
         }
-        m_terrainState.legacyTerrain().setTileLock(task.tile.x, task.tile.y, TileLock::None);
+        m_terrainState.setLock(task.tile.x, task.tile.y, TileLock::None);
         refreshFieldWork(task.tile);
     }
 
@@ -303,7 +298,7 @@ namespace kr::sim {
         };
         const auto kill = [&](std::int32_t x, std::int32_t y, data::KillByRoad rule) {
             if (terrain().containsTile(x, y) && m_treeRules.killByRoad(terrain().objectAt(x, y)) == rule) {
-                m_terrainState.legacyTerrain().setTileObject(x, y, Terrain::kNoObject);
+                m_terrainState.setObject(x, y, Terrain::kNoObject);
             }
         };
         // The new road can complete the road square around the NW vertex of these four tiles.
@@ -326,8 +321,8 @@ namespace kr::sim {
     bool World::handOverBuildWare(EntityId<Unit> builder, std::uint8_t ware) {
         Unit* unit = m_units.isAlive(builder) ? m_units.get(builder) : nullptr;
         auto* task = unit != nullptr ? std::get_if<BuildTask>(&unit->task) : nullptr;
-        // F9: the step names the wait from the start of the phase before it (the road's 3, the wine's 4)
-        // on, so the ware is taken during that phase's stay.
+        // The step names the wait from the start of the phase before it (the road's 3, the wine's 4) on, so
+        // the ware is taken during that phase's stay.
         if (task == nullptr || task->phase != BuildPhase::FieldWork || !task->wareDemand ||
             task->step != fieldWorkWaitStep(task->kind) || buildDemandWare(*task) != ware) {
             return false;

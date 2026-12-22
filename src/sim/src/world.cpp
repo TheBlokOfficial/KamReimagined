@@ -987,10 +987,10 @@ namespace kr::sim {
         // reaches the cache with the commands' changes at the end of the tick.
         // Falls end first, so a stump is gone before this tick's growth and unit work see the tile.
         TerrainDirty& dirty = m_terrainState.legacyPending();
-        updateFallingTrees(dirty);
-        growTrees(dirty);
+        updateFallingTrees();
+        growTrees();
         // Fields grow right after the trees, before the units.
-        growFields(dirty);
+        growFields();
         // Groups, then units, projectiles after the units fired this tick, then commands last.
         updateGroups();
         updateUnits();

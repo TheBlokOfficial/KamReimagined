@@ -149,26 +149,17 @@ namespace kr::sim {
         }
     }
 
-    void World::setTreeObject(std::uint32_t tile, std::uint8_t object, TerrainDirty& dirty) noexcept {
-        const auto x = static_cast<std::int32_t>(tile % static_cast<std::uint32_t>(terrain().width()));
-        const auto y = static_cast<std::int32_t>(tile / static_cast<std::uint32_t>(terrain().width()));
-        const std::uint8_t before = terrain().objectAt(x, y);
-        if (object == before) {
-            return;
-        }
-        m_terrainState.legacyTerrain().setTileObject(x, y, object);
-        // Only a passability change costs the cache an update (and a whole-map relabel).
-        if (passabilityRules().allBlocked(before) != passabilityRules().allBlocked(object) ||
-            passabilityRules().diagonalBlocked(before) != passabilityRules().diagonalBlocked(object)) {
-            dirty.include(x, y, TerrainDirtyMask::Object);
-        }
+    void World::setTreeObject(std::uint32_t tile, std::uint8_t object) noexcept {
+        const auto width = static_cast<std::uint32_t>(terrain().width());
+        m_terrainState.setTreeObject(static_cast<std::int32_t>(tile % width),
+                                     static_cast<std::int32_t>(tile / width), object);
     }
 
-    void World::growTrees(TerrainDirty& dirty) {
-        std::erase_if(m_growthWheel[m_tick % kTreeGrowthPeriod], [this, &dirty](std::uint32_t tile) {
+    void World::growTrees() {
+        std::erase_if(m_growthWheel[m_tick % kTreeGrowthPeriod], [this](std::uint32_t tile) {
             const auto tree = std::ranges::lower_bound(m_trees, tile, {}, &TreeAge::tile);
             ++tree->age;
-            setTreeObject(tile, m_treeRules.grownObject(terrain().objects()[tile], tree->age), dirty);
+            setTreeObject(tile, m_treeRules.grownObject(terrain().objects()[tile], tree->age));
             return tree->age >= m_treeRules.fullAge();
         });
     }
@@ -186,7 +177,7 @@ namespace kr::sim {
         }
         // A full tree is off the growth wheel already.
         m_trees.erase(tree);
-        setTreeObject(index, felling.stump, m_terrainState.legacyPending());
+        setTreeObject(index, felling.stump);
         m_fallingTrees.push_back(
             {.tile = index, .dueTick = m_tick + felling.fallTicks, .stump = felling.stump});
         m_events.emplace_back(TreeFelled{.tile = tile, .fall = felling.fall});
@@ -207,14 +198,14 @@ namespace kr::sim {
             auto& bucket = m_growthWheel[index % kTreeGrowthPeriod];
             bucket.insert(std::ranges::lower_bound(bucket, index), index);
         }
-        setTreeObject(index, sapling, m_terrainState.legacyPending());
+        setTreeObject(index, sapling);
         return true;
     }
 
-    // KaM Remake ChopTree (KM_Terrain.pas:3255-3292): the stump blocks no entrance, the tile directly under
-    // one or SE of it, checked when the fall ends.
-    void World::updateFallingTrees(TerrainDirty& dirty) {
-        std::erase_if(m_fallingTrees, [this, &dirty](const FallingTree& falling) {
+    // A stump directly under a house entrance or SE of it goes, so it blocks nobody's way in; the entrances
+    // are checked when the fall ends.
+    void World::updateFallingTrees() {
+        std::erase_if(m_fallingTrees, [this](const FallingTree& falling) {
             if (falling.dueTick > m_tick) {
                 return false;
             }
@@ -228,7 +219,7 @@ namespace kr::sim {
             };
             if (terrain().objects()[falling.tile] == falling.stump &&
                 (entranceAt({x - 1, y - 1}) || entranceAt({x, y - 1}))) {
-                setTreeObject(falling.tile, Terrain::kNoObject, dirty);
+                setTreeObject(falling.tile, Terrain::kNoObject);
             }
             return true;
         });

@@ -287,8 +287,8 @@ namespace kr::sim {
     void World::openSite(EntityId<Unit> id, Unit& unit, BuildTask& task) {
         const EntityId<HousePlan> planId = task.housePlan;
         const HousePlan plan = *m_housePlans.get(planId);
-        // P5 again on the live ground: the builder stands there, though the plan's far ring may lie outside
-        // his sight.
+        // Checked again on the live ground: the builder stands there, though the plan's far ring may lie
+        // outside his sight.
         const bool holds = housePlanHolds(planId, true);
         const EntityId<House> site = holds ? m_houses.create(House{.type = plan.type,
                                                                    .owner = plan.hand,
@@ -309,20 +309,19 @@ namespace kr::sim {
         }
         forEachHousePlanKey(planId.slot, plan, [&](PlanKey key) { unindexPlan(key); });
         m_housePlans.get(planId)->builder = {};
-        m_housePlans.kill(planId); // the site takes the plan's place in wip (ST2): no counter changes
+        m_housePlans.kill(planId); // the site takes the plan's place in wip: no counter changes
         const data::HouseTypeDefinition& type = m_houseTypes.types[plan.type];
         data::forEachFootprintTile(type, plan.x, plan.y, [&](data::FootprintTile at, data::HousePlanTile) {
-            m_terrainState.legacyTerrain().setTileLock(at.x, at.y, TileLock::Fenced);
+            m_terrainState.setLock(at.x, at.y, TileLock::Fenced);
         });
         const std::int32_t x0 = plan.x - static_cast<std::int32_t>(data::kHousePlanPositionColumn);
         const std::int32_t y0 = plan.y - static_cast<std::int32_t>(data::kHousePlanPositionRow);
         const auto size = static_cast<std::int32_t>(data::kHousePlanSize);
-        m_terrainState.legacyPassability().update(terrain(), passabilityRules(),
-                                                  TileRect{x0, y0, x0 + size, y0 + size});
+        m_terrainState.settleNow(TileRect{x0, y0, x0 + size, y0 + size});
         markLogisticsDirty();
         task = BuildTask{.kind = PlanKind::House, .phase = BuildPhase::Dig, .site = site};
-        unit.thought = UnitThought::None;                         // the walk's thought ends at the site
-        unit.action = StayAction{.ticksLeft = 2, .locked = true}; // S4
+        unit.thought = UnitThought::None; // the walk's thought ends at the site
+        unit.action = StayAction{.ticksLeft = 2, .locked = true};
     }
 
     EntityId<FieldPlan> World::addFieldPlan(std::uint8_t hand, TilePos tile, PlanKind kind) {
