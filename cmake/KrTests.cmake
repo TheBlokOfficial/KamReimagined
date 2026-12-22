@@ -18,7 +18,6 @@ function(kr_add_tests module)
     endforeach()
 
     kr_set_warnings(${target})
-    kr_copy_mingw_runtime(${target})
     # Catch2 exits with 4 when a test case skipped itself (missing game data); CTest then reports it as skipped, not passed.
     catch_discover_tests(${target} TEST_PREFIX "${module}." ADD_TAGS_AS_LABELS PROPERTIES SKIP_RETURN_CODE 4)
 endfunction()

@@ -1,10 +1,13 @@
 # Dot-sourced by kr.ps1 and check.ps1: puts the project's build tools on PATH for this session.
 #
-# Where each tool (cmake, ninja, g++, clang-format) is looked for, first match wins:
+# Where each tool (cmake, ninja, g++, clang-format, ccache) is looked for, first match wins:
 #   1. a toolchain folder named by the KR_TOOLCHAIN environment variable, or by $KrToolchain in the git-ignored
-#      tools/toolchain.local.ps1; it holds mingw64\bin, cmake\bin and ninja (the layout the official zips unpack to)
-#   2. PATH
-#   3. the newest CLion install under D:\Programy\JetBrains (it only has to be installed, not running)
+#      tools/toolchain.local.ps1
+#   2. the default toolchain folder, D:\Programy\winlibs
+#   3. PATH
+# The default folder comes before PATH so that a tool some other program put there cannot take over the build.
+# A toolchain folder holds every tool in mingw64\bin (the layout the WinLibs zip unpacks to); cmake and ninja may also
+# sit in cmake\bin and ninja beside it, as their official zips unpack.
 
 $krRoots = @()
 if ($env:KR_TOOLCHAIN) { $krRoots += $env:KR_TOOLCHAIN }
@@ -14,48 +17,40 @@ if (Test-Path $krLocal) {
     . $krLocal
     if ($KrToolchain) { $krRoots += $KrToolchain }
 }
-
-$krClion = Get-ChildItem "D:\Programy\JetBrains" -Directory -Filter "CLion*" -ErrorAction SilentlyContinue |
-    Sort-Object Name -Descending | Select-Object -First 1
+$krRoots += "D:\Programy\winlibs"
 
 $krBin = @{}
 foreach ($tool in @(
-        @{ Exe = "cmake.exe"; Sub = "cmake\bin"; Clion = "bin\cmake\win\x64\bin" },
-        @{ Exe = "ninja.exe"; Sub = "ninja"; Clion = "bin\ninja\win\x64" },
-        @{ Exe = "g++.exe"; Sub = "mingw64\bin"; Clion = "bin\mingw\bin" },
-        @{ Exe = "clang-format.exe"; Sub = "mingw64\bin"; Clion = "plugins\clion-radler\DotFiles\windows-x64" })) {
-    $dir = $krRoots | ForEach-Object { Join-Path $_ $tool.Sub } | Where-Object { Test-Path (Join-Path $_ $tool.Exe) } | Select-Object -First 1
+        @{ Exe = "cmake.exe"; Subs = "mingw64\bin", "cmake\bin" },
+        @{ Exe = "ninja.exe"; Subs = "mingw64\bin", "ninja" },
+        @{ Exe = "g++.exe"; Subs = @("mingw64\bin") },
+        @{ Exe = "clang-format.exe"; Subs = @("mingw64\bin"); Optional = $true },
+        @{ Exe = "ccache.exe"; Subs = @("mingw64\bin"); Optional = $true })) {
+    $dir = $krRoots | ForEach-Object { $root = $_; $tool.Subs | ForEach-Object { Join-Path $root $_ } } |
+        Where-Object { Test-Path (Join-Path $_ $tool.Exe) } | Select-Object -First 1
     if (-not $dir) {
         $onPath = Get-Command $tool.Exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($onPath) { $dir = Split-Path $onPath.Source }
     }
-    if (-not $dir -and $krClion) {
-        $candidate = Join-Path $krClion.FullName $tool.Clion
-        if (Test-Path (Join-Path $candidate $tool.Exe)) { $dir = $candidate }
-    }
     if ($dir) {
         $krBin[$tool.Exe] = $dir
-    } elseif ($tool.Exe -ne "clang-format.exe") {
-        throw "$($tool.Exe) not found (KR_TOOLCHAIN, tools/toolchain.local.ps1, PATH, CLion under D:\Programy\JetBrains). See tools/README.md."
+    } elseif (-not $tool.Optional) {
+        throw "$($tool.Exe) not found (KR_TOOLCHAIN, tools/toolchain.local.ps1, D:\Programy\winlibs, PATH). See tools/README.md."
     }
 }
-$env:PATH = (($krBin.Values | Select-Object -Unique) -join ";") + ";" + $env:PATH
+# The compiler's folder leads, so that its runtime DLLs and tools win when the other tools come from elsewhere.
+$krDirs = @($krBin["g++.exe"]) + @($krBin.Values) | Select-Object -Unique
+$env:PATH = ($krDirs -join ";") + ";" + $env:PATH
 
 if (-not $env:KR_KAM_REMAKE_DIR) { $env:KR_KAM_REMAKE_DIR = "D:\Gry\KaM Remake Beta r16397" }
 
-$krCcache = @($krRoots | ForEach-Object { Join-Path $_ "ccache" }) + @(
-    Get-ChildItem "D:\Programy\ccache" -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending | ForEach-Object { $_.FullName }
-) | Where-Object { Test-Path (Join-Path $_ "ccache.exe") } | Select-Object -First 1
-if ($krCcache -and -not (Get-Command ccache.exe -CommandType Application -ErrorAction SilentlyContinue)) {
-    $env:PATH = "$krCcache;$env:PATH"
-}
-if (Get-Command ccache.exe -CommandType Application -ErrorAction SilentlyContinue) {
+if ($krBin["ccache.exe"]) {
     # One cache outside every checkout, shared by all slots. BASEDIR makes paths under it relative before hashing, and
     # NOHASHDIR keeps the build directory out of the hash (Debug puts it into debug info), so slots at different paths hit.
     if (-not $env:CCACHE_DIR) { $env:CCACHE_DIR = "D:\ccache" }
     if (-not $env:CCACHE_BASEDIR) { $env:CCACHE_BASEDIR = "D:\Projekty" }
     if (-not $env:CCACHE_NOHASHDIR) { $env:CCACHE_NOHASHDIR = "1" }
     if (-not $env:CCACHE_MAXSIZE) { $env:CCACHE_MAXSIZE = "20G" }
-    # The compiler is replaced by a CLion update at the same path, so its content, not mtime and size, identifies it.
+    # A toolchain update replaces the compiler at the same path, so its content, not mtime and size, identifies it.
     if (-not $env:CCACHE_COMPILERCHECK) { $env:CCACHE_COMPILERCHECK = "content" }
 }

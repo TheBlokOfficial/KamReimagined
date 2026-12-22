@@ -112,17 +112,12 @@ kr_copy_maps("${CMAKE_CURRENT_BINARY_DIR}")
 kr_copy_mp_maps("${CMAKE_CURRENT_BINARY_DIR}")
 kr_copy_campaigns("${CMAKE_CURRENT_BINARY_DIR}")
 
-# Ship the MinGW thread runtime next to the executable so the game runs outside CLion.
-kr_copy_mingw_runtime(kam_reimagined)
-
 # The executable has no console in non-Debug builds (the package is double-clicked); the platform layer then sends
-# stderr to log.txt. Debug keeps the console of CLion and the terminal.
+# stderr to log.txt. Debug keeps the console of the terminal or debugger that started it.
 set_target_properties(kam_reimagined PROPERTIES WIN32_EXECUTABLE $<NOT:$<CONFIG:Debug>>)
 target_compile_definitions(kam_reimagined PRIVATE $<$<NOT:$<CONFIG:Debug>>:KR_WINDOWED_BUILD>
                           $<$<BOOL:${KR_PLAYER_BUILD}>:KR_PLAYER_BUILD>)
 
 include(KrPackage)
 kr_install_game(kam_reimagined)
-# Both executables share the runtime copy in this directory.
-kr_copy_mingw_runtime(kam_reimagined_server)
 kr_install_server(kam_reimagined_server)

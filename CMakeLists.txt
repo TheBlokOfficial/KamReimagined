@@ -32,17 +32,14 @@ option(KR_BUILD_TESTS "Build unit tests" ON)
 option(KR_PLAYER_BUILD "Default to player mode (ADR-0033 maturity switch); the release package sets it" OFF)
 option(KR_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" ON)
 
-# The game ships self-contained: link the MinGW C++ runtime statically. A blanket `-static`
-# breaks the link with CLion's bundled MinGW (unresolved __ms_vsnprintf / __intrinsic_setjmpex).
+# The game ships self-contained: the MinGW C++ and thread runtimes are linked statically, so the executables
+# start without any compiler DLL beside them or on PATH.
 if(MINGW)
-    add_link_options(-static-libgcc -static-libstdc++)
-    # Static winpthread does not link with this toolchain either, so libwinpthread-1.dll is
-    # copied next to the executable instead (see cmake/KrRuntime.cmake) and ships with the game.
+    add_link_options(-static)
 endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(KrModule)
-include(KrRuntime)
 include(KrBuildInfo)
 include(Dependencies)
 

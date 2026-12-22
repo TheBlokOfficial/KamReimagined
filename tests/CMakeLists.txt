@@ -188,7 +188,6 @@ target_compile_definitions(kr_render_gpu_tests PRIVATE
     KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
     KR_TERRAIN_TRANSITIONS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_transitions.json")
 kr_set_warnings(kr_render_gpu_tests)
-kr_copy_mingw_runtime(kr_render_gpu_tests)
 catch_discover_tests(kr_render_gpu_tests
     TEST_PREFIX "render.gpu."
     PROPERTIES LABELS gpu RESOURCE_LOCK gpu SKIP_RETURN_CODE 4)
@@ -402,7 +401,6 @@ target_compile_definitions(kr_game_gpu_tests PRIVATE
     KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
     KR_OBJECTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/objects")
 kr_set_warnings(kr_game_gpu_tests)
-kr_copy_mingw_runtime(kr_game_gpu_tests)
 catch_discover_tests(kr_game_gpu_tests
     TEST_PREFIX "game.gpu."
     PROPERTIES LABELS gpu RESOURCE_LOCK gpu SKIP_RETURN_CODE 4)
