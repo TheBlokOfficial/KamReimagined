@@ -40,13 +40,45 @@ namespace {
             const content::OriginalMap copied = source;
             copiedTiles = copied.terrain.objects().size();
         });
-        const double rebuild =
-            medianMs([&] { display.mirror(document, Change{.terrain = {}, .removedEntities = true}); });
+        const double rebuild = medianMs(
+            [&] { display.mirror(document, Change{.terrain = {}, .removed = {}, .rebuild = true}); });
         std::cout << "rebuild " << name << " " << source.terrain.width() << "x" << source.terrain.height()
                   << ": " << rebuild << " ms, of which the map copy " << copy << " ms; "
                   << display.world().houses().size() << " houses, " << display.world().units().size()
                   << " units, " << display.world().fields().size() << " fields" << std::endl;
         CHECK(copiedTiles > 0);
+    }
+
+    // The median of erasing `entity` of `list` and settling, over five erases that are each undone.
+    template <class T>
+    void reportErase(const std::string& name, content::MapDocument& document, DisplayWorld& display,
+                     std::vector<T> content::OriginalMap::* list) {
+        const T value = (document.map.*list).back();
+        const std::uint32_t builds = display.builds();
+        std::array<double, 5> erase{};
+        std::array<double, 5> restore{};
+        const auto timed = [&](const Change& change) {
+            const auto start = std::chrono::steady_clock::now();
+            display.mirror(document, change);
+            display.settle();
+            return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start)
+                .count();
+        };
+        for (std::size_t i = 0; i < erase.size(); ++i) {
+            (document.map.*list).pop_back();
+            erase[i] = timed(Change{.terrain = {}, .removed = {value}});
+            (document.map.*list).push_back(value);
+            restore[i] = timed(Change{.terrain = {}, .removed = {}, .added = {value}});
+        }
+        std::ranges::sort(erase);
+        std::ranges::sort(restore);
+        const double rebuild = medianMs(
+            [&] { display.mirror(document, Change{.terrain = {}, .removed = {}, .rebuild = true}); });
+        std::cout << "erase " << name << " " << document.map.terrain.width() << ": " << erase[2]
+                  << " ms, restore " << restore[2] << " ms, rebuild " << rebuild << " ms" << std::endl;
+        CHECK(display.builds() == builds + 5);
+        CHECK(erase[2] * 4 < rebuild);
+        CHECK(restore[2] * 4 < rebuild);
     }
 
     // Flat grass with storehouses, serfs and young corn fields, none overlapping.
@@ -90,6 +122,10 @@ TEST_CASE("Display world rebuild time with many entities", "[mapdoc][slow]") {
         REQUIRE(display.world().units().size() == kUnits);
         REQUIRE(display.world().fields().size() == kFields);
         report("synthetic", document, display);
+        content::MapDocument edited = document;
+        reportErase("house", edited, display, &content::OriginalMap::houses);
+        reportErase("unit", edited, display, &content::OriginalMap::units);
+        reportErase("field", edited, display, &content::OriginalMap::fields);
     }
 }
 

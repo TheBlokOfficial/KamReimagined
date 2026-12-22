@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <unordered_map>
+#include <variant>
 #include <vector>
 
 namespace kr::mapdoc {
@@ -52,10 +53,17 @@ namespace kr::mapdoc {
         std::vector<TileChange> tiles;
     };
 
-    // What a consumer of the document must redo after an edit.
+    // One thing placed on a map.
+    using Entity = std::variant<content::MissionHouse, content::MissionUnit, content::MissionGroup,
+                                content::MissionField>;
+
+    // What a consumer of the document must redo after an edit. An entity changed in place is in `removed` as
+    // it was and in `added` as it is.
     struct Change {
-        sim::TerrainDirty terrain;    // vertex rect and mask, not widened; a tile marks its top left vertex
-        bool removedEntities = false; // the display world must be rebuilt
+        sim::TerrainDirty terrain;     // vertex rect and mask, not widened; a tile marks its top left vertex
+        std::vector<Entity> removed{}; // values as the document held them
+        std::vector<Entity> added{};   // values as it holds them now
+        bool rebuild = false;          // more changed than these lists and the terrain say
     };
 
     // One press-to-release of editing, and the only way to write the document. Made by
