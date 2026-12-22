@@ -191,9 +191,12 @@ Rejected: choosing the family first and then its kind, because the second row di
 **Houses** (ends 310): the match's build page unchanged (180x312), its house-name title at (9, -2) as the page's only title; inside it the cost
 icons are at +22, the road, field, vineyard and erase row at +60, the house grid at +100.
 
-The house grid offers every house. Field and vineyard show the growth stage as a number; the first click takes the tool,
-further left and right clicks step the stage, as in Remake. On the map the left button places (roads and fields while
-dragged) and the right one erases. After a house the tool stays the same house.
+The house grid offers every house. Field and vineyard show the growth stage as a number, from 1; the first click takes
+the tool, further left and right clicks step the stage, wrapping, as in Remake. Esc lets go of the tool, and so does a
+second click on the chosen house, road or erase button. On the map the left button places (one house a press; roads and
+fields while dragged) and the right one erases whatever stands there, houses included, also with no tool chosen; with
+none, a left click selects. After a house the tool stays the same house. The pointer carries the match's build marks; an
+erase marks everything that would go, a house with all its ground.
 
 **Units** (ends 337): one page (decided by the owner), in groups under white Grey captions, no caption over the first. A
 flat field here is 32x30 at a step of 37 across and 32 down, five to a row; pictures and order are Remake's

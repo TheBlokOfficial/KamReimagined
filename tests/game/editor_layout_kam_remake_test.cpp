@@ -3,17 +3,23 @@
 // only when KR_KAM_REMAKE_DIR points at a KaM Remake installation. The tabs stand at one height for any
 // number of players, with the players' squares above them and every page between them and the foot.
 
+#include "../content/game_packs.hpp"
+#include "../content/test_logger.hpp"
+#include "build_menu.hpp"
 #include "editor/menu_page.hpp"
 #include "editor/player_selector.hpp"
 #include "editor/players_page.hpp"
 #include "editor/terrain_page.hpp"
 #include "editor/town_page.hpp"
 
+#include <kr/content/world_assembly.hpp>
 #include <kr/data/fntx_file.hpp>
 #include <kr/data/libx_file.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/own_texts.hpp>
 #include <kr/game/panel_layout.hpp>
+#include <kr/mapdoc/display_world.hpp>
+#include <kr/mapdoc/editor_document.hpp>
 #include <kr/mapdoc/stroke.hpp>
 #include <kr/ui/panel_kit.hpp>
 #include <kr/ui/text_layout.hpp>
@@ -24,6 +30,7 @@
 #include <array>
 #include <cstdlib>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -79,6 +86,21 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
     if (dir == nullptr) {
         SKIP("KR_KAM_REMAKE_DIR not set");
     }
+    // The Houses page is filled from the game data and an open map.
+    const fs::path packDir = kr::content::testing::gamePackDir();
+    if (packDir.empty()) {
+        SKIP("game data packs are not built");
+    }
+    const auto sim = kr::content::loadSimData(KR_GAME_DATA_DIR, packDir);
+    REQUIRE(sim.ok());
+    const auto import = kr::content::loadImportData(KR_GAME_DATA_DIR, packDir, *sim.data);
+    REQUIRE(import.ok());
+    kr::mapdoc::EditorDocument document =
+        kr::mapdoc::EditorDocument::flat(32, 32, {.sim = *sim.data, .import = *import.data});
+    kr::mapdoc::DisplayWorld display(document.data(), *sim.data, kr::content::testing::testLogger());
+    kr::game::EditorSession session{.document = document, .display = display, .mapPath = {}, .apply = {}};
+    const std::vector<kr::game::BuildHouse> houses = kr::game::buildMenuHouses(*sim.data);
+
     const fs::path dataDir = fs::path(dir) / "data";
     const auto locales = kr::data::readLocales(dataDir / "locales.txt");
     REQUIRE(locales.ok());
@@ -112,10 +134,39 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
         kr::ui::UiTree tree(std::move(assets));
 
         kr::game::TerrainPage terrain(tree, texts);
-        kr::game::TownPage town(tree, texts);
+        kr::game::TownPage town(tree, texts, houses);
         kr::game::PlayersPage players(tree, texts);
         kr::game::EditorMenuPage menu(tree, texts);
         const kr::ui::ControlId end = tree.addPanel({0, 0, 0, 0});
+
+        // The Houses page heads itself with the chosen house's or tool's name: each is tried, and the
+        // last state stays for the checks of the controls below.
+        const auto checkHousesPage = [&](std::optional<kr::ui::BuildMode> mode,
+                                         std::optional<std::uint8_t> house) {
+            kr::game::EditorShow show;
+            show.page = kr::game::EditorShow::Page::Houses;
+            show.build = mode;
+            show.house = house;
+            town.preset(show);
+            town.refresh(tree, session);
+            for (kr::ui::ControlId id = town.root(); id < players.root(); ++id) {
+                const kr::ui::Control& control = tree.control(id);
+                if (control.kind == ControlKind::Label && !control.text.empty()) {
+                    INFO("label \"" << control.text << "\"");
+                    // A few of the game's names are wider than the page, which is the match's own: centred,
+                    // they may reach into the column's side margins but not past them.
+                    CHECK(fonts.size(control.font, control.text, 0, false).width <=
+                          control.box.width + 2 * kr::game::kGroupPageX);
+                }
+            }
+        };
+        for (const kr::game::BuildHouse& house : houses) {
+            checkHousesPage(std::nullopt, house.type);
+        }
+        for (const kr::ui::BuildMode mode : {kr::ui::BuildMode::Road, kr::ui::BuildMode::Field,
+                                             kr::ui::BuildMode::Wine, kr::ui::BuildMode::Erase}) {
+            checkHousesPage(mode, std::nullopt);
+        }
 
         // At their height in the panel; x stays relative to the content box.
         for (kr::game::EditorPage* page :

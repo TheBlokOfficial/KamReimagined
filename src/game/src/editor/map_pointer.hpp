@@ -27,7 +27,7 @@ namespace kr::game {
             bool drag = false;       // drag the stroke's tool to the tile under the pointer
             bool leave = false;      // the pointer is off the map
             bool release = false;    // release the tool and close the stroke
-            bool select = false;     // a left press without a tool: select what is there
+            bool select = false;     // a left press without a tool for it: select what is there
             bool rightClick = false; // a right press on the map with a tool that makes no stroke with it
             bool hover = false;      // the map has the pointer: outline the tile under it
         };
@@ -45,9 +45,10 @@ namespace kr::game {
             const bool right = input.wasPressed(MouseButton::Right) && !step.rightClick;
             if (m_owner == Owner::None && (left || right)) {
                 m_owner = overUi || !onMap ? Owner::Ui : Owner::Map;
-                if (m_owner == Owner::Map && tool != nullptr) {
+                const bool leftTool = left && tool != nullptr && tool->usesLeftButton();
+                if (m_owner == Owner::Map && tool != nullptr && (leftTool || right)) {
                     m_tool = tool;
-                    m_button = left ? MouseButton::Left : MouseButton::Right;
+                    m_button = leftTool ? MouseButton::Left : MouseButton::Right;
                     step.press = m_button;
                 } else if (m_owner == Owner::Map && left) {
                     step.select = true;

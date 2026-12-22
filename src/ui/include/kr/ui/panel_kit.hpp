@@ -34,15 +34,17 @@ namespace kr::ui {
     inline constexpr int kSidePageButtonStep = kSidePageButtonHeight + kSidePageGap;
     inline constexpr int kSidePageLabelStep = kSidePageLabelHeight + kSidePageLabelPad;
 
-    [[nodiscard]] inline ControlId addPage(UiTree& tree, Box box) {
-        const ControlId page = tree.addPanel(box);
+    // A page with a `parent` is placed relative to it and hidden while it is; without one it is a root.
+    [[nodiscard]] inline ControlId addPage(UiTree& tree, Box box, ControlId parent = kNoControl) {
+        const ControlId page = tree.addPanel(box, parent);
         tree.control(page).visible = false;
         return page;
     }
 
-    // A page of the game's side panel: its buttons take the stone by window position, as Remake's do.
-    [[nodiscard]] inline ControlId addSidePage(UiTree& tree, Box box) {
-        const ControlId page = addPage(tree, box);
+    // A page of the game's side panel: its buttons take the stone by window position, as Remake's do. That
+    // is read from the root, so a page under a `parent` needs a root made by this function too.
+    [[nodiscard]] inline ControlId addSidePage(UiTree& tree, Box box, ControlId parent = kNoControl) {
+        const ControlId page = addPage(tree, box, parent);
         tree.control(page).screenStone = true;
         return page;
     }

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "build_menu.hpp"
 #include "game_session.hpp"
 #include "map_view.hpp"
 #include "minimap.hpp"
@@ -37,16 +38,6 @@ namespace kr::game {
     // did not take it; then the camera. Window-free: the caller passes the polled Input.
     class GameInput {
     public:
-        // One house button of the build page (the build menu's order): what the model needs besides the name
-        // text, which is the type's scriptId, and whether the sim lets the hand build it.
-        struct BuildHouse {
-            std::uint8_t type = 0;
-            std::uint8_t scriptId = 0;
-            std::int32_t icon = 0;
-            std::uint8_t woodCost = 0;
-            std::uint8_t stoneCost = 0;
-        };
-
         struct Options {
             // Whose hand the player commands and watches (ADR-0010 point 5); ordering needs a hand.
             Viewpoint viewpoint = Viewpoint::of(0);

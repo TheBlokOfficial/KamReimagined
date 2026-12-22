@@ -171,6 +171,24 @@ namespace kr::game {
                     return false;
                 }
                 show.squareBrush = value == "square";
+            } else if (key == "tool") {
+                constexpr std::array<std::pair<std::string_view, ui::BuildMode>, 4> kTools{
+                    {{"road", ui::BuildMode::Road},
+                     {"field", ui::BuildMode::Field},
+                     {"vineyard", ui::BuildMode::Wine},
+                     {"erase", ui::BuildMode::Erase}}};
+                const auto tool =
+                    std::ranges::find(kTools, value, &std::pair<std::string_view, ui::BuildMode>::first);
+                if (tool == kTools.end()) {
+                    return false;
+                }
+                show.build = tool->second;
+            } else if (key == "house") {
+                const auto house = parseUnsigned(value);
+                if (!house || *house > 255) {
+                    return false;
+                }
+                show.house = static_cast<std::uint8_t>(*house);
             } else if (key == "at") {
                 const std::size_t colon = value.find(':');
                 if (colon == std::string_view::npos) {
@@ -197,7 +215,9 @@ namespace kr::game {
                     return "--editor-show: bad '" + std::string(item) +
                            "'; it takes tab=painting|height|objects|houses|units|players|menu, kind=N (a "
                            "ground kind of the Painting page), size=0.." +
-                           std::to_string(mapdoc::kMaxBrushSize) + ", shape=circle|square, at=X:Y, paint";
+                           std::to_string(mapdoc::kMaxBrushSize) +
+                           ", shape=circle|square, tool=road|field|vineyard|erase, house=N (a house type), "
+                           "at=X:Y, paint";
                 }
                 if (comma == std::string_view::npos) {
                     break;
@@ -207,8 +227,9 @@ namespace kr::game {
             if (show.paint && !show.tile) {
                 return "--editor-show: paint needs at=X:Y";
             }
-            if (show.paint && show.page && *show.page > EditorShow::Page::Objects) {
-                return "--editor-show: paint needs tab=painting, height or objects, which have a tool";
+            if (show.paint && show.page && *show.page > EditorShow::Page::Houses) {
+                return "--editor-show: paint needs tab=painting, height, objects or houses, which have a "
+                       "tool";
             }
             return {};
         }

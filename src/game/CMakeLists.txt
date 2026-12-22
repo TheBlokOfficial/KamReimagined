@@ -5,11 +5,13 @@ kr_add_module(game
         src/application.cpp
         src/autosave.cpp
         src/build_cursor.cpp
+        src/build_menu.cpp
         src/camera.cpp
         src/command_line.cpp
         src/content_scenario_driver.cpp
         src/data_file_policy.cpp
         src/dev_guest.cpp
+        src/editor/build_tool.cpp
         src/editor/check_view.cpp
         src/editor/editor_icons.cpp
         src/gizmo_drawing.cpp
