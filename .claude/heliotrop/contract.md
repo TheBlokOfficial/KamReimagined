@@ -74,7 +74,13 @@ slices), and always before a push to `origin/main`, by a `verifier` in a free sl
 merge. A slice that changes save or network formats, or shared test or build files, still runs the full quick suite
 itself.
 
-The runs over every installed map are hidden behind `[all-maps]` (15 minutes); run them after a change of the map format.
+**Checks match the size of the change** (owner, 2026-12-22). A small fix gets its area's quick tests and nothing more:
+no measurement campaign, no proof beyond the cause, no slow run. The `[slow]` cases and the runs over every installed
+map (`[all-maps]`, 15 minutes) run once, together, at the end of a phase, or after a change of the map format. The
+orchestrator starts them in the background, split into parallel processes, while other work goes on; no agent waits for
+them and no merge does, and a failure becomes a fix of its own. A change meant to alter recorded mission hashes says so
+in its return, and the recording is renewed in that run. A brief states the checks it wants, and an agent that has only
+a test run left returns at once.
 
 **No idle time.** While slots build, agents that do not compile (research, slice maps, reviews, design notes) work
 ahead on the next slices. A timing measurement that needs an idle machine is left for the end of the session.
