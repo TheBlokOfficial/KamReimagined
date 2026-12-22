@@ -74,6 +74,10 @@ generator, not to editing by hand.
 - the code inside `game`: as a module of its own, about 2000 lines of document, brush and check code stay free of GL and
   UI by the build, and the tests need no window.
 
+**The editor is the match's map view with the simulation standing still, plus tools.** Loading, animation clock, camera,
+drawing of the world, minimap, side panel, buttons and settings are the match's own code; the editor adds only its tools
+and pages. It gets its own version of something a match already has only with the owner's consent.
+
 **The document holds the terrain as the player sees it.** Placing a house applies its road, object removal and
 flattening to the document at once, and importing a Remake map applies the mission once. Loading our format therefore
 applies no terrain effects again (a requirement on [map-format.md](map-format.md)). Rejected: storing unaltered layers
