@@ -249,7 +249,8 @@ namespace kr::content {
     // without it is an error until the tile -> kind generation exists. The saved look's kind snapshot is the
     // vertex kinds the terrain starts with, so a tile keeps its file look until one of its corners changes.
     // Tile (x, y) gets the map object and the overlay (neutral roads, dig stages) of record (x, y); ids above
-    // 255 (undefined in KaM Remake) become none.
+    // 255 (undefined in KaM Remake) become none. The terrain's ground and target equal its kinds and
+    // heights, as the map has no deposits.
     [[nodiscard]] OriginalMapResult loadOriginalMap(const data::MapFile& map,
                                                     const data::TerrainTransitions& transitions);
 
@@ -302,7 +303,8 @@ namespace kr::content {
     // far (economy-store.md 1.9): a negative or missing n, or one over 65535, is 65535, and the stock
     // saturates at 65535; without that storehouse or with w outside the wares the command is skipped.
     // Every tile without transition layers whose final base tile is in rules.deposits gets that deposit
-    // (sim::Terrain::depositAt); a layered tile gets none (economy-g3-production.md D1).
+    // (sim::Terrain::depositAt); a layered tile gets none (economy-g3-production.md D1). Last, the terrain's
+    // ground and target are set from the resulting surface and deposits (sim::deriveGround).
     [[nodiscard]] OriginalMapResult loadOriginalMap(const data::MapFile& map,
                                                     const data::TerrainTransitions& transitions,
                                                     const data::MissionScript& mission,

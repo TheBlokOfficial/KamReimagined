@@ -161,8 +161,9 @@ game files and are never committed.
 One `formatVersion` for the pair, equal in the JSON and the layer header. Readers accept every version from 1 to the
 current one and upgrade in memory; writers write the current one; a newer version is `UnsupportedVersion`. The version
 rises when a known section or layer changes meaning or layout, or a required one is added; a new optional one does not
-raise it. `ground` and `target` are the exception: F5 adds them to version 1 and derives them where absent. Until the editor can write maps for players, version 1 may change without migration. Unlike saves, maps are
-authored content, so migration starts from the first released version.
+raise it. `ground` and `target` are required layers of version 1: the game has not saved a map for a player yet, so no
+file without them exists. Until the editor can write maps for players, version 1 may change without migration. Unlike
+saves, maps are authored content, so migration starts from the first released version.
 
 ## Map hash and network check
 
@@ -192,8 +193,8 @@ them, so F5 changes nothing in `setHeight`, `setKind`, roads or houses.
 Then every vertex that touched a stone tile gets `ground` = scratch kind and `target` = scratch height; a vertex that
 touched coal and no stone gets `ground` = `Dirt`; elsewhere `ground = kind` and `target = height`. Iron and gold never
 change heights, and a Remake map does not say what lies under them or under barren rock. The order matters, because up to four stone tiles share a vertex and the last one mined decides. F6
-keeps this rule for the derivation when it changes mining. Every load of a Remake map pays for the run, so F5 measures
-the load time on the installed map with the most stone.
+keeps this rule for the derivation when it changes mining. Every load of a Remake map pays for the run: about 5 ms on the installed map with
+the most stone (release build).
 
 **Mining shape** ([ADR-0059](../decisions/0059-mining-reveals-the-ground.md)). Each stone hit moves the four corners of the dug tile by
 `h += round((target - h) / R)`, `R` being the stone units left on the up to four tiles around that vertex before the

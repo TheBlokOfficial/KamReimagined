@@ -38,6 +38,10 @@ namespace kr::sim {
         bool setKind(std::int32_t x, std::int32_t y, TerrainKind kind) noexcept;
         bool setOverlay(std::int32_t x, std::int32_t y, TileOverlay overlay) noexcept;
         bool setDeposit(std::int32_t x, std::int32_t y, std::uint8_t deposit) noexcept;
+        // The ground under the surface (Terrain::groundAt, targetAt). Neither marks a dirty rect: nothing
+        // derived from the terrain reads them.
+        bool setGround(std::int32_t x, std::int32_t y, TerrainKind ground) noexcept;
+        bool setTarget(std::int32_t x, std::int32_t y, std::uint8_t target) noexcept;
         // Marks `pending` with Field whether or not anything changed.
         void markField(std::int32_t x, std::int32_t y) noexcept;
         // Sets a cache input only and marks nothing. `tile` is row-major.

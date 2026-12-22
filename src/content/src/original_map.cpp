@@ -7,6 +7,7 @@
 #include <kr/data/goal_sets.hpp>
 #include <kr/data/house_footprint.hpp>
 #include <kr/data/tile_look_conversion.hpp>
+#include <kr/sim/ground_derive.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/terrain_kind.hpp>
 
@@ -227,6 +228,7 @@ namespace kr::content {
                 }
             }
             copyObjects(map, terrain);
+            terrain.resetGround();
             return terrain;
         }
 
@@ -270,6 +272,17 @@ namespace kr::content {
                     }
                 }
             }
+        }
+
+        // The rules the match plays the terrain with, so that the derivation mines as the match would.
+        void deriveMapGround(sim::Terrain& terrain, const MissionTerrainRules& rules) {
+            sim::PassabilityRules passability;
+            // Without the whole object table or the deposit data the map cannot be played, only loaded.
+            if (rules.elements.size() == data::kMapElementCount && rules.deposits != nullptr) {
+                passability = sim::PassabilityRules(
+                    rules.kinds, rules.elements.first<data::kMapElementCount>(), *rules.deposits);
+            }
+            sim::deriveGround(terrain, passability);
         }
 
     }
@@ -336,6 +349,8 @@ namespace kr::content {
                 terrain.setVertexHeight(x, y, scaleMapHeight(remakeHeights[terrain.vertexIndex(x, y)]));
             }
         }
+        // Last, because it reads the final surface.
+        deriveMapGround(terrain, rules);
         return result;
     }
 

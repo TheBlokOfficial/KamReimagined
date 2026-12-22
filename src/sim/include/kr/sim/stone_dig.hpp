@@ -24,7 +24,7 @@ namespace kr::sim {
     // stone), else to stoneGroundKind. Then the tile is flattened with the House rule ignored. The deposit,
     // corner kind and height changes become pending in `state`. Deterministic.
     // Precondition: the tile is on the map.
-    // This is the rule for maps that store no ground under stone; a map format that does needs its own.
+    // The terrain's ground and target are not read.
     bool digStone(TerrainState& state, TilePos stone);
 
 }

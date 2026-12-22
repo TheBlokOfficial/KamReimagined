@@ -45,6 +45,22 @@ namespace kr::sim {
         return true;
     }
 
+    bool TerrainState::setGround(std::int32_t x, std::int32_t y, TerrainKind ground) noexcept {
+        if (m_terrain.groundAt(x, y) == ground) {
+            return false;
+        }
+        m_terrain.setVertexGround(x, y, ground);
+        return true;
+    }
+
+    bool TerrainState::setTarget(std::int32_t x, std::int32_t y, std::uint8_t target) noexcept {
+        if (m_terrain.targetAt(x, y) == target) {
+            return false;
+        }
+        m_terrain.setVertexTarget(x, y, target);
+        return true;
+    }
+
     void TerrainState::markField(std::int32_t x, std::int32_t y) noexcept {
         m_pending.include(x, y, TerrainDirtyMask::Field);
     }

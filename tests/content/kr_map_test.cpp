@@ -244,6 +244,9 @@ namespace {
             for (std::int32_t x = 0; x <= kWidth; ++x) {
                 terrain.setVertexHeight(x, y, static_cast<std::uint8_t>(x * 40 + y));
                 terrain.setVertexKind(x, y, static_cast<TerrainKind>((x + y) % 5));
+                // Never Custom, which the variant without a look may not hold.
+                terrain.setVertexGround(x, y, static_cast<TerrainKind>((x + y + 1) % 4 + 1));
+                terrain.setVertexTarget(x, y, static_cast<std::uint8_t>(x * 3 + y * 7));
             }
         }
         terrain.setTileObject(1, 1, 7);
@@ -272,6 +275,8 @@ namespace {
         REQUIRE(left.height() == right.height());
         CHECK(std::ranges::equal(left.heights(), right.heights()));
         CHECK(std::ranges::equal(left.kinds(), right.kinds()));
+        CHECK(std::ranges::equal(left.ground(), right.ground()));
+        CHECK(std::ranges::equal(left.target(), right.target()));
         CHECK(std::ranges::equal(left.objects(), right.objects()));
         CHECK(std::ranges::equal(left.overlays(), right.overlays()));
         CHECK(std::ranges::equal(left.locks(), right.locks()));
@@ -479,6 +484,9 @@ TEST_CASE("a broken map file is refused with its error", "[content][kr_map]") {
         {"not zlib", MapError::LayerCorrupt,
          [](Parts& p) { p.layer("height").stream = {std::byte{1}, std::byte{2}}; }},
         {"missing layer", MapError::MissingLayer, without("mineSite")},
+        {"no ground", MapError::MissingLayer, without("ground")},
+        {"no target", MapError::MissingLayer, without("target")},
+        {"ground", MapError::BadValue, byteOf("ground", 1, 30)},
         {"look without kinds", MapError::MissingLayer, without("lookKinds")},
         {"kinds without look", MapError::MissingLayer, without("look")},
         {"kind", MapError::BadValue, byteOf("kind", 1, 30)},
