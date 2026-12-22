@@ -32,7 +32,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Research i projekt | | 5/5 | ✓ |
 | Format mapy | [0055](decisions/0055-own-map-format.md) | 6/9 | w toku |
 | Nakładki | [0056](decisions/0056-gizmo-module.md) | 6/6 | ✓ |
-| Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 6/7 | w toku |
+| Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 7/7 | ✓ |
 | Edytor: teren | | 0/4 | |
 | Edytor: baza i gracze | | 0/3 | |
 | Edytor: menu i sprawdzanie | | 1/5 | w toku |
@@ -48,7 +48,6 @@ F6 (`sim`) dostaje mapę przed startem.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| S2c | Edytor: szkielet | Domknięcie pętli: pełne testy `main`, bezpieczne nadpisywanie zapisanej mapy, dokumenty | 400/150 | | | |
 | C3b | Edytor: menu i sprawdzanie | Minimapa z domami i jednostkami, okienko nakładek w edytorze (8 przydatnych warstw, bez grup) | 600/300 | | | |
 | A1 | Edytor: teren | Pędzel rodzajów terenu, góra z własnym gruntem pod spodem | 650/380 | | | |
 | C4 | Edytor: menu i sprawdzanie | Wygląd lewego panelu: 2-3 warianty z oryginalnych grafik do wyboru; po C3b i A1 | 400/300 | | | |

@@ -128,8 +128,11 @@ are measured (passability relabel 24 ms at 1024, [terrain-state.md](terrain-stat
   map with `look`, because nothing else can draw it.
 - The map list reads only the JSON, never the layers.
 
-**Writing.** Fixed key and layer order, LF. Both files go through temporary files and renames, layers first;
-`layersHash` (FNV-1a 64 of the layer file, `core::StateHasher`) exposes a mismatched pair after a crash.
+**Writing.** Fixed key and layer order, LF. Both files go through temporary files and renames, in this order: the new
+layers as `<name>.krlayers.new`, the `.krmap`, then the layers under their final name. `layersHash` (FNV-1a 64 of the
+layer file, `core::StateHasher`) tells which layer file belongs to the `.krmap`: every reader asks `krMapLayerPath`, which
+returns the `.new` file when the hash matches it and not the main one. So a save interrupted at any point leaves the
+whole old or the whole new map, and the next save removes the leftover.
 `.gitattributes` forces LF and marks `*.krlayers` binary.
 
 ## API
@@ -167,8 +170,8 @@ saves, maps are authored content, so migration starts from the first released ve
 
 ## Map hash and network check
 
-`mapContentHash` hashes, for our format, `<name>.krmap` then `<name>.krlayers`, each as byte count and bytes, both
-required; the Remake scheme is unchanged. The lobby key stays the folder name and `StartSnapshot::mapHash` needs no
+`mapContentHash` hashes, for our format, `<name>.krmap` then its layer file (`krMapLayerPath`), each as byte count and
+bytes, both required; the Remake scheme is unchanged. The lobby key stays the folder name and `StartSnapshot::mapHash` needs no
 change: a guest with other content gets `MapMismatch`. The guest reads the look from its own copy, so the look is in
 the hashed file. Editing a text changes the hash, as a `.txt` edit does today. `LobbySession::cachedMapHash` caches by
 name and must be dropped on a catalogue rescan. Maps are still copied between machines by hand (deviation #87).
