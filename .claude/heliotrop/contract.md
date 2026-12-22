@@ -21,24 +21,17 @@ variants with mature engines' practice, not only Remake, design review (`reviewe
 [status.md](../../docs/status.md), implementation (`implementer`), `doc-writer` when an API or a decision changed.
 
 **Mapping.** A slice in `sim` or save, one that adds a module, or one whose size the spec does not show is mapped
-before it may head the queue. The mapping writes verbatim excerpts with path and line range plus the spec rows to
-`docs/recon/<area>-recon/`, measures the lines to read beyond them and to write, fills the row's size as `read/write`,
-and splits the slice when it does not fit the agent's budget. Any other slice gets its size from the orchestrator's
-estimate from the spec, and its implementer reads the code itself. The fit counts a fixed ~40k for instructions,
-building, testing and fixing on top of the lines.
+before it may head the queue. Map only the slices about to be implemented, because maps age with the code. A map in
+`docs/recon/<area>-recon/` holds the goal, exact signatures to add, call sites (`path:line`), steps, tests, done when
+and only the excerpts the implementer needs, and fills the row's size as `read/write`. Other slices get their size from
+the orchestrator's estimate.
 
-**Slice cuts.** Cut slices along topic seams that leave `main` green; size only decides whether a topic is cut further
-along a seam. Small fixes in one module go to one agent together, within the budget.
+**Sizing.** One agent, one result. The fit check is lines to read and write, about 13 tokens each, plus a fixed ~40k;
+make it for reviews, audits and document work too, by the files they must open. Checking or proving a result is a
+separate task. Cut along topic seams that leave `main` green. Small fixes in one module go to one agent together.
 
-**Agents.** `sonnet` for every agent, including `sim`, save and determinism slices, tests and audits; `opus` only for
-the design review of a new mechanism and for a retry after a `sonnet` agent failed or returned a doubtful result
-(owner, 21.12: opus agents cost several times more and found nothing the audit could not do without). The
-orchestrator stays on `opus`.
-A slice is small and stays in one subsystem.
-
-**Model in every agent call.** Every Agent call passes `model` explicitly, with the value `agent-model` and
-`## Workflow` give it. Without it the model hook rewrites the call after auto mode reviewed it, and auto mode refuses
-the call.
+**Agents.** `sonnet` for every agent; `opus` only for the design review of a new mechanism and for a retry after a
+`sonnet` agent failed or returned a doubtful result. The orchestrator stays on `opus`.
 
 **Where implementers work.** In the main checkout (one at a time; the orchestrator commits nothing meanwhile) or in a
 persistent slot `.claude/slots/slotN` in the project (N = 1–3), which the orchestrator prepares with
@@ -50,15 +43,9 @@ slot ends with `git checkout --detach` there, so the main checkout can take `mai
 **Briefs and returns.** Every implementer brief says to start with `git checkout -b <branch> main` (main checkout) or
 names the prepared slot, and to run `tools/kr.ps1 format` before committing. A UI brief carries the lossless widget
 table from research (per visible widget: type, style, background sprite or panel, font, colour, alignment, margins,
-anchors, position, size), and the implementer ticks every row before `done`. An implementer writes a details file only for a reader: a `partial`
-return's handover (`docs/recon/<area>-recon/<slice>-handover.md`, committed on its branch) or a path the brief names;
-otherwise `Details: none`, and what lasts goes in the commit message (a researcher writes into its note). An implementer past its budget whose code and tests are written finishes the mechanical rest itself (build,
-test runs, fixes the failures point to, formatting, documentation lines, the final suite) instead of returning
-`partial`: a successor would reread everything to do it. It returns `partial` only when design or code is still
-unwritten.
-
-**Sizing for opus.** The mapping's `read/write` estimate is doubled for an opus retry before the fit check: opus
-slices in `host` and `server` ran about twice their mapped size.
+anchors, position, size), and the implementer ticks every row before `done`. A `partial` return leaves its handover in
+`docs/recon/<area>-recon/<slice>-handover.md`, committed on its branch. With code and tests written, an implementer
+past its budget finishes the mechanical rest instead of returning `partial`.
 
 **Bug fixes.** A fix return states, per bug, in a sentence or two of plain words, why the bug happened (the cause,
 not the symptom) and why the fix removes that cause rather than covering it; the orchestrator passes it to the owner.
@@ -79,8 +66,7 @@ Every build and test run goes through `tools/check.ps1`, which lets at most thre
 waiting in its queue is normal. The script blocks until its run ends: call it in the
 foreground with the longest tool timeout (600000 ms); if the run may take longer, start it in the background and wait
 for the completion notification. Never sleep, poll or tail its log while waiting.
-While working, run only the area's tests (`-Filter`); run the full quick suite once, before `done`. Size slices as one
-area per agent rather than many small ones. Done means a formatted, warning-free build, a green quick
+While working, run only the area's tests (`-Filter`); run the full quick suite once, before `done`. Done means a formatted, warning-free build, a green quick
 suite, and the CLAUDE.md code and test rules met.
 
 ## Documents
@@ -104,7 +90,6 @@ Commits and pushes to `origin` (branches, `main` and tags) need no asking; never
 ## Overrides
 
 agent-model: default sonnet
-context-budget: opus 160k, sonnet 150k
 
 ## Notes
 
@@ -113,7 +98,6 @@ context, not spec). Cite `path:line`. Describe the r16397 behaviour and mark fin
 entry. A hand-over of state visible on two things (a ware leaving hands and appearing in a house) gets its tick
 sequence relative to the effect tick, so the implementation adds no stand tick.
 
-**Design review.** Observable behaviour must be kept, and the review names what to pin with a test from the original's
-numbers. An Internal choice from Remake stays only when it wins on determinism, modularity, testability, performance
-and simplicity, and the design must scale without speculative generality; visible improvements need the owner's
-approval (see Reference in CLAUDE.md).
+**Design review.** The review names what to pin with a test from the original's numbers. An Internal choice from Remake
+stays only when it wins on determinism, modularity, testability, performance and simplicity, and the design must scale
+without speculative generality.
