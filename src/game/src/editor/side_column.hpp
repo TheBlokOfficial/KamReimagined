@@ -60,11 +60,12 @@ namespace kr::game {
                           std::uint64_t mapChanges) {
             m_layers.drawGround(session, terrain, camera, view, mapChanges);
         }
-        // Adds the shown page's marks to the sprites of the frame.
+        // Adds the shown page's marks to the sprites of the frame. `pointed` is the tile a press on the map
+        // would act on; none when the pointer is off the map or a stroke is running.
         void addMapSprites(const EditorSession& session, const sim::TerrainView& terrain,
-                           render::WorldSpriteLayer& sprites) const {
+                           std::optional<sim::TilePos> pointed, render::WorldSpriteLayer& sprites) const {
             if (m_pages.shown() == &m_players) {
-                m_players.addStartFlags(session, terrain, sprites);
+                m_players.addStartMarks(session, terrain, pointed, sprites);
             }
         }
         void drawOnTop(const render::TerrainRenderer& terrain, const render::TerrainCamera& camera,

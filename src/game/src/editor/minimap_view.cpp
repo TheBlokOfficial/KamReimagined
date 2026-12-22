@@ -3,9 +3,36 @@
 #include "../game_ui.hpp"
 #include "../startup_assets.hpp"
 
+#include <kr/mapdoc/editor_document.hpp>
 #include <kr/render/terrain_renderer.hpp>
 
+#include <algorithm>
+#include <utility>
+
 namespace kr::game {
+
+    namespace {
+
+        // Every player with a start, computer-only ones too: the author places them all.
+        std::vector<content::MapPreviewMarker> startMarkers(const mapdoc::EditorDocument& document) {
+            std::vector<content::MapPreviewMarker> markers;
+            for (std::size_t player = 0; player < document.playerCount(); ++player) {
+                const mapdoc::PlayerSettings settings = document.player(static_cast<std::uint8_t>(player));
+                if (settings.start) {
+                    markers.push_back({.tile = {settings.start->x, settings.start->y},
+                                       .color = settings.color,
+                                       .location = static_cast<int>(player),
+                                       .team = settings.team});
+                }
+            }
+            return markers;
+        }
+
+        bool sameMarker(const content::MapPreviewMarker& a, const content::MapPreviewMarker& b) {
+            return a.tile == b.tile && a.color == b.color && a.location == b.location && a.team == b.team;
+        }
+
+    }
 
     MinimapView::MinimapView(ui::UiTree& tree, ui::ControlId minimap, const EditorContext& context)
         : m_minimap(minimap), m_ui(context.ui), m_terrain(context.terrain),
@@ -29,14 +56,27 @@ namespace kr::game {
             aimCamera(frame.camera, m_image.fit(), *aim, frame.cameraMap, frame.map.size);
         }
 
+        // A start, a team or a colour of a player without houses or units does not count as a map change.
+        std::vector<content::MapPreviewMarker> markers = startMarkers(frame.session.document);
+        if (!std::ranges::equal(markers, m_markers, sameMarker)) {
+            m_markers = std::move(markers);
+            ++m_markerRevision;
+        }
+
         const std::int32_t side = m_ui.minimapImageSize();
-        // Both only rise, so their sum differs whenever either does.
-        if (m_refresh.due(frame.mapChanges + tintRevision, side, frame.nowNs)) {
+        // All only rise, so their sum differs whenever one of them does.
+        if (m_refresh.due(frame.mapChanges + tintRevision + m_markerRevision, side, frame.nowNs)) {
             // No hand: every object and no fog.
             const MinimapRebuildKey key{.hand = sim::kNoHand, .imageSize = side};
             m_image.rebuild(world, terrain, m_terrain.looks(), key,
                             frame.session.document.data().map.playerColors, tint);
-            m_ui.setMinimapImage(side, m_image.rgba());
+            const std::span<const std::uint8_t> base = m_image.rgba();
+            content::MapPreviewImage picture{
+                .width = side, .height = side, .rgba = {base.begin(), base.end()}, .markers = {}};
+            m_ui.drawMapMarkers(
+                picture,
+                {.width = terrain.width, .height = terrain.height, .rgba = {}, .markers = m_markers});
+            m_ui.setMinimapImage(side, picture.rgba);
         }
 
         frame.tree.setMinimapEdges(m_minimap, m_ui.minimapEdgeBoxes(minimapCameraEdges(

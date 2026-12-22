@@ -400,8 +400,8 @@ namespace kr::game {
 
     void paintUnits(std::vector<std::uint8_t>& image, const MinimapObjects& objects) {
         objects.world.units().forEachAlive([&](sim::EntityId<sim::Unit>, const sim::Unit& unit) {
-            // Civilians are not drawn: they would constantly cover the roads (deviation 66).
-            if (!sim::isWarrior(objects.world, unit) || unit.insideHouse) {
+            // Animals are a layer of their own.
+            if (sim::isAnimal(unit) || unit.insideHouse) {
                 return;
             }
             const sim::TilePos tile = unit.logicalTile();

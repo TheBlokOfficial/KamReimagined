@@ -5,6 +5,9 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- Citizens are shown on the minimap, in a match, when spectating and in the map editor.
+- The map editor's minimap shows each player's start as a numbered circle in their colour, with lines joining a team.
+- The map editor marks a player's start with a small house, which follows the pointer while the start is being set.
 - In the map editor, the height brush's speed goes up to 255, the largest height.
 - In the map editor, the height brush also moves the ground under houses; a house stays in place and follows the ground.
 - On Knights and Merchants maps, painting next to water and other ground the map stores no kind for draws the transitions, and that water is no longer walkable beside the new ground.

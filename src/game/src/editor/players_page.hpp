@@ -7,6 +7,7 @@
 #include <kr/data/localized_texts.hpp>
 
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -21,9 +22,6 @@ namespace kr::game {
         void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) override;
         void drag(EditorSession&, sim::TilePos, std::int32_t) override {}
         void release(EditorSession&) override { *m_picking = false; }
-        void drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
-                        const render::TerrainCamera& camera, render::Viewport view, sim::TilePos tile,
-                        render::MapDrawList& overlay) const override;
 
     private:
         bool* m_picking;
@@ -46,10 +44,11 @@ namespace kr::game {
         // Gives up picking a start.
         bool escape() override;
 
-        // Adds to the sprites of the frame a flag in each player's colour on their start tile, over the
-        // world. Players without a start have none.
-        void addStartFlags(const EditorSession& session, const sim::TerrainView& terrain,
-                           render::WorldSpriteLayer& sprites) const;
+        // Adds to the sprites of the frame a house in each player's colour on their start tile, over the
+        // world; players without a start have none. While a start is being picked, the active player's house
+        // is drawn on `pointed` too, the tile under the pointer.
+        void addStartMarks(const EditorSession& session, const sim::TerrainView& terrain,
+                           std::optional<sim::TilePos> pointed, render::WorldSpriteLayer& sprites) const;
 
     private:
         ui::ControlId m_body = ui::kNoControl;
