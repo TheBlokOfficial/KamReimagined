@@ -60,13 +60,6 @@ G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres
 
 ## Audyt
 
-Marker: `35831e00` (22.12, koniec fazy 9: `TerrainState`, ekrany, zapis i uruchamianie meczu, ustawienia strony edytora,
-mgła w lobby; bez poważnych uwag). Poza przeglądem: wygląd strony edytora i lobby, przejście na WinLibs. Nieaudytowane od
-markera do `main`: limit graczy na serwerze i przerwany start przy innej mapie (`host`, `server`, `game`), czat przy
-powrocie do meczu, usuwanie `HandLeft` przy wznowieniu zapisu (`host`, `sim`), narzędzie `map_stats`, format mapy z odczytem
-cudzych plików (`content`), dokument mapy i cofanie (`mapdoc`), ekran edytora i opcja `--editor` (`game`), nakładki
-(`gizmo`, `render`, `game`), wspólna reguła miejsc na kopalnie (`content`), nasze mapy w meczu, w lobby i na serwerze
-(`content`, `game`, `server`), grunt pod górami i zapis v95 (`sim`, `content`), ciche usuwanie domów, jednostek i pól (`sim`),
-zapis mapy i test z edytora (`mapdoc`, `game`), bezpieczne nadpisywanie mapy, kopia mapy z Remake i zamknięte miejsca
-(`content`, `mapdoc`), pędzle rodzaju i wysokości, gracze w dokumencie mapy (`mapdoc`), minimapa, okienko warstw i strona
-terenu w edytorze (`game`, `gizmo`, `data`), nowa mapa z urozmaiceniem (`mapdoc`), podgląd map obu formatów (`content`, `menu`), panel edytora ze stronami terenu, wysokości i graczy (`game`), kopanie odsłaniające grunt i schodzenie z pola, które zrobiło się strome (`sim`, `render`), wspólny widok mapy meczu i edytora, jeden zegar animacji i kolejka ładowania (`game`, `render`), pofałdowanie, podgląd malowania i złoża pod pędzlem (`mapdoc`, `render`, `game`), nowy podział buildów: numer commita, linker lld i cache testów (`cmake`, `tools`).
+Marker: `35831e00` (22.12, koniec fazy 9, bez poważnych uwag). Nieaudytowane od markera do `main`
+(`git log 35831e00..main`): `sim` z formatem zapisu, `content` z formatem mapy, `mapdoc`, `host` i `server`, `game`,
+`render` i `gizmo`, `menu`, `tools` i build.

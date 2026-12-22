@@ -52,10 +52,6 @@ not the symptom) and why the fix removes that cause rather than covering it; the
 
 **Slice order.** First a thin end-to-end path visible in game, then slices that each deepen one part.
 
-**Look before code.** The look of a new or changed screen is settled on pictures composed from the game's sprites, which
-need no build; the owner picks one, and only then is it coded. A change the owner describes exactly needs no picture: it is
-coded at once and shown as a real frame of the running game.
-
 **Risk audit.** There is no code review or `test-writer` per slice: the owner checks the game, and bugs go to a fix
 session. At the end of each phase or on request, a risk audit covers what the game does not show at once, from the
 marker in `## Audyt` of `status.md` to `main`: every `sim` state field saved and hashed, determinism hazards
@@ -97,7 +93,7 @@ values, names and explicit decisions are kept as given.
 ## User decisions
 
 The owner decides the direction, the look, how mechanics work and the high-level architecture, and gets a
-recommendation for each. The orchestrator decides alone only low-risk and cosmetic matters and lists them in the end
+recommendation for each; where a look has real alternatives, as a picture composed from the game's sprites. The orchestrator decides alone only low-risk and cosmetic matters and lists them in the end
 report. Where an open question has an answer consistent with Remake, that answer is the default without asking.
 Commits and pushes to `origin` (branches, `main` and tags) need no asking; never force-push `main`.
 
