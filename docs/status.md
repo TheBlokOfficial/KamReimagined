@@ -34,7 +34,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Nakładki | [0056](decisions/0056-gizmo-module.md) | 6/6 | ✓ |
 | Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 7/7 | ✓ |
 | Edytor: teren | | 2/4 | w toku |
-| Edytor: baza i gracze | | 7/8 | w toku |
+| Edytor: baza i gracze | | 8/8 | ✓ |
 | Edytor: menu i sprawdzanie | | 4/5 | w toku |
 
 ## Plasterki
@@ -47,7 +47,6 @@ Opis każdego plasterka jest w tabeli jego projektu: F w [map-format.md](design/
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| B1d | Edytor: baza i gracze | Edycja zaznaczonego domu, jednostki i oddziału w panelu (zaznaczanie już działa) | 900/500 | w toku | 218 | |
 | A3 | Edytor: teren | Strona obiektów: kamienie, ruiny i reszta obok drzew; przy okazji złoże kładzione pędzlem usuwa zapisany obrazek kafla, a malowanie może rozsiewać pasujące obiekty ([opcje pędzla](research/kam-remake/editor-brush-options.md)) | 400/250 | | | |
 | A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor` | 500/-400 | | | |
 | C2 | Edytor: menu i sprawdzanie | Sprawdzanie błędów mapy (co nie pozwala jej ruszyć lub straciło miejsce po malowaniu), lista i F3 | 250/200 | | | |
