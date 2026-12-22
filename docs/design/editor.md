@@ -212,10 +212,14 @@ to `PanelUi` itself, whose pages and overlays belong to matches.
 
 | Tab (GUI sprite) | Page |
 |---|---|
-| Terrain (381) | tool buttons Kind, Height, Deposit, Tree, Object; the tool's choices with their names; size, strength or density track bars; circle or square |
+| Terrain (381) | tool buttons Kind, Height, Deposit, Tree, Object; circle or square; the tool's own controls. Kind: size, picture swatches in rows by family, the name of the chosen one. Height: size, slope and speed track bars, a list of modes (raise / lower, flatten, smooth, constant height), a height level for the last. Tree and Object: size, density |
 | Town (439) | switch Houses / Units in the title row; Houses is `ui::BuildPanel` (road, field, vineyard, erase, 28 houses); Units lists citizens, warriors (count, columns) and animals |
 | Players (392) | player selector with colours; slot used, human, AI, team, colour, set start; that player's counters and warnings |
 | Menu (442) | Undo, Redo, New, Open, Save, Save as, Try, Check map, Layers, Settings, Quit |
+
+The active player is visible and switched with one click from every page, showing only the slots the map uses. The
+pointer's tile and height are written over the map's top left corner. What Remake's pages look like, and what is worth
+taking from them: [editor-panels.md](../research/kam-remake/editor-panels.md).
 
 A click on a placed house or unit opens the game's house or group panel (`housePanelModel`, `groupPanelModel` with the
 owner as the local hand); their controls edit the document (stock, inputs, recruits, direction, formation, condition,

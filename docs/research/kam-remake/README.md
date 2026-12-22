@@ -130,6 +130,7 @@ Notes on the behaviour of the reference [KaM Remake](https://github.com/reyandme
 | [terrain-render-layers.md](terrain-render-layers.md) | Terrain | Drawing a terrain tile: layers, blending, animations, water light |
 | [terrain-tiles.md](terrain-tiles.md) | Terrain | Tile identity: `tiles.json` flags, terrain kinds, editor brushes, stone mining, role of height, random map generator |
 | [terrain-resources.md](terrain-resources.md) | Terrain | Deposits, fields and terrain flattening under a house (Q1, Q2, Q7) |
+| [editor-panels.md](editor-panels.md) | Editor | What the pages of Remake's map editor show, from the owner's screenshots; what is worth taking |
 | [debug-tools.md](debug-tools.md) | General | Remake debug panel (F11), `SHOW_*` / `OVERLAY_*` toggles and overlays by group, what ours has, what to adopt for editor, generator and AI |
 | [sprites-houses.md](sprites-houses.md) | Sprites | House sprites (`Houses.rxx`): semantic names for the importer |
 | [sprites-mapelem.md](sprites-mapelem.md) | Sprites | Map object sprites (`Trees.rxx`) and `mapelem.dat`: semantic names |
