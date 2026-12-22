@@ -1024,19 +1024,25 @@ namespace kr::game {
             // After the world, with its own whole-window viewport.
             if (m_ui) {
                 const sim::World& world = m_session.world();
+                const MatchGizmo* gizmo = m_session.gizmo();
+                const gizmo::Registry* layers = gizmo != nullptr ? &gizmo->registry() : nullptr;
                 const MinimapRebuildKey key{.tickBucket = static_cast<std::uint32_t>(world.tickCount() / 10),
                                             .hand = viewHand(),
                                             .fogMode = world.fog().mode(),
                                             .uiScale = m_uiScale,
                                             .windowWidth = size.width,
                                             .windowHeight = size.height,
-                                            .imageSize = m_ui->minimapImageSize()};
+                                            .imageSize = m_ui->minimapImageSize(),
+                                            .tintRevision = layers != nullptr ? layers->revision() : 0};
                 if (m_minimap.needsRebuild(key)) {
                     std::array<data::Rgb8, sim::kMaxPlayers> colours{};
                     for (std::uint8_t hand = 0; hand < sim::kMaxPlayers; ++hand) {
                         colours[hand] = m_session.playerColor(hand).value_or(data::Rgb8{});
                     }
-                    m_minimap.rebuild(world, m_session.seenTerrain(), m_session.tileLooks(), key, colours);
+                    m_minimap.rebuild(world, m_session.seenTerrain(), m_session.tileLooks(), key, colours,
+                                      gizmoMinimapTint(layers,
+                                                       {&world.terrain(), &world.passability(), &world},
+                                                       m_session.multiplayer()));
                     m_ui->setMinimapImage(key.imageSize, m_minimap.rgba());
                 }
                 // Every frame, outside the 10-tick image, so it follows the camera and a paused match.
@@ -1044,7 +1050,6 @@ namespace kr::game {
                 m_ui->setMinimapView(minimapViewEdges(m_minimap.fit(),
                                                       {toMinimapFixed(view.x0), toMinimapFixed(view.y0)},
                                                       {toMinimapFixed(view.x1), toMinimapFixed(view.y1)}));
-                const MatchGizmo* gizmo = m_session.gizmo();
                 m_ui->draw({size.width, size.height}, m_input.march().image(),
                            gizmo != nullptr ? gizmo->panelTree() : nullptr);
             }

@@ -2,6 +2,8 @@
 
 #include "marks.hpp"
 
+#include <kr/sim/build_query.hpp>
+#include <kr/sim/passability.hpp>
 #include <kr/sim/terrain.hpp>
 
 #include <algorithm>
@@ -162,6 +164,24 @@ namespace kr::gizmo {
             return {mix(low.r, high.r), mix(low.g, high.g), mix(low.b, high.b), low.a};
         }
 
+        constexpr render::Rgba8 kTooSteepForHouse{150, 60, 240, 160};
+        constexpr render::Rgba8 kTooSteepToWalk{220, 30, 30, 180};
+        constexpr std::array<LegendEntry, 2> kSteepnessLegend{
+            {{"no house", kTooSteepForHouse}, {"no walk", kTooSteepToWalk}}};
+
+        // The slope alone: what else keeps a walker or a house off the tile is not shown.
+        render::Rgba8 steepnessColour(const sim::Terrain& terrain, sim::TilePos tile) {
+            const sim::TileSurroundings ground =
+                sim::tileSurroundings(terrain, tile.x, tile.y, sim::HeightScale::Terrain);
+            if (!sim::heightAllowsWalking(ground.cornerHeights, ground.heightScale)) {
+                return kTooSteepToWalk;
+            }
+            if (!sim::heightAllowsHouse(ground.cornerHeights, ground.heightScale)) {
+                return kTooSteepForHouse;
+            }
+            return {};
+        }
+
         // Tints each tile of the map with what `colour` says of it.
         class TileLayer final : public Layer {
         public:
@@ -295,6 +315,7 @@ namespace kr::gizmo {
         registry.add(std::make_unique<GridLayer>());
         add("terrain.height", "Height", "terrain", kHeightLegend, heightColour);
         registry.add(std::make_unique<KindLayer>());
+        add("terrain.steepness", "Steepness", "terrain", kSteepnessLegend, steepnessColour);
     }
 
 }

@@ -286,10 +286,10 @@ namespace kr::game {
     }
     namespace {
 
-        // Fills the pixels of tile (x, y): [floor(start), max(first + 1, ceil(end))), clipped to the drawn
-        // area.
-        void fillTile(std::vector<std::uint8_t>& image, const MinimapFit& fit, std::int32_t x, std::int32_t y,
-                      data::Rgb8 colour) {
+        // Calls `paint` with the index of every pixel of tile (x, y):
+        // [floor(start), max(first + 1, ceil(end))), clipped to the drawn area.
+        template <typename Paint>
+        void forEachTilePixel(const MinimapFit& fit, std::int32_t x, std::int32_t y, Paint paint) {
             const MinimapPoint low = tileToPixel(fit, {static_cast<std::int64_t>(x) << kMinimapFractionBits,
                                                        static_cast<std::int64_t>(y) << kMinimapFractionBits});
             const MinimapPoint high =
@@ -310,12 +310,19 @@ namespace kr::game {
             const std::int32_t yTo = std::min(end(high.y, py0), fit.offsetY + fit.drawHeight);
             for (std::int32_t py = yFrom; py < yTo; ++py) {
                 for (std::int32_t px = xFrom; px < xTo; ++px) {
-                    std::uint8_t* out = &image[(static_cast<std::size_t>(py) * fit.imageSize + px) * 4];
-                    out[0] = colour.r;
-                    out[1] = colour.g;
-                    out[2] = colour.b;
+                    paint(static_cast<std::size_t>(py) * fit.imageSize + px);
                 }
             }
+        }
+
+        void fillTile(std::vector<std::uint8_t>& image, const MinimapFit& fit, std::int32_t x, std::int32_t y,
+                      data::Rgb8 colour) {
+            forEachTilePixel(fit, x, y, [&](std::size_t pixel) {
+                std::uint8_t* out = &image[pixel * 4];
+                out[0] = colour.r;
+                out[1] = colour.g;
+                out[2] = colour.b;
+            });
         }
 
         data::Rgb8 ownerColour(const MinimapObjects& objects, std::uint8_t owner) noexcept {
@@ -445,6 +452,33 @@ namespace kr::game {
         }
     }
 
+    void paintTint(std::vector<std::uint8_t>& image, const MinimapFit& fit, std::int32_t mapWidth,
+                   std::int32_t mapHeight, const MinimapTint& tint) {
+        // Collected first, then blended: tiles may share pixels, which would add their alpha up.
+        std::vector<render::Rgba8> colours(static_cast<std::size_t>(fit.imageSize) * fit.imageSize);
+        for (std::int32_t y = 0; y < mapHeight; ++y) {
+            for (std::int32_t x = 0; x < mapWidth; ++x) {
+                const render::Rgba8 colour = tint({x, y});
+                if (colour.a != 0) {
+                    forEachTilePixel(fit, x, y, [&](std::size_t pixel) { colours[pixel] = colour; });
+                }
+            }
+        }
+        for (std::size_t pixel = 0; pixel < colours.size(); ++pixel) {
+            const render::Rgba8 colour = colours[pixel];
+            if (colour.a == 0) {
+                continue;
+            }
+            const auto mix = [alpha = int{colour.a}](std::uint8_t under, std::uint8_t top) {
+                return static_cast<std::uint8_t>((under * (255 - alpha) + top * alpha + 127) / 255);
+            };
+            std::uint8_t* out = &image[pixel * 4];
+            out[0] = mix(out[0], colour.r);
+            out[1] = mix(out[1], colour.g);
+            out[2] = mix(out[2], colour.b);
+        }
+    }
+
     Minimap::Minimap(data::MinimapSettings settings, MinimapColours colours,
                      std::vector<std::uint8_t> kindWater)
         : m_settings(std::move(settings)), m_colours(std::move(colours)), m_kindWater(std::move(kindWater)) {
@@ -456,7 +490,7 @@ namespace kr::game {
 
     void Minimap::rebuild(const sim::World& world, const sim::TerrainView& seen,
                           std::span<const data::TileLook> looks, const MinimapRebuildKey& key,
-                          std::span<const data::Rgb8> playerColors) {
+                          std::span<const data::Rgb8> playerColors, const MinimapTint& tint) {
         // A spectator sees everything; a player's image keeps the fog and object filters.
         const bool unfiltered = key.hand >= sim::kMaxPlayers;
         m_fit = fitFrame({0, 0, seen.width, seen.height}, key.imageSize, seen.width, seen.height);
@@ -472,6 +506,9 @@ namespace kr::game {
         m_image = renderMinimap(seen, looks, m_colours, {m_kindWater, fogLevels}, m_fit);
         clearBands(m_image, m_fit);
         paintObjects(m_image, {world, seen, m_settings, m_fit, key.hand, unfiltered, playerColors}, m_layers);
+        if (tint) {
+            paintTint(m_image, m_fit, seen.width, seen.height, tint);
+        }
         m_key = key;
     }
 

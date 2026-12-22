@@ -129,8 +129,8 @@ display world in the same three members. One registry filtered by `Needs` serves
 hosts; rejected: a layer list per host, which would drift. Grid lines are dropped below 8 pixels per tile, marks below 12 (labels likewise, from G5).
 
 The layers, by id: `passability.` `walk`, `wolf`, `fish`, `crab`, `walk_road`, `walk_areas` (areas of walking units),
-`diagonals`; `tiles.` `locks`, `overlays`, `base`, `deposits`, `mines`; `terrain.` `grid`, `height`, `kind`. All tile
-fields belong on the minimap; diagonals, grid and kind do not.
+`diagonals`; `tiles.` `locks`, `overlays`, `base`, `deposits`, `mines`; `terrain.` `grid`, `height`, `kind`,
+`steepness`. All tile fields belong on the minimap; diagonals, grid and kind do not.
 
 | Layers | Data | Drawn as |
 |---|---|---|
@@ -225,9 +225,8 @@ editor.md.
 | G6 | AI layers, the three accessors | `host`, `ai`, `game_session`, `gizmo` | 400/170 | G5 |
 | later | Generator fields | with the generator | ? | generator |
 
-**Notes for G4.** The minimap
-needs the same multiplayer gate, and `composeTile` blends every enabled layer, so G4 adds the filter by
-`LayerInfo::minimap`.
-
 **Notes for C3.** The host passes each `UiUpdate::checkChanges` to `gizmo::TogglePanel::handle` and treats
-`update.captured` as input that is not the map's; the panel's height comes from `height()`, not from its box.
+`update.captured` as input that is not the map's; the panel's height comes from `height()`, not from its box. A legend is
+shown only for an enabled layer: with every legend shown the panel is about 550 UI pixels high, too much for the editor's
+box over an 800x768 map. The minimap tint is `gizmo::composeMinimapTile`, the composition of the `LayerInfo::minimap`
+layers.

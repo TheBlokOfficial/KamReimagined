@@ -492,6 +492,9 @@ namespace kr::game {
                                                   .zoom = restored.camera->zoom};
             }
         }
+        if (context.options.camera) {
+            inputOptions.startCamera = context.options.camera;
+        }
         // A new match brings its mission's controllers, a loaded one its saved ones made again; a loaded
         // match must not rerun the start pass.
         session.setControllers(std::move(build.controllers), !build.restored);

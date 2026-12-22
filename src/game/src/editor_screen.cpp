@@ -108,6 +108,9 @@ namespace kr::game {
             start ? static_cast<float>(start->x) + 0.5F : static_cast<float>(terrain.width) / 2;
         m_camera.centreY =
             start ? static_cast<float>(start->y) + 0.5F : static_cast<float>(terrain.height) / 2;
+        if (m_context.camera) {
+            m_camera = *m_context.camera;
+        }
         const platform::FramebufferSize size = m_context.window.framebufferSize();
         m_mapRect = makeMapRect(size, true, m_context.ui.frameScale(size));
         placeCamera(m_camera, m_cameraMap, m_mapRect.size);

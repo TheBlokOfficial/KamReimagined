@@ -1,4 +1,7 @@
+#include "match_gizmo.hpp"
 #include "match_launcher.hpp"
+
+#include <kr/sim/terrain.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -80,6 +83,19 @@ TEST_CASE("Debug layers need a developer build and a match no other machine is i
     CHECK_FALSE(gizmoAllowed(true, true, false, 0)); // a player build
     CHECK_FALSE(gizmoAllowed(true, false, true, 0)); // a guest
     CHECK_FALSE(gizmoAllowed(true, false, false, 2));
+}
+
+TEST_CASE("The debug layers tint no minimap tile of a multiplayer match", "[game][match-launcher]") {
+    kr::sim::Terrain terrain(4, 4);
+    terrain.setTileLock(1, 1, kr::sim::TileLock::House);
+    kr::gizmo::Registry registry = kr::gizmo::makeStandardRegistry();
+    registry.setEnabled("tiles.locks", true);
+    const kr::gizmo::Source source{&terrain};
+
+    const MinimapTint solo = gizmoMinimapTint(&registry, source, false);
+    REQUIRE(solo);
+    CHECK(solo({1, 1}).a != 0);
+    CHECK_FALSE(gizmoMinimapTint(&registry, source, true));
 }
 
 TEST_CASE("A save template records how the match was started", "[game][match-launcher]") {

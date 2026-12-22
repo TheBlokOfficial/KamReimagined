@@ -1,4 +1,5 @@
 #include <kr/content/original_map.hpp>
+#include <kr/data/settings.hpp>
 #include <kr/game/application.hpp>
 #include <kr/gizmo/registry.hpp>
 #include <kr/sim/terrain_generator.hpp>
@@ -52,6 +53,47 @@ namespace kr::game {
             width = static_cast<std::int32_t>(*width64);
             height = static_cast<std::int32_t>(*height64);
             return true;
+        }
+
+        // "x,y" or "x,y,zoom": the tile at the view centre and the zoom factor.
+        std::optional<Camera> parseCamera(std::string_view text) noexcept {
+            const std::size_t first = text.find(',');
+            if (first == std::string_view::npos) {
+                return std::nullopt;
+            }
+            const std::size_t second = text.find(',', first + 1);
+            const auto x = parseUnsigned(text.substr(0, first));
+            const auto y = parseUnsigned(text.substr(
+                first + 1, second == std::string_view::npos ? std::string_view::npos : second - first - 1));
+            if (!x || !y || *x >= kMaxMapEdge || *y >= kMaxMapEdge) {
+                return std::nullopt;
+            }
+            float zoom = kDefaultZoom;
+            if (second != std::string_view::npos) {
+                const std::string_view given = text.substr(second + 1);
+                const auto [end, error] = std::from_chars(given.data(), given.data() + given.size(), zoom);
+                if (error != std::errc{} || end != given.data() + given.size() ||
+                    !(zoom >= kMinZoomFloor && zoom <= kMaxZoom)) {
+                    return std::nullopt;
+                }
+            }
+            return Camera{.centreX = static_cast<float>(*x) + 0.5F,
+                          .centreY = static_cast<float>(*y) + 0.5F,
+                          .zoom = zoom};
+        }
+
+        std::optional<WindowSize> parseWindowSize(std::string_view text) noexcept {
+            const std::size_t cross = text.find('x');
+            if (cross == std::string_view::npos) {
+                return std::nullopt;
+            }
+            const auto width = parsePositive(text.substr(0, cross));
+            const auto height = parsePositive(text.substr(cross + 1));
+            if (!width || !height || *width < data::kMinWindowWidth || *height < data::kMinWindowHeight ||
+                *width > data::kMaxWindowSize || *height > data::kMaxWindowSize) {
+                return std::nullopt;
+            }
+            return WindowSize{static_cast<int>(*width), static_cast<int>(*height)};
         }
 
         // The offending argument echoed back; empty when the option was the last argument and had no value.
@@ -169,6 +211,26 @@ namespace kr::game {
                     return result;
                 }
                 result.options.screenshotPath = std::filesystem::path(args[++i]);
+                continue;
+            }
+            if (arg == "--camera") {
+                result.options.camera = hasValue ? parseCamera(args[++i]) : std::nullopt;
+                if (!result.options.camera) {
+                    result.error = "--camera needs x,y or x,y,zoom: a tile and a zoom factor in 0.01..8";
+                    result.error += gotSuffix(hasValue, args[i]);
+                    return result;
+                }
+                continue;
+            }
+            if (arg == "--window-size") {
+                result.options.windowSize = hasValue ? parseWindowSize(args[++i]) : std::nullopt;
+                if (!result.options.windowSize) {
+                    result.error = "--window-size needs WxH, at least " +
+                                   std::to_string(data::kMinWindowWidth) + "x" +
+                                   std::to_string(data::kMinWindowHeight);
+                    result.error += gotSuffix(hasValue, args[i]);
+                    return result;
+                }
                 continue;
             }
             if (arg == "--seed" || arg == "--map-seed") {
