@@ -3,7 +3,10 @@
 #include "../map_view.hpp"
 #include "map_tool.hpp"
 
+#include <kr/data/settings.hpp>
 #include <kr/game/camera.hpp>
+#include <kr/game/panel_layout.hpp>
+#include <kr/game/panel_ui.hpp>
 #include <kr/platform/window.hpp>
 #include <kr/ui/panel_kit.hpp>
 #include <kr/ui/widgets.hpp>
@@ -42,11 +45,17 @@ namespace kr::game {
         std::string name = {};
     };
 
-    // The tabs' top in panel pixels. It leaves room over the tabs for the most players the editor can add,
-    // so no control moves when a player is added or removed.
+    // The tabs' top in panel pixels, without the logo under the minimap. It leaves room over the tabs for
+    // the most players the editor can add, so no control moves when a player is added or removed.
     inline constexpr int kTabsTop = 267;
+    // What the logo adds above the tabs and everything below the minimap: the match's stone starts that
+    // much lower under it.
+    inline constexpr int kLogoHeight = panelControlsTop(kSwordsMinHeight) - panelControlsTop(0);
+    // Under the foot's row: what the frame of a match's pages leaves in the lowest window.
+    inline constexpr int kFootMargin = data::kMinWindowHeight - (panelControlsTop(data::kMinWindowHeight) +
+                                                                 kGroupPageOffsetY + ui::kSidePageHeight);
     // What the column's foot takes from the window's bottom; a page stays above it.
-    inline constexpr int kFootHeight = 79;
+    inline constexpr int kFootHeight = kTabHeight + kFootMargin;
 
     // The column's head under the player rows, as steps down from the tabs' top. A page with sub-tabs has
     // their row close under the tabs, then its title, nearer the content it names than the sub-tabs. A
@@ -56,17 +65,15 @@ namespace kr::game {
     inline constexpr int kContentStep = 104;
     inline constexpr int kPlainTitleStep = 44;
     inline constexpr int kPlainContentStep = 68;
-    inline constexpr int kSubTabHeight = 26; // lower than the tabs, so the two rows do not read as equals
-    inline constexpr int kSubTabGap = 4;
+    // Smaller than the tabs, so the two rows do not read as equals, and in their proportions. The columns
+    // are those of the build grid: five fill the page's width.
+    inline constexpr int kSubTabWidth = ui::kSidePageIconSize;
+    inline constexpr int kSubTabHeight = 28;
 
-    // The box, from the page's top left corner, of sub-tab `index` (from 0) in a row of `count` on a page
-    // whose content starts at kContentStep. The row fills the page's width; where it does not divide evenly,
-    // some buttons are a pixel wider.
-    [[nodiscard]] constexpr ui::Box subTabBox(int index, int count) noexcept {
-        const int span = ui::kSidePageWidth + kSubTabGap; // the buttons, each with a gap after it
-        const int left = index * span / count;
-        return {left, kSubTabStep - kContentStep, (index + 1) * span / count - kSubTabGap - left,
-                kSubTabHeight};
+    // The box, from the page's top left corner, of sub-tab `index` (from 0, at most 4) on a page whose
+    // content starts at kContentStep. A shorter row stays at the left.
+    [[nodiscard]] constexpr ui::Box subTabBox(int index) noexcept {
+        return {index * ui::kSidePageIconStepX, kSubTabStep - kContentStep, kSubTabWidth, kSubTabHeight};
     }
 
     // One page of the side panel. It makes its controls under root(), which the column shows while the page
@@ -85,6 +92,9 @@ namespace kr::game {
         virtual void place(ui::UiTree& tree, int x, int y) { ui::placePage(tree, m_root, x, y); }
         // Where root() goes, below the tabs' top.
         [[nodiscard]] virtual int contentStep() const noexcept { return kPlainContentStep; }
+        // How far below root() the page draws at most, in panel pixels. The window height from which the
+        // column shows its logo comes from the tallest page.
+        [[nodiscard]] virtual int bodyHeight() const noexcept { return 0; }
         // The clicks and keys of a frame, while the page is shown.
         virtual void handle(const ui::UiUpdate&, const platform::Input&, EditorSession&) {}
         // Brings the controls up to date, while the page is shown.

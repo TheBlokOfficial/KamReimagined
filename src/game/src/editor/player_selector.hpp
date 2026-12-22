@@ -16,6 +16,8 @@ namespace kr::game {
     // get no square and cannot be made active.
     class PlayerSelector {
     public:
+        static constexpr int kSquareSize = 21; // width and height of a square and of the plus
+
         // Where square `index` (from 0, also the plus's) stands, in panel pixels. `index` is below
         // mapdoc::kMaxMapPlayers; those squares fit in three rows.
         [[nodiscard]] static ui::Box squareBox(std::size_t index) noexcept;

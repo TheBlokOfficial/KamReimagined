@@ -41,7 +41,7 @@ active, so it never sits on a page that replaces the tool.
 | Add a player | action | L | no | plus after the squares |
 | Layers box (L; two layers: passability, grid) | toggle action | M | yes | foot; box over the map |
 | Count of [map problems](editor.md#map-problems), opens the list (F3) | readout + action | M | yes | foot |
-| Try (Ctrl+T) | action | M | from any page | foot; also on Menu |
+| Try (Ctrl+T) | action | M | from any page | Menu tab |
 | Save (Ctrl+S), settings, close | actions | L | no | Menu tab |
 | Map name | readout | M | yes | over the map |
 | Terrain, Town, Players, Menu; later Generator | pages | M | - | tabs |
@@ -59,10 +59,15 @@ active, so it never sits on a page that replaces the tool.
 
 Coordinates are panel pixels: x absolute, H the window height (the layout is checked at 768).
 
-The player squares stand right under the minimap on every tab, because the chosen player is the core of the navigation; so the
-panel has no room for the match's swords. The background is that of a match without swords at every height: 407 at the top, stone 404 tiled from y 190, the
-minimap 176x176 at (10, 10), no overlay. So controls never move when the window is resized and the pages fit at 768; on
-a taller window the stone tiles down and the foot follows the bottom.
+The background is the match's: 407 at the top, stone 404 tiled below, the minimap 176x176 at (10, 10), no overlay. The
+player squares stand under the minimap on every tab, because the chosen player is the core of the navigation.
+
+The match's swords and title (sprite 554, y 200) stand under the minimap, as a trial, where the window has room for
+every page below them; the player squares, tabs and pages are then 178 px lower (L = 178, the stone from y 368). The
+height needed is T + L + the lowest end of any page + the foot, with T and the foot as below: 905 with the pages there
+are now, worked out from the heights the pages declare, so a taller page raises it. Below it L = 0 and the stone starts
+at y 190. The choice follows the window's size and never the chosen tab; on a taller window the stone tiles down and the
+foot follows the bottom.
 
 | Style | Drawing | Chosen | Disabled |
 |---|---|---|---|
@@ -81,35 +86,42 @@ A ground swatch is tileset sprite `baseTiles[kind].tileId + 1` (`src/game/src/ga
 
 ## Head
 
-The head always keeps room for three rows of squares, the most the editor can add, plus 8 px: `T = 267` for any number
+The head always keeps room for three rows of squares, the most the editor can add, plus 8 px: `T = 267` (plus L) for any number
 of players, so nothing below moves when a player is added or removed. The squares grow downwards into that room, eight to
 a row with the plus after the last one below 24 players. On an opened map with 25 to 27 players only the first 24 have a
 square. `k / 8` is integer division.
 
 | Element | x | y | w x h | Style and source of size |
 |---|---|---|---|---|
-| Player square k (from 0), number k+1 | 8 + 23*(k%8) | 192 + 23*(k/8) | 21x21 | player square; the one part the match does not have |
+| Player square k (from 0), number k+1 | 8 + 23*(k%8) | 192 + L + 23*(k/8) | 21x21 | player square; the one part the match does not have |
 | Plus (k = count) | as the squares | | 21x21 | flat field, own icon `plus` |
 | Tabs Terrain, Town, Players, Menu | 9 + 46i | T | 42x36 | stone, GUI sprites 381, 589, 392, 442; the match's tabs (`kTab*`) |
 | Title | 9 | T+82 under sub-tabs, T+44 on Players and Menu | 180x16 | title; right above the content it names |
 
-Titles: "Malowanie", "Wysokość", "Obiekty", "Jednostki", "Ustawienia gracza" (also the Players tab's hint), "Menu".
+The Town tab's hint is "Planowanie osady", our own text in place of the game's, because the player's village is called
+"osada".
+
+A click on the open tab closes it, as in a match: no tab is pressed, the content is empty, no tool works and a click on
+the map does what it does on a page without a tool. The closed tab keeps its sub-tab. On the menu's name entry or
+question the Menu tab leads back to the menu instead.
+
+Titles: "Malowanie", "Wysokość", "Obiekty", "Jednostki", "Ustawienia gracza" (also the Players tab's hint). The Menu
+page has none; its name entry is headed "Zapis mapy".
 On Town with houses the title is the chosen house's name, as in the match.
 The title never stands between the tabs and the sub-tabs, because there it separates the two rows.
 
 ## Sub-tabs
 
-A sub-tab row is lower than the tab row, so the two do not read as equals. Every row, of any number n of buttons, fills
-the content box, x 9 to 189, with a 4 px gap between buttons and one height, 26 px. Button i (from 0) starts at
-9 + i*184/n and ends 4 px before the next start (integer division), so the last one ends at 189.
+A sub-tab is smaller than a tab and in its proportions, so the two rows do not read as equals: 32x28 at a step of 37,
+the columns of the build grid, five of which fill the content width. Button i (from 0) stands at x 9 + 37i; a shorter
+row stays at the left.
 
 | Row | x | y | w x h | Style |
 |---|---|---|---|---|
-| Terrain: painting, height, objects | 9, 70, 131 | T+40 | 57x26, 57x26, 58x26 | stone; GUI sprites 383, 388, 385, unscaled (19 to 20 px high) |
-| Town: "Domy", "Jednostki" | 9, 101 | T+40 | 88x26 | stone, Grey caption |
+| Terrain: painting, height, objects | 9, 46, 83 | T+40 | 32x28 | stone; GUI sprites 383, 388, 385, unscaled |
+| Town: houses, units | 9, 46 | T+40 | 32x28 | stone; GUI sprites 391, 141, those of Remake's town tabs |
 
 Players and Menu have none.
-
 ## Player rules
 
 - A player is a location of the map, numbered without a gap ([editor.md](editor.md#module-and-interfaces), "Players"
@@ -145,8 +157,8 @@ page uses.
 
 | Page | Element | x | y | w x h | Notes |
 |---|---|---|---|---|---|
-| every tool | track bar "Pędzel": Painting 0..32, the side in tiles (0 is one vertex; default 5); Height 0..16, the radius around a vertex | 9 | 0 | 105x40 | 20 + 20 caption |
-| | circle, square | 120, 157 | 8 | 32x32 | flat field, GUI sprites 592, 593 |
+| every tool | track bar "Pędzel": Painting 0..32, the side in tiles (0 is one vertex; default 5); Height 0..16, the radius around a vertex | 9 | 0 | 130x40 | 20 + 20 caption |
+| | circle, square | 145, 168 | 19 | 21x21 | flat field, GUI sprites 592, 593; as large as a player square |
 | Height (ends 268) | track bar "Nachylenie" 1..15, default 5 | 9 | 46 | 180x40 | |
 | | track bar "Szybkość" 1..255, default 40 | 9 | 92 | 180x40 | |
 | | radio "Podnieś / obniż", "Pofałduj/równaj", "Wygładź", "Stała wysokość" | 9 | 142 | 180x80 | the hint names what the buttons do in the row under the mouse; the last two rows have none |
@@ -162,7 +174,8 @@ The Objects page has no brush size. TODO: which objects its grid offers and thei
 ### Ground swatches
 
 A swatch is 34x34 at a step of 36 both ways (x = 10 + 36c, c 0..4), a 2 px gap; the chosen one has the white outline.
-Kind numbers are those of `assets_src/terrain/terrain_kinds.json`, by family: grass (Trawa) 1, 2, 3; sand (Piasek) 4, 8,
+A right click on the map, or a second click on the chosen swatch,
+lets go of the kind: no swatch is marked, nothing is previewed and a drag paints nothing. Kind numbers are those of `assets_src/terrain/terrain_kinds.json`, by family: grass (Trawa) 1, 2, 3; sand (Piasek) 4, 8,
 5, 6, 7; earth (Ziemia) 9, 10, 23, 11; water (Woda) 27, 28, 12, 13; snow (Śnieg) 15, 16, 17, 18, 14; other (Inne) 19, 22,
 29. Alt+click on the map picks a kind.
 
@@ -195,10 +208,9 @@ TODO: the control for the default human has no place yet.
 ### Menu and pages without a tab
 
 **Menu:** the match's menu page cut to what belongs in the editor, with the same widgets, sizes, spacing and positions
-under the tabs: "Zapisz mapę", "Ustawienia" and, after the larger gap, "Zamknij edytor". Opening and creating maps
+under the tabs, without a title: "Zapisz mapę", "Test mapy", "Ustawienia" and, after the larger gap, "Zamknij edytor". Opening and creating maps
 belongs to the main menu's editor page. Music and the map's name do not belong here; the name already stands over the
-map. A save or test failure shows under the buttons. "Test mapy" is only in the foot. Settings opens the match's
-settings form.
+map. A save or test failure shows under the buttons. Settings opens the match's settings form.
 
 "Zapisz mapę" opens the name entry under its own title. For a map that may be written over, the field holds its name and
 confirming that name saves in place; another name writes a copy, which the editor goes on with. Closing with unsaved
@@ -209,20 +221,18 @@ show no sub-tabs and use the title line for their title. Not laid out here.
 
 ## Foot
 
-Anchored to the bottom of the window.
+Anchored to the bottom of the window, with the margin below it that the frame of a match's pages leaves at height 768.
 
 | Element | x | y | w x h | Notes |
 |---|---|---|---|---|
-| Undo, Redo, Layers, Problems | 9, 55, 101, 147 | H-79 | 42x36 | stone on the tabs' grid, GUI sprites 23, 24, 382, 54 |
-| "Test mapy" | 9 | H-39 | 180x30 | stone, Metal |
-| Layers count, problem count (Mini; white, orange) | ends 4 px inside the button's right edge | button y+25 | plate (text+3)x9 | black 70 % plate under the number |
+| Undo, Redo, Layers, Problems | 9, 55, 101, 147 | H-60 | 42x36 | stone on the tabs' grid, GUI sprites 23, 24, 382, 54 |
+| Problem count (Mini; orange) | ends 4 px inside the button's right edge | button y+25 | plate (text+3)x9 | black 70 % plate under the number |
 
 The Layers button is pressed while layers are on. The box it opens over the map is black at 57 %, and everything in it is
 flat, the closing X included.
 
-**The lowest y a page may use is H-79, panel y 689 at height 768.** The Town page's house grid must fit above it: the
-content of a page with sub-tabs starts at 371 and has 318 px, 8 px more than the Houses page takes.
-
+**The lowest y a page may use is H-60, panel y 708 at height 768.** The Town page's house grid must fit above it: the
+content of a page with sub-tabs starts at 371 and has 337 px, 27 px more than the Houses page takes.
 ## Icons
 
 The sprites named above are the game's (GUI.rxx). One has no original and is the editor's own, monochrome, white with
@@ -238,6 +248,7 @@ named `<name>_<size>.png`.
 - Kind 22 (abyss) is a plain black tile; the 1 px outline is weak on the brightest sand and snow tiles.
 - The Units page does not fit at window height 768.
 - With one row of players there is bare stone between the squares and the tabs.
+- A window 900 px high is just too low for the logo.
 - Not yet seen in a picture: hover, hint bar, a map with 25 to 27 players, and the Units and Objects pages.
 
 ## Rejected
@@ -248,4 +259,5 @@ named `<name>_<size>.png`.
 - A monochrome icon set of our own for tabs, tools and the foot: it does not look like the match.
 - A look of our own (darkened panel, thin sliders and checkboxes of our own, sizes off the game's grid): it does not
   look like the original.
-- Icon sub-tabs for Town: words are clearer.
+- Word sub-tabs for Town and 32x32 or full-width ones: a row of one fixed size, a whole number of which fills the width,
+  holds more entries and reads as lower than the tabs.

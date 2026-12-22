@@ -34,12 +34,6 @@ namespace kr::game {
         const data::LocalizedTexts& texts = context.ui.texts();
         m_button = tree.addButton(button, tree.gui(kLayersSprite), strip);
         tree.control(m_button).hint = texts.text(data::kTextEditorLayers);
-        // A bevel and a label take no clicks, so the whole button stays one.
-        m_plate = tree.addBevel({}, strip);
-        tree.control(m_plate).edgeAlpha = 0.0F;
-        tree.control(m_plate).backAlpha = 0.7F;
-        m_count = tree.addLabel({button.x, button.y + button.height - 11, button.width - 4, 12}, {},
-                                ui::FontId::Mini, strip, ui::TextAlign::Right);
         m_box = tree.addPanel({0, kBoxMargin, kBoxWidth, 0});
         m_panel.emplace(
             tree, m_box, ui::Box{0, 0, kBoxWidth, 0}, m_registry,
@@ -86,17 +80,6 @@ namespace kr::game {
 
     void Layers::refresh(ui::UiTree& tree, const EditorSession&) {
         tree.control(m_button).down = m_settings->editor.layersOpen;
-        const int count = enabledCount();
-        ui::Control& label = tree.control(m_count);
-        label.text = count == 0 ? std::string{} : std::to_string(count);
-        const ui::UiFont& font = tree.assets().fonts[static_cast<std::size_t>(ui::FontId::Mini)];
-        ui::Control& plate = tree.control(m_plate);
-        plate.visible = count != 0 && font.font != nullptr;
-        if (plate.visible) {
-            const int width = ui::measureText(*font.font, font.atlasSet, label.text).width;
-            // A bevel fills one pixel inside its box.
-            plate.box = {label.box.x + label.box.width - width - 3, label.box.y - 2, width + 5, 11};
-        }
     }
 
     MinimapTint Layers::minimapTint(const EditorSession& session) const {

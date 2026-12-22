@@ -61,6 +61,8 @@ namespace kr::game {
         // A frame of the stroke with the pointer off the map: the next drag() does not join the last one.
         virtual void leave() {}
         virtual void release(EditorSession& session) = 0;
+        // The right button went down on the map, for a tool that does not use it for strokes.
+        virtual void rightClick() {}
         // True when Ctrl or Shift with the wheel belongs to the tool, so the camera does not zoom then.
         [[nodiscard]] virtual bool takesWheel() const noexcept { return false; }
         // Shows what a press on `tile` would touch: drawn over the map at once through `terrain`, or added

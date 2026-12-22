@@ -1,5 +1,7 @@
 #include "terrain_page.hpp"
 
+#include "player_selector.hpp"
+
 #include <kr/data/own_texts.hpp>
 #include <kr/ui/panel_kit.hpp>
 
@@ -40,12 +42,14 @@ namespace kr::game {
         constexpr std::array<std::uint32_t, kToolCount> kToolTitles{
             data::kTextEditorTitleGround, data::kTextEditorTitleHeight, data::kTextEditorTitleObjects};
         // From the content's top: the brush size with the shape, then the swatches.
-        constexpr int kSliderWidth = 105;
         constexpr int kSliderHeight = 40; // with its caption
-        constexpr int kShapeSize = 32;
-        constexpr int kShapeY = 8;
-        constexpr int kCircleX = 111;
-        constexpr int kSquareX = 148;
+        // The shape's fields are as large as the player squares, at the right and level with the bar's foot;
+        // the size bar takes the rest of the row.
+        constexpr int kShapeSize = PlayerSelector::kSquareSize;
+        constexpr int kShapeY = kSliderHeight - kShapeSize;
+        constexpr int kSquareX = ui::kSidePageWidth - kShapeSize;
+        constexpr int kCircleX = kSquareX - kShapeSize - 2;
+        constexpr int kSliderWidth = kCircleX - ui::kSidePageGap;
         constexpr int kSwatchY = kSliderHeight + ui::kSidePageGap;
         // A tile of the ground, pixel for pixel, with one pixel of the button's bevel around it.
         constexpr int kSwatchSize = 34;
@@ -142,9 +146,9 @@ namespace kr::game {
     }
 
     void KindTool::press(EditorSession& session, sim::TilePos, platform::MouseButton) {
-        m_painting = !m_picking;
+        m_painting = !m_picking && m_kind.has_value();
         m_lastSample.reset();
-        if (!m_painting) {
+        if (m_picking) {
             const sim::TerrainView terrain = session.display.world().terrainView();
             const auto kind =
                 static_cast<Kind>(terrain.kinds[terrain.vertexIndex(session.vertex.x, session.vertex.y)]);
@@ -155,11 +159,12 @@ namespace kr::game {
     }
 
     void KindTool::drag(EditorSession& session, sim::TilePos tile, std::int32_t elapsedMs) {
-        if (!m_painting) {
+        // The kind may be let go of in the middle of a stroke.
+        if (!m_painting || !m_kind) {
             return;
         }
         const sim::TilePos to = centreOf(session, tile);
-        const mapdoc::Brush brush{mapdoc::KindBrush{.kind = m_kind}};
+        const mapdoc::Brush brush{mapdoc::KindBrush{.kind = *m_kind}};
         // The wheel may resize the brush mid-stroke; a line cannot run from a tile to a vertex.
         if (m_lastOnVertex != onVertex()) {
             m_lastSample.reset();
@@ -173,11 +178,11 @@ namespace kr::game {
     }
 
     std::optional<PaintAim> KindTool::paintAim(const EditorSession& session, sim::TilePos tile) const {
-        if (m_picking) {
+        if (m_picking || !m_kind) {
             return std::nullopt;
         }
         return PaintAim{
-            .kind = m_kind, .shape = m_area.shape, .size = m_area.size, .centre = centreOf(session, tile)};
+            .kind = *m_kind, .shape = m_area.shape, .size = m_area.size, .centre = centreOf(session, tile)};
     }
     void HeightTool::setSlope(std::int32_t slope) noexcept {
         m_brush.slope = std::clamp(slope, mapdoc::kMinHeightSlope, mapdoc::kMaxHeightSlope);
@@ -285,8 +290,7 @@ namespace kr::game {
         tree.control(m_title).box.height = kTwoTitleLines;
         for (int i = 0; i < kToolCount; ++i) {
             const auto index = static_cast<std::size_t>(i);
-            m_toolButtons[index] =
-                tree.addButton(subTabBox(i, kToolCount), tree.gui(kToolSprites[index]), root());
+            m_toolButtons[index] = tree.addButton(subTabBox(i), tree.gui(kToolSprites[index]), root());
             tree.control(m_toolButtons[index]).hint = texts.text(kToolHints[index]);
             m_toolTitles[index] = texts.text(kToolTitles[index]);
         }
@@ -372,7 +376,11 @@ namespace kr::game {
             } else {
                 const auto swatch = std::ranges::find(m_swatches, click.control, &Swatch::button);
                 if (swatch != m_swatches.end()) {
-                    m_kinds.setKind(swatch->kind);
+                    if (swatch->kind == m_kinds.kind()) {
+                        m_kinds.letGo();
+                    } else {
+                        m_kinds.setKind(swatch->kind);
+                    }
                 }
             }
         }
@@ -412,6 +420,11 @@ namespace kr::game {
         } else {
             m_wheel = 0.0F;
         }
+    }
+
+    int TerrainPage::bodyHeight() const noexcept {
+        constexpr int kSwatchesEnd = kSwatchY + (kSwatchRows - 1) * kSwatchStep + kSwatchSize;
+        return std::max(kSwatchesEnd, kLevelY + kSliderHeight);
     }
 
     std::int32_t TerrainPage::brushSize() const noexcept {

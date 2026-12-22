@@ -24,23 +24,25 @@ namespace kr::game {
         // What to do this frame, in this order.
         struct Step {
             std::optional<platform::MouseButton> press; // open a stroke and press the tool
-            bool drag = false;    // drag the stroke's tool to the tile under the pointer
-            bool leave = false;   // the pointer is off the map
-            bool release = false; // release the tool and close the stroke
-            bool select = false;  // a left press without a tool: select what is there
-            bool hover = false;   // the map has the pointer: outline the tile under it
+            bool drag = false;       // drag the stroke's tool to the tile under the pointer
+            bool leave = false;      // the pointer is off the map
+            bool release = false;    // release the tool and close the stroke
+            bool select = false;     // a left press without a tool: select what is there
+            bool rightClick = false; // a right press on the map with a tool that makes no stroke with it
+            bool hover = false;      // the map has the pointer: outline the tile under it
         };
 
         // `overUi`: the pointer is over the interface. `onMap`: a tile is under it. `tool`: the one of the
         // shown page; a stroke ends when it changes. On the map the right button does not exist for a tool
-        // that makes no use of it, so it starts nothing and holds the pointer for nobody.
+        // that makes no stroke with it, so it starts nothing and holds the pointer for nobody.
         [[nodiscard]] Step step(const platform::Input& input, bool overUi, bool onMap,
                                 const MapTool* tool) noexcept {
             using platform::MouseButton;
             Step step;
             const bool rightIdle = tool != nullptr && !tool->usesRightButton();
             const bool left = input.wasPressed(MouseButton::Left);
-            const bool right = input.wasPressed(MouseButton::Right) && !(rightIdle && onMap && !overUi);
+            step.rightClick = input.wasPressed(MouseButton::Right) && rightIdle && onMap && !overUi;
+            const bool right = input.wasPressed(MouseButton::Right) && !step.rightClick;
             if (m_owner == Owner::None && (left || right)) {
                 m_owner = overUi || !onMap ? Owner::Ui : Owner::Map;
                 if (m_owner == Owner::Map && tool != nullptr) {

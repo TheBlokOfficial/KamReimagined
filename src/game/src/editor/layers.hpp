@@ -60,8 +60,6 @@ namespace kr::game {
         std::optional<gizmo::TogglePanel> m_panel;
         std::uint32_t m_storedRevision = 0;
         ui::ControlId m_button = ui::kNoControl;
-        ui::ControlId m_plate = ui::kNoControl; // under the number on the button
-        ui::ControlId m_count = ui::kNoControl;
         ui::ControlId m_box = ui::kNoControl;
     };
 

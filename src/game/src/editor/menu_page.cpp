@@ -11,9 +11,10 @@ namespace kr::game {
         // As far under the tabs as the match's page is under its own.
         constexpr int kSubPageY = kGroupPageOffsetY - kTabOffsetY - kPlainContentStep;
 
-        // The match's menu column, one button shorter above the gap.
+        // The match's menu column, as far under the tabs.
         constexpr int kSaveY = ui::kSidePageTop;
-        constexpr int kSettingsY = kSaveY + ui::kSidePageButtonStep;
+        constexpr int kTryY = kSaveY + ui::kSidePageButtonStep;
+        constexpr int kSettingsY = kTryY + ui::kSidePageButtonStep;
         constexpr int kLeaveY = kSettingsY + kMenuButtonHeight + kMenuQuitGap;
 
         constexpr int kStatusY = kLeaveY + kMenuButtonHeight + ui::kSidePageGap;
@@ -22,11 +23,11 @@ namespace kr::game {
     }
 
     EditorMenuPage::EditorMenuPage(ui::UiTree& tree, const data::LocalizedTexts& texts)
-        : EditorPage(tree), m_tree(tree), m_texts(texts), m_entry(tree, root(), texts) {
+        : EditorPage(tree), m_tree(tree), m_entry(tree, root(), texts) {
         const auto addPage = [&] {
             return tree.addPanel({0, kSubPageY, kMenuPageWidth, ui::kSidePageHeight}, root());
         };
-        m_title = addTitle(tree, texts.text(data::kTextEditorMenu));
+        m_title = addTitle(tree, texts.text(data::kTextEditorSaveTitle)); // the name entry's
 
         m_menuRoot = addPage();
         const auto addButton = [&](int y, std::uint32_t text) {
@@ -34,6 +35,7 @@ namespace kr::game {
                                       m_menuRoot);
         };
         m_save = addButton(kSaveY, data::kTextEditorSaveMap);
+        m_try = addButton(kTryY, data::kTextEditorTry);
         m_settings = addButton(kSettingsY, kMenuSettingsText);
         m_leave = addButton(kLeaveY, data::kTextEditorDiscard);
         m_statusLabel = tree.addLabel({0, kStatusY, kMenuPageWidth, kStatusHeight}, {}, ui::FontId::Grey,
@@ -72,6 +74,8 @@ namespace kr::game {
                 }
             } else if (click.control == m_save) {
                 m_request = EditorRequest{.kind = EditorRequest::Kind::AskName};
+            } else if (click.control == m_try) {
+                requestTry();
             } else if (click.control == m_settings) {
                 m_request = EditorRequest{.kind = EditorRequest::Kind::Settings};
             } else if (click.control == m_leave) {
@@ -120,10 +124,12 @@ namespace kr::game {
         tree.control(m_quitRoot).visible = m_asked;
         tree.control(m_statusLabel).visible = !m_status.empty();
         tree.control(m_statusLabel).text = m_status;
-        tree.control(m_title).visible = !m_asked;
-        tree.control(m_title).text =
-            m_texts.text(m_entry.isOpen() ? data::kTextEditorSaveTitle : data::kTextEditorMenu);
+        tree.control(m_title).visible = m_entry.isOpen();
         m_entry.refresh(tree);
+    }
+
+    int EditorMenuPage::bodyHeight() const noexcept {
+        return kSubPageY + kStatusY + kStatusHeight;
     }
 
 }

@@ -31,14 +31,20 @@ namespace kr::game {
         return backdrop;
     }
 
-    // Fits the stone to a window `windowHeight` logical pixels tall.
-    inline void placePanelBackdrop(ui::UiTree& tree, const PanelBackdrop& backdrop,
-                                   std::int32_t windowHeight) {
-        const std::int32_t top = panelControlsTop(windowHeight);
-        tree.control(backdrop.swords).visible = panelShowsSwords(windowHeight);
+    // Fits the stone to a window `windowHeight` logical pixels tall, with or without the sword sockets.
+    inline void placePanelBackdrop(ui::UiTree& tree, const PanelBackdrop& backdrop, std::int32_t windowHeight,
+                                   bool swords) {
+        const std::int32_t top = panelControlsTop(swords ? kSwordsMinHeight : 0);
+        tree.control(backdrop.swords).visible = swords;
         ui::Control& bottom = tree.control(backdrop.bottom);
         bottom.box = {0, top, kPanelWidth, std::max(windowHeight - top, 0)};
         bottom.visible = windowHeight > top;
+    }
+
+    // As above, with the sword sockets wherever the window is tall enough for the match's panel.
+    inline void placePanelBackdrop(ui::UiTree& tree, const PanelBackdrop& backdrop,
+                                   std::int32_t windowHeight) {
+        placePanelBackdrop(tree, backdrop, windowHeight, panelShowsSwords(windowHeight));
     }
 
 }
