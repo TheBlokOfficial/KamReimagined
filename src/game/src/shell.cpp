@@ -5,6 +5,7 @@
 #include "guest_start.hpp"
 #include "join_text.hpp"
 #include "map_path.hpp"
+#include "match_saver.hpp"
 #include "speech_locale.hpp"
 
 #include <kr/ai/classic_controller.hpp>
@@ -1495,25 +1496,12 @@ namespace kr::game {
         content::SaveFile save = matchSave(*m_saveTemplate, session, camera);
         save.turns = session.savedTurns();
         if (const auto& start = session.networkStart()) {
-            content::SaveNetMatch& match = save.session.netMatch;
-            match.mapKey = start->mapKey;
-            match.mapHash = start->mapHash;
-            match.speedTenths = start->speedTenths;
             core::StateHasher hasher;
             session.world().hashState(hasher);
-            match.stateHash = hasher.value();
-            for (const net::MatchStartSlot& slot : start->slots) {
-                if (slot.kind == net::LobbySlotKind::Human) {
-                    match.hands.push_back(
-                        {.hand = slot.hand,
-                         .location = slot.location,
-                         .team = slot.team,
-                         .color = slot.color,
-                         .name = slot.name,
-                         .inMatch = session.world().handOutcome(slot.hand) == sim::HandOutcome::Playing &&
-                                    !session.handDeparted(slot.hand)});
-                }
-            }
+            fillNetMatch(save.session.netMatch, *start, hasher.value(), [&session](std::uint8_t hand) {
+                return session.world().handOutcome(hand) == sim::HandOutcome::Playing &&
+                       !session.handDeparted(hand);
+            });
         }
         return save;
     }

@@ -30,6 +30,7 @@ kr_add_module(game
         src/lobby_session.cpp
         src/map_path.cpp
         src/match_pacer.cpp
+        src/match_saver.cpp
         src/match_screen.cpp
         src/message_stack.cpp
         src/notice_log.cpp
