@@ -3,4 +3,5 @@ kr_add_module(gizmo
     SOURCES
         src/passability_layers.cpp
         src/registry.cpp
+        src/terrain_layers.cpp
         src/toggle_panel.cpp)

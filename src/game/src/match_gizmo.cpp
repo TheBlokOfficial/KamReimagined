@@ -34,15 +34,18 @@ namespace kr::game {
         : m_registry(std::move(registry)), m_renderer(std::move(renderer)) {
     }
 
-    void MatchGizmo::draw(const sim::World& world, const render::TerrainCamera& camera, render::Viewport view,
-                          std::uint32_t heightsTexture) {
+    void MatchGizmo::drawGround(const sim::World& world, const render::TerrainCamera& camera,
+                                render::Viewport view, std::uint32_t heightsTexture) {
         const std::int32_t width = world.terrain().width();
         const std::int32_t height = world.terrain().height();
         const render::TileRect visible = render::visibleTiles(camera, view, width, height);
         const bool covered = visible.x0 >= m_rect.x0 && visible.y0 >= m_rect.y0 && visible.x1 <= m_rect.x1 &&
                              visible.y1 <= m_rect.y1;
+        const int zoom = gizmo::zoomBand(camera.pixelsPerTile);
         // The map changes only in a tick, so between ticks the list holds while it covers the view.
-        if (!m_composed || !covered || m_revision != m_registry.revision() || m_tick != world.tickCount()) {
+        if (!m_composed || !covered || m_revision != m_registry.revision() || m_tick != world.tickCount() ||
+            m_zoomBand != zoom) {
+            m_zoomBand = zoom;
             m_composed = true;
             m_revision = m_registry.revision();
             m_tick = world.tickCount();
@@ -55,12 +58,17 @@ namespace kr::game {
         m_renderer.drawGround(camera, view, heightsTexture);
     }
 
+    void MatchGizmo::drawTop(const render::TerrainCamera& camera, render::Viewport view,
+                             std::uint32_t heightsTexture) const {
+        m_renderer.drawTop(camera, view, heightsTexture);
+    }
+
     bool MatchGizmo::updatePanel(const platform::Input& input, const ui::UiAssets& assets, int logicalWidth,
                                  int scale, bool uiCaptured) {
         if (!m_tree) {
             m_tree.emplace(assets);
             m_anchor = m_tree->addPanel({});
-            // A match has its whole world, so the source meets every need draw() can fill.
+            // A match has its whole world, so the source meets every need drawGround() can fill.
             m_panel.emplace(*m_tree, m_anchor, ui::Box{0, 0, kPanelBoxWidth, 0}, m_registry,
                             static_cast<gizmo::Needs>(gizmo::kNeedsTerrain | gizmo::kNeedsPassability |
                                                       gizmo::kNeedsWorld));

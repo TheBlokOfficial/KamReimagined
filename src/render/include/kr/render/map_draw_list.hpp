@@ -25,14 +25,45 @@ namespace kr::render {
         std::vector<Rgba8> colours;
     };
 
-    // What is drawn over the map, as plain data without GL objects.
+    inline constexpr std::int32_t kMapPointsPerTile = 256;
+
+    // A point of the map in 1/kMapPointsPerTile of a tile from vertex (0, 0). It has no height: it lies on
+    // the ground wherever that is drawn.
+    struct MapPoint {
+        std::int32_t x = 0;
+        std::int32_t y = 0;
+
+        friend constexpr bool operator==(const MapPoint&, const MapPoint&) = default;
+    };
+
+    // A line one screen pixel wide that follows the ground between its ends.
+    struct MapLine {
+        MapPoint from;
+        MapPoint to;
+        Rgba8 colour;
+    };
+
+    // A square standing upright on the screen, centred on a point of the ground; `size` is its edge in the
+    // units of MapPoint, so it grows with the zoom.
+    struct MapMark {
+        MapPoint at;
+        std::uint16_t size = 0;
+        Rgba8 colour;
+    };
+
+    // What is drawn over the map, as plain data without GL objects. Lines and marks lie on the map (their
+    // points within it); later ones cover earlier ones, and all marks cover all lines.
     struct MapDrawList {
         TileColourField field;
+        std::vector<MapLine> lines;
+        std::vector<MapMark> marks;
 
         // Empties the list and keeps its allocations for the next frame.
         void clear() noexcept {
             field.rect = {};
             field.colours.clear();
+            lines.clear();
+            marks.clear();
         }
     };
 

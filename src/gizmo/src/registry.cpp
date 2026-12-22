@@ -1,4 +1,5 @@
 #include "passability_layers.hpp"
+#include "terrain_layers.hpp"
 
 #include <kr/gizmo/registry.hpp>
 #include <kr/sim/terrain.hpp>
@@ -96,6 +97,7 @@ namespace kr::gizmo {
     Registry makeStandardRegistry() {
         Registry registry;
         addPassabilityLayers(registry);
+        addTerrainLayers(registry);
         return registry;
     }
 
@@ -109,7 +111,9 @@ namespace kr::gizmo {
             const Layer& layer = *registry.m_layers[i];
             if (registry.m_enabled[i] && takesPart(layer, available)) {
                 anyLayer = true;
-                layer.primitives(source, rect, pixelsPerTile, out);
+                if (!rect.empty()) {
+                    layer.primitives(source, rect, pixelsPerTile, out);
+                }
             }
         }
         if (!anyLayer || rect.empty()) {

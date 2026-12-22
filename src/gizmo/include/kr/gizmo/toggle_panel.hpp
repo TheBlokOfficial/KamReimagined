@@ -10,8 +10,8 @@
 namespace kr::gizmo {
 
     // The widget that switches a registry's layers: a bevel holding a heading per group and a checkbox per
-    // layer. It takes the pointer over its whole area, so a host that asks UiTree::hovered() keeps those
-    // clicks from the map.
+    // layer, with the layer's legend under it. It takes the pointer over its whole area, so a host that asks
+    // UiTree::hovered() keeps those clicks from the map.
     class TogglePanel {
     public:
         // Adds the controls to `tree` under `parent`, with a checkbox for each layer whose needs are all in

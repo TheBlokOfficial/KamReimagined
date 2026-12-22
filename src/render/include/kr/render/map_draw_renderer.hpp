@@ -24,14 +24,18 @@ namespace kr::render {
         MapDrawRenderer& operator=(const MapDrawRenderer&) = delete;
         ~MapDrawRenderer();
 
-        // Keeps a copy of `list` on the GPU, replacing the previous one. The field's rectangle must lie on
-        // the map drawn over; an empty field is accepted and draws nothing.
+        // Keeps a copy of `list` on the GPU, replacing the previous one. The field's rectangle, the lines and
+        // the marks must lie on the map drawn over; any part of the list may be empty.
         void upload(const MapDrawList& list);
 
         // Blends the uploaded tile tints over the ground, each tile following the terrain's heights
         // (TerrainRenderer::heightsTexture(); 0 draws nothing). Same viewport contract as
         // TerrainRenderer::draw().
         void drawGround(const TerrainCamera& camera, Viewport viewport, std::uint32_t heightsTexture) const;
+
+        // Blends the uploaded lines and marks over what is drawn, at the terrain's heights and with the
+        // contract of drawGround().
+        void drawTop(const TerrainCamera& camera, Viewport viewport, std::uint32_t heightsTexture) const;
 
     private:
         struct Impl;

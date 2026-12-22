@@ -4,9 +4,29 @@
 #include <kr/render/map_draw_list.hpp>
 #include <kr/sim/direction.hpp>
 
+#include <span>
 #include <string_view>
 
 namespace kr::gizmo {
+
+    // Below these zooms, in screen pixels per tile, grid lines and marks would merge into a veil over the
+    // ground, so layers leave them out.
+    inline constexpr float kGridMinPixelsPerTile = 8.0F;
+    inline constexpr float kMarkMinPixelsPerTile = 12.0F;
+
+    // Layers draw the same primitives for every zoom of one band, so a host composes again when the band of
+    // its zoom changes.
+    [[nodiscard]] constexpr int zoomBand(float pixelsPerTile) noexcept {
+        return (pixelsPerTile >= kGridMinPixelsPerTile ? 1 : 0) +
+               (pixelsPerTile >= kMarkMinPixelsPerTile ? 1 : 0);
+    }
+
+    // What one colour of a layer stands for.
+    struct LegendEntry {
+        std::string_view name;
+        render::Rgba8 colour;
+        bool newLine = false; // starts a line of the legend
+    };
 
     struct LayerInfo {
         std::string_view id;    // unique, "group.name"
@@ -14,6 +34,7 @@ namespace kr::gizmo {
         std::string_view group; // layers of one group are listed together
         Needs needs = 0;        // the layer takes part only when the source has all of these
         bool minimap = false;   // its tile colours also belong on the minimap
+        std::span<const LegendEntry> legend = {}; // empty when the colours need no explaining
     };
 
     // One debug view of the map. A layer keeps no state about the source and changes none.
