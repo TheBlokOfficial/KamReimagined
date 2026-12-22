@@ -688,7 +688,8 @@ namespace kr::game {
             return net::lanDetailsFromLobby(m_lobby->room().state(), DevGuest::kGuestPeer);
         };
         if (!m_hostBeacon->tick(nowMs(), m_hostBeaconSnapshot, details) && !m_hostBeaconWarned) {
-            m_log.log(core::LogLevel::Warning, "cannot send LAN announcement on UDP port {}",
+            m_log.log(core::LogLevel::Warning, "cannot send LAN announcement ({}) on UDP port {}",
+                      m_hostBeacon->snapshotRejected() ? "invalid snapshot" : "send failed",
                       net::kBeaconPort);
             m_hostBeaconWarned = true;
         }
@@ -740,6 +741,13 @@ namespace kr::game {
                 // follow the start in this batch are still delivered.
                 m_netStart = *m_lobby->room().matchStart();
                 started = std::move(*start);
+            } else if (std::holds_alternative<LobbyStartRefused>(event) && m_router &&
+                       m_lobby->room().matchStart()) {
+                // The abort line names the failing player from the start's slots. Without the abort the room
+                // stays started and every player waits for a match nobody builds.
+                m_netStart = *m_lobby->room().matchStart();
+                m_router->abortStart(net::StartFailedReason::MapHash);
+                abortToLobby(m_router->takeAborts());
             }
         }
         return started;

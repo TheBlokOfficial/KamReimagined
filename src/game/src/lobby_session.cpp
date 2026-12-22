@@ -357,8 +357,10 @@ namespace kr::game {
                             return cachedMapHash(map);
                         })) {
                     events.emplace_back(std::move(*request));
-                    started = true;
+                } else {
+                    events.emplace_back(LobbyStartRefused{});
                 }
+                started = true;
             }
         }
         return events;
