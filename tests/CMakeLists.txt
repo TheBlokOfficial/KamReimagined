@@ -193,6 +193,12 @@ catch_discover_tests(kr_render_gpu_tests
     TEST_PREFIX "render.gpu."
     PROPERTIES LABELS gpu RESOURCE_LOCK gpu SKIP_RETURN_CODE 4)
 
+kr_add_tests(gizmo
+    SOURCES
+        gizmo/registry_test.cpp
+        gizmo/passability_layer_test.cpp)
+target_compile_definitions(kr_gizmo_tests PRIVATE KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain")
+
 kr_add_tests(ui
     SOURCES
         ui/text_layout_test.cpp

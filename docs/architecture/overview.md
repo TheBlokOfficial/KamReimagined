@@ -37,7 +37,7 @@
           └──────────────────────────────────────────────────┘
 ```
 
-Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zależy od niego, on od `ui`, `render` i `content`. `content` zależy też od `ai` (adapter kontrolerów), a `game` bezpośrednio od `audio`, `render` i `sim`. Moduł `net` (wiadomości i transport: pętla zwrotna w procesie i prawdziwa sieć przez ENet) leży obok `content`, zależy od `core` i `sim`. Moduł `host` (planista tur, władza lobby i meczu) zależy od `core`, `data`, `sim`, `ai`, `content` i `net`.
+Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zależy od niego, on od `ui`, `render` i `content`. `content` zależy też od `ai` (adapter kontrolerów), a `game` bezpośrednio od `audio`, `render` i `sim`. Moduł `net` (wiadomości i transport: pętla zwrotna w procesie i prawdziwa sieć przez ENet) leży obok `content`, zależy od `core` i `sim`. Moduł `host` (planista tur, władza lobby i meczu) zależy od `core`, `data`, `sim`, `ai`, `content` i `net`. Moduł `gizmo` (warstwy diagnostyczne nad mapą) leży obok `ui`, nad `render` i `sim`, a `render` go nie zna, [ADR-0056](../decisions/0056-gizmo-module.md).
 
 | Moduł | Odpowiedzialność | Dozwolone DEPS |
 |---|---|---|
@@ -46,6 +46,7 @@ Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zale�
 | `data` | Parsowanie formatów KaM (rx/rxx, palety, .map/.dat, definicje, teksty) do neutralnych struktur; definicje gry | core |
 | `sim` | Stan świata i tick: teren, gracze, jednostki, budynki, ekonomia, pathfinding, walka, skrypty misji; bez AI (moduł `ai` czyta stan tylko przez `PlayerView`) | core, data |
 | `render` | OpenGL: atlasy, batching sprite'ów, teren, kolejność rysowania, interpolacja | core, platform, data, sim (tylko odczyt) |
+| `gizmo` | Warstwy diagnostyczne nad mapą (rejestr warstw, przechodniość): czytają `sim` przez `const` i składają neutralną listę rysowania `render::MapDrawList`, niczego nie zmieniają, [ADR-0056](../decisions/0056-gizmo-module.md) | core, data, sim, render |
 | `audio` | Dźwięki i muzyka (miniaudio), neutralne bufory PCM i własne słownictwo `Cue`/`Music`; nie zna `sim` ani `data`, [ADR-0028](../decisions/0028-sound.md) | core |
 | `ui` | Widgety w stylu KaM, layouty ekranów, HUD | core, platform, data, render |
 | `net` | Wiadomości sieciowe (zamiary i paczki komend tury, wiadomości lobby: dołączenie, żądania, stan, czat, start meczu), transport z pętlą zwrotną w procesie i transport sieciowy ENet (`EnetTransport`); wersja protokołu w każdej wiadomości, [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md) | core, sim |
