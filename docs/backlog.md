@@ -73,6 +73,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 
 ## Infrastructure
 
+- **B-118** (2026-12-23) `tools/kr.ps1 format -All` fails on Windows because the file list is longer than a command line; pass the files in batches.
 - **B-040** (2026-12-01) Phase 4 risk audit leftovers (session 139).
   - The pending-command view replays the queue in insertion order while `World::tick` stable-sorts by hand first, and computes `SetDeliveryMode` with the pre-tick `m_tick` (display only).
   - A match saved after it was decided does not reopen its results screen on load.
