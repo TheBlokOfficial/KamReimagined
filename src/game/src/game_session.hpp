@@ -11,11 +11,11 @@
 #include "viewpoint.hpp"
 
 #include <kr/content/command_loop.hpp>
+#include <kr/content/match_request.hpp>
 #include <kr/content/save_file.hpp>
 #include <kr/data/color.hpp>
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/data/unit_dat.hpp>
-#include <kr/game/application.hpp>
 #include <kr/game/fixed_step_loop.hpp>
 #include <kr/game/fog_texture.hpp>
 #include <kr/game/pending_view.hpp>
@@ -48,6 +48,14 @@ namespace kr::game {
     [[nodiscard]] std::optional<sim::HandOutcome> decidedOutcome(const sim::World& world,
                                                                  std::uint8_t hand) noexcept;
 
+    // How a session shows its world; neither value is simulation state.
+    struct SessionOptions {
+        // Draw units between their positions of the last two ticks, instead of moving them once per tick.
+        bool smoothUnits = false;
+        // Picks the variants of the terrain's looks computed after editing.
+        std::uint64_t mapSeed = content::kDefaultGeneratedSeed;
+    };
+
     // One running match: the simulated world, its fixed-step tick loop and the renderers that draw it. It
     // knows nothing of the window or of how input arrives; commands come in through advance().
     class GameSession {
@@ -75,7 +83,7 @@ namespace kr::game {
             net::PeerId hostPeer = 0;
         };
         GameSession(render::TerrainRenderer& terrainRenderer, render::WorldSpriteLayer* sprites,
-                    const ApplicationOptions& options, sim::World world, data::SavedTerrainLook look,
+                    const SessionOptions& options, sim::World world, data::SavedTerrainLook look,
                     data::UnitDatFile unitDat, std::uint32_t inputDelay = 1,
                     int speedTenths = host::kNormalSpeed, std::optional<GuestLink> guest = std::nullopt,
                     std::optional<net::MatchStart> networkStart = std::nullopt);

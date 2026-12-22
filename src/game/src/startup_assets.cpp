@@ -73,9 +73,9 @@ namespace kr::game {
 
         // Our own data files the game can run without: their absence only leaves roads out. A file that is
         // there but broken stops the game.
-        bool loadOptionalGameData(const ApplicationOptions& options, StartupAssets& assets,
+        bool loadOptionalGameData(const std::filesystem::path& dataDir, StartupAssets& assets,
                                   std::string& error, core::Logger& log) {
-            const auto overlaysPath = options.dataDir / "terrain" / "overlays.json";
+            const auto overlaysPath = dataDir / "terrain" / "overlays.json";
             auto overlays = data::readTileOverlayRules(overlaysPath);
             if (!acceptDataFile(overlaysPath, overlays, "roads and dig stages are not drawn", error, log)) {
                 return false;
@@ -83,7 +83,7 @@ namespace kr::game {
             if (overlays.ok()) {
                 assets.overlays = overlays.rules;
             }
-            const auto minimapPath = options.dataDir / "ui" / "minimap.json";
+            const auto minimapPath = dataDir / "ui" / "minimap.json";
             const auto minimap = data::readMinimapSettings(minimapPath);
             if (!acceptDataFile(minimapPath, minimap, "the minimap uses its default colours", error, log)) {
                 return false;
@@ -91,7 +91,7 @@ namespace kr::game {
             if (minimap.ok()) {
                 assets.minimapSettings = minimap.settings;
             }
-            const auto maturityPath = options.dataDir / "ui" / "maturity.json";
+            const auto maturityPath = dataDir / "ui" / "maturity.json";
             const auto maturity = data::readMaturity(maturityPath);
             if (!acceptDataFile(maturityPath, maturity, "every game area is greyed out in player mode", error,
                                 log)) {
@@ -122,7 +122,7 @@ namespace kr::game {
         assets.houses = std::move(houses);
     }
 
-    std::optional<StartupAssets> loadStartupAssets(const ApplicationOptions& options, std::string& error,
+    std::optional<StartupAssets> loadStartupAssets(const std::filesystem::path& dataDir, std::string& error,
                                                    core::Logger& log, const LoadStepCallback& onStep) {
         const auto step = [&onStep, &error](std::string_view caption) {
             if (onStep && !onStep(caption)) {
@@ -134,8 +134,8 @@ namespace kr::game {
         if (!step("Reading game data ...")) {
             return std::nullopt;
         }
-        const std::filesystem::path packDir = options.dataDir / "packs";
-        auto simData = content::loadSimData(options.dataDir, packDir);
+        const std::filesystem::path packDir = dataDir / "packs";
+        auto simData = content::loadSimData(dataDir, packDir);
         if (!simData.ok()) {
             error = std::move(simData.error);
             return std::nullopt;
@@ -143,7 +143,7 @@ namespace kr::game {
         for (const std::string& warning : simData.warnings) {
             log.log(core::LogLevel::Warning, "unit.dat: {}", warning);
         }
-        auto importData = content::loadImportData(options.dataDir, packDir, *simData.data);
+        auto importData = content::loadImportData(dataDir, packDir, *simData.data);
         if (!importData.ok()) {
             error = std::move(importData.error);
             return std::nullopt;
@@ -205,7 +205,7 @@ namespace kr::game {
             return std::nullopt;
         }
         loadGuiSprites(packDir, assets, log);
-        if (!loadOptionalGameData(options, assets, error, log)) {
+        if (!loadOptionalGameData(dataDir, assets, error, log)) {
             return std::nullopt;
         }
         return assets;

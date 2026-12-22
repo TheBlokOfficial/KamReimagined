@@ -7,7 +7,7 @@ endif()
 target_link_libraries(kam_reimagined PRIVATE kr::game kr::platform)
 kr_set_warnings(kam_reimagined)
 
-# The game's own data files ship in data/ next to the executable (see ApplicationOptions::dataDir).
+# The game's own data files ship in data/ next to the executable (see RunPaths::dataDir).
 # A file-level rule rather than POST_BUILD, so editing a data file re-copies it without relinking the game.
 set(KR_GAME_DATA_OUTPUTS "")
 foreach (data_file IN ITEMS terrain/terrain_kinds.json terrain/terrain_transitions.json terrain/deposits.json
@@ -106,7 +106,7 @@ endif ()
 add_custom_target(kam_reimagined_data ALL DEPENDS ${KR_GAME_DATA_OUTPUTS})
 add_dependencies(kam_reimagined kam_reimagined_data)
 
-# The shipped maps, copied from the KaM Remake installation at configure time (see ApplicationOptions::mapsDir).
+# The shipped maps, copied from the KaM Remake installation at configure time (see RunPaths::mapsDir).
 include(KrMaps)
 kr_copy_maps("${CMAKE_CURRENT_BINARY_DIR}")
 kr_copy_mp_maps("${CMAKE_CURRENT_BINARY_DIR}")

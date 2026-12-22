@@ -65,14 +65,15 @@ int main(int argc, char** argv) {
 #ifdef KR_PLAYER_BUILD
     commandLine.options.playerBuild = true;
 #endif
+    kr::game::RunPaths paths;
     if (!installDir.empty()) {
-        commandLine.options.dataDir = installDir / "data";
-        commandLine.options.mapsDir = installDir / "Maps";
-        commandLine.options.mapsMpDir = installDir / "MapsMP";
-        commandLine.options.campaignsDir = installDir / "Campaigns";
-        commandLine.options.settingsPath = installDir / "settings.json";
-        commandLine.options.savesDir = installDir / "Saves";
-        commandLine.options.savesMpDir = installDir / "SavesMP";
+        paths.dataDir = installDir / "data";
+        paths.mapsDir = installDir / "Maps";
+        paths.mapsMpDir = installDir / "MapsMP";
+        paths.campaignsDir = installDir / "Campaigns";
+        paths.settingsPath = installDir / "settings.json";
+        paths.savesDir = installDir / "Saves";
+        paths.savesMpDir = installDir / "SavesMP";
     }
-    return kr::game::runApplication(commandLine.options, logger);
+    return kr::game::runApplication(commandLine.options, paths, logger);
 }

@@ -36,7 +36,7 @@ namespace kr::game {
     }
 
     GameSession::GameSession(render::TerrainRenderer& terrainRenderer, render::WorldSpriteLayer* sprites,
-                             const ApplicationOptions& options, sim::World world, data::SavedTerrainLook look,
+                             const SessionOptions& options, sim::World world, data::SavedTerrainLook look,
                              data::UnitDatFile unitDat, std::uint32_t inputDelay, int speedTenths,
                              std::optional<GuestLink> guest, std::optional<net::MatchStart> networkStart)
         : m_smoothUnits(options.smoothUnits), m_world(std::move(world)), m_look(std::move(look)),

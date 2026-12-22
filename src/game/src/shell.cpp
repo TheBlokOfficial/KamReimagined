@@ -126,8 +126,8 @@ namespace kr::game {
                              " could not load the match: " + std::string(startFailureText(message.failure));
         }
 
-        MapRoots mapRoots(const ApplicationOptions& options) {
-            return {.maps = options.mapsDir, .mapsMp = options.mapsMpDir, .campaigns = options.campaignsDir};
+        MapRoots mapRoots(const RunPaths& paths) {
+            return {.maps = paths.mapsDir, .mapsMp = paths.mapsMpDir, .campaigns = paths.campaignsDir};
         }
         // The build page's houses in grid order; the cost is the type's own or its houses.dat record's (the
         // load already checked that one of them exists).
@@ -148,9 +148,10 @@ namespace kr::game {
         // The --scenario file as a world, with the palette that sits next to the game's other data files. The
         // error names the file and the JSON path, as content::loadScenario() reports it.
         std::optional<content::Scenario> loadStartingScenario(const ApplicationOptions& options,
+                                                              const std::filesystem::path& dataDir,
                                                               const StartupAssets& assets, std::string& error,
                                                               core::Logger& log) {
-            const std::filesystem::path palettePath = options.dataDir / "scenarios" / "palette.json";
+            const std::filesystem::path palettePath = dataDir / "scenarios" / "palette.json";
             const data::ScenarioPaletteResult palette = data::readScenarioPalette(palettePath);
             if (!palette.ok()) {
                 error = palette.error.toString();
@@ -224,17 +225,17 @@ namespace kr::game {
         audio.setMusicEnabled(settings.musicEnabled);
     }
 
-    Shell::Shell(const ApplicationOptions& options, data::Settings settings, core::Logger& logger,
-                 audio::Audio* audio, platform::Window window, StartupAssets assets, std::optional<GameUi> ui,
-                 render::TerrainRenderer terrainRenderer, std::optional<render::WorldSpriteLayer> sprites)
-        : m_options(options), m_log(logger), m_audio(audio), m_appliedAudio(settings.audio),
+    Shell::Shell(const ApplicationOptions& options, const RunPaths& paths, data::Settings settings,
+                 core::Logger& logger, audio::Audio* audio, platform::Window window, StartupAssets assets,
+                 std::optional<GameUi> ui, render::TerrainRenderer terrainRenderer,
+                 std::optional<render::WorldSpriteLayer> sprites)
+        : m_options(options), m_paths(paths), m_log(logger), m_audio(audio), m_appliedAudio(settings.audio),
           m_settings(std::move(settings)), m_window(std::move(window)), m_title(engineTitle()),
           m_assets(std::move(assets)), m_ui(std::move(ui)), m_terrainRenderer(std::move(terrainRenderer)),
           m_sprites(std::move(sprites)) {
         // Saves store map paths relative to these folders; fixing them now keeps the stored form and its
         // resolution independent of the working directory at save and at load time.
-        for (std::filesystem::path* root :
-             {&m_options.mapsDir, &m_options.mapsMpDir, &m_options.campaignsDir}) {
+        for (std::filesystem::path* root : {&m_paths.mapsDir, &m_paths.mapsMpDir, &m_paths.campaignsDir}) {
             std::error_code error;
             const std::filesystem::path absolute = std::filesystem::absolute(*root, error);
             if (!error) {
@@ -242,7 +243,7 @@ namespace kr::game {
             }
         }
         if (shouldPersistSettings(m_options)) {
-            m_rulesFingerprint = content::rulesFingerprint(m_options.dataDir, m_options.dataDir / "packs");
+            m_rulesFingerprint = content::rulesFingerprint(m_paths.dataDir, m_paths.dataDir / "packs");
         }
         if (m_audio != nullptr) {
             loadClickSounds();
@@ -300,8 +301,8 @@ namespace kr::game {
             m_settings.display.windowPositioned = true;
             m_settings.display.windowMaximized = placement.maximized;
         }
-        if (!data::writeSettings(m_options.settingsPath, m_settings)) {
-            m_log.log(core::LogLevel::Warning, "cannot write {}", m_options.settingsPath.string());
+        if (!data::writeSettings(m_paths.settingsPath, m_settings)) {
+            m_log.log(core::LogLevel::Warning, "cannot write {}", m_paths.settingsPath.string());
         }
     }
 
@@ -453,21 +454,21 @@ namespace kr::game {
     }
 
     void Shell::applySpeech() {
-        // The speech follows the text language as in Remake, but is re-picked on a live language switch.
-        // A missing folder, file or table leaves the units mute (ADR-0028).
-        auto voices = data::readUnitVoices(m_options.dataDir / "sound" / "voices.json");
+        // The speech follows the text language, so the units talk in the language the player reads, and is
+        // re-picked on a live language switch. A missing folder, file or table leaves the units mute.
+        auto voices = data::readUnitVoices(m_paths.dataDir / "sound" / "voices.json");
         if (!voices.ok()) {
             m_log.log(core::LogLevel::Warning, "{}; no unit voices", voices.error.toString());
             return;
         }
         const std::vector<std::string> english{"eng"};
         m_soundDirector->setVoices(
-            speechFolder(m_options.dataDir / "packs" / "speech", m_ui ? m_ui->languageChain() : english),
+            speechFolder(m_paths.dataDir / "packs" / "speech", m_ui ? m_ui->languageChain() : english),
             std::move(voices.table));
     }
 
     void Shell::loadClickSounds() {
-        const std::filesystem::path packDir = m_options.dataDir / "packs";
+        const std::filesystem::path packDir = m_paths.dataDir / "packs";
         // Stone buttons fall back to the flat click when their own clip is missing.
         const auto bank = data::readSoundPack(packDir / "sounds.krpk");
         if (bank.ok()) {
@@ -477,13 +478,13 @@ namespace kr::game {
             }
             m_soundDirector.emplace(*m_audio, bank.value);
             applySpeech();
-            auto houseWork = data::readHouseWorkSounds(m_options.dataDir / "sound" / "house_work.json");
+            auto houseWork = data::readHouseWorkSounds(m_paths.dataDir / "sound" / "house_work.json");
             if (houseWork.ok()) {
                 m_soundDirector->setHouseWork(std::move(houseWork.table), bank.value);
             } else {
                 m_log.log(core::LogLevel::Warning, "{}; no house work sounds", houseWork.error.toString());
             }
-            auto workerSteps = data::readWorkerStepSounds(m_options.dataDir / "sound" / "worker_steps.json");
+            auto workerSteps = data::readWorkerStepSounds(m_paths.dataDir / "sound" / "worker_steps.json");
             if (workerSteps.ok()) {
                 m_soundDirector->setWorkerSteps(std::move(workerSteps.table), bank.value);
             } else {
@@ -953,7 +954,7 @@ namespace kr::game {
         }
         std::vector<std::pair<std::int64_t, std::string>> saves;
         std::error_code error;
-        for (std::filesystem::directory_iterator it(m_options.savesMpDir, error), end; !error && it != end;
+        for (std::filesystem::directory_iterator it(m_paths.savesMpDir, error), end; !error && it != end;
              it.increment(error)) {
             std::error_code fileError;
             const std::filesystem::path& path = it->path();
@@ -988,7 +989,7 @@ namespace kr::game {
             return;
         }
         const content::ReadSaveResult read =
-            content::readSave(lobbySavePath(m_options.savesMpDir, *name), *m_rulesFingerprint);
+            content::readSave(lobbySavePath(m_paths.savesMpDir, *name), *m_rulesFingerprint);
         if (read.save && !read.save->session.netMatch.hands.empty()) {
             host::LobbySave save = host::describeSave(*name, *read.save);
             const auto seated =
@@ -1299,7 +1300,7 @@ namespace kr::game {
     std::string Shell::writeDiagnostic(std::uint64_t desyncTick, const GameSession& session,
                                        const Camera& camera) {
         const DiagnosticSaveResult written = writeDiagnosticSave(
-            m_options.savesDir, desyncTick,
+            m_paths.savesDir, desyncTick,
             matchSave(m_saveTemplate ? *m_saveTemplate : m_diagnosticBase, session, camera));
         if (!written.error.empty()) {
             m_log.log(core::LogLevel::Error, "cannot write the diagnostic save {}: {}", written.path.string(),
@@ -1391,7 +1392,7 @@ namespace kr::game {
             content::SaveFile& save = m_saveTemplate.emplace();
             save.header.rulesFingerprint = *m_rulesFingerprint;
             save.header.mapName = match.mapName;
-            save.header.mapPath = storeMapPath(match.mapPath, mapRoots(m_options));
+            save.header.mapPath = storeMapPath(match.mapPath, mapRoots(m_paths));
             save.header.mode = match.mode;
             save.header.localHand = match.localHand;
             save.session.playerColors = match.playerColors;
@@ -1467,7 +1468,7 @@ namespace kr::game {
         host::LobbyRoom& room = m_lobby->room();
         if (m_rulesFingerprint) {
             const content::ReadSaveResult read =
-                content::readSave(lobbySavePath(m_options.savesMpDir, name), *m_rulesFingerprint);
+                content::readSave(lobbySavePath(m_paths.savesMpDir, name), *m_rulesFingerprint);
             // Every kept peer is seated on the hand of its name, as with a save the owner picks.
             if (read.save && room.enterSaveMode(host::describeSave(name, *read.save))) {
                 m_lobby->syncState();
@@ -1483,13 +1484,13 @@ namespace kr::game {
         const bool firstMenu = !m_menu;
         m_discovery.reset();
         dropLobby(); // it reads the catalogue rescanned below
-        m_mpMaps = content::MapCatalog::scan(m_options.mapsMpDir, m_ui->languageChain());
+        m_mpMaps = content::MapCatalog::scan(m_paths.mapsMpDir, m_ui->languageChain());
         m_menu.emplace(m_ui->assets(), m_ui->texts(),
-                       content::MapCatalog::scan(m_options.mapsDir, m_ui->languageChain()), m_mpMaps,
+                       content::MapCatalog::scan(m_paths.mapsDir, m_ui->languageChain()), m_mpMaps,
                        m_assets.importData, m_assets.mapPreviewRules, m_settings.menu, m_settings,
                        menu::LanguageList{m_ui->languages(), m_ui->language(), m_ui->fontsFull()},
-                       m_options.savesDir, m_rulesFingerprint,
-                       content::CampaignCatalog::scan(m_options.campaignsDir, m_ui->languageChain(), m_log),
+                       m_paths.savesDir, m_rulesFingerprint,
+                       content::CampaignCatalog::scan(m_paths.campaignsDir, m_ui->languageChain(), m_log),
                        m_ui->campaignFolders(), m_options.unlockCampaigns,
                        data::areaAccess(m_assets.maturity, playerMode()), !playerMode(), m_chatLog, m_log);
         m_menu->useExternalLobby();
@@ -1520,7 +1521,7 @@ namespace kr::game {
     void Shell::switchLanguage(const std::string& code) {
         // The old texts and fonts stay when the files cannot be read (a warning is printed). Fonts already
         // full stay full until the next start.
-        if (auto language = loadUiLanguage(m_options.dataDir / "packs", m_options.dataDir, code,
+        if (auto language = loadUiLanguage(m_paths.dataDir / "packs", m_paths.dataDir, code,
                                            m_settings.display.loadFullFonts || m_ui->fontsFull(), m_log)) {
             m_ui->setLanguage(std::move(*language));
         }
@@ -1537,7 +1538,7 @@ namespace kr::game {
     }
 
     const std::filesystem::path& Shell::saveDirectory(const GameSession& session) const noexcept {
-        return session.isNetworkMatch() ? m_options.savesMpDir : m_options.savesDir;
+        return session.isNetworkMatch() ? m_paths.savesMpDir : m_paths.savesDir;
     }
 
     bool Shell::saveAs(const std::string& name, GameSession& session, const Camera& camera) {
@@ -1639,7 +1640,7 @@ namespace kr::game {
         bool fromMenu = false;             // only menu matches are saved, never --map or --scenario
         std::optional<Transition> restart; // what the results screen's Restart does; none: no button
         if (!m_options.scenarioPath.empty()) {
-            scenario = loadStartingScenario(m_options, m_assets, error, m_log);
+            scenario = loadStartingScenario(m_options, m_paths.dataDir, m_assets, error, m_log);
             if (scenario) {
                 // The scenario's world is built with its seed already (--seed replaced the file's in
                 // loadScenario).
@@ -1720,7 +1721,7 @@ namespace kr::game {
         }
         if (netStart && saved) {
             auto loaded =
-                host::loadSavedMatchStart(lobbySavePath(m_options.savesMpDir, saved->name), *saved, *netStart,
+                host::loadSavedMatchStart(lobbySavePath(m_paths.savesMpDir, saved->name), *saved, *netStart,
                                           setup->startTiles, m_assets.sim, *m_rulesFingerprint);
             if (!loaded.match) {
                 m_log.log(core::LogLevel::Error, "cannot load the network save: {}",
@@ -1774,7 +1775,7 @@ namespace kr::game {
             content::SaveFile& save = m_saveTemplate.emplace();
             save.header.rulesFingerprint = *m_rulesFingerprint;
             save.header.mapName = setup->mapName;
-            save.header.mapPath = storeMapPath(setup->mapPath, mapRoots(m_options));
+            save.header.mapPath = storeMapPath(setup->mapPath, mapRoots(m_paths));
             save.header.mode = setup->mode;
             save.header.localHand = setup->localHand;
             save.session.playerColors = setup->playerColors;
@@ -1898,7 +1899,7 @@ namespace kr::game {
             return false;
         }
         const std::optional<std::string> resolvedMission =
-            resolveMapPath(loaded.save->header.mapPath, mapRoots(m_options));
+            resolveMapPath(loaded.save->header.mapPath, mapRoots(m_paths));
         if (!resolvedMission) {
             pageText = "cannot load " + path.string() + ": the map path leaves the game folders";
             m_log.log(core::LogLevel::Error, "{}", pageText);
@@ -1970,7 +1971,7 @@ namespace kr::game {
             header.rulesFingerprint = m_rulesFingerprint.value_or(0);
             header.mapName =
                 description.empty() ? std::filesystem::path(missionPath).stem().string() : description;
-            header.mapPath = storeMapPath(missionPath, mapRoots(m_options));
+            header.mapPath = storeMapPath(missionPath, mapRoots(m_paths));
             header.localHand = localHand;
             content::SaveSession& saved = m_diagnosticBase.session;
             saved.playerColors = playerColors;
@@ -1979,9 +1980,10 @@ namespace kr::game {
             saved.localHand = localHand;
         }
         const bool remotePlayers = guest || (networkStart && networkStart->slots.size() > 1);
-        GameSession session(m_terrainRenderer, m_sprites ? &*m_sprites : nullptr, m_options, std::move(world),
-                            std::move(look), m_assets.sim.unitDat, inputDelay, speedTenths, guest,
-                            std::move(networkStart));
+        GameSession session(m_terrainRenderer, m_sprites ? &*m_sprites : nullptr,
+                            {.smoothUnits = m_options.smoothUnits, .mapSeed = m_options.mapSeed},
+                            std::move(world), std::move(look), m_assets.sim.unitDat, inputDelay, speedTenths,
+                            guest, std::move(networkStart));
         if (guestInbox) {
             session.restoreGuestInbox(std::move(*guestInbox));
         }
@@ -2019,12 +2021,21 @@ namespace kr::game {
         session.setControllers(std::move(controllers), !restored);
         const std::filesystem::path matchSaveDirectory = saveDirectory(session); // before the session moves
         m_pendingMatch = std::make_unique<MatchScreen>(
-            MatchHost{m_window, m_clock, m_title, m_ui ? &*m_ui : nullptr, m_options,
-                      m_assets.minimapSettings, m_assets.minimapColours, m_assets.kindWater,
+            MatchHost{m_window,
+                      m_clock,
+                      m_title,
+                      m_ui ? &*m_ui : nullptr,
+                      {.terrainEditor = m_options.terrainEditor},
+                      m_assets.minimapSettings,
+                      m_assets.minimapColours,
+                      m_assets.kindWater,
                       m_soundDirector ? &*m_soundDirector : nullptr,
                       m_saveTemplate ? m_saveTemplate->header.mapName : description,
-                      missionTexts(missionPath), matchSaveDirectory, m_rulesFingerprint,
-                      m_saveTemplate ? m_saveTemplate->session.lastSaveName : std::string{}, &m_settings},
+                      missionTexts(missionPath),
+                      matchSaveDirectory,
+                      m_rulesFingerprint,
+                      m_saveTemplate ? m_saveTemplate->session.lastSaveName : std::string{},
+                      &m_settings},
             std::move(session), inputOptions, description,
             m_saveTemplate ? MatchScreen::Autosave([this](GameSession& running, const Camera& camera) {
                 autosave(running, camera);

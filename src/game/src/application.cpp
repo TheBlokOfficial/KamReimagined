@@ -73,6 +73,7 @@ namespace kr::game {
         // into the match, and the rest follow it. Without the folder or a sound device the game runs silent.
         // Silent runs (--frames, --scenario) stay silent.
         std::unique_ptr<audio::Audio> startMusic(const ApplicationOptions& options,
+                                                 const std::filesystem::path& dataDir,
                                                  const data::AudioSettings& settings, core::Logger& log) {
             if (!shouldPersistSettings(options)) {
                 return nullptr;
@@ -80,7 +81,7 @@ namespace kr::game {
             std::error_code ignored;
             std::vector<std::filesystem::path> tracks;
             for (const auto& entry :
-                 std::filesystem::directory_iterator(options.dataDir / "packs" / "music", ignored)) {
+                 std::filesystem::directory_iterator(dataDir / "packs" / "music", ignored)) {
                 if (entry.is_regular_file(ignored) && isMusicFile(entry.path())) {
                     tracks.push_back(entry.path());
                 }
@@ -173,7 +174,7 @@ namespace kr::game {
         // Reads the start's files, the UI's first (GUI, GUIMain, language and fonts, campaign images, house
         // sprites), so the loading page can be drawn while the rest loads. Touches no GL, so it may run on a
         // worker thread; `stop` ends it between steps, leaving `assets` empty.
-        void loadStartupFiles(const ApplicationOptions& options, const UiRequest& request, LoadedFiles& files,
+        void loadStartupFiles(const RunPaths& paths, const UiRequest& request, LoadedFiles& files,
                               LoadProgress& progress, const std::stop_token& stop, StartupClock clock,
                               core::Logger& log) {
             std::string current;
@@ -188,21 +189,21 @@ namespace kr::game {
                 return !stop.stop_requested();
             };
             if (step("Reading interface ...")) {
-                files.ui = loadUiAssets(options.dataDir / "packs", options.dataDir, request.language,
+                files.ui = loadUiAssets(paths.dataDir / "packs", paths.dataDir, request.language,
                                         request.fullFonts, log);
             }
             if (files.ui && step("Reading campaigns ...")) {
-                loadCampaignImages(options.campaignsDir, *files.ui);
+                loadCampaignImages(paths.campaignsDir, *files.ui);
             }
             if (step("Reading Houses_a.rxx ...")) {
-                files.houses = loadHouseSprites(options.dataDir / "packs", log);
+                files.houses = loadHouseSprites(paths.dataDir / "packs", log);
             }
             {
                 const std::scoped_lock lock(progress.mutex);
                 progress.uiReady = true;
             }
             if (!stop.stop_requested()) {
-                files.assets = loadStartupAssets(options, files.error, log, step);
+                files.assets = loadStartupAssets(paths.dataDir, files.error, log, step);
             }
             if (!current.empty()) {
                 clock.mark(current);
@@ -226,9 +227,10 @@ namespace kr::game {
         }
 
         // Loads the files on a worker thread while the shown window pumps its events and draws the loading
-        // page (deviation #70); the GL work stays here, on the window's thread. Returns the exit code when
-        // the start ends here (the window was closed: 0), none when `files` are loaded and `ui` is built.
-        std::optional<int> runLoadingScreen(platform::Window& window, const ApplicationOptions& options,
+        // page, so the window stays responsive; the GL work stays here, on the window's thread. Returns the
+        // exit code when the start ends here (the window was closed: 0), none when `files` are loaded and
+        // `ui` is built.
+        std::optional<int> runLoadingScreen(platform::Window& window, const RunPaths& paths,
                                             const UiRequest& request, const data::Settings& settings,
                                             LoadedFiles& files, std::optional<GameUi>& ui,
                                             StartupClock& clock, core::Logger& log) {
@@ -248,9 +250,9 @@ namespace kr::game {
                 }
                 clock.mark("UI renderer (pack + upload)");
             };
-            std::jthread loader([&options, &request, &files, &progress, &log,
+            std::jthread loader([&paths, &request, &files, &progress, &log,
                                  lane = clock.lane("loader")](const std::stop_token& stop) {
-                loadStartupFiles(options, request, files, progress, stop, lane, log);
+                loadStartupFiles(paths, request, files, progress, stop, lane, log);
             });
             const auto frame = [&] {
                 window.pollEvents();
@@ -295,8 +297,8 @@ namespace kr::game {
             if (!uiTaken) {
                 takeUi();
             }
-            // The GPU upload that follows blocks this thread until the menu (B-057b splits it); its caption
-            // stays on screen meanwhile.
+            // The GPU upload that follows blocks this thread until the menu; its caption stays on screen
+            // meanwhile.
             if (screen) {
                 screen->setStatus("Preparing graphics ...",
                                   static_cast<float>(kLoadSteps - 1) / static_cast<float>(kLoadSteps));
@@ -307,13 +309,13 @@ namespace kr::game {
 
     }
 
-    int runApplication(const ApplicationOptions& options, core::Logger& logger) {
+    int runApplication(const ApplicationOptions& options, const RunPaths& paths, core::Logger& logger) {
         StartupClock clock(logger);
         // Read once here: the window opens at the remembered size, and the shell keeps the value.
         data::Settings settings;
         if (shouldPersistSettings(options)) {
             data::JsonError settingsError;
-            settings = data::readSettings(options.settingsPath, &settingsError);
+            settings = data::readSettings(paths.settingsPath, &settingsError);
             if (!settingsError.empty()) {
                 logger.log(core::LogLevel::Warning, "settings file ignored, defaults used: {}",
                            settingsError.toString());
@@ -345,14 +347,14 @@ namespace kr::game {
             window.show();
             clock.mark("window shown");
             std::optional<int> exitCode =
-                runLoadingScreen(window, options, uiRequest, settings, files, ui, clock, logger);
+                runLoadingScreen(window, paths, uiRequest, settings, files, ui, clock, logger);
             if (exitCode) {
                 return *exitCode;
             }
         } else {
             // Silent runs (--frames, --scenario) load in place, with no loading page and no extra frame.
             LoadProgress unread;
-            loadStartupFiles(options, uiRequest, files, unread, std::stop_token{}, clock.lane("loader"),
+            loadStartupFiles(paths, uiRequest, files, unread, std::stop_token{}, clock.lane("loader"),
                              logger);
             if (files.ui) {
                 ui = GameUi::create(std::move(*files.ui), files.houses, logger);
@@ -389,11 +391,12 @@ namespace kr::game {
         assets->units = {};
         assets->gui = {};
         // Declared before the shell, so the music outlives it and keeps playing into a match.
-        const auto music = startMusic(options, settings.audio, logger);
+        const auto music = startMusic(options, paths.dataDir, settings.audio, logger);
         clock.mark("music");
         // The shell owns the window, so the renderers built above are destroyed before it.
-        Shell shell(options, settings, logger, music.get(), std::move(*created.window), std::move(*assets),
-                    std::move(ui), std::move(*terrainRenderer.renderer), std::move(sprites));
+        Shell shell(options, paths, settings, logger, music.get(), std::move(*created.window),
+                    std::move(*assets), std::move(ui), std::move(*terrainRenderer.renderer),
+                    std::move(sprites));
         clock.mark("shell");
         clock.total();
         return shell.run();
