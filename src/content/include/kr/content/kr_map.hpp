@@ -87,9 +87,14 @@ namespace kr::content {
     [[nodiscard]] std::optional<KrMapSummary> readKrMapSummary(const std::filesystem::path& krmapPath,
                                                                std::span<const data::Rgb8> playerColors);
 
-    // Reads the map of `krmapPath` and the .krlayers file next to it. The files are not trusted: any content
-    // gives a whole document or an issue, and allocations are bounded by the limits above and by the map
-    // size.
+    // The layer file of the map of `krmapPath`, for whoever reads or hashes the pair: <name>.krlayers next to
+    // it, or <name>.krlayers.new when a save stopped before that file took the final name, that is when the
+    // hash in the .krmap matches it and not <name>.krlayers. The file returned need not exist.
+    [[nodiscard]] std::filesystem::path krMapLayerPath(const std::filesystem::path& krmapPath);
+
+    // Reads the map of `krmapPath` and its layer file (krMapLayerPath). The files are not trusted: any
+    // content gives a whole document or an issue, and allocations are bounded by the limits above and by the
+    // map size.
     [[nodiscard]] KrMapReadResult readKrMap(const std::filesystem::path& krmapPath, const KrMapRules& rules);
 
     // Empty when the document can be written, read back and played:
@@ -102,10 +107,11 @@ namespace kr::content {
     // - group orders listed by group.
     [[nodiscard]] std::vector<MapIssue> validateMap(const MapDocument& document, const KrMapRules& rules);
 
-    // Writes <folder>/<name>.krlayers, then <folder>/<name>.krmap, each through a temporary file and a
-    // rename, creating `folder` if needed; `name` is a plain UTF-8 file name. Equal documents give equal
-    // bytes. Returns the issues, empty on success; validates first and writes nothing when that fails. A
-    // failure between the two files leaves a pair that reads as LayerMismatch.
+    // Writes <folder>/<name>.krmap and <folder>/<name>.krlayers, creating `folder` if needed; `name` is a
+    // plain UTF-8 file name. Equal documents give equal bytes. Returns the issues, empty on success;
+    // validates first and writes nothing when that fails. Over an earlier map, a failure or a crash at any
+    // point leaves a map that reads as the whole earlier version or the whole new one; a file left behind
+    // is gone after the next successful save.
     [[nodiscard]] std::vector<MapIssue> writeKrMap(const std::filesystem::path& folder, std::string_view name,
                                                    const MapDocument& document, const KrMapRules& rules);
 

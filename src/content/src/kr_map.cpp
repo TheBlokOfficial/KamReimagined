@@ -479,6 +479,18 @@ namespace kr::content {
             return std::nullopt;
         }
 
+        // Where a save keeps the new layer file until the .krmap naming it has replaced the old one.
+        fs::path sideLayerPath(fs::path layerPath) {
+            layerPath += ".new";
+            return layerPath;
+        }
+
+        bool holdsHash(const fs::path& path, std::string_view hash) {
+            std::string bytes;
+            return !readBounded(path, kKrMapMaxLayerBytes, bytes) &&
+                   hashText(hashOf(std::as_bytes(std::span(bytes.data(), bytes.size())))) == hash;
+        }
+
         // Set values of `map` that the files have no place for.
         bool hasUnstoredContent(const OriginalMap& map) {
             return !map.events.events.empty() || map.defaultGoals != DefaultGoals::None;
@@ -492,6 +504,28 @@ namespace kr::content {
         return std::ranges::equal(extension, std::u8string_view(u8".krmap"), [](char8_t a, char8_t b) {
             return (a >= u8'A' && a <= u8'Z' ? static_cast<char8_t>(a - u8'A' + u8'a') : a) == b;
         });
+    }
+
+    fs::path krMapLayerPath(const fs::path& krmapPath) {
+        fs::path layerPath = fs::path(krmapPath).replace_extension(".krlayers");
+        fs::path sidePath = sideLayerPath(layerPath);
+        std::error_code error;
+        if (!fs::is_regular_file(sidePath, error)) {
+            return layerPath;
+        }
+        std::string json;
+        if (readBounded(krmapPath, kKrMapMaxJsonBytes, json)) {
+            return layerPath;
+        }
+        const data::JsonParseResult parsed = data::parseJson(json);
+        if (!parsed.ok() || !parsed.document.root().isObject()) {
+            return layerPath;
+        }
+        const auto hash = parsed.document.root().find("layersHash").asString();
+        if (!hash || holdsHash(layerPath, *hash) || !holdsHash(sidePath, *hash)) {
+            return layerPath;
+        }
+        return sidePath;
     }
 
     std::optional<KrMapSummary> readKrMapSummary(const fs::path& krmapPath,
@@ -531,8 +565,7 @@ namespace kr::content {
             return failed(std::move(*issue));
         }
         std::string file;
-        if (auto issue =
-                readBounded(fs::path(krmapPath).replace_extension(".krlayers"), kKrMapMaxLayerBytes, file)) {
+        if (auto issue = readBounded(krMapLayerPath(krmapPath), kKrMapMaxLayerBytes, file)) {
             return failed(std::move(*issue));
         }
         const auto bytes = std::as_bytes(std::span(file.data(), file.size()));
@@ -617,12 +650,25 @@ namespace kr::content {
         std::error_code error;
         fs::create_directories(folder, error);
         const std::string_view layerText(reinterpret_cast<const char*>(layers.data()), layers.size());
-        if (!data::writeTextFileAtomic(layerPath, layerText)) {
+        const fs::path sidePath = sideLayerPath(layerPath);
+        // An earlier save may have stopped with the .krmap replaced and its layers still under the side
+        // name. That is then their only copy, so it takes the final name before anything is written there.
+        if (krMapLayerPath(jsonPath) == sidePath) {
+            fs::rename(sidePath, layerPath, error);
+            if (error) {
+                return {{MapError::Unreadable, "layers", "cannot write the file"}};
+            }
+        }
+        // The old pair stays whole until the .krmap is replaced; from then on the new one is.
+        if (!data::writeTextFileAtomic(sidePath, layerText)) {
             return {{MapError::Unreadable, "layers", "cannot write the file"}};
         }
         if (!data::writeTextFileAtomic(jsonPath, json)) {
+            fs::remove(sidePath, error);
             return {{MapError::Unreadable, "json", "cannot write the file"}};
         }
+        // A failure here loses nothing: readers find the layers under the side name, so the map is saved.
+        fs::rename(sidePath, layerPath, error);
         return {};
     }
 

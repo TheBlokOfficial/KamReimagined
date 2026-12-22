@@ -88,8 +88,7 @@ namespace kr::content {
         std::optional<MapEntry> readOwnEntry(const std::filesystem::path& krmapPath, const std::string& name,
                                              std::span<const data::Rgb8> playerColors) {
             std::error_code error;
-            if (!std::filesystem::is_regular_file(
-                    std::filesystem::path(krmapPath).replace_extension(".krlayers"), error)) {
+            if (!std::filesystem::is_regular_file(krMapLayerPath(krmapPath), error)) {
                 return std::nullopt;
             }
             std::optional<KrMapSummary> summary = readKrMapSummary(krmapPath, playerColors);
@@ -142,16 +141,19 @@ namespace kr::content {
     }
 
     std::optional<std::uint32_t> mapContentHash(const MapEntry& map) {
-        using File = std::pair<const char*, bool>; // extension, required
+        using File = std::pair<std::filesystem::path, bool>; // path, required
+        const std::filesystem::path folder = map.mapPath.parent_path();
+        const auto sibling = [&](const char* extension) { return folder / (map.name + extension); };
         // The folder of a map of the project's own format may hold Remake files too, which are not what
         // the entry plays.
         const std::vector<File> files =
-            isKrMapPath(map.mapPath) ? std::vector<File>{{".krmap", true}, {".krlayers", true}}
-                                     : std::vector<File>{{".map", true}, {".dat", true}, {".txt", false}};
-        const std::filesystem::path folder = map.mapPath.parent_path();
+            isKrMapPath(map.mapPath)
+                ? std::vector<File>{{sibling(".krmap"), true}, {krMapLayerPath(sibling(".krmap")), true}}
+                : std::vector<File>{
+                      {sibling(".map"), true}, {sibling(".dat"), true}, {sibling(".txt"), false}};
         core::StateHasher hasher;
-        for (const auto& [extension, required] : files) {
-            const auto bytes = data::readTextFile(folder / (map.name + extension));
+        for (const auto& [path, required] : files) {
+            const auto bytes = data::readTextFile(path);
             if (!bytes && required) {
                 return std::nullopt;
             }
