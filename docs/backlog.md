@@ -114,6 +114,10 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - `Beacon::tick` returns false both for an invalid snapshot and for a send failure, so the log cannot tell them apart.
   - A scenario goal tree `All(Lost(h1), Lost(h2))` holds with only h1 absent (`World::updateGoals`); real missions name one other hand, so only hand-written scenario trees can hit it.
 - **B-103** (2026-12-22) The multiplayer plumbing stays in `Shell` until a multiplayer feature needs it moved (ADR-0054); the maps for a `MultiplayerSession`, with their known gaps, are `docs/recon/phase9-recon/mp-session-a.md` and `mp-session-b.md` at commit `958142af`.
+- **B-104** (2026-12-22) Asset ids and UI sound clean-up, deferred by the owner: it changes nothing for the player. Do it when our own sounds, graphics or texts replace the originals; until then new texts and sounds get a named constant.
+  - Sound: `Shell` loads the clips, holds the click sounds with their number in `sounds.dat` and drives the music; all of it belongs beside `SoundDirector`.
+  - Texts: Remake text numbers are constants spread over about 30 files, plus about 108 bare numbers in `texts.text(N)`; one file of named ids, and a translation layer only if our own languages need it.
+  - Sprites: about 24 bare sprite numbers in the UI code need names; the atlas itself is fine.
 
 ## Campaigns and events
 
