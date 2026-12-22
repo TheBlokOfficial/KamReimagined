@@ -1,0 +1,114 @@
+#include "mapdoc_support.hpp"
+
+#include <algorithm>
+#include <vector>
+
+using namespace kr;
+using namespace kr::mapdoc;
+using kr::mapdoc::testing::kEdge;
+
+namespace {
+
+    std::vector<std::uint8_t> objectsOf(const EditorDocument& document) {
+        const auto objects = document.data().map.terrain.objects();
+        return {objects.begin(), objects.end()};
+    }
+
+    // A drag across the map as the editor paints it, mirrored after every sample.
+    void dragTrees(EditorDocument& document, DisplayWorld& display, std::uint32_t seed) {
+        Stroke& stroke = document.beginStroke();
+        for (std::int32_t y = 0; y < kEdge; y += 3) {
+            for (std::int32_t x = 0; x < kEdge; x += 3) {
+                paint(stroke, display.world(), TreeBrush{.densityPercent = 50, .seed = seed},
+                      {.shape = Shape::Circle, .radius = 3}, {x, y}, 16, false);
+                display.mirror(document.data(), stroke.takeChange());
+                display.settle();
+            }
+        }
+        document.endStroke();
+    }
+
+}
+
+TEST_CASE("Tree brush depends only on the seed and the samples", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    EditorDocument first(testing::furnishedMap(), testing::rules());
+    EditorDocument second(testing::furnishedMap(), testing::rules());
+    DisplayWorld firstDisplay(first.data(), testing::gameData().sim, content::testing::testLogger());
+    DisplayWorld secondDisplay(second.data(), testing::gameData().sim, content::testing::testLogger());
+
+    dragTrees(first, firstDisplay, 7);
+    dragTrees(second, secondDisplay, 7);
+    const std::vector<std::uint8_t> painted = objectsOf(first);
+    REQUIRE(painted == objectsOf(second));
+
+    dragTrees(first, firstDisplay, 7);
+    CHECK(objectsOf(first) == painted);
+}
+
+TEST_CASE("Tree brush keeps trees off roads, fields, houses and each other", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    EditorDocument document(testing::furnishedMap(), testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    REQUIRE(display.world().fieldAt({20, 20}));
+    dragTrees(document, display, 3);
+
+    const sim::Terrain& terrain = document.data().map.terrain;
+    const sim::TreeRules& trees = testing::gameData().sim.treeRules;
+    int planted = 0;
+    int houseTiles = 0;
+    for (std::int32_t y = 0; y < kEdge; ++y) {
+        for (std::int32_t x = 0; x < kEdge; ++x) {
+            const bool house = !display.world().houseAt({x, y}).empty();
+            houseTiles += house ? 1 : 0;
+            if (terrain.objectAt(x, y) == sim::Terrain::kNoObject) {
+                continue;
+            }
+            // A field's stage writes its own object into the world, not into the document.
+            ++planted;
+            INFO("tree at " << x << ", " << y);
+            CHECK_FALSE(house);
+            CHECK(trees.startAge(terrain.objectAt(x, y)) == trees.fullAge());
+            CHECK_FALSE((x == 20 && y == 20));
+            // The road on row 4 keeps its own row and the one below it, on the tree's north side, clear.
+            CHECK(y != 4);
+            CHECK(y != 5);
+            for (std::int32_t dy = 0; dy <= 1; ++dy) {
+                for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                    if ((dy == 0 && dx <= 0) || !terrain.containsTile(x + dx, y + dy)) {
+                        continue;
+                    }
+                    CHECK(terrain.objectAt(x + dx, y + dy) == sim::Terrain::kNoObject);
+                }
+            }
+        }
+    }
+    CHECK(planted > 0);
+    CHECK(houseTiles > 0);
+}
+
+TEST_CASE("A cancelled stroke gives the document its objects back", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    EditorDocument document(testing::furnishedMap(), testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    dragTrees(document, display, 1);
+    const std::vector<std::uint8_t> before = objectsOf(document);
+
+    Stroke& stroke = document.beginStroke();
+    const BrushArea area{.shape = Shape::Square, .radius = kMaxBrushRadius};
+    paint(stroke, display.world(), ObjectBrush{}, area, {kEdge / 2, kEdge / 2}, 16, true);
+    display.mirror(document.data(), stroke.takeChange());
+    CHECK(objectsOf(document) != before);
+    // The same tiles written twice in one stroke keep their first old value.
+    paint(stroke, display.world(), TreeBrush{.densityPercent = 100, .seed = 9}, area, {kEdge / 2, kEdge / 2},
+          16, false);
+    display.mirror(document.data(), document.cancelStroke());
+    CHECK_FALSE(document.strokeOpen());
+    CHECK(objectsOf(document) == before);
+}

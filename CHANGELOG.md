@@ -6,6 +6,7 @@ until the first complete public release; the version lives in the top-level `pro
 ## [Unreleased]
 
 - The map editor shows the opened or new map: the player can scroll, zoom and look around it.
+- In the map editor, dragging with the left button plants trees that suit the ground, and dragging with the right button removes trees and other map objects. The changes are not saved yet.
 - The dedicated server refuses players over its `max-players` limit; a place freed by a leaver can be taken again.
 - A match whose map differs between the players is called off with a message instead of leaving everyone waiting.
 - Chat lines sent while a player is returning to a match are no longer lost.
