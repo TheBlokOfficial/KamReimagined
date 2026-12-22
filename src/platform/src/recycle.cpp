@@ -39,4 +39,21 @@ namespace kr::platform {
 #endif
     }
 
+    bool isLink(const std::filesystem::path& path) {
+#ifdef _WIN32
+        WIN32_FIND_DATAW found{};
+        const HANDLE search = FindFirstFileW(path.c_str(), &found);
+        if (search == INVALID_HANDLE_VALUE) {
+            return false;
+        }
+        FindClose(search);
+        // Other reparse points, such as a cloud drive's placeholders, keep their contents where they are.
+        return (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0 &&
+               IsReparseTagNameSurrogate(found.dwReserved0);
+#else
+        std::error_code error;
+        return std::filesystem::is_symlink(path, error);
+#endif
+    }
+
 }

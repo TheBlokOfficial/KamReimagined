@@ -26,7 +26,6 @@ kr_add_module(menu
         src/players_panel.cpp
         src/room_settings.cpp
         src/save_catalog.cpp
-        src/save_name.cpp
         src/section_layout.cpp
         src/server_list_page.cpp
         src/server_port.cpp

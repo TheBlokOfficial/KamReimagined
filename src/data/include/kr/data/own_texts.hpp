@@ -96,6 +96,12 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorPeopleForms = kOwnTextBase + 209;
     inline constexpr std::uint32_t kTextEditorSaveMap = kOwnTextBase + 211;
 
+    // The map editor's menu page: the question before deleting a map and why renaming or deleting one
+    // failed. %s is the map's name in the question, the reason in the others.
+    inline constexpr std::uint32_t kTextMapDeleteQuestion = kOwnTextBase + 212;
+    inline constexpr std::uint32_t kTextMapRenameFailed = kOwnTextBase + 213;
+    inline constexpr std::uint32_t kTextMapDeleteFailed = kOwnTextBase + 214;
+
     // The names of the player colours a list offers: the text of colour i, counted from 0 in the order of
     // the multiplayer colour list, is this id + i.
     inline constexpr std::uint32_t kTextColorNameBase = kOwnTextBase + 220;

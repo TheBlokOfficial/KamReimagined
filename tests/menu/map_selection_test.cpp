@@ -1,5 +1,6 @@
 #include <kr/content/map_catalog.hpp>
 #include <kr/content/world_assembly.hpp>
+#include <kr/core/logger.hpp>
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/settings.hpp>
 #include <kr/menu/map_editor_page.hpp>
@@ -47,6 +48,7 @@ namespace {
     struct Fixture {
         kr::data::LocalizedTexts texts;
         kr::ui::UiTree tree{kr::ui::UiAssets{}};
+        kr::core::Logger log{kr::core::LogLevel::Error, {}};
         kr::ui::ControlId root = tree.addPanel({0, 0, 1024, 768}, kr::ui::kNoControl);
 
         SingleMapPage single(const MapCatalog& maps, const MenuMemory& memory) {
@@ -62,7 +64,8 @@ namespace {
                     MapCatalog{},
                     kr::content::ImportData{},
                     kr::content::MapPreviewRules{},
-                    memory};
+                    memory,
+                    log};
         }
 
         std::string editorSelection(const MapEditorPage& page) {

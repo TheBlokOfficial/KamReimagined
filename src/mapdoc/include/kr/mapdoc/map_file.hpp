@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/content/kr_map.hpp>
+#include <kr/content/map_files.hpp>
 #include <kr/content/match_assembly.hpp>
 #include <kr/mapdoc/edit_rules.hpp>
 
@@ -33,8 +34,8 @@ namespace kr::mapdoc {
                                                          const std::filesystem::path& krmapPath,
                                                          const EditRules& rules);
 
-    // Whether any of `mapDirs` already has a file or folder `name`, by the file system's idea of equal names.
-    [[nodiscard]] bool isMapNameTaken(std::string_view name, std::span<const std::filesystem::path> mapDirs);
+    // The rule for a taken name, which the menu's renaming applies too.
+    using content::isMapNameTaken;
 
     // Writes a new map mapsDir/name/name.krmap. Refuses a taken name; a failed write leaves no folder.
     [[nodiscard]] std::vector<content::MapIssue> saveNewMap(const content::MapDocument& document,

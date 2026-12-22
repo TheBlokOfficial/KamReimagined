@@ -1,6 +1,9 @@
+#include <kr/data/own_texts.hpp>
 #include <kr/menu/location_color.hpp>
 #include <kr/menu/map_description.hpp>
 #include <kr/menu/map_editor_page.hpp>
+#include <kr/menu/save_name.hpp>
+#include <kr/platform/recycle.hpp>
 
 #include <algorithm>
 #include <numeric>
@@ -28,6 +31,15 @@ namespace kr::menu {
         constexpr int kMemoHeight = 479;
         constexpr int kMemoHeightWithReadme = 449;
         constexpr int kMemoRowHeight = 16;
+        // The line under Delete that says why a rename or delete failed.
+        constexpr ui::Box kMessageBox{305, 740, 440, 28};
+        constexpr ui::Box kRenameForm{kPageWidth / 2 - 150, kPageHeight / 2 - 90, 300, 170};
+        constexpr std::uint32_t kRenameTitle = 1033;  // "Rename Map"
+        constexpr std::uint32_t kRenameName = 835;    // "Name:"
+        constexpr std::uint32_t kRenameConfirm = 836; // "Confirm"
+        constexpr std::uint32_t kDeleteTitle = 805;   // "Delete Map"
+        constexpr std::uint32_t kDeleteYes = 323;     // "Delete"
+        constexpr std::uint32_t kCancel = 324;        // "Cancel"
 
         constexpr std::array<const char*, 6> kSizeClasses{"XS", "S", "M", "L", "XL", "XXL"};
 
@@ -70,8 +82,11 @@ namespace kr::menu {
     MapEditorPage::MapEditorPage(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts,
                                  const content::MapCatalog& maps, const content::MapCatalog& mpMaps,
                                  const content::ImportData& importData,
-                                 const content::MapPreviewRules& previewRules, const data::MenuMemory& memory)
-        : m_entries{maps.maps(), mpMaps.maps()}, m_selected(memory.editorMaps),
+                                 const content::MapPreviewRules& previewRules, const data::MenuMemory& memory,
+                                 core::Logger& log)
+        : m_texts(texts), m_log(log), m_dirs{maps.directory(), mpMaps.directory()},
+          m_disk{.isLink = platform::isLink, .discard = platform::moveToRecycleBin},
+          m_entries{maps.maps(), mpMaps.maps()}, m_selected(memory.editorMaps),
           m_favourites(memory.favouriteMaps), m_size{memory.editorWidth, memory.editorHeight},
           m_defaultColors(content::defaultPlayerColors(importData)), m_palette(importData.palette),
           m_previewRules(previewRules), m_authorLabel(texts.text(1148)), m_versionLabel(texts.text(1427)),
@@ -164,10 +179,10 @@ namespace kr::menu {
         list.columns[kEditorColumnFavourite].action = true;
         list.columns[kEditorColumnFavourite].hoverLift = kStarHoverLift;
         m_load = tree.addMenuButton({305, 636, 440, 30}, texts.text(299), page);
-        const ui::ControlId rename = tree.addMenuButton({305, 672, 440, 30}, texts.text(1033), page);
-        tree.control(rename).enabled = false;
-        const ui::ControlId remove = tree.addMenuButton({305, 708, 440, 30}, texts.text(805), page);
-        tree.control(remove).enabled = false;
+        m_renameButton = tree.addMenuButton({305, 672, 440, 30}, texts.text(kRenameTitle), page);
+        m_deleteButton = tree.addMenuButton({305, 708, 440, 30}, texts.text(kDeleteTitle), page);
+        m_message = tree.addLabel(kMessageBox, "", ui::FontId::Grey, page, ui::TextAlign::Center);
+        tree.control(m_message).wrap = true;
 
         // The selected map.
         m_info = tree.addPanel(kInfoBox, page);
@@ -182,6 +197,8 @@ namespace kr::menu {
         tree.control(m_previewView).visible = false;
         tree.control(m_type).visible = false;
         tree.control(m_readme).visible = false;
+
+        addPopups(tree, page, texts);
 
         for (std::size_t kind = 0; kind < kKindCount; ++kind) {
             m_order[kind].resize(m_entries[kind].size());
@@ -267,12 +284,21 @@ namespace kr::menu {
         const ui::ColumnListState& list = tree.columnList(m_list);
         const int selected = list.selectedRow() >= 0 ? list.selectedKey() : ui::kNoListKey;
         tree.control(m_load).enabled = selected != ui::kNoListKey;
+        const bool own =
+            selected != ui::kNoListKey &&
+            content::isOwnMap(
+                m_entries[static_cast<std::size_t>(m_filter.kind)][static_cast<std::size_t>(selected)]
+                    .mapPath,
+                m_dirs, m_disk);
+        tree.control(m_renameButton).enabled = own;
+        tree.control(m_deleteButton).enabled = own;
         // Reading and rendering a map takes too long to repeat for the one already shown.
         const std::pair<int, int> shown{m_filter.kind, selected};
         if (shown == m_shown) {
             return;
         }
         m_shown = shown;
+        tree.control(m_message).text.clear();
         m_preview = {};
         m_previewPending = false;
         if (selected == ui::kNoListKey) {
@@ -337,7 +363,142 @@ namespace kr::menu {
         tree.control(m_previewView).visible = true;
     }
 
+    void MapEditorPage::addPopups(ui::UiTree& tree, ui::ControlId page, const data::LocalizedTexts& texts) {
+        m_deletePopup =
+            ui::addPopup(tree, page, kPageWidth, kPageHeight,
+                         {texts.text(kDeleteTitle), "", texts.text(kDeleteYes), texts.text(kCancel)});
+
+        m_renamePopup = ui::addFormPopup(tree, page, kRenameForm);
+        tree.addLabel({0, 10, kRenameForm.width, 20}, texts.text(kRenameTitle), ui::FontId::Outline,
+                      m_renamePopup, ui::TextAlign::Center);
+        tree.addLabel({15, 48, 60, 20}, texts.text(kRenameName), ui::FontId::Metal, m_renamePopup);
+        m_renameEdit = tree.addEdit({80, 45, 205, 20}, m_renamePopup);
+        tree.setEditLimits(m_renameEdit, kMaxSaveNameLength, ui::AllowedChars::Ansi7);
+        m_renameNote =
+            tree.addLabel({15, 75, 270, 40}, "", ui::FontId::Grey, m_renamePopup, ui::TextAlign::Center);
+        tree.control(m_renameNote).wrap = true;
+        m_renameConfirm = tree.addMenuButton({15, 125, 130, 30}, texts.text(kRenameConfirm), m_renamePopup);
+        m_renameCancel = tree.addMenuButton({155, 125, 130, 30}, texts.text(kCancel), m_renamePopup);
+    }
+
+    const content::MapEntry& MapEditorPage::shownEntry() const {
+        return m_entries[static_cast<std::size_t>(m_shown.first)][static_cast<std::size_t>(m_shown.second)];
+    }
+
+    void MapEditorPage::openRename(ui::UiTree& tree) {
+        tree.control(m_message).text.clear();
+        tree.setEditText(m_renameEdit, shownEntry().name);
+        m_popupOpen = PopupKind::Rename;
+        ui::showPopup(tree, m_renamePopup);
+        tree.focusEdit(m_renameEdit);
+        checkNewName(tree);
+    }
+
+    void MapEditorPage::openDelete(ui::UiTree& tree) {
+        tree.control(m_message).text.clear();
+        tree.control(m_deletePopup.question).text =
+            m_texts.text(data::kTextMapDeleteQuestion, shownEntry().name);
+        m_popupOpen = PopupKind::Delete;
+        ui::showPopup(tree, m_deletePopup);
+    }
+
+    void MapEditorPage::closePopup(ui::UiTree& tree) {
+        if (tree.focusedEdit() == m_renameEdit) {
+            tree.clearFocus();
+        }
+        ui::hidePopup(tree, m_renamePopup);
+        ui::hidePopup(tree, m_deletePopup);
+        m_popupOpen = PopupKind::None;
+    }
+
+    bool MapEditorPage::checkNewName(ui::UiTree& tree) {
+        const std::string& name = tree.editText(m_renameEdit);
+        const bool unchanged = name == shownEntry().name;
+        std::string note;
+        if (!unchanged && !isValidSaveName(name)) {
+            note = m_texts.text(data::kTextEditorBadName);
+        } else if (!unchanged && content::isMapNameTaken(name, m_dirs)) {
+            note = m_texts.text(data::kTextEditorNameTaken);
+        }
+        const bool accepted = !unchanged && note.empty();
+        tree.control(m_renameNote).text = std::move(note);
+        tree.control(m_renameConfirm).enabled = accepted;
+        return accepted;
+    }
+
+    MapEditorAction MapEditorPage::updatePopup(ui::UiTree& tree, const ui::UiUpdate& update) {
+        const bool renaming = m_popupOpen == PopupKind::Rename;
+        const ui::ControlId yesButton = renaming ? m_renameConfirm : m_deletePopup.yes;
+        const ui::ControlId noButton = renaming ? m_renameCancel : m_deletePopup.no;
+        const bool accepted = !renaming || checkNewName(tree);
+        bool yes = update.modalKey == ui::ModalKey::Confirm;
+        bool no = update.modalKey == ui::ModalKey::Cancel;
+        for (const ui::UiClick& click : update.clicks) {
+            if (click.button == platform::MouseButton::Left) {
+                yes = yes || click.control == yesButton;
+                no = no || click.control == noButton;
+            }
+        }
+        if (no) {
+            closePopup(tree);
+        } else if (yes && accepted) {
+            return renaming ? renameShown(tree) : deleteShown(tree);
+        }
+        return MapEditorAction::None;
+    }
+
+    MapEditorAction MapEditorPage::renameShown(ui::UiTree& tree) {
+        using Status = content::MapFileResult::Status;
+        const content::MapEntry& entry = shownEntry();
+        const std::string name = tree.editText(m_renameEdit);
+        const content::MapFileResult result = content::renameMap(entry.mapPath, name, m_dirs, m_disk);
+        if (result.status == Status::BadName || result.status == Status::NameTaken) {
+            checkNewName(tree);
+            return MapEditorAction::None;
+        }
+        closePopup(tree);
+        if (result.status == Status::Done) {
+            std::ranges::replace(m_favourites, favouriteKey(m_shown.first, entry.name),
+                                 favouriteKey(m_shown.first, name));
+            m_selected[static_cast<std::size_t>(m_shown.first)] = name;
+        } else {
+            showFailure(tree, data::kTextMapRenameFailed, result);
+        }
+        return MapEditorAction::MapsChanged;
+    }
+
+    MapEditorAction MapEditorPage::deleteShown(ui::UiTree& tree) {
+        const content::MapEntry& entry = shownEntry();
+        const content::MapFileResult result = content::deleteMap(entry.mapPath, m_dirs, m_disk);
+        closePopup(tree);
+        if (result.status == content::MapFileResult::Status::Done) {
+            std::erase(m_favourites, favouriteKey(m_shown.first, entry.name));
+        } else {
+            showFailure(tree, data::kTextMapDeleteFailed, result);
+        }
+        return MapEditorAction::MapsChanged;
+    }
+
+    void MapEditorPage::showFailure(ui::UiTree& tree, std::uint32_t text,
+                                    const content::MapFileResult& result) {
+        // Only a map changed outside the game after it was listed is refused without a reason of its own.
+        const std::string reason =
+            result.reason.empty() ? std::string{"the map is no longer there"} : result.reason;
+        const std::string message = m_texts.text(text, reason);
+        m_log.log(core::LogLevel::Warning, "{}", message);
+        showMessage(tree, message);
+    }
+
+    const std::string& MapEditorPage::message(const ui::UiTree& tree) const {
+        return tree.control(m_message).text;
+    }
+
+    void MapEditorPage::showMessage(ui::UiTree& tree, std::string text) {
+        tree.control(m_message).text = std::move(text);
+    }
+
     void MapEditorPage::open(ui::UiTree& tree) {
+        closePopup(tree);
         m_previewPending = !m_preview.rgba.empty();
         m_listKeysOff = false;
         ui::ColumnListState& list = tree.columnList(m_list);
@@ -410,6 +571,9 @@ namespace kr::menu {
 
     MapEditorAction MapEditorPage::update(ui::UiTree& tree, const platform::Input& input,
                                           const ui::UiUpdate& update) {
+        if (m_popupOpen != PopupKind::None) {
+            return updatePopup(tree, update);
+        }
         updateSizes(tree, input, update);
         const bool typing = std::ranges::find(m_sizeEdits, tree.focusedEdit()) != m_sizeEdits.end();
         if (typing != m_listKeysOff) {
@@ -475,9 +639,26 @@ namespace kr::menu {
                 return MapEditorAction::Load;
             }
         }
+        // F2 and Delete belong to a size field while it is being typed in.
+        if (!typing && input.wasPressed(platform::Key::F2) && tree.control(m_renameButton).enabled) {
+            openRename(tree);
+            return action;
+        }
+        if (!typing && input.wasPressed(platform::Key::Delete) && tree.control(m_deleteButton).enabled) {
+            openDelete(tree);
+            return action;
+        }
         for (const ui::UiClick& click : update.clicks) {
             if (click.button != platform::MouseButton::Left) {
                 continue;
+            }
+            if (click.control == m_renameButton && tree.control(m_renameButton).enabled) {
+                openRename(tree);
+                return action;
+            }
+            if (click.control == m_deleteButton && tree.control(m_deleteButton).enabled) {
+                openDelete(tree);
+                return action;
             }
             if (click.control == m_create) {
                 return MapEditorAction::Create;

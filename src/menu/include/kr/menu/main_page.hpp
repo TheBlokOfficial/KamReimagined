@@ -35,6 +35,7 @@ namespace kr::menu {
         // JoinRequested: the server list asks to join the room at address, port, roomId (-1 any room).
         // JoinPassword: the Password window's Join, password may be empty. JoinCancelled: its Cancel.
         // RefreshServers: the server list cleared its rows and asks the discovery source to refresh.
+        // MapsChanged: the map editor page renamed or deleted a map; the shell reads the maps again.
         enum class Kind : std::uint8_t {
             None,
             StartMission,
@@ -50,7 +51,8 @@ namespace kr::menu {
             JoinPassword,
             JoinCancelled,
             RefreshServers,
-            OpenEditor
+            OpenEditor,
+            MapsChanged
         };
 
         Kind kind = Kind::None;
