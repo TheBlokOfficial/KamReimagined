@@ -89,6 +89,11 @@ Types, places, templates and rules, including session start and end, are in
 [docs/documents.md](../../docs/documents.md). Owner in-game checks go in no document: the end report says what to
 check, and silence means acceptance. Only a brief changes an ADR's status.
 
+**Intent, not wording.** Conversation explains what is meant; it is not text for the record. This holds for documents,
+briefs, code comments and commits alike: write the rule or fact that follows, in terms that stand without the
+conversation, and leave out its phrasing, analogies and examples unless the example is itself the requirement. Exact
+values, names and explicit decisions are kept as given.
+
 ## User decisions
 
 The owner decides the direction, the look, how mechanics work and the high-level architecture, and gets a
