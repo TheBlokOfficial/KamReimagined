@@ -23,6 +23,7 @@ until the first complete public release; the version lives in the top-level `pro
 - The dedicated server refuses players over its `max-players` limit; a place freed by a leaver can be taken again.
 - In the map editor group flags wave like the house flags.
 - Opening a map in the editor shows the loading page.
+- The map editor opens on the start of the map's default player, with that player chosen, instead of on the last player in the middle of the map.
 - A match whose map differs between the players is called off with a message instead of leaving everyone waiting.
 - Chat lines sent while a player is returning to a match are no longer lost.
 - A player who took their hand back in a resumed multiplayer save is no longer reported as having left the match.

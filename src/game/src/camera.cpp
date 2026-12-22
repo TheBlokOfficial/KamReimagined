@@ -240,6 +240,18 @@ namespace kr::game {
         clampAxis(camera.centreY, {-map.topPad, bottom}, {now.y0, now.y1}, -map.topPad, bottom);
     }
 
+    Camera cameraOnTile(sim::TilePos tile) noexcept {
+        return {.centreX = static_cast<float>(tile.x) + 0.5F, .centreY = static_cast<float>(tile.y) + 0.5F};
+    }
+
+    Camera openingCamera(const CameraMap& map, render::Viewport view,
+                         const std::optional<Camera>& wanted) noexcept {
+        Camera camera = wanted.value_or(Camera{.centreX = static_cast<float>(map.width) * 0.5F,
+                                               .centreY = static_cast<float>(map.height) * 0.5F});
+        placeCamera(camera, map, view);
+        return camera;
+    }
+
     float wheelZoomFactor(float notches, float scrollSpeed) noexcept {
         // KaM Remake: sqrt((S + 1) / 11) / 12 per notch, about 6 % at the default speed.
         const float step = std::sqrt((scrollSpeed + 1.0F) / 11.0F) / 12.0F;

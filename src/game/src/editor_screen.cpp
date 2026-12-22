@@ -102,23 +102,19 @@ namespace kr::game {
         m_display.emplace(m_document->data(), m_context.assets.sim, m_context.log);
         const sim::TerrainView terrain = m_display->world().terrainView();
         m_cameraMap = cameraMap(terrain);
-        std::vector<std::string> notes;
-        const std::uint8_t hand = content::chooseLocalHand(m_display->world(), std::nullopt, notes);
-        const std::optional<sim::TilePos> start =
-            hand < content::kMaxPlayers ? map.centerScreens[hand] : std::nullopt;
-        m_camera.centreX =
-            start ? static_cast<float>(start->x) + 0.5F : static_cast<float>(terrain.width) / 2;
-        m_camera.centreY =
-            start ? static_cast<float>(start->y) + 0.5F : static_cast<float>(terrain.height) / 2;
-        if (m_context.camera) {
-            m_camera = *m_context.camera;
+        // Not the first hand without a computer script: on a map whose players all have one, that is a hand
+        // past the last player.
+        const std::uint8_t player = m_document->data().meta.defaultHuman;
+        std::optional<Camera> wanted = m_context.camera;
+        if (!wanted && map.centerScreens[player]) {
+            wanted = cameraOnTile(*map.centerScreens[player]);
         }
         const platform::FramebufferSize size = m_context.window.framebufferSize();
         m_mapRect = makeMapRect(size, true, m_context.ui.frameScale(size));
-        placeCamera(m_camera, m_cameraMap, m_mapRect.size);
+        m_camera = openingCamera(m_cameraMap, m_mapRect.size, wanted);
         m_session.emplace(EditorSession{.document = *m_document,
                                         .display = *m_display,
-                                        .player = hand < content::kMaxPlayers ? hand : std::uint8_t{0},
+                                        .player = player,
                                         .mapPath = source.mapPath,
                                         .apply = [this](const mapdoc::Change& change) {
                                             applyChange(change);
