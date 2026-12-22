@@ -47,6 +47,7 @@ namespace kr::mapdoc {
             if (house.repair) {
                 world.setRepair(house.owner, id, true);
             }
+            content::applyHouseStart(world, id, house);
             // Wares the house type cannot hold are dropped, as a build drops them.
             for (std::size_t ware = 0; ware < house.stock.size(); ++ware) {
                 if (house.stock[ware] != 0) {

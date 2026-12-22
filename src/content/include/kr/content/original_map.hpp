@@ -56,6 +56,14 @@ namespace kr::content {
         std::array<std::uint16_t, sim::kWareCount> output{};
         std::uint8_t recruits = 0; // ADD_UNIT_TO_LAST recruits inside a barracks, for World::placeRecruit
         bool repair = false;       // SET_HOUSE_REPAIR_MODE
+        // Hit points lost at mission start, 0 up to the type's maximum health - 1.
+        std::uint16_t damage = 0;
+        // Other than Delivery only for a type that accepts wares.
+        sim::DeliveryMode deliveryMode = sim::DeliveryMode::Delivery;
+        // Only for a type with data::HouseTypeDefinition::closableForWorker.
+        bool closedForWorker = false;
+        // A barracks' flag point, a tile of the map; empty: none, as is the tile below the entrance.
+        std::optional<sim::TilePos> rallyPoint{};
 
         friend bool operator==(const MissionHouse&, const MissionHouse&) = default;
     };
@@ -357,7 +365,13 @@ namespace kr::content {
         std::vector<sim::EntityId<sim::Group>> groups;
     };
 
-    // Sets the map's alliances in `world` (World::setAlliance), then inserts its houses with their stock
+    // Gives the finished house `id`, just inserted for `house`, its damage, delivery mode, closed state and
+    // flag point. A value the house's type has no use for is dropped, and damage stops 1 short of
+    // destroying the house.
+    void applyHouseStart(sim::World& world, sim::EntityId<sim::House> id, const MissionHouse& house);
+
+    // Sets the map's alliances in `world` (World::setAlliance), then inserts its houses with their start
+    // values (applyHouseStart), stock
     // (World::addStoreWares), input and output wares (addInputWares, addOutputWares) and recruits
     // (placeRecruit; one the barracks cannot hold counts in PopulateFailures::units), skipping one with a
     // plan tile off the map or already locked, then its fields (World::insertMissionField), then its units

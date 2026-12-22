@@ -4,6 +4,7 @@
 
 #include <kr/content/mine_sites.hpp>
 #include <kr/data/goal_sets.hpp>
+#include <kr/data/house_footprint.hpp>
 
 #include <algorithm>
 #include <array>
@@ -171,7 +172,7 @@ namespace kr::content::detail {
             std::span<std::uint8_t> m_heights;
             std::vector<std::uint8_t> m_baseCorners; // per tile: corners the base tile owns
             std::optional<std::int32_t> m_hand;      // SET_CURR_PLAYER; commands before it are ignored
-            // Index in m_result.houses of the current player's last house, for SET_HOUSE_REPAIR_MODE;
+            // Index in m_result.houses of the current player's last house, for the commands on that house;
             // empty before the first one and after a rejected SET_HOUSE.
             std::optional<std::size_t> m_lastHouse;
             std::array<std::vector<TilePos>, kMaxHands> m_roadsByHand;
@@ -289,6 +290,26 @@ namespace kr::content::detail {
                     }
                     return;
                 }
+                if (name == "SET_HOUSE_DAMAGE") {
+                    addHouseDamage(command);
+                    return;
+                }
+                if (name == "SET_HOUSE_DELIVERY_MODE") {
+                    setDeliveryMode(command);
+                    return;
+                }
+                if (name == "SET_HOUSE_CLOSED_FOR_WORKER") {
+                    // Kept only for a house with a worker's post; any other has nothing to close.
+                    if (m_lastHouse) {
+                        MissionHouse& house = m_result.houses[*m_lastHouse];
+                        house.closedForWorker = m_rules.houses.types[house.type].closableForWorker();
+                    }
+                    return;
+                }
+                if (name == "SET_RALLY_POINT") {
+                    setRallyPoint(command);
+                    return;
+                }
                 const auto x = command.param(0);
                 const auto y = command.param(1);
                 if (!x || !y || !isPointInMap(*x, *y)) {
@@ -352,6 +373,58 @@ namespace kr::content::detail {
                     }
                 }
                 return std::nullopt;
+            }
+
+            // Damage adds up. A house the script leaves without health would be gone as the mission
+            // starts; a map holds standing houses only, so it keeps 1 hit point.
+            void addHouseDamage(const data::MissionCommand& command) {
+                const std::int32_t amount = command.param(0).value_or(0);
+                if (!m_lastHouse || amount <= 0) {
+                    return;
+                }
+                MissionHouse& house = m_result.houses[*m_lastHouse];
+                std::int32_t most = 0xFFFF;
+                if (m_rules.units != nullptr && house.type < m_rules.units->houseMaxHealth.size()) {
+                    most = std::min(most, m_rules.units->houseMaxHealth[house.type] - 1);
+                }
+                const std::int64_t total = std::int64_t{house.damage} + amount;
+                if (total > most) {
+                    warn(command, "the house would have no health left; it keeps 1");
+                }
+                house.damage = static_cast<std::uint16_t>(std::min<std::int64_t>(total, most));
+            }
+
+            // The script's values: 0 closed, 1 delivery, 2 take out.
+            void setDeliveryMode(const data::MissionCommand& command) {
+                const auto mode = command.param(0);
+                if (!m_lastHouse) {
+                    return;
+                }
+                MissionHouse& house = m_result.houses[*m_lastHouse];
+                if (!mode || *mode < 0 || *mode > 2 || !m_rules.houses.types[house.type].acceptsWares()) {
+                    warn(command, "no such delivery mode for this house");
+                    return;
+                }
+                constexpr std::array kModes{sim::DeliveryMode::Closed, sim::DeliveryMode::Delivery,
+                                            sim::DeliveryMode::TakeOut};
+                house.deliveryMode = kModes[static_cast<std::size_t>(*mode)];
+            }
+
+            // Only a barracks' flag point is kept: a town hall or a woodcutter has none in the simulation.
+            void setRallyPoint(const data::MissionCommand& command) {
+                const auto x = command.param(0);
+                const auto y = command.param(1);
+                if (!m_lastHouse || !x || !y || !m_terrain.containsTile(*x, *y)) {
+                    return;
+                }
+                MissionHouse& house = m_result.houses[*m_lastHouse];
+                const data::HouseTypeDefinition& type = m_rules.houses.types[house.type];
+                if (type.accepts != data::HouseAccepts::Arms) {
+                    return;
+                }
+                const auto door = data::tileBelowEntrance(type, house.x, house.y);
+                house.rallyPoint =
+                    *x == door.x && *y == door.y ? std::nullopt : std::optional{sim::TilePos{*x, *y}};
             }
 
             // KaM Remake ADD_WARE (FindHouse(htStore, 1)) / ADD_WARE_TO_SECOND (2): the current player's

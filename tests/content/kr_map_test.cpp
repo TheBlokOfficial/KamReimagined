@@ -3,10 +3,12 @@
 #include <kr/content/kr_map.hpp>
 #include <kr/content/map_catalog.hpp>
 #include <kr/content/map_files.hpp>
+#include <kr/content/world_assembly.hpp>
 #include <kr/core/binary_stream.hpp>
 #include <kr/core/state_hasher.hpp>
 #include <kr/data/deflate.hpp>
 #include <kr/data/json.hpp>
+#include <kr/sim/world_save.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
@@ -786,6 +788,75 @@ TEST_CASE("a document the files cannot hold is not written", "[content][kr_map]"
     }
     CHECK_FALSE(kr::content::writeKrMap(dir, "a/b", makeDocument(), rules()).empty());
     CHECK(fs::is_empty(dir));
+}
+
+TEST_CASE("a house's start values round trip, and a file without them has none", "[content][kr_map]") {
+    const fs::path dir = freshDir("kr_map_house_start");
+    MapDocument document = documentOf(kr::sim::Terrain(32, 16));
+    const kr::content::MissionHouse plain{.type = houseType("store"), .owner = 0, .x = 3, .y = 5};
+    std::ranges::copy(rules().playerColors, document.map.playerColors.begin());
+    document.meta.locations = {{.human = true}};
+    document.map.houses = {plain};
+    for (const auto& issue : kr::content::writeKrMap(dir, "m", document, rules())) {
+        FAIL(issue.where << ": " << issue.message);
+    }
+    const std::string json = readFile(dir / "m.krmap");
+    for (const char* key : {"\"damage\"", "\"delivery\"", "\"closed\"", "\"flag\""}) {
+        CHECK(json.find(key) == std::string::npos);
+    }
+    const auto old = kr::content::readKrMap(dir / "m.krmap", rules());
+    REQUIRE(old.ok());
+    CHECK(old.document->map.houses == std::vector{plain});
+
+    kr::content::MissionHouse barracks{.type = houseType("barracks"), .owner = 0, .x = 10, .y = 5};
+    barracks.damage = 40;
+    barracks.deliveryMode = kr::sim::DeliveryMode::TakeOut;
+    barracks.rallyPoint = kr::sim::TilePos{2, 9};
+    kr::content::MissionHouse mill{.type = houseType("mill"), .owner = 0, .x = 18, .y = 5};
+    mill.deliveryMode = kr::sim::DeliveryMode::Closed;
+    mill.closedForWorker = true;
+    document.map.houses = {barracks, mill};
+    for (const auto& issue : kr::content::writeKrMap(dir, "m", document, rules())) {
+        FAIL_CHECK(issue.where << ": " << issue.message);
+    }
+    const auto read = kr::content::readKrMap(dir / "m.krmap", rules());
+    REQUIRE(read.ok());
+    CHECK(read.document->map.houses == document.map.houses);
+}
+
+TEST_CASE("a damaged, closed house saves and loads with an equal hash", "[content][kr_map]") {
+    const auto* data = kr::content::testing::scenarioData();
+    if (data == nullptr) {
+        SKIP("game data packs are not built");
+    }
+    const auto typeOf = [&](const char* key) {
+        const auto& types = data->sim.houseTypes.types;
+        return std::ranges::find(types, std::string(key), &kr::data::HouseTypeDefinition::key)->id;
+    };
+    kr::content::MissionHouse barracks{.type = typeOf("barracks"), .owner = 0, .x = 10, .y = 8};
+    barracks.rallyPoint = kr::sim::TilePos{2, 12};
+    barracks.deliveryMode = kr::sim::DeliveryMode::TakeOut;
+    kr::content::MissionHouse mill{.type = typeOf("mill"), .owner = 0, .x = 20, .y = 8};
+    mill.damage = 0xFFFF;
+    mill.closedForWorker = true;
+    MapDocument document = documentOf(kr::sim::Terrain(32, 16));
+    document.map.houses = {barracks, mill};
+
+    kr::content::PopulatedIds placed;
+    kr::sim::World world =
+        kr::content::buildWorld(document.map, data->sim, 1, kr::content::testing::testLogger(), &placed);
+    const kr::sim::House* first = world.houses().get(placed.houses.at(0));
+    const kr::sim::House* second = world.houses().get(placed.houses.at(1));
+    REQUIRE((first != nullptr && second != nullptr));
+    CHECK(first->rallyPoint == barracks.rallyPoint);
+    CHECK(first->deliveryMode == kr::sim::DeliveryMode::TakeOut);
+    CHECK(second->closedForWorker);
+    CHECK(world.houseHealth(placed.houses.at(1)) == 1);
+
+    kr::sim::World loaded = kr::content::makeRulesWorld(data->sim, 0);
+    REQUIRE(kr::sim::loadWorld(kr::content::testing::saveToMemory(world), loaded) ==
+            kr::core::ReadError::None);
+    CHECK(kr::content::testing::stateHash(loaded) == kr::content::testing::stateHash(world));
 }
 
 // Every mission of the installation, as imported, must come back unchanged. Events and default goals are not

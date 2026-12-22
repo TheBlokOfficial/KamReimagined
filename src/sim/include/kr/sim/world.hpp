@@ -474,6 +474,19 @@ namespace kr::sim {
             markLogisticsDirty();
             return true;
         }
+        // Sets a living, finished house's starting hit points lost, without events or alert; the value stops
+        // 1 short of the type's maximum (UnitDefinitions::houseMaxHealth), so the house stands. False and
+        // no change for another house. Scenario and mission setup.
+        bool setHouseDamage(EntityId<House> house, std::uint16_t damage);
+        // Closes a house to its worker as SetClosedForWorker does, leaving a closed one closed. False and no
+        // change where that command is dropped (no worker's post, a barracks, a site). Scenario and mission
+        // setup.
+        bool closeForWorker(EntityId<House> house);
+        // Sets a finished barracks' flag point as plain state; the tile below the entrance unsets it. Not
+        // the route and exploration test of SetRallyPoint, since setup comes before the fog: a tile no group
+        // can walk to is kept and ignored by new warriors. False and no change for another house or a tile
+        // off the map. Scenario and mission setup.
+        bool setStartRallyPoint(EntityId<House> house, TilePos tile);
         // Sets the trade of a finished market as the commands would leave it, without the exchange
         // SetMarketAmount runs: wares are ids or kNoWare, never the same and none with a trade lock of the
         // market's owner, the amount is at most kMaxMarketAmount and above 0 only for a pair with ratios.

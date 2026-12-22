@@ -283,6 +283,40 @@ namespace kr::sim {
         return true;
     }
 
+    bool World::setHouseDamage(EntityId<House> id, std::uint16_t damage) {
+        House* house = m_houses.get(id);
+        if (house == nullptr || !m_houses.isAlive(id) || house->buildState != BuildState::Done) {
+            return false;
+        }
+        const std::vector<std::int32_t>& maxHealth = m_unitDefinitions.houseMaxHealth;
+        house->damage = house->type < maxHealth.size()
+                            ? std::min<std::int32_t>(damage, maxHealth[house->type] - 1)
+                            : std::int32_t{damage};
+        return true;
+    }
+
+    bool World::closeForWorker(EntityId<House> id) {
+        const House* house = m_houses.get(id);
+        if (house == nullptr || !m_houses.isAlive(id)) {
+            return false;
+        }
+        // The command toggles, and keeps the hand's count of open houses.
+        if (!house->closedForWorker) {
+            apply(house->owner, SetClosedForWorker{.house = id});
+        }
+        return house->closedForWorker;
+    }
+
+    bool World::setStartRallyPoint(EntityId<House> id, TilePos tile) {
+        House* house = m_houses.get(id);
+        if (house == nullptr || !m_houses.isAlive(id) || house->buildState != BuildState::Done ||
+            !isBarracks(*house) || !terrain().containsTile(tile.x, tile.y)) {
+            return false;
+        }
+        house->rallyPoint = tile == doorOf(*this, *house) ? std::nullopt : std::optional{tile};
+        return true;
+    }
+
     bool World::placeInside(EntityId<Unit> id, EntityId<House> houseId) {
         Unit* unit = m_units.isAlive(id) ? m_units.get(id) : nullptr;
         const House* house = m_houses.isAlive(houseId) ? m_houses.get(houseId) : nullptr;

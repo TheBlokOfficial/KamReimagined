@@ -39,7 +39,8 @@ namespace kr::content {
                                                        .units = rules->units->types,
                                                        .wares = *rules->wares,
                                                        .fieldStages = rules->objects.fields,
-                                                       .playerColors = rules->playerColors});
+                                                       .playerColors = rules->playerColors,
+                                                       .houseMaxHealth = rules->units->houseMaxHealth});
             if (!read.ok()) {
                 const MapIssue& issue = read.issues.front();
                 return fail(issue.where + ": " + issue.message);
@@ -720,6 +721,23 @@ namespace kr::content {
         return events;
     }
 
+    void applyHouseStart(sim::World& world, sim::EntityId<sim::House> id, const MissionHouse& house) {
+        if (house.damage != 0) {
+            world.setHouseDamage(id, house.damage);
+        }
+        const sim::House* placed = world.houses().get(id);
+        if (placed != nullptr && house.deliveryMode != sim::DeliveryMode::Delivery &&
+            world.houseTypes().types[placed->type].acceptsWares()) {
+            world.setHouseTerms(id, house.deliveryMode, placed->notAccept, placed->notAcceptRecruit);
+        }
+        if (house.closedForWorker) {
+            world.closeForWorker(id);
+        }
+        if (house.rallyPoint) {
+            world.setStartRallyPoint(id, *house.rallyPoint);
+        }
+    }
+
     PopulateFailures populateWorld(sim::World& world, const OriginalMap& map, PopulatedIds* ids) {
         PopulateFailures failures;
         PopulatedIds placed;
@@ -763,6 +781,7 @@ namespace kr::content {
             if (house.repair) {
                 world.setRepair(house.owner, placed.houses.back(), true);
             }
+            applyHouseStart(world, placed.houses.back(), house);
             for (std::size_t ware = 0; ware < house.stock.size(); ++ware) {
                 if (house.stock[ware] != 0) {
                     world.addStoreWares(placed.houses.back(), ware, house.stock[ware]);
