@@ -4,7 +4,7 @@
 
 using namespace kr::game;
 
-// ADR-0025 "Restart": a restarted menu match draws a fresh seed, so the request leaves it at 0.
+// A restarted menu match draws a fresh seed, so the request leaves it at 0.
 TEST_CASE("Restart of a menu match resets the seed and keeps the rest", "[game][transition]") {
     kr::content::MatchRequest request;
     request.mapPath = "Maps/Test/Test.map";

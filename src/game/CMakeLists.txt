@@ -38,6 +38,7 @@ kr_add_module(game
         src/pending_view.cpp
         src/panel_ui.cpp
         src/remote_lobby.cpp
+        src/screen_flow.cpp
         src/seen_view.cpp
         src/shell.cpp
         src/sound_director.cpp
