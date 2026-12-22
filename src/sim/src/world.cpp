@@ -264,6 +264,27 @@ namespace kr::sim {
         return true;
     }
 
+    bool World::eraseGroup(EntityId<Group> id) {
+        const Group* group = m_groups.isAlive(id) ? m_groups.get(id) : nullptr;
+        if (group == nullptr) {
+            return false;
+        }
+        const std::vector<EntityId<Unit>> members = group->members;
+        const bool standing = std::ranges::all_of(members, [this](EntityId<Unit> member) {
+            const Unit* unit = m_units.isAlive(member) ? m_units.get(member) : nullptr;
+            return unit != nullptr && !unit->isStepping() && !isDeadOrDying(*unit);
+        });
+        if (!standing) {
+            return false;
+        }
+        for (const EntityId<Unit> member : members) {
+            m_units.get(member)->group = {};
+            static_cast<void>(eraseUnit(member));
+        }
+        static_cast<void>(m_groups.erase(id));
+        return true;
+    }
+
     EntityId<Group> World::insertGroup(std::uint8_t owner, Direction direction, std::uint8_t unitsPerRow,
                                        std::span<const MemberPlacement> members) {
         if (owner >= kMaxPlayers || static_cast<std::int32_t>(direction) >= kDirectionCount ||

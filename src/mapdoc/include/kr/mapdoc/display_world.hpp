@@ -22,8 +22,8 @@ namespace kr::mapdoc {
         [[nodiscard]] const sim::World& world() const noexcept { return *m_world; }
         // Brings the world up to `document` after `change`, erasing and inserting only the entities the
         // change names. The world is built anew instead, which invalidates every reference into the old one,
-        // with `change.rebuild`, for a group, when the world could not take in all of the document, and when
-        // it refuses an entity of the change. Object, overlay, deposit and field writes reach passability
+        // with `change.rebuild`, when the world could not take in all of the document, and when it refuses an
+        // entity of the change. Object, overlay, deposit and field writes reach passability
         // and connectivity at settle().
         void mirror(const content::MapDocument& document, const Change& change);
         void settle();
@@ -34,8 +34,8 @@ namespace kr::mapdoc {
         void build(const content::MapDocument& document);
         // False if the world does not hold `entity` as given. `document` is the one after the change.
         [[nodiscard]] bool erase(const content::MapDocument& document, const Entity& entity);
-        // False if the world refuses an entity of `added`.
-        [[nodiscard]] bool insert(const std::vector<Entity>& added);
+        // False if the world refuses an entity of `added`. `document` is the one after the change.
+        [[nodiscard]] bool insert(const content::MapDocument& document, const std::vector<Entity>& added);
         void mirrorTerrain(const content::MapDocument& document, const sim::TerrainDirty& dirty);
         // Explored tiles never close again, so after an erase the fog is started over as a build does.
         void restartFog(const content::MapDocument& document);

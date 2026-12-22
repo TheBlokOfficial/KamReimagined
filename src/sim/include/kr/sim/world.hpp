@@ -290,6 +290,8 @@ namespace kr::sim {
         bool eraseHouse(EntityId<House> id);
         // A living, standing unit. Refused for a group member.
         bool eraseUnit(EntityId<Unit> id);
+        // A living group with all its members and its orders. Refused while a member is stepping or dying.
+        bool eraseGroup(EntityId<Group> id);
         // The field on `tile`, whose object becomes `object`, what the tile holds without the field.
         // Passability follows at finishSetup(). Refused for a tile without a field.
         bool eraseField(TilePos tile, std::uint8_t object);
