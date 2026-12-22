@@ -6,9 +6,7 @@ namespace kr::game {
 
     TownPage::TownPage(ui::UiTree& tree, const EditorContext& context) : EditorPage(tree) {
         const data::LocalizedTexts& texts = context.ui.texts();
-        m_housesTitle = texts.text(data::kTextEditorTitleHouses);
-        m_unitsTitle = texts.text(data::kTextEditorTitleUnits);
-        m_title = addTitle(tree, m_housesTitle);
+        m_title = addTitle(tree, texts.text(data::kTextEditorTitleUnits));
         constexpr int kWidth = 88;
         const auto addSubTab = [&](int x, std::uint32_t caption) {
             const ui::ControlId button = addChoiceButton(
@@ -35,7 +33,8 @@ namespace kr::game {
     }
 
     void TownPage::refresh(ui::UiTree& tree, const EditorSession&) {
-        tree.control(m_title).text = m_units ? m_unitsTitle : m_housesTitle;
+        // Houses are headed by the chosen house's name, not by a title naming the page.
+        tree.control(m_title).visible = m_units;
         tree.control(m_housesButton).down = !m_units;
         tree.control(m_unitsButton).down = m_units;
     }

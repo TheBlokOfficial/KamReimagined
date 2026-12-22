@@ -83,7 +83,6 @@ namespace kr::game {
         struct Swatch {
             sim::TerrainKind kind = sim::TerrainKind::Grass;
             ui::ControlId button = ui::kNoControl;
-            ui::Box box;
             std::string name;
         };
 
@@ -97,7 +96,6 @@ namespace kr::game {
         ui::ControlId m_size = ui::kNoControl;
         ui::ControlId m_circle = ui::kNoControl;
         ui::ControlId m_square = ui::kNoControl;
-        ui::ControlId m_swatchFrame = ui::kNoControl;
         ui::ControlId m_kindName = ui::kNoControl;
         std::vector<Swatch> m_swatches;
         float m_wheel = 0.0F; // wheel travel not yet turned into whole steps of the brush size

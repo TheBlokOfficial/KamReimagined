@@ -5,7 +5,7 @@
 
 namespace kr::game {
 
-    // The Town tab: its title and the Houses and Units sub-tabs over an empty body.
+    // The Town tab: the Houses and Units sub-tabs over an empty body, with a title over Units only.
     class TownPage final : public EditorPage {
     public:
         TownPage(ui::UiTree& tree, const EditorContext& context);
@@ -19,8 +19,6 @@ namespace kr::game {
         ui::ControlId m_title = ui::kNoControl;
         ui::ControlId m_housesButton = ui::kNoControl;
         ui::ControlId m_unitsButton = ui::kNoControl;
-        std::string m_housesTitle;
-        std::string m_unitsTitle;
         bool m_units = false; // the Units sub-tab is chosen
     };
 

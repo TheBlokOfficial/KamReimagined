@@ -48,11 +48,9 @@ namespace kr::game {
         constexpr int kSwatchY = kSliderHeight + ui::kSidePageGap;
         constexpr int kSwatchSize = ui::kSidePageIconSize; // a tile of the ground, pixel for pixel
         constexpr int kSwatchColumns = 5;
-        constexpr int kSwatchStepX = 35;
-        constexpr int kSwatchStepY = 34;
+        constexpr int kSwatchStep = 37; // the columns of the match's build grid
         constexpr int kSwatchRows = 6;
-        constexpr int kSwatchX = (ui::kSidePageWidth - (kSwatchColumns - 1) * kSwatchStepX - kSwatchSize) / 2;
-        constexpr int kNameY = kSwatchY + (kSwatchRows - 1) * kSwatchStepY + kSwatchSize + ui::kSidePageGap;
+        constexpr int kNameY = kSwatchY + (kSwatchRows - 1) * kSwatchStep + kSwatchSize + ui::kSidePageGap;
         using Kind = sim::TerrainKind;
         // The kinds offered, a family to a row and `Custom` ending a row early. Ores and coal are deposits,
         // not ground to paint.
@@ -196,18 +194,16 @@ namespace kr::game {
                     break;
                 }
                 const auto number = static_cast<std::uint32_t>(kind);
-                Swatch swatch{.kind = kind,
-                              .box = {kSwatchX + column * kSwatchStepX, kSwatchY + row * kSwatchStepY,
-                                      kSwatchSize, kSwatchSize},
-                              .name = texts.text(data::kTextEditorKindBase + number)};
-                swatch.button = tree.addFlatButton(swatch.box, tree.picture(number), m_kindControls);
+                Swatch swatch{.kind = kind, .name = texts.text(data::kTextEditorKindBase + number)};
+                swatch.button = tree.addFlatButton(
+                    {column * kSwatchStep, kSwatchY + row * kSwatchStep, kSwatchSize, kSwatchSize},
+                    tree.picture(number), m_kindControls);
                 tree.control(swatch.button).hint = swatch.name;
                 m_swatches.push_back(std::move(swatch));
             }
         }
-        m_swatchFrame = addSelectionFrame(tree, {}, m_kindControls);
         m_kindName = tree.addLabel({0, kNameY, ui::kSidePageWidth, ui::kSidePageLabelHeight}, {},
-                                   ui::FontId::Grey, m_kindControls, ui::TextAlign::Center);
+                                   ui::FontId::Grey, m_kindControls);
     }
 
     MapTool* TerrainPage::tool() noexcept {
@@ -276,12 +272,12 @@ namespace kr::game {
         tree.control(m_size).value = area.radius;
         tree.control(m_circle).down = area.shape == mapdoc::Shape::Circle;
         tree.control(m_square).down = area.shape == mapdoc::Shape::Square;
-        const auto chosen = std::ranges::find(m_swatches, m_kinds.kind(), &Swatch::kind);
-        if (chosen != m_swatches.end()) {
-            // Around the picture, not over its edge.
-            const ui::Box box = chosen->box;
-            tree.control(m_swatchFrame).box = {box.x - 2, box.y - 2, box.width + 4, box.height + 4};
-            tree.control(m_kindName).text = chosen->name;
+        for (const Swatch& swatch : m_swatches) {
+            const bool chosen = swatch.kind == m_kinds.kind();
+            tree.control(swatch.button).down = chosen;
+            if (chosen) {
+                tree.control(m_kindName).text = swatch.name;
+            }
         }
     }
 
