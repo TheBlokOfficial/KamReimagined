@@ -134,6 +134,12 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d116"></a>
 - **#116 Własny układ lewego panelu edytora:** panel edytora map ma własny układ (gracze, zakładki, podzakładki, stopka z akcjami). Przyciski są te same co w meczu, a obrazki to sprite'y gry; własne ikony zostały tylko tam, gdzie oryginał nie ma obrazka (obiekty i dodanie gracza). Kolory graczy to lista 26 kolorów z lobby. Faza 10. Decyzja właściciela 22.12 ([editor-panel.md](editor-panel.md)).
 
+<a id="d117"></a>
+- **#117 Podgląd mapy oznacza też miejsca bez pozycji startowej:** kółko z numerem i linia drużyny stoją wtedy przy spichlerzu gracza, a bez niego przy pierwszym budynku lub jednostce. Remake oznacza tylko graczy z ustawionym startem kamery, więc na podglądzie brakuje miejsc, które da się zająć. Dotyczy list map, lobby i minimapy edytora. Faza 10, 23.12.
+
+<a id="d118"></a>
+- **#118 Edytor map stawia i blokuje na osobnych zakładkach, a PPM odznacza narzędzie:** Osada tylko stawia, blokady budynków, jednostek i handlu są u Graczy. Przy budynkach, drogach, polach, cywilach i zwierzętach PPM na mapie zawsze odznacza, przy wojsku obraca oddział; usuwa gumka. Faza 10. Decyzja właściciela 22–23.12 ([editor-panel.md](editor-panel.md)).
+
 ## Gospodarka
 
 <a id="d31"></a>
