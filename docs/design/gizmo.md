@@ -239,6 +239,9 @@ nothing:
   pink, apart from the yellow ground.
 - The match's box is the same widget.
 - Names, group titles and legends are own texts in English and Polish and follow the game's language.
+**Left for C3b in the box.** A legend's last row sits too close to the next checkbox; the Ground layer draws purple marks that
+its legend does not name; folding by a click on a heading was not tried with a mouse.
+
 **Notes for C3b.** The host passes each `UiTree::update` result to `gizmo::TogglePanel::handle` and treats
 `update.captured` as input that is not the map's; the panel's height comes from `height()`, not from its box. Which
 groups are folded is the panel's own state and is not remembered. With every layer on the panel is about 700 UI pixels

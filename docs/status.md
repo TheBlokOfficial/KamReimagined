@@ -35,7 +35,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 4/6 | w toku |
 | Edytor: teren | | 0/4 | |
 | Edytor: baza i gracze | | 0/3 | |
-| Edytor: menu i sprawdzanie | | 0/4 | w toku |
+| Edytor: menu i sprawdzanie | | 1/4 | w toku |
 
 ## Plasterki
 
@@ -61,8 +61,7 @@ F5 (zapis i `sim`) dostaje mapę przed startem.
 | A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor`; po A2 | 500/-400 | | | |
 | B2 | Edytor: baza i gracze | Jednostki, oddziały, towary, edycja postawionego domu; po B1 | 900/500 | | | |
 | C2 | Edytor: menu i sprawdzanie | Sprawdzanie mapy i liczniki zasobów; po S2a i B3 | 500/350 | | | |
-| C3a | Edytor: menu i sprawdzanie | Okienko nakładek: czytelny wygląd, legenda w ramce, nazwy po polsku i angielsku | 400/250 | w toku | 213 | |
-| C3b | Edytor: menu i sprawdzanie | Minimapa z domami i jednostkami, okienko nakładek w edytorze; po S2a i C3a | 600/300 | | | |
+| C3b | Edytor: menu i sprawdzanie | Minimapa z domami i jednostkami, okienko nakładek w edytorze; po S2a | 600/300 | | | |
 | F4 | Format mapy | Podgląd i strony menu dla obu formatów | 900/350 | | | |
 | F6 | Format mapy | Osiadanie góry i grunt po węglu, miejsce na kopalnię obok węgla ([ADR-0059](decisions/0059-mining-reveals-the-ground.md)); po F5 | 500/250 | | | |
 
