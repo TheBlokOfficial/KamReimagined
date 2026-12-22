@@ -94,11 +94,12 @@ namespace kr::sim {
     }
 
     bool World::roadConnected(TilePos a, TilePos b) const noexcept {
-        if (!m_terrain.containsTile(a.x, a.y) || !m_terrain.containsTile(b.x, b.y)) {
+        if (!terrain().containsTile(a.x, a.y) || !terrain().containsTile(b.x, b.y)) {
             return false;
         }
-        const AreaId area = m_passability.walkConnectAt(a.x, a.y, Passability::WalkRoad);
-        return area != kNoArea && area == m_passability.walkConnectAt(b.x, b.y, Passability::WalkRoad);
+        const AreaId area = m_terrainState.passability().walkConnectAt(a.x, a.y, Passability::WalkRoad);
+        return area != kNoArea &&
+               area == m_terrainState.passability().walkConnectAt(b.x, b.y, Passability::WalkRoad);
     }
 
     std::optional<RouteGoal> World::houseGoal(EntityId<House> id, std::int32_t distance100) const {
@@ -144,22 +145,23 @@ namespace kr::sim {
         std::optional<TileMask> dug = digWalkMask(unit);
         // A unit left on a tile it cannot walk (a Digged tile after its task ended, S22 with no way off) has
         // no WalkConnect area there; its own tile as extra walk lets the route start.
-        if (!dug && m_terrain.containsTile(from.x, from.y) &&
-            !m_passability.passable(from.x, from.y, query.passability)) {
+        if (!dug && terrain().containsTile(from.x, from.y) &&
+            !m_terrainState.passability().passable(from.x, from.y, query.passability)) {
             dug = TileMask{.origin = from, .width = 1, .height = 1, .tiles = {1}};
         }
         query.extraWalk = dug ? &*dug : nullptr;
         // R3: a target off any road network takes the whole route on foot.
-        const AreaId roadArea =
-            m_terrain.containsTile(goal.target.x, goal.target.y)
-                ? m_passability.walkConnectAt(goal.target.x, goal.target.y, Passability::WalkRoad)
-                : kNoArea;
+        const AreaId roadArea = terrain().containsTile(goal.target.x, goal.target.y)
+                                    ? m_terrainState.passability().walkConnectAt(goal.target.x, goal.target.y,
+                                                                                 Passability::WalkRoad)
+                                    : kNoArea;
         if (mode != RouteMode::Free && roadArea != kNoArea) {
             // R5: going around a busy unit may leave the road, at a cost (KaM Remake Route_MakeAvoid).
             query.passability = avoidLocked ? Passability::Walk : Passability::WalkRoad;
             query.offRoadCosts = avoidLocked;
             if (mode == RouteMode::RoadLeadIn && !avoidLocked &&
-                m_passability.walkConnectAt(from.x, from.y, Passability::WalkRoad) != roadArea) {
+                m_terrainState.passability().walkConnectAt(from.x, from.y, Passability::WalkRoad) !=
+                    roadArea) {
                 RouteQuery leadIn = query;
                 leadIn.passability = Passability::Walk;
                 leadIn.toRoadArea = roadArea;
@@ -185,7 +187,7 @@ namespace kr::sim {
     }
 
     PathView World::pathView() const noexcept {
-        return PathView{.passability = m_passability,
+        return PathView{.passability = m_terrainState.passability(),
                         .occupancy = m_occupancy,
                         .units = m_units,
                         .costs = m_unitDefinitions.pathCost};
@@ -231,14 +233,15 @@ namespace kr::sim {
             return std::nullopt;
         }
         const Passability passability = passabilityOf(unit->type);
-        const AreaId area = m_passability.walkConnectAt(unit->next.x, unit->next.y, passability);
+        const AreaId area =
+            m_terrainState.passability().walkConnectAt(unit->next.x, unit->next.y, passability);
         const auto suits = [&](TilePos tile) {
             const std::uint32_t occupant = m_occupancy.occupantAt(tile);
-            return m_passability.passable(tile.x, tile.y, passability) &&
-                   m_passability.walkConnectAt(tile.x, tile.y, passability) == area &&
+            return m_terrainState.passability().passable(tile.x, tile.y, passability) &&
+                   m_terrainState.passability().walkConnectAt(tile.x, tile.y, passability) == area &&
                    (occupant == 0 || occupant == id.slot + 1);
         };
-        return findPlace(target, m_terrain.width(), m_terrain.height(), suits,
+        return findPlace(target, terrain().width(), terrain().height(), suits,
                          m_unitDefinitions.walk.closestTileDepth)
             .value_or(unit->next);
     }

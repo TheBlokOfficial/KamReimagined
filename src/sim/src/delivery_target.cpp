@@ -31,10 +31,10 @@ namespace kr::sim {
     World::DeliveryTarget World::findNewTarget(EntityId<Unit> carrierId, const Delivery& delivery) {
         const Unit& carrier = *m_units.get(carrierId);
         const TilePos from = carrier.tile;
-        if (!m_terrain.containsTile(from.x, from.y)) {
+        if (!terrain().containsTile(from.x, from.y)) {
             return {};
         }
-        const AreaId area = m_passability.walkConnectAt(from.x, from.y, Passability::Walk);
+        const AreaId area = m_terrainState.passability().walkConnectAt(from.x, from.y, Passability::Walk);
         if (area == kNoArea) {
             return {};
         }
@@ -70,8 +70,8 @@ namespace kr::sim {
                 if (house.owner != carrier.owner || (id == delivery.target && round < 2) ||
                     isStore(m_houseTypes, house) != stores || (stores && barred) || (round < 2 && !open) ||
                     (round == 2 && open) || openDemand(id, delivery.ware) == 0 ||
-                    !m_terrain.containsTile(door.x, door.y) ||
-                    m_passability.walkConnectAt(door.x, door.y, Passability::Walk) != area) {
+                    !terrain().containsTile(door.x, door.y) ||
+                    m_terrainState.passability().walkConnectAt(door.x, door.y, Passability::Walk) != area) {
                     return;
                 }
                 const core::RngKey key{.seed = m_seed,
@@ -98,7 +98,8 @@ namespace kr::sim {
             for (const EntityId<Unit> warriorId : m_foodDemands) {
                 const Unit& warrior = *m_units.get(warriorId);
                 if (stores || !isFoodWare(m_wares, delivery.ware) || warrior.owner != carrier.owner ||
-                    m_passability.walkConnectAt(warrior.tile.x, warrior.tile.y, Passability::Walk) != area) {
+                    m_terrainState.passability().walkConnectAt(warrior.tile.x, warrior.tile.y,
+                                                               Passability::Walk) != area) {
                     continue;
                 }
                 const core::RngKey key{.seed = m_seed,
@@ -194,8 +195,8 @@ namespace kr::sim {
         }
         const House& source = *found;
         const TilePos from = doorOf(*this, source);
-        if (!m_terrain.containsTile(from.x, from.y) ||
-            m_passability.walkConnectAt(from.x, from.y, Passability::Walk) == kNoArea) {
+        if (!terrain().containsTile(from.x, from.y) ||
+            m_terrainState.passability().walkConnectAt(from.x, from.y, Passability::Walk) == kNoArea) {
             return false;
         }
         const bool storeSource = isStore(m_houseTypes, source);

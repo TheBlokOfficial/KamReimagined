@@ -187,7 +187,7 @@ namespace kr::sim {
                        m_fog.isVisible(unit.owner, opponent->next);
             }
             return inMeleeReach(unit.next, opponent->logicalTile()) &&
-                   m_passability.canStepDiagonal(unit.next, opponent->logicalTile());
+                   m_terrainState.passability().canStepDiagonal(unit.next, opponent->logicalTile());
         };
         const Unit* opponent = m_units.get(fight.opponent);
         if (!engaged(fight.opponent, opponent)) {

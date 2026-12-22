@@ -28,6 +28,7 @@
 #include <kr/sim/snapshot.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/terrain_dirty.hpp>
+#include <kr/sim/terrain_state.hpp>
 #include <kr/sim/tree_growth.hpp>
 #include <kr/sim/unit.hpp>
 #include <kr/sim/walk_connect.hpp>
@@ -268,8 +269,13 @@ namespace kr::sim {
         [[nodiscard]] std::uint32_t tickCount() const noexcept { return m_tick; }
         [[nodiscard]] std::uint64_t seed() const noexcept { return m_seed; }
 
-        [[nodiscard]] const Terrain& terrain() const noexcept { return m_terrain; }
-        [[nodiscard]] TerrainView terrainView() const noexcept { return m_terrain.view(); }
+        [[nodiscard]] const Terrain& terrain() const noexcept { return m_terrainState.terrain(); }
+        [[nodiscard]] TerrainView terrainView() const noexcept { return m_terrainState.view(); }
+        // The terrain's write access, for mission setup and the editor, between ticks.
+        [[nodiscard]] TerrainState& terrainState() noexcept { return m_terrainState; }
+        // Ends a batch of edits made without ticking: finishSetup(), drops the change journals and returns
+        // the changed rect, which lastTerrainDirty() then holds too. Deterministic.
+        TerrainDirty commitTerrainEdits();
         // Every tree, growing or full, by ascending tile index. State: saved and hashed.
         [[nodiscard]] std::span<const TreeAge> trees() const noexcept { return m_trees; }
         // Fells the full tree on `tile` (economy-g1-production.md T6): its object becomes the species' stump
@@ -509,7 +515,9 @@ namespace kr::sim {
             return unitType < m_equipCosts.size() ? std::span<const std::uint8_t>(m_equipCosts[unitType])
                                                   : std::span<const std::uint8_t>();
         }
-        [[nodiscard]] const PassabilityRules& passabilityRules() const noexcept { return m_passabilityRules; }
+        [[nodiscard]] const PassabilityRules& passabilityRules() const noexcept {
+            return m_terrainState.rules();
+        }
         [[nodiscard]] const TreeRules& treeRules() const noexcept { return m_treeRules; }
         [[nodiscard]] const std::vector<data::HouseEconomy>& houseEconomy() const noexcept {
             return m_houseEconomy;
@@ -648,8 +656,10 @@ namespace kr::sim {
         // The order gate is the caller's.
         EntityId<Group> orderGroupSplit(EntityId<Group> id, bool single);
 
-        // Passability and WalkConnect of the current terrain, Terrain height scale (ADR-0008 point 2).
-        [[nodiscard]] const PassabilityCache& passability() const noexcept { return m_passability; }
+        // Passability and WalkConnect of the current terrain, Terrain height scale.
+        [[nodiscard]] const PassabilityCache& passability() const noexcept {
+            return m_terrainState.passability();
+        }
 
         // The only ways units enter the world (ADR-0008 point 2). They keep "occupancy <=> unit pool" and
         // "unit.group <=> group.members" and do not judge the place: a known type, an owner below kMaxPlayers
@@ -726,7 +736,9 @@ namespace kr::sim {
 
         // Terrain changes of the last tick(); empty before the first tick and after a tick that changed
         // nothing.
-        [[nodiscard]] const TerrainDirty& lastTerrainDirty() const noexcept { return m_lastTerrainDirty; }
+        [[nodiscard]] const TerrainDirty& lastTerrainDirty() const noexcept {
+            return m_terrainState.reported();
+        }
 
         // Events in the order they happened (ADR-0011 pkt 15): those of the last tick(), then those of the
         // public calls made since (placeHousePlan, addFieldPlan, removeHousePlan, removeFieldPlan, kill, hit,
@@ -1482,11 +1494,10 @@ namespace kr::sim {
         // the order (S21); an empty group dies.
         void leaveGroup(EntityId<Unit> id, Unit& unit);
 
-        Terrain m_terrain;
+        TerrainState m_terrainState;
         // Definitions, not state: neither saved nor hashed.
         data::HouseTypeTable m_houseTypes;
         UnitDefinitions m_unitDefinitions;
-        PassabilityRules m_passabilityRules;
         TreeRules m_treeRules;
         std::vector<data::HouseEconomy> m_houseEconomy;
         data::FieldStages m_fieldStages;
@@ -1548,8 +1559,8 @@ namespace kr::sim {
         // Bit `hand` set once HandAbsent named the hand (handAbsent()); no bit at or past kMaxPlayers.
         std::uint32_t m_absentHands = 0;
         EventState m_missionEvents;   // ADR-0031: the mission's events and the message logs they wrote
-        JamMeter m_jam;               // per tile of m_terrain
-        FogState m_fog;               // per tile of m_terrain; its viewers are derived
+        JamMeter m_jam;               // per tile of the terrain
+        FogState m_fog;               // per tile of the terrain; its viewers are derived
         std::vector<TreeAge> m_trees; // by strictly ascending tile
         std::vector<FallingTree> m_fallingTrees; // in felling order
         std::vector<FieldEntry> m_fields;        // by strictly ascending tile
@@ -1557,10 +1568,7 @@ namespace kr::sim {
         // entry before it, in write order. Transient: cleared at the start and drained at the end of a tick.
         std::vector<std::pair<std::uint32_t, std::optional<FieldEntry>>> m_fieldWrites;
         std::vector<IssuedCommand> m_pending; // in enqueue order; saved and hashed
-        // Terrain changes of the tick in progress and of the calls since the last tick(); not state.
-        TerrainDirty m_tickDirty;
-        TerrainDirty m_lastTerrainDirty;
-        std::vector<WorldEvent> m_events; // of the current or last tick(); output, never saved or hashed
+        std::vector<WorldEvent> m_events;     // of the current or last tick(); output, never saved or hashed
         // The unit updateUnits() is updating, empty outside it; never saved or hashed.
         EntityId<Unit> m_updating;
         // The unit whose update has passed its step-0 rule but not yet advanced its step, empty elsewhere:
@@ -1573,12 +1581,10 @@ namespace kr::sim {
         bool m_logisticsEveryTick = false;
         // Logistics owns the flag; the one place to hook once it moves into the logistics state struct.
         void markLogisticsDirty() noexcept { m_logisticsDirty = true; }
-        // Updates the passability over m_tickDirty and marks the logistics dirty when it holds a change;
-        // keeps m_tickDirty.
+        // Settles the pending terrain changes and marks the logistics dirty when there were any.
         void applyTerrainDirty();
 
         // Derived from the state above, never saved or hashed.
-        PassabilityCache m_passability;
         UnitOccupancy m_occupancy;
         VertexOccupancy m_vertexOccupancy;
         UnitSnapshot m_previousSnapshot;

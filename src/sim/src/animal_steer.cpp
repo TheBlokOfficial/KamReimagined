@@ -54,10 +54,10 @@ namespace kr::sim {
     bool World::canStepTo(const Unit& unit, Direction direction) const noexcept {
         const TilePos target = neighbour(unit.tile, direction);
         if (!m_occupancy.contains(target) || !m_occupancy.isFree(target) ||
-            !m_passability.passable(target.x, target.y, passabilityOf(unit.type))) {
+            !m_terrainState.passability().passable(target.x, target.y, passabilityOf(unit.type))) {
             return false;
         }
-        return !isDiagonal(direction) || (m_passability.canStepDiagonal(unit.tile, target) &&
+        return !isDiagonal(direction) || (m_terrainState.passability().canStepDiagonal(unit.tile, target) &&
                                           m_vertexOccupancy.canCross(unit.tile, target));
     }
 
@@ -65,14 +65,14 @@ namespace kr::sim {
     // cannot actually move.
     bool World::isStuck(const Unit& unit) const noexcept {
         const Passability passability = passabilityOf(unit.type);
-        if (!m_passability.passable(unit.tile.x, unit.tile.y, passability)) {
+        if (!m_terrainState.passability().passable(unit.tile.x, unit.tile.y, passability)) {
             return true;
         }
         for (std::int32_t code = 0; code < kDirectionCount; ++code) {
             const TilePos target = neighbour(unit.tile, static_cast<Direction>(code));
             if (m_occupancy.contains(target) && m_occupancy.isFree(target) &&
-                m_passability.passable(target.x, target.y, passability) &&
-                m_passability.canStepDiagonal(unit.tile, target)) {
+                m_terrainState.passability().passable(target.x, target.y, passability) &&
+                m_terrainState.passability().canStepDiagonal(unit.tile, target)) {
                 return false;
             }
         }

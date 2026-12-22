@@ -55,11 +55,11 @@ namespace kr::sim {
         if (id.empty()) {
             return id;
         }
-        forEachPlanTile(m_terrain, m_houseTypes.types[type].plan, x, y,
+        forEachPlanTile(terrain(), m_houseTypes.types[type].plan, x, y,
                         [this](std::int32_t tileX, std::int32_t tileY) {
-                            m_terrain.setTileLock(tileX, tileY, TileLock::House);
+                            m_terrainState.legacyTerrain().setTileLock(tileX, tileY, TileLock::House);
                         });
-        m_passability.update(m_terrain, m_passabilityRules, planRect(x, y));
+        m_terrainState.legacyPassability().update(terrain(), passabilityRules(), planRect(x, y));
         updateInputDemand(*m_houses.get(id));
         unlockReleasedHouses(owner, type);
         HouseStats& stats = m_handStats[owner].houses[type];
@@ -106,17 +106,18 @@ namespace kr::sim {
         const TilePos entrance = toTilePos(data::entranceTile(type, site.x, site.y));
         for (const std::int32_t side : {-1, 1}) {
             const TilePos corner{.x = std::max(entrance.x, entrance.x + side), .y = entrance.y + 1};
-            if (!m_terrain.containsTile(corner.x, corner.y)) {
+            if (!terrain().containsTile(corner.x, corner.y)) {
                 continue;
             }
-            const std::uint8_t object = m_terrain.objectAt(corner.x, corner.y);
-            const auto index = static_cast<std::uint32_t>(m_terrain.tileIndex(corner.x, corner.y));
+            const std::uint8_t object = terrain().objectAt(corner.x, corner.y);
+            const auto index = static_cast<std::uint32_t>(terrain().tileIndex(corner.x, corner.y));
             const auto field = std::ranges::lower_bound(m_fields, index, {}, &FieldEntry::tile);
-            if (object != Terrain::kNoObject && m_passabilityRules.diagonalBlocked(object) &&
+            if (object != Terrain::kNoObject && passabilityRules().diagonalBlocked(object) &&
                 m_treeRules.startAge(object) == 0 && (field == m_fields.end() || field->tile != index)) {
-                m_terrain.setTileObject(corner.x, corner.y, Terrain::kNoObject);
-                m_passability.update(m_terrain, m_passabilityRules,
-                                     TileRect{corner.x - 1, corner.y - 1, corner.x + 2, corner.y + 2});
+                m_terrainState.legacyTerrain().setTileObject(corner.x, corner.y, Terrain::kNoObject);
+                m_terrainState.legacyPassability().update(
+                    terrain(), passabilityRules(),
+                    TileRect{corner.x - 1, corner.y - 1, corner.x + 2, corner.y + 2});
             }
         }
         markLogisticsDirty();
@@ -276,7 +277,8 @@ namespace kr::sim {
             toTilePos(data::entranceTile(m_houseTypes.types[house->type], house->x, house->y));
         const Passability passability = passabilityOf(unit->type);
         const auto free = [&](TilePos tile) {
-            return canPlaceUnit(unit->type, tile) && m_passability.passable(tile.x, tile.y, passability) &&
+            return canPlaceUnit(unit->type, tile) &&
+                   m_terrainState.passability().passable(tile.x, tile.y, passability) &&
                    (tile.x == entrance.x || m_vertexOccupancy.canCross(entrance, tile));
         };
         // Q1 row 8 (a), (b), (d): below the entrance, else a free side of it, else wait inside. The push of
@@ -347,12 +349,15 @@ namespace kr::sim {
         Unit& unit = *m_units.get(id);
         const Passability passability = passabilityOf(unit.type);
         // No area at the entrance: any area will do, as in KaM Remake's FindPlaceForUnit.
-        const AreaId area = m_terrain.containsTile(entrance.x, entrance.y)
-                                ? m_passability.walkConnectAt(entrance.x, entrance.y, passability)
-                                : kNoArea;
+        const AreaId area =
+            terrain().containsTile(entrance.x, entrance.y)
+                ? m_terrainState.passability().walkConnectAt(entrance.x, entrance.y, passability)
+                : kNoArea;
         const auto suits = [&](TilePos tile) {
-            return canPlaceUnit(unit.type, tile) && m_passability.passable(tile.x, tile.y, passability) &&
-                   (area == kNoArea || m_passability.walkConnectAt(tile.x, tile.y, passability) == area);
+            return canPlaceUnit(unit.type, tile) &&
+                   m_terrainState.passability().passable(tile.x, tile.y, passability) &&
+                   (area == kNoArea ||
+                    m_terrainState.passability().walkConnectAt(tile.x, tile.y, passability) == area);
         };
         // The entry, the rest and the cycle end here; the inputs taken are lost (C6). A carrier inside on
         // its way out to another house's delivery holds a record destroyHouse did not close.
@@ -360,7 +365,7 @@ namespace kr::sim {
         unit.task = NoTask{};
         unit.thought = UnitThought::None;
         if (const std::optional<TilePos> tile =
-                findPlace(entrance, m_terrain.width(), m_terrain.height(), suits)) {
+                findPlace(entrance, terrain().width(), terrain().height(), suits)) {
             standOutside(id, unit, *tile);
             return;
         }
@@ -416,20 +421,20 @@ namespace kr::sim {
     void World::lockSiteFootprint(const House& site) {
         const data::HouseTypeDefinition& type = m_houseTypes.types[site.type];
         bool locked = true;
-        forEachPlanTile(m_terrain, type.plan, site.x, site.y, [&](std::int32_t x, std::int32_t y) {
-            locked = locked && m_terrain.lockAt(x, y) == TileLock::House;
+        forEachPlanTile(terrain(), type.plan, site.x, site.y, [&](std::int32_t x, std::int32_t y) {
+            locked = locked && terrain().lockAt(x, y) == TileLock::House;
         });
         if (locked) {
             return;
         }
-        forEachPlanTile(m_terrain, type.plan, site.x, site.y, [this](std::int32_t x, std::int32_t y) {
-            m_terrain.setTileLock(x, y, TileLock::House);
+        forEachPlanTile(terrain(), type.plan, site.x, site.y, [this](std::int32_t x, std::int32_t y) {
+            m_terrainState.legacyTerrain().setTileLock(x, y, TileLock::House);
         });
-        m_passability.update(m_terrain, m_passabilityRules, planRect(site.x, site.y));
+        m_terrainState.legacyPassability().update(terrain(), passabilityRules(), planRect(site.x, site.y));
         // S22: a unit standing on the footprint goes below the entrance, or the nearest place evictWorker
         // would take, keeping its task; one with no place stays.
         const TilePos door = doorOf(*this, site);
-        forEachPlanTile(m_terrain, type.plan, site.x, site.y, [&](std::int32_t x, std::int32_t y) {
+        forEachPlanTile(terrain(), type.plan, site.x, site.y, [&](std::int32_t x, std::int32_t y) {
             const TilePos tile{.x = x, .y = y};
             const std::uint32_t occupant = m_occupancy.occupantAt(tile);
             Unit* unit = occupant != 0 ? m_units.get(m_units.idAt(occupant - 1)) : nullptr;
@@ -437,15 +442,17 @@ namespace kr::sim {
                 return;
             }
             const Passability passability = passabilityOf(unit->type);
-            const AreaId area = m_terrain.containsTile(door.x, door.y)
-                                    ? m_passability.walkConnectAt(door.x, door.y, passability)
+            const AreaId area = terrain().containsTile(door.x, door.y)
+                                    ? m_terrainState.passability().walkConnectAt(door.x, door.y, passability)
                                     : kNoArea;
             const auto suits = [&](TilePos at) {
-                return canPlaceUnit(unit->type, at) && m_passability.passable(at.x, at.y, passability) &&
-                       (area == kNoArea || m_passability.walkConnectAt(at.x, at.y, passability) == area);
+                return canPlaceUnit(unit->type, at) &&
+                       m_terrainState.passability().passable(at.x, at.y, passability) &&
+                       (area == kNoArea ||
+                        m_terrainState.passability().walkConnectAt(at.x, at.y, passability) == area);
             };
             if (const std::optional<TilePos> place =
-                    findPlace(door, m_terrain.width(), m_terrain.height(), suits)) {
+                    findPlace(door, terrain().width(), terrain().height(), suits)) {
                 m_occupancy.clear(tile);
                 standOutside(m_units.idAt(occupant - 1), *unit, *place);
             }
@@ -534,12 +541,12 @@ namespace kr::sim {
                                                .subject = id.slot,
                                                .nonce = m_tick});
         const TilePos entrance = toTilePos(data::entranceTile(type, destroyed.x, destroyed.y));
-        const bool entranceRoad = m_terrain.overlayAt(entrance.x, entrance.y) == TileOverlay::Road;
-        const bool roadLaid = m_terrain.lockAt(entrance.x, entrance.y) == TileLock::Digged;
+        const bool entranceRoad = terrain().overlayAt(entrance.x, entrance.y) == TileOverlay::Road;
+        const bool roadLaid = terrain().lockAt(entrance.x, entrance.y) == TileLock::Digged;
         forEachPlanTile(
-            m_terrain, type.plan, destroyed.x, destroyed.y,
+            terrain(), type.plan, destroyed.x, destroyed.y,
             [this, &type, &destroyed, fenced, ruin, &random](std::int32_t tileX, std::int32_t tileY) {
-                m_terrain.setTileLock(tileX, tileY, TileLock::None);
+                m_terrainState.legacyTerrain().setTileLock(tileX, tileY, TileLock::None);
                 if (fenced || ruin) {
                     setTileOverlay({.x = tileX, .y = tileY}, TileOverlay::Dig3);
                 }
@@ -548,7 +555,7 @@ namespace kr::sim {
                 const auto column = static_cast<std::size_t>(
                     tileX - destroyed.x + static_cast<std::int32_t>(data::kHousePlanPositionColumn));
                 if (ruin && rubbleTile(type.plan, row, column)) {
-                    m_terrain.setTileObject(
+                    m_terrainState.legacyTerrain().setTileObject(
                         tileX, tileY,
                         static_cast<std::uint8_t>(kRubbleObject + random.below(kRubbleVariants)));
                 }
@@ -563,7 +570,7 @@ namespace kr::sim {
         // The cache keeps a tile's diagonal block with the tile and relabels the whole map, so the plan rect
         // covers the rubble.
         const TileRect tiles = planRect(destroyed.x, destroyed.y);
-        m_passability.update(m_terrain, m_passabilityRules, tiles);
+        m_terrainState.legacyPassability().update(terrain(), passabilityRules(), tiles);
         // At once, not at the next walk update: the slot's generation changes in the sweep, and a save
         // naming a freed house in a walk does not load.
         // The same for a member's attack on it: the member stands; the group's order ends in its check.

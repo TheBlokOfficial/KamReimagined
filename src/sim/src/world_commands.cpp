@@ -268,42 +268,42 @@ namespace kr::sim {
 
     void World::apply(const SetVertexHeight& command, TerrainDirty& dirty) noexcept {
         // Any uint8 height is in range (Terrain::kMaxHeight = 255), so only the position is checked.
-        if (!m_terrain.containsVertex(command.x, command.y)) {
+        if (!terrain().containsVertex(command.x, command.y)) {
             return;
         }
         writeHeight(command.x, command.y, command.height, dirty);
     }
 
     void World::apply(const AdjustVertexHeight& command, TerrainDirty& dirty) noexcept {
-        if (!m_terrain.containsVertex(command.x, command.y)) {
+        if (!terrain().containsVertex(command.x, command.y)) {
             return;
         }
         // int64 so that extreme deltas cannot overflow before the clamp.
-        const std::int64_t target = std::int64_t{m_terrain.heightAt(command.x, command.y)} + command.delta;
+        const std::int64_t target = std::int64_t{terrain().heightAt(command.x, command.y)} + command.delta;
         const auto clamped =
             static_cast<std::uint8_t>(std::clamp<std::int64_t>(target, 0, Terrain::kMaxHeight));
         writeHeight(command.x, command.y, clamped, dirty);
     }
 
     void World::apply(const SetVertexKind& command, TerrainDirty& dirty) noexcept {
-        if (!m_terrain.containsVertex(command.x, command.y) ||
+        if (!terrain().containsVertex(command.x, command.y) ||
             !isValidTerrainKind(static_cast<std::uint8_t>(command.kind))) {
             return;
         }
-        if (m_terrain.kindAt(command.x, command.y) == command.kind) {
+        if (terrain().kindAt(command.x, command.y) == command.kind) {
             return;
         }
-        m_terrain.setVertexKind(command.x, command.y, command.kind);
+        m_terrainState.legacyTerrain().setVertexKind(command.x, command.y, command.kind);
         dirty.include(command.x, command.y, TerrainDirtyMask::Kind);
     }
 
     // A write that leaves the value unchanged is not reported, so consumers never rebuild for no-op edits.
     void World::writeHeight(std::int32_t x, std::int32_t y, std::uint8_t height,
                             TerrainDirty& dirty) noexcept {
-        if (m_terrain.heightAt(x, y) == height) {
+        if (terrain().heightAt(x, y) == height) {
             return;
         }
-        m_terrain.setVertexHeight(x, y, height);
+        m_terrainState.legacyTerrain().setVertexHeight(x, y, height);
         dirty.include(x, y, TerrainDirtyMask::Height);
     }
 

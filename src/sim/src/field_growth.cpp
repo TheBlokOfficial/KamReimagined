@@ -61,7 +61,7 @@ namespace kr::sim {
                     setTreeObject(tile, stages[*after].object, dirty);
                 }
                 // The renderer draws a field's ground from the registry.
-                const auto width = static_cast<std::uint32_t>(m_terrain.width());
+                const auto width = static_cast<std::uint32_t>(terrain().width());
                 dirty.include(static_cast<std::int32_t>(tile % width),
                               static_cast<std::int32_t>(tile / width), TerrainDirtyMask::Field);
             }

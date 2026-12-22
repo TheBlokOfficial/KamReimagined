@@ -105,6 +105,7 @@ kr_add_tests(sim
     SOURCES
         sim/terrain_generator_test.cpp
         sim/terrain_test.cpp
+        sim/terrain_state_test.cpp
         sim/world_test.cpp
         sim/pool_test.cpp
         sim/state_archive_test.cpp

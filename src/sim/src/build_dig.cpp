@@ -83,23 +83,23 @@ namespace kr::sim {
         flattenSiteTile(tile);
         flattenSiteTile(tile);
         // S7: the tile is dug.
-        m_terrain.setTileLock(tile.x, tile.y, TileLock::Digged);
-        m_terrain.setTileObject(tile.x, tile.y, Terrain::kNoObject);
-        const auto index = static_cast<std::uint32_t>(m_terrain.tileIndex(tile.x, tile.y));
+        m_terrainState.legacyTerrain().setTileLock(tile.x, tile.y, TileLock::Digged);
+        m_terrainState.legacyTerrain().setTileObject(tile.x, tile.y, Terrain::kNoObject);
+        const auto index = static_cast<std::uint32_t>(terrain().tileIndex(tile.x, tile.y));
         if (const auto field = std::ranges::lower_bound(m_fields, index, {}, &FieldEntry::tile);
             field != m_fields.end() && field->tile == index) {
             m_fieldWrites.emplace_back(index, *field);
             m_fields.erase(field);
-            m_passability.setCropField(index, false);
-            m_tickDirty.include(tile.x, tile.y, TerrainDirtyMask::Field);
+            m_terrainState.legacyPassability().setCropField(index, false);
+            m_terrainState.legacyPending().include(tile.x, tile.y, TerrainDirtyMask::Field);
         }
         const TileRect changed{tile.x - 1, tile.y - 1, tile.x + 2, tile.y + 2};
         // S7: the road appears when the entrance tile's own dig ends, not with the site's first tile.
         if (tile == toTilePos(data::entranceTile(type, site->x, site->y))) {
-            site->entranceHadRoad = m_terrain.overlayAt(tile.x, tile.y) == TileOverlay::Road;
+            site->entranceHadRoad = terrain().overlayAt(tile.x, tile.y) == TileOverlay::Road;
             setTileOverlay(tile, TileOverlay::Road);
         }
-        m_passability.update(m_terrain, m_passabilityRules, changed);
+        m_terrainState.legacyPassability().update(terrain(), passabilityRules(), changed);
         markLogisticsDirty();
         pushOffDugTile(tile, id);
         // The walk-out keeps the last index, so a save checks it against kMaxDigTiles.
@@ -116,7 +116,7 @@ namespace kr::sim {
         const DigOrder order = digOrder(m_houseTypes.types[site.type], site);
         for (std::uint8_t index = 0; index < order.count; ++index) {
             const TilePos tile = order.tiles[index];
-            if (m_terrain.lockAt(tile.x, tile.y) != TileLock::Digged) {
+            if (terrain().lockAt(tile.x, tile.y) != TileLock::Digged) {
                 return DigStep{.index = index, .tile = tile};
             }
         }
@@ -159,7 +159,7 @@ namespace kr::sim {
                                        const auto offset = static_cast<std::size_t>(
                                            (at.y - mask.origin.y) * size + (at.x - mask.origin.x));
                                        mask.tiles[offset] =
-                                           m_terrain.lockAt(at.x, at.y) == TileLock::Digged ? 1 : 0;
+                                           terrain().lockAt(at.x, at.y) == TileLock::Digged ? 1 : 0;
                                    });
         return mask;
     }

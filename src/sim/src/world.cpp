@@ -89,13 +89,13 @@ namespace kr::sim {
                  std::vector<data::HouseEconomy> houseEconomy, data::FieldStages fieldStages,
                  const data::WareTable& wares, data::MarketRatios marketRatios,
                  data::WareDistribution wareDistribution)
-        : m_terrain(std::move(terrain)), m_houseTypes(std::move(houseTypes)),
-          m_unitDefinitions(std::move(units)), m_passabilityRules(std::move(passabilityRules)),
-          m_treeRules(treeRules), m_houseEconomy(std::move(houseEconomy)),
-          m_fieldStages(std::move(fieldStages)), m_wares(wares), m_marketRatios(std::move(marketRatios)),
-          m_wareDistribution(std::move(wareDistribution)), m_seed(seed), m_enemies(defaultEnemies()),
-          m_houseUnlocked(startUnlocked(m_houseTypes)), m_jam(m_terrain.locks().size()),
-          m_fog(m_terrain.width(), m_terrain.height()) {
+        : m_terrainState(std::move(terrain), std::move(passabilityRules)),
+          m_houseTypes(std::move(houseTypes)), m_unitDefinitions(std::move(units)), m_treeRules(treeRules),
+          m_houseEconomy(std::move(houseEconomy)), m_fieldStages(std::move(fieldStages)), m_wares(wares),
+          m_marketRatios(std::move(marketRatios)), m_wareDistribution(std::move(wareDistribution)),
+          m_seed(seed), m_enemies(defaultEnemies()), m_houseUnlocked(startUnlocked(m_houseTypes)),
+          m_jam(m_terrainState.terrain().locks().size()),
+          m_fog(m_terrainState.terrain().width(), m_terrainState.terrain().height()) {
         for (const data::UnitTypeDefinition& type : m_unitDefinitions.types.types) {
             if (type.key == "serf") {
                 m_serfType = static_cast<UnitType>(type.id);
@@ -117,13 +117,13 @@ namespace kr::sim {
             stats.houses.resize(m_houseTypes.types.size());
             stats.units.resize(m_unitDefinitions.types.types.size());
         }
-        // X1: every hand starts on the first entry, a hand >= kMaxPlayers being unitChoice()'s start.
+        // Every hand starts on the first entry, a hand >= kMaxPlayers being unitChoice()'s start.
         for (auto& choices : m_unitChoices) {
             for (std::size_t chooser = 0; chooser < kUnitChooserCount; ++chooser) {
                 choices[chooser] = unitChoice(kMaxPlayers, static_cast<UnitChooser>(chooser));
             }
         }
-        // R1: every hand starts on the table's defaults; a table larger than the state keeps only what fits.
+        // Every hand starts on the table's defaults; a table larger than the state keeps only what fits.
         for (DistributionValues& values : m_distribution) {
             for (std::size_t row = 0; row < std::min(m_wareDistribution.rows.size(), data::kDistributionRows);
                  ++row) {
@@ -140,7 +140,7 @@ namespace kr::sim {
                 m_buildWares.stone = ware.id;
             }
         }
-        // B5: a key with no ware resolves past kWareCount, so the type can never be paid.
+        // A key with no ware resolves past kWareCount, so the type can never be paid.
         for (const data::UnitTypeDefinition& type : m_unitDefinitions.types.types) {
             std::vector<std::uint8_t>& cost = m_equipCosts.emplace_back();
             for (const std::string& key : type.equip) {
@@ -159,9 +159,9 @@ namespace kr::sim {
         for (const FieldEntry& field : m_fields) {
             cropTiles.push_back(field.tile);
         }
-        m_passability.rebuild(m_terrain, m_passabilityRules, HeightScale::Terrain, cropTiles);
-        m_occupancy = UnitOccupancy(m_terrain.width(), m_terrain.height());
-        m_vertexOccupancy = VertexOccupancy(m_terrain.width(), m_terrain.height());
+        m_terrainState.rebuild(cropTiles);
+        m_occupancy = UnitOccupancy(terrain().width(), terrain().height());
+        m_vertexOccupancy = VertexOccupancy(terrain().width(), terrain().height());
         [[maybe_unused]] const bool valid =
             m_occupancy.rebuild(m_units) && m_vertexOccupancy.rebuild(m_units);
         assert(valid && "World: units overlap");
@@ -257,7 +257,7 @@ namespace kr::sim {
             if (!canPlaceUnit(member.type, member.tile)) {
                 return {};
             }
-            tiles.push_back(m_terrain.tileIndex(member.tile.x, member.tile.y));
+            tiles.push_back(terrain().tileIndex(member.tile.x, member.tile.y));
         }
         std::ranges::sort(tiles);
         if (std::ranges::adjacent_find(tiles) != tiles.end()) {
@@ -768,12 +768,12 @@ namespace kr::sim {
         EntityId<House> found;
         // A Fenced, Digged or House lock means exactly that a house's plan covers the tile
         // (housesMatchTerrain).
-        if (!m_terrain.containsTile(tile.x, tile.y) ||
-            (lockBit(m_terrain.lockAt(tile.x, tile.y)) & kFootprintLocks) == 0) {
+        if (!terrain().containsTile(tile.x, tile.y) ||
+            (lockBit(terrain().lockAt(tile.x, tile.y)) & kFootprintLocks) == 0) {
             return found;
         }
         m_houses.forEachAlive([&](EntityId<House> id, const House& house) {
-            forEachPlanTile(m_terrain, m_houseTypes.types[house.type].plan, house.x, house.y,
+            forEachPlanTile(terrain(), m_houseTypes.types[house.type].plan, house.x, house.y,
                             [&](std::int32_t x, std::int32_t y) {
                                 if (x == tile.x && y == tile.y) {
                                     found = id;
@@ -974,32 +974,30 @@ namespace kr::sim {
         m_events.clear();
         // Writes between ticks (mission setup, tests) are the starting map, not changes a hand remembers;
         // dropping them keeps the unsaved journals out of the outcome of a save and load.
-        m_terrain.clearTileWrites();
-        m_terrain.clearVertexWrites();
+        m_terrainState.clearJournals();
         m_fieldWrites.clear();
         // A save taken after setup writes loads with a fully rebuilt cache, so the live world must start the
-        // tick from the same cache, or the two read different passability in this tick. The writes stay in
-        // m_tickDirty, so the consumers still learn of them from this tick's lastTerrainDirty().
+        // tick from the same cache, or the two read different passability in this tick. The writes stay
+        // unpublished, so the consumers still learn of them from this tick's lastTerrainDirty().
         finishSetup();
 
-        // Before everything else (ADR-0011 pkt 2), so a hit's outcome in this tick does not depend on slots.
+        // Before everything else, so a hit's outcome in this tick does not depend on slots.
         regenerateHitPoints();
-        // Trees grow before the units act (economy-g1-production.md T7); a stage that changes passability
+        // Trees grow before the units act; a stage that changes passability
         // reaches the cache with the commands' changes at the end of the tick.
-        // Falls end first, as in KaM Remake's terrain update (KM_Terrain.pas:5434-5436).
-        TerrainDirty& dirty = m_tickDirty;
+        // Falls end first, so a stump is gone before this tick's growth and unit work see the tile.
+        TerrainDirty& dirty = m_terrainState.legacyPending();
         updateFallingTrees(dirty);
         growTrees(dirty);
-        // Fields grow right after the trees, before the units (economy-g3-production.md F3).
+        // Fields grow right after the trees, before the units.
         growFields(dirty);
-        // Groups, then units (ADR-0002 point 2, phases 4-5, ADR-0009 pkt 4), projectiles after the units
-        // fired this tick (ADR-0011 pkt 2, phase 7), then commands last (phase 8).
+        // Groups, then units, projectiles after the units fired this tick, then commands last.
         updateGroups();
         updateUnits();
         updateHouses();
         updateSchools();
         updateProjectiles();
-        // Step 10a (ADR-0029): after every move and death of the tick, before the commands.
+        // The fog updates after every move and death of the tick, before the commands.
         updateFog();
         recheckPlans();
         // Canonical order: by hand, issue order within a hand, kNoHand last, so the outcome does not depend
@@ -1027,31 +1025,29 @@ namespace kr::sim {
                 issued.command);
         }
         m_pending.clear();
-        // Against this tick's 10a planes: a tile changed in grey keeps its state from before the tick for
-        // the hands that explored it; one a command changed while the hand saw it keeps the new state if it
-        // turns grey at the next 10a, a tick late (ADR-0029, as seenHouses).
-        m_lastTerrainDirty = dirty;
         sweepUnits();
-        // L14: the logistics pass comes after the update.
+        // The logistics pass comes after the passability update.
         applyTerrainDirty();
-        m_tickDirty = {};
-        // A3 (#35): every tick, after the passability update, before the logistics pass.
+        m_terrainState.publishReport();
+        // Every tick, after the passability update, before the logistics pass.
         updateBuilderAssignment();
-        // L14, ADR-0015 pkt 10: after the commands, the sweep and the components, before the snapshot.
+        // After the commands, the sweep and the components, before the snapshot.
         if (logisticsDue()) {
             updateLogistics();
             m_logisticsDirty = false;
         }
-        // ADR-0025: after every change to the hand statistics, so a goal is decided in the tick it is met.
+        // After every change to the hand statistics, so a goal is decided in the tick it is met.
         updateGoals();
-        // ADR-0031 slot 15b: the mission events see the goals' result of this tick.
+        // The mission events see the goals' result of this tick.
         updateEvents();
-        // ADR-0025 G6: the charts read the tick's final statistics.
+        // The charts read the tick's final statistics.
         sampleCharts();
-        // Last of the tick's writes.
+        // Last of the tick's writes, judged against the fog as updated before the commands: a tile changed in
+        // grey keeps its state from before the tick for the hands that explored it; one a command changed
+        // while the hand saw it keeps the new state if it turns grey at the next fog update, a tick late.
         rememberChangedTiles();
 
-        // Debug only: both grids are caches of the pool (ADR-0008 point 2, ADR-0009 pkt 1). The check is
+        // Debug only: both grids are caches of the pool. The check is
         // O(map), so it runs on the first tick and then every kOccupancyCheckInterval-th tick, so short tests
         // are covered too; the condition reads only the tick count and changes no state.
         assert((m_tick % kOccupancyCheckInterval != 1 || occupancyMatchesUnits()) &&
@@ -1062,8 +1058,8 @@ namespace kr::sim {
                "World: reservations diverged from the deliveries");
         assert((m_tick % kOccupancyCheckInterval != 1 || m_fog.viewersMatchSources(m_houseTypes)) &&
                "World: fog viewers diverged from the source table");
-        // Step 13 rule: terrain changes after the passability update would miss it until the next tick.
-        assert(m_tickDirty.empty() && "World: terrain changed after the passability update");
+        // Terrain changes after the passability update would miss it until the next tick.
+        assert(m_terrainState.pending().empty() && "World: terrain changed after the passability update");
         std::swap(m_previousSnapshot, m_currentSnapshot);
         m_currentSnapshot.capture(m_units, m_unitDefinitions.types, m_deliveries, m_houses, m_houseEconomy,
                                   0);
@@ -1076,15 +1072,16 @@ namespace kr::sim {
     }
 
     void World::applyTerrainDirty() {
-        if (m_tickDirty.empty()) {
-            return;
+        // A route may open or close.
+        if (m_terrainState.settle()) {
+            markLogisticsDirty();
         }
-        // A vertex is a corner of the four tiles around it.
-        const auto& rect = m_tickDirty.rect;
-        m_passability.update(m_terrain, m_passabilityRules,
-                             TileRect{rect.x0 - 1, rect.y0 - 1, rect.x1, rect.y1});
-        // L14: a route may open or close.
-        markLogisticsDirty();
+    }
+
+    TerrainDirty World::commitTerrainEdits() {
+        finishSetup();
+        m_fieldWrites.clear();
+        return m_terrainState.commit();
     }
 
     // The current snapshot only grows (the unit pool never shrinks), so growing the previous one with free

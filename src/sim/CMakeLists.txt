@@ -49,6 +49,7 @@ kr_add_module(sim
         src/terrain.cpp
         src/terrain_flatten.cpp
         src/terrain_generator.cpp
+        src/terrain_state.cpp
         src/tree_growth.cpp
         src/unit.cpp
         src/unit_death.cpp

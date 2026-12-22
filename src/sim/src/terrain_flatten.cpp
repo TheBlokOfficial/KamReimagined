@@ -120,7 +120,7 @@ namespace kr::sim {
     }
 
     void World::flattenSiteTile(TilePos tile) {
-        flattenTile(m_terrain, m_passabilityRules, tile, m_tickDirty);
+        flattenTile(m_terrainState.legacyTerrain(), passabilityRules(), tile, m_terrainState.legacyPending());
     }
 
 }

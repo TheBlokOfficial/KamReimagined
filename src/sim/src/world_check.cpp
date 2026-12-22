@@ -180,8 +180,8 @@ namespace kr::sim {
     }
 
     bool World::occupancyMatchesUnits() const {
-        UnitOccupancy rebuilt(m_terrain.width(), m_terrain.height());
-        VertexOccupancy rebuiltVertices(m_terrain.width(), m_terrain.height());
+        UnitOccupancy rebuilt(terrain().width(), terrain().height());
+        VertexOccupancy rebuiltVertices(terrain().width(), terrain().height());
         return rebuilt.rebuild(m_units) && rebuilt == m_occupancy && rebuiltVertices.rebuild(m_units) &&
                rebuiltVertices == m_vertexOccupancy;
     }
