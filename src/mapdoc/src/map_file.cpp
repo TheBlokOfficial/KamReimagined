@@ -155,7 +155,7 @@ namespace kr::mapdoc {
 
     std::uint8_t tryPlayer(const content::MapDocument& document, std::uint8_t active) noexcept {
         const content::MapMeta& meta = document.meta;
-        if (meta.locations.empty() || (active < meta.locations.size() && meta.locations[active].human)) {
+        if (active < meta.locations.size() && meta.locations[active].human) {
             return active;
         }
         return meta.defaultHuman;
