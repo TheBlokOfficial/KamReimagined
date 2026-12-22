@@ -25,6 +25,11 @@ namespace kr::content {
         bool blockFullMapPreview = false; // the lobby preview shows only what the human locations see
     };
 
+    // Reads `folder`/`name`.txt. A LIBX id of it takes the text of the first <name>.<code>.libx along
+    // `languageChain` (language codes in lookup order) that has it. The texts are the files' own bytes.
+    [[nodiscard]] MapTextInfo readMapTextInfo(const std::filesystem::path& folder, const std::string& name,
+                                              std::span<const std::string> languageChain);
+
     // The small description up to the first '|' (a line break in Remake's texts), which is the grey line
     // under a map's title in the list.
     [[nodiscard]] std::string mapSubText(const std::string& smallDesc);

@@ -9,7 +9,7 @@ until the first complete public release; the version lives in the top-level `pro
 - A map in the game's own format placed in the MapsMP folder can be picked in the multiplayer lobby and on the dedicated server; machines with different copies of it do not start together.
 - The map editor shows the opened or new map: the player can scroll, zoom and look around it.
 - In the map editor, dragging with the left button plants trees that suit the ground, and dragging with the right button removes trees and other map objects. Ctrl+Z takes back the last drag and Ctrl+Y or Ctrl+Shift+Z repeats it.
-- The map editor saves the map (Ctrl+S); a new map or a Knights and Merchants map is saved as a copy under a new name in the Maps folder, without its texts and scripted events.
+- The map editor saves the map (Ctrl+S); a new map or a Knights and Merchants map is saved as a copy under a new name in the Maps folder; the copy of a Knights and Merchants map keeps its description and author (in English where the map has several languages), without its mission texts and scripted events.
 - Try in the map editor (Ctrl+T) plays the map as it is, without saving, and returns to the edit when the match ends.
 - The map editor's Close button asks before discarding unsaved changes; closing the game window does not ask.
 - The dedicated server refuses players over its `max-players` limit; a place freed by a leaver can be taken again.

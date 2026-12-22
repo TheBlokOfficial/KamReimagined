@@ -409,9 +409,11 @@ Discard changes or Cancel.
 **Save** (Ctrl+S or the Menu page; Ctrl+S and Ctrl+T work from any page) writes in place only a map in our format. A new
 map or a Remake map asks for a name and becomes a new folder in `Maps`; a name that `Maps` or `MapsMP` already has is
 refused. So a map that shipped with the game is never overwritten. A saved Remake map gets its locations, default human,
-fight mode and `.txt` flags. It loses the title, description and author (with their translations), the mission text
-files and the `.script`, and its scripted events, which the format does not store; the name entry says so before they
-are dropped. Closing the editor after a save reads the menu's map lists again (`Transition::closeEditor(mapsSaved)`,
+fight mode, `.txt` flags and texts: the title is the Remake map's name, the description and author come from the `.txt`
+and its `.libx`, in English where there are several languages, and `smallDesc` only stands in for a missing `bigDesc`.
+It loses the other translations, the mission text files, the `.script` and the scripted events, which the format does
+not store; the name entry of a map with scripted events says that these and the mission texts are not saved. Closing the
+editor after a save reads the menu's map lists again (`Transition::closeEditor(mapsSaved)`,
 `FlowActions::reloadMaps`).
 
 ## Try map and return

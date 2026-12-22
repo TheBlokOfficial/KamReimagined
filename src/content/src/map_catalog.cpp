@@ -55,35 +55,35 @@ namespace kr::content {
         return "???";
     }
 
-    namespace {
-
-        MapTextInfo readTexts(const std::filesystem::path& folder, const std::string& name,
-                              std::span<const std::string> languageChain) {
-            MapTextInfo texts;
-            const std::optional<data::MapInfoFile> info = data::readMapInfo(folder / (name + ".txt"));
-            if (!info) {
-                return texts;
-            }
-            // Only the chain's files that exist; a text missing in the first language falls to the next.
-            const data::LocalizedTexts localized = info->smallDescLibx >= 0 || info->bigDescLibx >= 0
-                                                       ? data::loadMapTexts(folder, name, languageChain)
-                                                       : data::LocalizedTexts();
-            const auto resolve = [&localized](const std::string& literal, int id) {
-                const std::string* text = id >= 0 ? localized.find(static_cast<std::uint32_t>(id)) : nullptr;
-                return text != nullptr ? *text : literal;
-            };
-            texts.smallDesc = resolve(info->smallDesc, info->smallDescLibx);
-            texts.bigDesc = resolve(info->bigDesc, info->bigDescLibx);
-            texts.author = info->author;
-            texts.version = info->version;
-            texts.playableAsSp = info->playableAsSp;
-            texts.special = info->special;
-            texts.blockColorSelection = info->blockColorSelection;
-            texts.coop = info->coop;
-            texts.blockTeamSelection = info->blockTeamSelection;
-            texts.blockFullMapPreview = info->blockFullMapPreview;
+    MapTextInfo readMapTextInfo(const std::filesystem::path& folder, const std::string& name,
+                                std::span<const std::string> languageChain) {
+        MapTextInfo texts;
+        const std::optional<data::MapInfoFile> info = data::readMapInfo(folder / (name + ".txt"));
+        if (!info) {
             return texts;
         }
+        // Only the chain's files that exist; a text missing in the first language falls to the next.
+        const data::LocalizedTexts localized = info->smallDescLibx >= 0 || info->bigDescLibx >= 0
+                                                   ? data::loadMapTexts(folder, name, languageChain)
+                                                   : data::LocalizedTexts();
+        const auto resolve = [&localized](const std::string& literal, int id) {
+            const std::string* text = id >= 0 ? localized.find(static_cast<std::uint32_t>(id)) : nullptr;
+            return text != nullptr ? *text : literal;
+        };
+        texts.smallDesc = resolve(info->smallDesc, info->smallDescLibx);
+        texts.bigDesc = resolve(info->bigDesc, info->bigDescLibx);
+        texts.author = info->author;
+        texts.version = info->version;
+        texts.playableAsSp = info->playableAsSp;
+        texts.special = info->special;
+        texts.blockColorSelection = info->blockColorSelection;
+        texts.coop = info->coop;
+        texts.blockTeamSelection = info->blockTeamSelection;
+        texts.blockFullMapPreview = info->blockFullMapPreview;
+        return texts;
+    }
+
+    namespace {
 
         std::optional<MapEntry> readOwnEntry(const std::filesystem::path& krmapPath, const std::string& name,
                                              std::span<const data::Rgb8> playerColors) {
@@ -207,7 +207,7 @@ namespace kr::content {
             entry.mapPath = mapPath;
             entry.sizeX = header.file.verticesX;
             entry.sizeY = header.file.verticesY;
-            entry.texts = readTexts(it->path(), name, languageChain);
+            entry.texts = readMapTextInfo(it->path(), name, languageChain);
             bool hasLocCount = false;
             for (const data::MissionCommand& command : mission.script.commands) {
                 if (command.name == "SET_MAX_PLAYER" && !hasLocCount) {

@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // What a map of the project's own format says about itself apart from its content.
@@ -17,11 +19,19 @@ namespace kr::content {
         friend bool operator==(const MapLocationSetup&, const MapLocationSetup&) = default;
     };
 
+    inline constexpr std::size_t kMaxMapTitleBytes = 200; // of the title and of the author
+    inline constexpr std::size_t kMaxMapDescriptionBytes = 4'000;
+
+    // Any bytes as a text a map may hold: a tab or other control character becomes a space, a carriage
+    // return is dropped, a byte that is no UTF-8 becomes '?', and the result is cut to at most `maxBytes`
+    // bytes between two characters.
+    [[nodiscard]] std::string toMapText(std::string_view text, std::size_t maxBytes);
+
     // Texts are UTF-8 without control characters other than line breaks.
     struct MapMeta {
-        std::string title;       // at most 200 bytes
-        std::string description; // at most 4000 bytes
-        std::string author;      // at most 200 bytes
+        std::string title;       // at most kMaxMapTitleBytes
+        std::string description; // at most kMaxMapDescriptionBytes
+        std::string author;      // at most kMaxMapTitleBytes
         bool playableAsSp = false;
         bool special = false;
         bool coop = false;
