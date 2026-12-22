@@ -38,7 +38,18 @@ namespace kr::game {
     struct EditorShow {
         // A tab of the side column with its sub-tab. The first three are in the order of the Terrain
         // sub-tabs.
-        enum class Page : std::uint8_t { Painting, Height, Objects, Houses, Units, Players, Menu };
+        enum class Page : std::uint8_t {
+            Painting,
+            Height,
+            Objects,
+            Houses,
+            Units,
+            Players,
+            Menu,
+            HouseLocks,
+            UnitLocks,
+            TradeLocks
+        };
         std::optional<Page> page;
         std::optional<std::uint8_t> kind;   // number of a ground kind the Painting page offers
         std::optional<std::int32_t> size;   // the value of the brush bar, cut to its range

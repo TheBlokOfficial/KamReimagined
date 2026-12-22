@@ -135,7 +135,11 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
 
         kr::game::TerrainPage terrain(tree, texts);
         kr::game::TownPage town(tree, texts, houses);
-        kr::game::PlayersPage players(tree, texts);
+        kr::game::PlayersPage players(tree, texts,
+                                      {.houses = sim.data->houseTypes,
+                                       .buildMenu = sim.data->buildMenu,
+                                       .units = sim.data->unitDefinitions.types,
+                                       .wares = sim.data->wares});
         kr::game::EditorMenuPage menu(tree, texts);
         const kr::ui::ControlId end = tree.addPanel({0, 0, 0, 0});
 
@@ -221,8 +225,10 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
 
         // Titles a page sets while it runs.
         namespace data = kr::data;
-        for (const std::uint32_t title : {data::kTextEditorTitleGround, data::kTextEditorTitleHeight,
-                                          data::kTextEditorTitleObjects, data::kTextEditorTitlePlayer}) {
+        for (const std::uint32_t title :
+             {data::kTextEditorTitleGround, data::kTextEditorTitleHeight, data::kTextEditorTitleObjects,
+              data::kTextEditorTitlePlayer, data::kTextEditorTitleHouseLocks, data::kTextEditorTitleUnitLocks,
+              data::kTextEditorTitleTradeLocks}) {
             INFO("title " << texts.text(title));
             CHECK(fonts.size(FontId::Outline, texts.text(title), 0, false).width <= kr::ui::kSidePageWidth);
         }

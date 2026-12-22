@@ -45,8 +45,13 @@ namespace kr::game {
         : m_backdrop(addPanelBackdrop(tree)), m_tabRow(addStonePanel(tree)),
           m_terrain(tree, context.ui.texts()),
           m_town(tree, context.ui.texts(), buildMenuHouses(context.assets.sim)),
-          m_players(tree, context.ui.texts()), m_menu(tree, context.ui.texts()), m_selection(tree, context),
-          m_head(addStonePanel(tree)), m_selector(tree, m_head, context), m_foot(addStonePanel(tree)),
+          m_players(tree, context.ui.texts(),
+                    {.houses = context.assets.sim.houseTypes,
+                     .buildMenu = context.assets.sim.buildMenu,
+                     .units = context.assets.sim.unitDefinitions.types,
+                     .wares = context.assets.sim.wares}),
+          m_menu(tree, context.ui.texts()), m_selection(tree, context), m_head(addStonePanel(tree)),
+          m_selector(tree, m_head, context), m_foot(addStonePanel(tree)),
           m_undo(tree.addButton(footButton(0), tree.gui(kUndoSprite), m_foot)),
           m_redo(tree.addButton(footButton(1), tree.gui(kRedoSprite), m_foot)),
           m_checks(tree, m_foot, footButton(3), context), m_layers(tree, m_foot, footButton(2), context),
@@ -76,12 +81,14 @@ namespace kr::game {
     void SideColumn::preset(const EditorShow& show) noexcept {
         if (show.page) {
             // In EditorShow::Page's order.
-            constexpr std::array<int, 7> kTabOfPage{kTerrainTab, kTerrainTab, kTerrainTab,   kTownTab,
-                                                    kTownTab,    kPlayersTab, kEditorMenuTab};
+            constexpr std::array<int, 10> kTabOfPage{kTerrainTab, kTerrainTab, kTerrainTab,    kTownTab,
+                                                     kTownTab,    kPlayersTab, kEditorMenuTab, kPlayersTab,
+                                                     kPlayersTab, kPlayersTab};
             m_pages.select(kTabOfPage[static_cast<std::size_t>(*show.page)]);
         }
         m_terrain.preset(show);
         m_town.preset(show);
+        m_players.preset(show);
     }
 
     void SideColumn::show(ui::UiTree& tree, bool shown) {
