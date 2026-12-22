@@ -8,7 +8,6 @@ until the first complete public release; the version lives in the top-level `pro
 - A map in the game's own format placed in the Maps folder appears in the single player map list and can be played.
 - Maps in the game's own format show their preview picture in the menu and the multiplayer lobby, without the owners' colours on roads and fields.
 - Mining uncovers the ground under a deposit: a stone mountain sinks hit by hit to the height under it, mined-out coal shows the ground beneath, and places for iron and gold mines beside them stay usable.
-- A map in the game's own format placed in the Maps folder appears in the single player map list and can be played; it has no preview picture yet.
 - A map in the game's own format placed in the MapsMP folder can be picked in the multiplayer lobby and on the dedicated server; machines with different copies of it do not start together.
 - The map editor shows the opened or new map: the player can scroll, zoom and look around it.
 - In the map editor, dragging with the left button plants trees that suit the ground, and dragging with the right button removes trees and other map objects. Ctrl+Z takes back the last drag and Ctrl+Y or Ctrl+Shift+Z repeats it.

@@ -43,7 +43,7 @@ Kolejka: sesja bierze pierwszy niezrobiony. Zrobiony plasterek od razu wychodzi 
 zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie`; `?` to plasterek niezmapowany.
 
 Opis każdego plasterka jest w tabeli jego projektu: F w [map-format.md](design/map-format.md), G w
-[gizmo.md](design/gizmo.md), S, A, B i C w [editor.md](design/editor.md#slices). Rozmiary to szacunki z projektów;
+[gizmo.md](design/gizmo.md), S, A, B i C w [editor.md](design/editor.md#slices). Rozmiary to szacunki z projektów.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
