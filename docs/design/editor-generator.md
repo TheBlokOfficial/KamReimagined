@@ -78,6 +78,12 @@ our terrain (`docs/recon/phase9-recon/terrain-and-closure.md` at commit `3e5e003
   made by hand follows ground that is generated again, except the constant-height brush, which keeps its value. Kinds,
   objects, deposits and houses replace what is below; what no longer fits stays and the map check reports it. Erasing
   brush work shows the generated ground again. A map made wholly by hand has no layers below.
+- A generated layer is a stored result, not a recipe: it holds only values per vertex and tile, and generating again
+  replaces them (the owner's direction, 2026-12-22). Layers can be added and hidden.
+- Recommended to the owner, not yet accepted: a layer's vertex holds a kind or nothing, the topmost kind wins, and tile
+  transitions come only from the flat composite, never from a layer, so hiding or changing a layer leaves no stale
+  edges. Seed and parameters are kept beside the result, only to fill in the window for the next run. A hidden layer
+  does not reach the match.
 - Working in the editor (the owner's direction of 2026-12-22, live on the map, about 8 layers, each with a mask that can
   be edited by hand; to be settled in phase 11). Open is how to go through the layers:
   - the owner's idea A: step by step, a layer is applied when the next one starts, and editing an earlier layer clears
