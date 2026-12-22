@@ -17,7 +17,11 @@ namespace kr::game {
     EditorScreen::EditorScreen(platform::Window& window, GameUi& ui, menu::EditorSource source)
         : m_window(window), m_ui(ui), m_tree(ui.assets()) {
         const data::LocalizedTexts& texts = ui.texts();
+        m_background = m_tree.addImage({}, m_tree.guiMain(17)); // first, so the page draws over it
+        m_tree.control(m_background).tileX = true;
+        m_tree.control(m_background).tileY = true;
         m_page = menu::addFramedPage(m_tree);
+        m_tree.control(m_page).visible = true; // a page starts hidden, and this screen has only the one
         m_title = m_tree.addLabel({0, 20, menu::kPageWidth, 20}, texts.text(285), ui::FontId::Outline, m_page,
                                   ui::TextAlign::Center);
         const std::string name = source.mapPath.empty()
@@ -64,6 +68,7 @@ namespace kr::game {
 
     // Never scaled: the page keeps its size and is centred, clipped to the window's height.
     void EditorScreen::place(platform::FramebufferSize logical) {
+        ui::placeCentredTiling(m_tree, m_background, logical.width, logical.height);
         const int height = std::min(logical.height, menu::kPageHeight);
         m_tree.control(m_page).box.height = height;
         ui::placePage(m_tree, m_page, (logical.width - menu::kPageWidth) / 2, (logical.height - height) / 2);

@@ -40,6 +40,7 @@ namespace kr::game {
         ui::UiTree m_tree;
         View m_view = View::Editing;
         ui::ClickSound m_clickSound = ui::ClickSound::None;
+        ui::ControlId m_background = ui::kNoControl;
         ui::ControlId m_page = ui::kNoControl;
         ui::ControlId m_title = ui::kNoControl;
         ui::ControlId m_sourceName = ui::kNoControl;
