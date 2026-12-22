@@ -6,7 +6,9 @@
 namespace kr::content::testing {
 
     // TSK04 from r16397, seed 20240229, after ticks 100, 200, ... 20000, before queuing more orders.
-    // Captured at d3de05d3 with the 4638fcc1 simulation and world save v94.
+    // Recorded with world save version 94.
+    // A mismatch means simulation behaviour changed. Replace the values only when that change is intended, in
+    // the commit that makes it, from two identical runs; never to make a refactor pass.
     inline constexpr std::array<std::uint64_t, 200> kMissionGoldenHashes{
         0x7116'4635'23EC'2AC2ULL, 0x6992'3D1D'BD96'8673ULL, 0xC78D'B395'B54D'52A2ULL,
         0x50F5'647B'0E9A'11BEULL, 0xEB21'EA33'F2F5'31C1ULL, 0x69E6'16C8'C530'1384ULL,

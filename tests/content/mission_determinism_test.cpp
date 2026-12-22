@@ -7,6 +7,7 @@
 // fixed ticks through World::enqueue, the path a click takes.
 #include "mission_golden_hashes.hpp"
 #include "scenario_support.hpp"
+#include "terrain_invariants.hpp"
 #include "test_logger.hpp"
 
 #include <kr/ai/classic_controller.hpp>
@@ -50,6 +51,8 @@ namespace {
     constexpr std::uint32_t kTicks = 20000;
     constexpr std::uint32_t kHashEvery = 50; // a hash every 5 in-game seconds
     constexpr std::uint32_t kMissionHashEvery = 100;
+    // Each passability check saves and loads the whole mission, too slow for every tick.
+    constexpr std::uint32_t kPassabilityEvery = 50;
     constexpr std::uint32_t kSaveAt = 4500;
     constexpr std::uint32_t kSplitAt = 1500;
     constexpr std::uint32_t kLinkAt = 6000;
@@ -62,6 +65,7 @@ namespace {
     constexpr std::uint8_t kPlayerHand = 0;
     constexpr std::uint8_t kMiner = 2;
     constexpr std::uint8_t kStonemason = 10;
+    constexpr std::uint8_t kTrunk = 0;
     constexpr std::uint8_t kStone = 1;
     constexpr std::uint8_t kCoal = 5;
     constexpr std::uint8_t kCorn = 9;
@@ -106,7 +110,7 @@ namespace {
         return kr::content::buildWorld(*result.map, data->sim, kSeed, kr::content::testing::testLogger());
     }
 
-    // Plans and orders from the initial world only, so every run issues the same script.
+    // The fixed part of the script, taken from the initial world.
     std::vector<ScheduledCommand> makeScript(const kr::sim::World& world) {
         std::vector<ScheduledCommand> script;
         std::vector<TilePos> stores;
@@ -266,13 +270,16 @@ namespace {
 
     // Orders use the world's tick so loading a checkpoint does not change when they run.
     void runTo(kr::sim::World& world, const std::vector<ScheduledCommand>& script, std::uint32_t until,
-               Hashes& hashes) {
+               Hashes& hashes, kr::content::testing::TerrainInvariants* invariants = nullptr) {
         while (world.tickCount() < until) {
             // The save tick's commands are issued by the caller, before the save, so they are still queued.
             if (world.tickCount() != kSaveAt) {
                 issueDue(world, script, world.tickCount());
             }
             world.tick();
+            if (invariants != nullptr) {
+                invariants->afterTick(world);
+            }
             if (world.tickCount() % kMissionHashEvery == 0) {
                 hashes[world.tickCount()] = kr::content::testing::stateHash(world);
             }
@@ -307,15 +314,17 @@ TEST_CASE("a real mission runs alike twice and across a mid-run save and load",
     const std::size_t housesAtStart = worldA.houses().size();
     const std::size_t groupsAtStart = worldA.groups().size();
     Hashes hashesA;
-    runTo(worldA, script, kSaveAt, hashesA);
+    kr::sim::World mirror = loadMission();
+    kr::content::testing::TerrainInvariants invariants(worldA, mirror, kPassabilityEvery);
+    runTo(worldA, script, kSaveAt, hashesA, &invariants);
     const std::size_t groupsAtSave = worldA.groups().size();
     issueDue(worldA, script, kSaveAt);
     const auto queuedHash = kr::content::testing::stateHash(worldA);
     const std::size_t pendingAtSave = worldA.pendingCommands().size();
     REQUIRE(pendingAtSave >= 4);
     const std::vector<std::byte> savedA = kr::content::testing::saveToMemory(worldA);
-    runTo(worldA, script, kTicks, hashesA);
-    requireMissionGoldens(hashesA, 0);
+    runTo(worldA, script, kTicks, hashesA, &invariants);
+    invariants.check();
     CHECK(queuedHash != hashesA.at(kSaveAt));
     const auto& stats = worldA.handStats(kPlayerHand);
     REQUIRE(stats.housesBuilt > 0);
@@ -323,6 +332,8 @@ TEST_CASE("a real mission runs alike twice and across a mid-run save and load",
     REQUIRE(stats.waresProduced[kStone] > 0);
     REQUIRE(stats.waresProduced[kCoal] > 0);
     REQUIRE(stats.waresProduced[kCorn] > 0);
+    // Trees are felled by hand 1 only.
+    REQUIRE(worldA.handStats(1).waresProduced[kTrunk] > 0);
     CHECK(worldA.houses().size() > housesAtStart);
     CHECK(hashesA.at(kSaveAt) != hashesA.at(kMissionHashEvery));
     CHECK(hashesA.at(kTicks) != hashesA.at(kSaveAt));
@@ -352,8 +363,10 @@ TEST_CASE("a real mission runs alike twice and across a mid-run save and load",
     runTo(worldC, script, kTicks, hashesC);
     INFO("run C: first differing tick " << firstDifference(hashesA, hashesC, kSaveAt + 1));
     CHECK(firstDifference(hashesA, hashesC, kSaveAt + 1) == 0);
-    requireMissionGoldens(hashesC, kSaveAt / kMissionHashEvery);
     CHECK(kr::content::testing::saveToMemory(worldC) == kr::content::testing::saveToMemory(worldA));
+    // Last, so stale golden values do not stop the run-to-run and save and load checks above. B and C are
+    // compared with A, so A alone stands for all three.
+    requireMissionGoldens(hashesA, 0);
 }
 
 // The game's own path (AU risk 4): a campaign mission assembled by assembleMatch with the mission events and
