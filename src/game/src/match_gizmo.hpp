@@ -26,10 +26,15 @@ namespace kr::game {
         [[nodiscard]] static std::unique_ptr<MatchGizmo> create(std::span<const std::string> ids,
                                                                 core::Logger& log);
 
-        // Draws the enabled layers over the ground just drawn with `heightsTexture`. Same viewport contract
-        // as render::TerrainRenderer::draw(). `world` is the same one on every call.
-        void draw(const sim::World& world, const render::TerrainCamera& camera, render::Viewport view,
-                  std::uint32_t heightsTexture);
+        // Composes the enabled layers for this view and draws their tile tints over the ground just drawn
+        // with `heightsTexture`. Same viewport contract as render::TerrainRenderer::draw(). `world` is the
+        // same one on every call.
+        void drawGround(const sim::World& world, const render::TerrainCamera& camera, render::Viewport view,
+                        std::uint32_t heightsTexture);
+
+        // Draws the lines and marks composed by the frame's drawGround() over what was drawn since.
+        void drawTop(const render::TerrainCamera& camera, render::Viewport view,
+                     std::uint32_t heightsTexture) const;
 
         // Feeds the panel this frame's mouse and switches the layers clicked. The panel sits in the top right
         // corner of a window `logicalWidth` UI pixels wide at the UI scale `scale` (percent). `uiCaptured`:
@@ -51,6 +56,7 @@ namespace kr::game {
         bool m_composed = false;
         std::uint32_t m_revision = 0;
         std::uint64_t m_tick = 0;
+        int m_zoomBand = 0;
         render::TileRect m_rect;
         std::optional<ui::UiTree> m_tree;
         ui::ControlId m_anchor = ui::kNoControl; // moved to keep the panel at the right edge

@@ -1,0 +1,300 @@
+#include "terrain_layers.hpp"
+
+#include "marks.hpp"
+
+#include <kr/sim/terrain.hpp>
+
+#include <algorithm>
+#include <array>
+#include <memory>
+
+namespace kr::gizmo {
+
+    namespace {
+
+        constexpr render::Rgba8 kHouseLock{130, 60, 230, 150};
+        constexpr render::Rgba8 kFencedLock{255, 140, 0, 150};
+        constexpr render::Rgba8 kDiggedLock{200, 80, 40, 170};
+        constexpr render::Rgba8 kRoadWorkLock{255, 230, 0, 140};
+        constexpr render::Rgba8 kFieldWorkLock{230, 0, 140, 150};
+        constexpr std::array<LegendEntry, 5> kLockLegend{{{"house", kHouseLock},
+                                                          {"fenced", kFencedLock},
+                                                          {"digged", kDiggedLock},
+                                                          {"road work", kRoadWorkLock, true},
+                                                          {"field work", kFieldWorkLock}}};
+
+        render::Rgba8 lockColour(const sim::Terrain& terrain, sim::TilePos tile) {
+            switch (terrain.lockAt(tile.x, tile.y)) {
+            case sim::TileLock::None:
+                return {};
+            case sim::TileLock::House:
+                return kHouseLock;
+            case sim::TileLock::Fenced:
+                return kFencedLock;
+            case sim::TileLock::Digged:
+                return kDiggedLock;
+            case sim::TileLock::RoadWork:
+                return kRoadWorkLock;
+            case sim::TileLock::FieldWork:
+                return kFieldWorkLock;
+            }
+            return {};
+        }
+
+        constexpr render::Rgba8 kDigOverlay{255, 140, 0, 160};
+        constexpr render::Rgba8 kRoadOverlay{0, 90, 255, 150};
+        constexpr render::Rgba8 kWineOverlay{230, 0, 140, 150};
+        constexpr std::array<LegendEntry, 3> kOverlayLegend{
+            {{"dig", kDigOverlay}, {"road", kRoadOverlay}, {"wine soil", kWineOverlay}}};
+
+        render::Rgba8 overlayColour(const sim::Terrain& terrain, sim::TilePos tile) {
+            const sim::TileOverlay overlay = terrain.overlayAt(tile.x, tile.y);
+            switch (overlay) {
+            case sim::TileOverlay::None:
+                return {};
+            case sim::TileOverlay::Road:
+                return kRoadOverlay;
+            case sim::TileOverlay::WineSoil:
+                return kWineOverlay;
+            case sim::TileOverlay::Dig1:
+            case sim::TileOverlay::Dig2:
+            case sim::TileOverlay::Dig3:
+            case sim::TileOverlay::Dig4:
+                break;
+            }
+            // Deeper stages are more opaque.
+            render::Rgba8 colour = kDigOverlay;
+            colour.a = static_cast<std::uint8_t>(70 + 30 * static_cast<int>(overlay));
+            return colour;
+        }
+
+        constexpr render::Rgba8 kSetBase{0, 200, 230, 130};
+        constexpr render::Rgba8 kLayeredBase{230, 0, 200, 140};
+        constexpr std::array<LegendEntry, 2> kBaseLegend{{{"override", kSetBase}, {"layered", kLayeredBase}}};
+
+        render::Rgba8 baseColour(const sim::Terrain& terrain, sim::TilePos tile) {
+            const std::uint8_t base = terrain.tileBaseAt(tile.x, tile.y);
+            if (base == sim::kTileBaseNone) {
+                return {};
+            }
+            return (base & sim::kTileBaseLayered) != 0 ? kLayeredBase : kSetBase;
+        }
+
+        constexpr render::Rgba8 kStoneDeposit{130, 60, 230, 160};
+        constexpr render::Rgba8 kCoalDeposit{0, 110, 110, 180};
+        constexpr render::Rgba8 kIronDeposit{0, 90, 255, 160};
+        constexpr render::Rgba8 kGoldDeposit{255, 200, 0, 170};
+        constexpr render::Rgba8 kSpentDeposit{220, 30, 30, 170};
+        constexpr std::array<LegendEntry, 5> kDepositLegend{{{"stone", kStoneDeposit},
+                                                             {"coal", kCoalDeposit},
+                                                             {"iron", kIronDeposit},
+                                                             {"gold", kGoldDeposit, true},
+                                                             {"exhausted", kSpentDeposit}}};
+
+        render::Rgba8 depositColour(const sim::Terrain& terrain, sim::TilePos tile) {
+            const auto deposit = sim::decodeDeposit(terrain.depositAt(tile.x, tile.y));
+            if (!deposit) {
+                return {};
+            }
+            if (deposit->exhausted) {
+                return kSpentDeposit;
+            }
+            render::Rgba8 colour;
+            switch (deposit->resource) {
+            case data::DepositResource::Stone:
+                colour = kStoneDeposit;
+                break;
+            case data::DepositResource::Coal:
+                colour = kCoalDeposit;
+                break;
+            case data::DepositResource::Iron:
+                colour = kIronDeposit;
+                break;
+            case data::DepositResource::Gold:
+                colour = kGoldDeposit;
+                break;
+            }
+            // A fuller deposit is more opaque.
+            colour.a = static_cast<std::uint8_t>(70 + 25 * deposit->stage);
+            return colour;
+        }
+
+        constexpr render::Rgba8 kIronSite{0, 90, 255, 150};
+        constexpr render::Rgba8 kGoldSite{255, 200, 0, 160};
+        constexpr render::Rgba8 kBothSites{230, 0, 200, 160};
+        constexpr std::array<LegendEntry, 3> kMineLegend{
+            {{"iron", kIronSite}, {"gold", kGoldSite}, {"both", kBothSites}}};
+
+        render::Rgba8 mineColour(const sim::Terrain& terrain, sim::TilePos tile) {
+            switch (terrain.mineSiteAt(tile.x, tile.y)) {
+            case sim::kMineSiteIron:
+                return kIronSite;
+            case sim::kMineSiteGold:
+                return kGoldSite;
+            case sim::kMineSiteMask:
+                return kBothSites;
+            default:
+                return {};
+            }
+        }
+
+        // Heights run from blue over cyan and yellow to red, the stops at equal distances.
+        constexpr std::array<render::Rgba8, 4> kHeightStops{
+            {{40, 60, 230, 140}, {0, 210, 230, 140}, {255, 220, 0, 140}, {230, 30, 30, 140}}};
+        constexpr std::array<LegendEntry, 4> kHeightLegend{{{"low", kHeightStops[0]},
+                                                            {"-", kHeightStops[1]},
+                                                            {"-", kHeightStops[2]},
+                                                            {"high", kHeightStops[3]}}};
+
+        render::Rgba8 heightColour(const sim::Terrain& terrain, sim::TilePos tile) {
+            const int height =
+                (terrain.heightAt(tile.x, tile.y) + terrain.heightAt(tile.x + 1, tile.y) +
+                 terrain.heightAt(tile.x, tile.y + 1) + terrain.heightAt(tile.x + 1, tile.y + 1) + 2) /
+                4;
+            constexpr int kStep = sim::Terrain::kMaxHeight / (kHeightStops.size() - 1);
+            const int stop = std::min(height / kStep, static_cast<int>(kHeightStops.size()) - 2);
+            const int part = height - stop * kStep;
+            const render::Rgba8 low = kHeightStops[static_cast<std::size_t>(stop)];
+            const render::Rgba8 high = kHeightStops[static_cast<std::size_t>(stop) + 1];
+            const auto mix = [part](int from, int to) {
+                return static_cast<std::uint8_t>(from + (to - from) * part / kStep);
+            };
+            return {mix(low.r, high.r), mix(low.g, high.g), mix(low.b, high.b), low.a};
+        }
+
+        // Tints each tile of the map with what `colour` says of it.
+        class TileLayer final : public Layer {
+        public:
+            using Colour = render::Rgba8 (*)(const sim::Terrain&, sim::TilePos);
+
+            TileLayer(LayerInfo info, Colour colour) noexcept : m_info(info), m_colour(colour) {}
+
+            [[nodiscard]] const LayerInfo& info() const noexcept override { return m_info; }
+
+            [[nodiscard]] render::Rgba8 tileColour(const Source& source, sim::TilePos tile) const override {
+                if (!source.terrain->containsTile(tile.x, tile.y)) {
+                    return {};
+                }
+                return m_colour(*source.terrain, tile);
+            }
+
+        private:
+            LayerInfo m_info;
+            Colour m_colour;
+        };
+
+        class GridLayer final : public Layer {
+        public:
+            [[nodiscard]] const LayerInfo& info() const noexcept override { return m_info; }
+
+            void primitives(const Source&, const render::TileRect& visible, float pixelsPerTile,
+                            render::MapDrawList& out) const override {
+                if (pixelsPerTile < kGridMinPixelsPerTile) {
+                    return;
+                }
+                constexpr render::Rgba8 kLine{0, 0, 0, 150};
+                constexpr std::int32_t kUnit = render::kMapPointsPerTile;
+                for (std::int32_t y = visible.y0; y <= visible.y1; ++y) {
+                    out.lines.push_back(
+                        {{visible.x0 * kUnit, y * kUnit}, {visible.x1 * kUnit, y * kUnit}, kLine});
+                }
+                for (std::int32_t x = visible.x0; x <= visible.x1; ++x) {
+                    out.lines.push_back(
+                        {{x * kUnit, visible.y0 * kUnit}, {x * kUnit, visible.y1 * kUnit}, kLine});
+                }
+            }
+
+        private:
+            LayerInfo m_info{"terrain.grid", "Grid", "terrain", kNeedsTerrain, false};
+        };
+
+        // One colour per family of kinds; the kinds of a family differ in shade.
+        constexpr std::array<render::Rgba8, sim::kTerrainKindCount> kKindColours{{
+            {255, 0, 255, 255},   // Custom
+            {0, 230, 60, 255},    // Grass
+            {0, 150, 40, 255},    // Moss
+            {150, 255, 140, 255}, // PaleGrass
+            {255, 250, 160, 255}, // CoastSand
+            {200, 230, 60, 255},  // GrassSand1
+            {220, 230, 60, 255},  // GrassSand2
+            {240, 230, 60, 255},  // GrassSand3
+            {255, 220, 0, 255},   // Sand
+            {190, 140, 60, 255},  // GrassDirt
+            {160, 90, 30, 255},   // Dirt
+            {175, 175, 175, 255}, // CobbleStone
+            {60, 180, 170, 255},  // GrassyWater
+            {120, 130, 0, 255},   // Swamp
+            {170, 240, 255, 255}, // Ice
+            {200, 255, 220, 255}, // SnowOnGrass
+            {235, 220, 210, 255}, // SnowOnDirt
+            {255, 255, 255, 255}, // Snow
+            {215, 225, 255, 255}, // DeepSnow
+            {120, 120, 120, 255}, // Stone
+            {255, 170, 0, 255},   // GoldMount
+            {210, 90, 60, 255},   // IronMount
+            {120, 0, 170, 255},   // Abyss
+            {150, 150, 130, 255}, // Gravel
+            {20, 20, 20, 255},    // Coal
+            {255, 195, 0, 255},   // Gold
+            {230, 110, 80, 255},  // Iron
+            {0, 90, 255, 255},    // Water
+            {0, 190, 255, 255},   // FastWater
+            {255, 30, 0, 255},    // Lava
+        }};
+
+        constexpr render::Rgba8 kindColour(sim::TerrainKind kind) noexcept {
+            return kKindColours[static_cast<std::size_t>(kind)];
+        }
+
+        constexpr std::array<LegendEntry, 9> kKindLegend{
+            {{"grass", kindColour(sim::TerrainKind::Grass)},
+             {"sand", kindColour(sim::TerrainKind::Sand)},
+             {"dirt", kindColour(sim::TerrainKind::GrassDirt)},
+             {"rock", kindColour(sim::TerrainKind::CobbleStone), true},
+             {"snow", kindColour(sim::TerrainKind::Snow)},
+             {"water", kindColour(sim::TerrainKind::Water)},
+             {"swamp", kindColour(sim::TerrainKind::Swamp), true},
+             {"lava", kindColour(sim::TerrainKind::Lava)},
+             {"ores", kindColour(sim::TerrainKind::GoldMount)}}};
+
+        // A mark on every vertex in the colour of its kind, which is what a tile's look comes from.
+        class KindLayer final : public Layer {
+        public:
+            [[nodiscard]] const LayerInfo& info() const noexcept override { return m_info; }
+
+            void primitives(const Source& source, const render::TileRect& visible, float pixelsPerTile,
+                            render::MapDrawList& out) const override {
+                if (pixelsPerTile < kMarkMinPixelsPerTile) {
+                    return;
+                }
+                const sim::Terrain& terrain = *source.terrain;
+                for (std::int32_t y = visible.y0; y <= visible.y1; ++y) {
+                    for (std::int32_t x = visible.x0; x <= visible.x1; ++x) {
+                        addMark(out, x, y, 80, kindColour(terrain.kindAt(x, y)));
+                    }
+                }
+            }
+
+        private:
+            LayerInfo m_info{"terrain.kind", "Kind", "terrain", kNeedsTerrain, false, kKindLegend};
+        };
+
+    }
+
+    void addTerrainLayers(Registry& registry) {
+        const auto add = [&registry](std::string_view id, std::string_view name, std::string_view group,
+                                     std::span<const LegendEntry> legend, TileLayer::Colour colour) {
+            registry.add(
+                std::make_unique<TileLayer>(LayerInfo{id, name, group, kNeedsTerrain, true, legend}, colour));
+        };
+        add("tiles.locks", "Locks", "tiles", kLockLegend, lockColour);
+        add("tiles.overlays", "Overlays", "tiles", kOverlayLegend, overlayColour);
+        add("tiles.base", "Base override", "tiles", kBaseLegend, baseColour);
+        add("tiles.deposits", "Deposits", "tiles", kDepositLegend, depositColour);
+        add("tiles.mines", "Mine sites", "tiles", kMineLegend, mineColour);
+        registry.add(std::make_unique<GridLayer>());
+        add("terrain.height", "Height", "terrain", kHeightLegend, heightColour);
+        registry.add(std::make_unique<KindLayer>());
+    }
+
+}

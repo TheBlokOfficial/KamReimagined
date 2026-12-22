@@ -1,6 +1,7 @@
 #include <kr/gizmo/toggle_panel.hpp>
 
 #include <algorithm>
+#include <format>
 #include <string>
 
 namespace kr::gizmo {
@@ -9,6 +10,8 @@ namespace kr::gizmo {
 
         constexpr int kPadding = 8;
         constexpr int kRowHeight = 20;
+        constexpr int kLegendRowHeight = 16;
+        constexpr int kLegendIndent = 12;
         // Darker than a panel bevel: it lies on the map, which would show through the captions.
         constexpr float kBackAlpha = 0.65F;
 
@@ -17,6 +20,26 @@ namespace kr::gizmo {
             std::string text(group);
             if (!text.empty() && text.front() >= 'a' && text.front() <= 'z') {
                 text.front() = static_cast<char>(text.front() - 'a' + 'A');
+            }
+            return text;
+        }
+
+        // The entries as one marked-up text, each name in its own colour.
+        std::string legendText(std::span<const LegendEntry> legend, int& lines) {
+            std::string text;
+            lines = 1;
+            for (const LegendEntry& entry : legend) {
+                if (!text.empty()) {
+                    if (entry.newLine) {
+                        text += '|';
+                        ++lines;
+                    } else {
+                        text += ' ';
+                    }
+                }
+                // The colour tag is blue, green, red.
+                text += std::format("[${:02X}{:02X}{:02X}]{}", entry.colour.b, entry.colour.g, entry.colour.r,
+                                    entry.name);
             }
             return text;
         }
@@ -55,6 +78,14 @@ namespace kr::gizmo {
                 tree.control(control).value = registry.enabled(info.id) ? 1 : 0;
                 m_entries.push_back({control, info.id});
                 y += kRowHeight;
+                if (!info.legend.empty()) {
+                    int lines = 0;
+                    std::string text = legendText(info.legend, lines);
+                    tree.addLabel(
+                        {kPadding + kLegendIndent, y, width - kLegendIndent, lines * kLegendRowHeight},
+                        std::move(text), ui::FontId::Outline, background);
+                    y += lines * kLegendRowHeight;
+                }
             }
         }
         m_height = y + kPadding;

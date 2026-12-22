@@ -53,8 +53,8 @@ adds `ai`. Only `game` links `gizmo`; `server` does not, and `sim` and `ai` gain
 namespace kr::render {
     struct Rgba8    { std::uint8_t r = 0, g = 0, b = 0, a = 0; };
     struct MapPoint { std::int32_t x = 0, y = 0; };   // 1/256 tile from vertex (0, 0), height excluded
-    struct MapLine  { MapPoint from, to; Rgba8 colour; };
-    struct MapMark  { MapPoint at; std::uint16_t size = 0; Rgba8 colour; };   // added by G3, as is MapLine
+    struct MapLine  { MapPoint from, to; Rgba8 colour; };                     // one screen pixel wide
+    struct MapMark  { MapPoint at; std::uint16_t size = 0; Rgba8 colour; };   // upright square, edge in 1/256 tile
     struct MapLabel { MapPoint at; std::string text; Rgba8 colour; };          // added by G5
     struct TileColourField { TileRect rect; std::vector<Rgba8> colours; };   // row-major over rect, a == 0: no tint
     struct MapDrawList {
@@ -93,7 +93,10 @@ namespace kr::gizmo {
     using Needs = std::uint8_t;
     inline constexpr Needs kNeedsTerrain = 1, kNeedsPassability = 2, kNeedsWorld = 4;
     inline constexpr Needs kNeedsAi = 8;                // added by G6
-    struct LayerInfo { std::string_view id, name, group; Needs needs; bool minimap; };
+    struct LegendEntry { std::string_view name; render::Rgba8 colour; bool newLine; };
+    struct LayerInfo { std::string_view id, name, group; Needs needs; bool minimap;
+                       std::span<const LegendEntry> legend; };
+    [[nodiscard]] constexpr int zoomBand(float pixelsPerTile) noexcept;   // same primitives within a band
 
     class Layer {
     public:
@@ -123,7 +126,11 @@ namespace kr::gizmo {
 The source holds `Terrain`, not `TerrainView`, because mine-site bits are only on `Terrain::mineSiteAt`. A match passes
 `&world.terrain()`, `&world.passability()` and `&world`: the true state, not the hand's seen view. An editor passes its
 display world in the same three members. One registry filtered by `Needs` serves all
-hosts; rejected: a layer list per host, which would drift. Grid lines and labels are dropped below a zoom threshold.
+hosts; rejected: a layer list per host, which would drift. Grid lines are dropped below 8 pixels per tile, marks below 12 (labels likewise, from G5).
+
+The layers, by id: `passability.` `walk`, `wolf`, `fish`, `crab`, `walk_road`, `walk_areas` (areas of walking units),
+`diagonals`; `tiles.` `locks`, `overlays`, `base`, `deposits`, `mines`; `terrain.` `grid`, `height`, `kind`. All tile
+fields belong on the minimap; diagonals, grid and kind do not.
 
 | Layers | Data | Drawn as |
 |---|---|---|
@@ -212,12 +219,13 @@ editor.md.
 
 | Slice | Goal | Files | Read/write | Depends |
 |---|---|---|---|---|
-| G3 | Lines and marks; walk areas, diagonals, tile flags, grid, height, kind | `render` renderer, `gizmo` layers, tests | 600/400 | G4 | Minimap tint | `game/src/minimap.{hpp,cpp}`, `match_screen.cpp` | 350/80 | G5 | Routes, occupancy, jam, unit state labels | `gizmo` layers, label drawing, tests, scenario | 500/300 | G3 |
+| G3 | Lines and marks; walk areas, diagonals, tile flags, grid, height, kind | `render` renderer, `gizmo` layers, tests | 600/400 | G2 |
+| G4 | Minimap tint | `game/src/minimap.{hpp,cpp}`, `match_screen.cpp` | 350/80 | G2 |
+| G5 | Routes, occupancy, jam, unit state labels | `gizmo` layers, label drawing, tests, scenario | 500/300 | G3 |
 | G6 | AI layers, the three accessors | `host`, `ai`, `game_session`, `gizmo` | 400/170 | G5 |
 | later | Generator fields | with the generator | ? | generator |
 
-**Notes for G3 and G4.** `MapDrawRenderer::upload` returns early on an empty field, so lines and marks are uploaded before
-that; `drawTop` runs after the tile outlines, and the zoom band joins the conditions for composing again. The minimap
+**Notes for G4.** The minimap
 needs the same multiplayer gate, and `composeTile` blends every enabled layer, so G4 adds the filter by
 `LayerInfo::minimap`.
 

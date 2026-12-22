@@ -361,7 +361,7 @@ namespace kr::game {
         // Under the plans, sprites and cursor, which stay readable. Asked again each frame: the layers ignore
         // the fog, so they go dark as soon as a second human is in the match.
         if (m_gizmo && !multiplayer()) {
-            m_gizmo->draw(m_world, camera, map.size, m_terrainRenderer.heightsTexture());
+            m_gizmo->drawGround(m_world, camera, map.size, m_terrainRenderer.heightsTexture());
         }
         if (m_sprites) {
             drawGroundDecals(camera, map.size, hand, pending);
@@ -375,6 +375,9 @@ namespace kr::game {
             }
         }
         m_terrainRenderer.drawTileOutlines(camera, map.size, m_quadTiles, {0.0F, 1.0F, 1.0F, 1.0F});
+        if (m_gizmo && !multiplayer()) {
+            m_gizmo->drawTop(camera, map.size, m_terrainRenderer.heightsTexture());
+        }
         if (hover) {
             m_terrainRenderer.drawHighlight(camera, map.size, *hover);
         }

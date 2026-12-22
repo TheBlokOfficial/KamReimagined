@@ -3,9 +3,12 @@
 
 #include <kr/render/map_draw_renderer.hpp>
 
+#include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <cstddef>
 #include <utility>
+#include <vector>
 
 namespace kr::render {
 
@@ -49,10 +52,99 @@ void main() {
 }
 )glsl";
 
+        // Lines and marks. The height inside a tile is that of the terrain triangle under the point: the
+        // tile is split along its NW-SE diagonal.
+        constexpr const char* kTopVertex = R"glsl(
+layout(binding = 0) uniform usampler2D uHeights; // R8UI, one texel per vertex
+
+layout(location = 0) in ivec2 aAt;     // map point, kPointsPerTile to a tile
+layout(location = 1) in ivec2 aOffset; // added on screen, in the same units; not part of the height
+layout(location = 2) in vec4 aColour;
+
+uniform vec2 uOrigin;     // screen pixel of map texel (0, 0), y down
+uniform float uTexelScale;
+uniform vec2 uViewportSize;
+
+flat out vec4 vColour;
+
+float heightAt(ivec2 vertex) {
+    return float(texelFetch(uHeights, vertex, 0).r);
+}
+
+void main() {
+    // A point on the map's far edge belongs to the last tile.
+    ivec2 tile = clamp(aAt / kPointsPerTile, ivec2(0), textureSize(uHeights, 0) - 2);
+    vec2 f = vec2(aAt - tile * kPointsPerTile) / float(kPointsPerTile);
+    float nw = heightAt(tile);
+    float se = heightAt(tile + ivec2(1, 1));
+    float height;
+    if (f.x >= f.y) {
+        float ne = heightAt(tile + ivec2(1, 0));
+        height = nw + f.x * (ne - nw) + f.y * (se - ne);
+    } else {
+        float sw = heightAt(tile + ivec2(0, 1));
+        height = nw + f.y * (sw - nw) + f.x * (se - sw);
+    }
+    vec2 texel = vec2(aAt + aOffset) * (kTileTexels / float(kPointsPerTile)) - vec2(0.0, height * kTexelsPerHeight);
+    vec2 screen = uOrigin + texel * uTexelScale;
+    gl_Position = vec4(screen.x / uViewportSize.x * 2.0 - 1.0, 1.0 - screen.y / uViewportSize.y * 2.0, 0.0, 1.0);
+    vColour = aColour;
+}
+)glsl";
+
+        struct TopVertex {
+            MapPoint at;
+            MapPoint offset;
+            Rgba8 colour;
+        };
+
+        // Appends `line` as GL_LINES pairs cut wherever it crosses a tile edge or a tile's NW-SE diagonal, so
+        // that each piece lies on one flat triangle of the ground.
+        void appendLine(const MapLine& line, std::vector<double>& cuts, std::vector<TopVertex>& out) {
+            cuts.assign({0.0, 1.0});
+            const auto cut = [&cuts](std::int32_t from, std::int32_t to) {
+                const auto [low, high] = std::minmax(from, to);
+                const double first = std::floor(static_cast<double>(low) / kMapPointsPerTile) + 1.0;
+                for (double edge = first * kMapPointsPerTile; edge < high; edge += kMapPointsPerTile) {
+                    cuts.push_back((edge - from) / (to - from));
+                }
+            };
+            cut(line.from.x, line.to.x);
+            cut(line.from.y, line.to.y);
+            cut(line.from.x - line.from.y, line.to.x - line.to.y);
+            std::ranges::sort(cuts);
+            const auto pointAt = [&line](double t) {
+                return MapPoint{
+                    line.from.x + static_cast<std::int32_t>(std::lround(t * (line.to.x - line.from.x))),
+                    line.from.y + static_cast<std::int32_t>(std::lround(t * (line.to.y - line.from.y)))};
+            };
+            MapPoint previous = line.from;
+            for (std::size_t i = 1; i < cuts.size(); ++i) {
+                const MapPoint next = pointAt(cuts[i]);
+                if (next == previous) {
+                    continue;
+                }
+                out.push_back({previous, {}, line.colour});
+                out.push_back({next, {}, line.colour});
+                previous = next;
+            }
+        }
+
+        void appendMark(const MapMark& mark, std::vector<TopVertex>& out) {
+            const std::int32_t low = -(mark.size / 2);
+            const std::int32_t high = low + mark.size;
+            const MapPoint corners[6] = {{low, low}, {high, low},  {high, high},
+                                         {low, low}, {high, high}, {low, high}};
+            for (const MapPoint& corner : corners) {
+                out.push_back({mark.at, corner, mark.colour});
+            }
+        }
+
         std::string preamble() {
             return "#version 460 core\nconst float kTileTexels = " + std::to_string(kTileTexels) +
                    ".0;\nconst float kTexelsPerHeight = " + std::to_string(kLiftTexelsPerHeightNum) +
-                   ".0 / " + std::to_string(kLiftTexelsPerHeightDen) + ".0;\n";
+                   ".0 / " + std::to_string(kLiftTexelsPerHeightDen) +
+                   ".0;\nconst int kPointsPerTile = " + std::to_string(kMapPointsPerTile) + ";\n";
         }
 
     }
@@ -69,6 +161,17 @@ void main() {
         GLint origin = -1;
         GLint texelScale = -1;
         GLint viewportSize = -1;
+
+        GlProgram topProgram;
+        GlVertexArray topArray;
+        GlBuffer topVertices; // the lines' vertices, then the marks'
+        GLsizei lineVertices = 0;
+        GLsizei markVertices = 0;
+        GLint topOrigin = -1;
+        GLint topTexelScale = -1;
+        GLint topViewportSize = -1;
+        std::vector<TopVertex> staging; // kept for its allocation
+        std::vector<double> cuts;       // likewise
     };
 
     MapDrawRendererCreateResult MapDrawRenderer::create() {
@@ -89,6 +192,28 @@ void main() {
         GLuint vertexArray = 0;
         glCreateVertexArrays(1, &vertexArray);
         impl->vertexArray.reset(vertexArray);
+
+        impl->topProgram = linkProgram("map draw lines", {head.c_str(), kTopVertex},
+                                       {head.c_str(), kFieldFragment}, result.error);
+        if (impl->topProgram.get() == 0) {
+            return result;
+        }
+        impl->topOrigin = glGetUniformLocation(impl->topProgram.get(), "uOrigin");
+        impl->topTexelScale = glGetUniformLocation(impl->topProgram.get(), "uTexelScale");
+        impl->topViewportSize = glGetUniformLocation(impl->topProgram.get(), "uViewportSize");
+        GLuint buffer = 0;
+        glCreateBuffers(1, &buffer);
+        impl->topVertices.reset(buffer);
+        glCreateVertexArrays(1, &vertexArray);
+        impl->topArray.reset(vertexArray);
+        glVertexArrayVertexBuffer(vertexArray, 0, buffer, 0, sizeof(TopVertex));
+        glVertexArrayAttribIFormat(vertexArray, 0, 2, GL_INT, offsetof(TopVertex, at));
+        glVertexArrayAttribIFormat(vertexArray, 1, 2, GL_INT, offsetof(TopVertex, offset));
+        glVertexArrayAttribFormat(vertexArray, 2, 4, GL_UNSIGNED_BYTE, GL_TRUE, offsetof(TopVertex, colour));
+        for (GLuint attribute = 0; attribute < 3; ++attribute) {
+            glEnableVertexArrayAttrib(vertexArray, attribute);
+            glVertexArrayAttribBinding(vertexArray, attribute, 0);
+        }
         result.renderer = MapDrawRenderer(std::move(impl));
         return result;
     }
@@ -101,6 +226,21 @@ void main() {
 
     void MapDrawRenderer::upload(const MapDrawList& list) {
         Impl& impl = *m_impl;
+        impl.staging.clear();
+        for (const MapLine& line : list.lines) {
+            appendLine(line, impl.cuts, impl.staging);
+        }
+        impl.lineVertices = static_cast<GLsizei>(impl.staging.size());
+        for (const MapMark& mark : list.marks) {
+            appendMark(mark, impl.staging);
+        }
+        impl.markVertices = static_cast<GLsizei>(impl.staging.size()) - impl.lineVertices;
+        if (!impl.staging.empty()) {
+            glNamedBufferData(impl.topVertices.get(),
+                              static_cast<GLsizeiptr>(impl.staging.size() * sizeof(TopVertex)),
+                              impl.staging.data(), GL_DYNAMIC_DRAW);
+        }
+
         const TileColourField& field = list.field;
         impl.rect = field.rect;
         if (field.rect.empty()) {
@@ -148,6 +288,33 @@ void main() {
         glUseProgram(program);
         glBindVertexArray(impl.vertexArray.get());
         glDrawArrays(GL_TRIANGLES, 0, impl.textureWidth * impl.textureHeight * 6);
+        glBindVertexArray(0);
+        glUseProgram(0);
+        glDisable(GL_BLEND);
+    }
+
+    void MapDrawRenderer::drawTop(const TerrainCamera& camera, Viewport viewport,
+                                  std::uint32_t heightsTexture) const {
+        const Impl& impl = *m_impl;
+        if (heightsTexture == 0 || impl.lineVertices + impl.markVertices == 0) {
+            return;
+        }
+        const ScreenPoint origin = terrainOrigin(camera, viewport);
+        const GLuint program = impl.topProgram.get();
+        glProgramUniform2f(program, impl.topOrigin, origin.x, origin.y);
+        glProgramUniform1f(program, impl.topTexelScale, camera.texelScale());
+        glProgramUniform2f(program, impl.topViewportSize, static_cast<float>(viewport.width),
+                           static_cast<float>(viewport.height));
+
+        glDisable(GL_DEPTH_TEST);
+        glDisable(GL_CULL_FACE);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        glBindTextureUnit(0, heightsTexture);
+        glUseProgram(program);
+        glBindVertexArray(impl.topArray.get());
+        glDrawArrays(GL_LINES, 0, impl.lineVertices);
+        glDrawArrays(GL_TRIANGLES, impl.lineVertices, impl.markVertices);
         glBindVertexArray(0);
         glUseProgram(0);
         glDisable(GL_BLEND);
