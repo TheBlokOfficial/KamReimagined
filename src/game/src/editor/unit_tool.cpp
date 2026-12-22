@@ -63,13 +63,17 @@ namespace kr::game {
     }
 
     void UnitTool::rightClick() {
+        if (!warrior()) {
+            letGo();
+            return;
+        }
         const int step = m_turnBack ? sim::kDirectionCount - 1 : 1;
         m_direction =
             static_cast<sim::Direction>((static_cast<int>(m_direction) + step) % sim::kDirectionCount);
     }
 
-    void UnitTool::press(EditorSession&, sim::TilePos, platform::MouseButton button) {
-        m_strokeErases = button == platform::MouseButton::Right || m_erase;
+    void UnitTool::press(EditorSession&, sim::TilePos, platform::MouseButton) {
+        m_strokeErases = m_erase;
         m_last.reset();
         m_groupTried = false;
     }

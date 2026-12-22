@@ -195,6 +195,37 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
             checkHousesPage(mode, std::nullopt);
         }
 
+        // The Units page heads itself the same way, with the chosen unit's or the eraser's name, and with
+        // its own where nothing is chosen.
+        const auto checkUnitsTitle = [&](const std::string& expected) {
+            town.refresh(tree, session);
+            bool found = false;
+            for (kr::ui::ControlId id = town.root(); id < players.root(); ++id) {
+                const kr::ui::Control& control = tree.control(id);
+                if (control.kind == ControlKind::Label && control.visible && control.text == expected &&
+                    control.font == FontId::Outline && control.parent == town.root()) {
+                    found = true;
+                    CHECK(fonts.size(control.font, control.text, 0, false).width <=
+                          control.box.width + 2 * kr::game::kGroupPageX);
+                }
+            }
+            INFO("title \"" << expected << "\"");
+            CHECK(found);
+        };
+        kr::game::EditorShow unitsShow;
+        unitsShow.page = kr::game::EditorShow::Page::Units;
+        town.preset(unitsShow);
+        checkUnitsTitle(texts.text(kr::data::kTextEditorTownUnits));
+        unitsShow.build = kr::ui::BuildMode::Erase;
+        town.preset(unitsShow);
+        checkUnitsTitle(texts.text(kr::data::kTextEditorEraseUnits));
+        unitsShow.build.reset();
+        for (const kr::game::UnitField& unit : units) {
+            unitsShow.unit = static_cast<std::uint8_t>(unit.type);
+            town.preset(unitsShow);
+            checkUnitsTitle(texts.text(unit.nameText));
+        }
+
         // The Units page with a warrior, which shows the numbers it is placed with.
         kr::game::EditorShow warrior;
         warrior.page = kr::game::EditorShow::Page::Units;

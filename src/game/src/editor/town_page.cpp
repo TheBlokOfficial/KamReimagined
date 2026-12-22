@@ -18,22 +18,24 @@ namespace kr::game {
         constexpr std::array<std::uint32_t, TownPage::kSubCount> kSubHints{data::kTextEditorTownHouses,
                                                                            data::kTextEditorTownUnits};
 
+        // Both sub-tabs have their title line here, so it does not move when they are switched.
+        constexpr int kTitleTop = -2;
         // The Units body: flat fields five to a row, under captions that head all groups but the first, and
-        // the numbers below. It has no title over it, so it starts close under the sub-tabs.
-        constexpr int kBodyTop = kSubTabStep + kSubTabHeight + 12 - kContentStep;
+        // the numbers below. Its rows are packed for all of it to fit under the title in the lowest window.
+        constexpr int kBodyTop = kTitleTop + ui::kSidePageTitleHeight + ui::kSidePageGap;
         constexpr int kFieldWidth = 32;
         constexpr int kFieldHeight = 30;
         constexpr int kFieldStepX = 37;
-        constexpr int kRowStep = 32;
+        constexpr int kRowStep = 31;
         constexpr int kFieldColumns = 5;
-        constexpr std::array<int, 4> kGroupY{0, 112, 192, 240}; // in UnitField::Group's order
-        constexpr std::array<int, 3> kCaptionY{96, 176, 224};
+        constexpr std::array<int, 4> kGroupY{0, 105, 179, 222}; // in UnitField::Group's order
+        constexpr std::array<int, 3> kCaptionY{91, 165, 208};
         constexpr std::array<std::uint32_t, 3> kCaptions{
             data::kTextEditorInBarracks, data::kTextEditorInTownHall, data::kTextEditorAnimals};
-        constexpr int kCaptionHeight = 16;
-        constexpr int kNumberLabelY = 308;
+        constexpr int kCaptionHeight = 14;
+        constexpr int kNumberLabelY = 283;
         constexpr int kNumberLabelHeight = 13;
-        constexpr int kNumberY = 323;
+        constexpr int kNumberY = 296;
         constexpr int kNumberHeight = 20;
         constexpr int kNumberWidth = 84;
         constexpr std::int32_t kEraseSprite = 340; // GUI.rxx
@@ -54,12 +56,14 @@ namespace kr::game {
         : EditorPage(tree), m_tree(tree), m_texts(texts), m_houses(buildMenuHouses(sim)),
           m_units(editorUnitFields(sim)), m_unitTool(sim.unitDat), m_build(tree, root()) {
         // The build page's own title line lands a little above the content, under the sub-tabs.
-        m_build.place(tree, 0, -ui::kSidePageTop - 2);
+        m_build.place(tree, 0, kTitleTop - ui::kSidePageTop);
         for (std::size_t i = 0; i < m_subButtons.size(); ++i) {
             m_subButtons[i] =
                 tree.addButton(subTabBox(static_cast<int>(i)), tree.gui(kSubSprites[i]), root());
             tree.control(m_subButtons[i]).hint = texts.text(kSubHints[i]);
         }
+        m_unitsTitle = tree.addLabel({0, kTitleTop, ui::kSidePageWidth, ui::kSidePageTitleHeight}, {},
+                                     ui::FontId::Outline, root(), ui::TextAlign::Center);
         addUnitsBody(tree);
     }
 
@@ -138,6 +142,9 @@ namespace kr::game {
             }
         }
         tree.control(m_erase).down = m_unitTool.erasing();
+        tree.control(m_unitsTitle).text = m_texts.text(chosen                 ? chosen->nameText
+                                                       : m_unitTool.erasing() ? data::kTextEditorEraseUnits
+                                                                              : data::kTextEditorTownUnits);
 
         const bool warrior = m_unitTool.warrior();
         const bool shoal = chosen && chosen->shoal;
@@ -266,6 +273,7 @@ namespace kr::game {
         for (std::size_t i = 0; i < m_subButtons.size(); ++i) {
             tree.control(m_subButtons[i]).down = i == static_cast<std::size_t>(m_chosen);
         }
+        tree.control(m_unitsTitle).visible = m_chosen == Sub::Units;
         tree.control(m_unitsBody).visible = m_chosen == Sub::Units;
         if (m_chosen != Sub::Houses) {
             m_build.apply(tree, m_texts, nullptr);

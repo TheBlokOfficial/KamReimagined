@@ -995,7 +995,7 @@ namespace kr::game {
         if (m_input.overEnemy()) {
             return CursorKind::Attack;
         }
-        return (m_input.overOwnUnit() || m_input.overOwnHouse()) ? CursorKind::Info : CursorKind::Default;
+        return selectCursor(m_input.overOwnUnit() || m_input.overOwnHouse());
     }
 
     void MatchScreen::render() {

@@ -82,8 +82,10 @@ namespace kr::game {
 
     PlayersPage::PlayersPage(ui::UiTree& tree, const data::LocalizedTexts& texts, const LockData& locks)
         : EditorPage(tree) {
-        // In Sub's order: the pictures (GUI.rxx, those of the original editor's player pages) and names.
-        constexpr std::array<std::int32_t, kSubCount> kSubSprites{392, 38, 141, 327};
+        // In Sub's order: the pictures (GUI.rxx) and names. The settings show a player at a computer, as
+        // they say who plays; the main tab above keeps the two people. The locks' pictures are those of the
+        // original editor's lock pages.
+        constexpr std::array<std::int32_t, kSubCount> kSubSprites{656, 38, 141, 327};
         constexpr std::array<std::uint32_t, kSubCount> kSubTexts{
             data::kTextEditorTitlePlayer, data::kTextEditorTitleHouseLocks, data::kTextEditorTitleUnitLocks,
             data::kTextEditorTitleTradeLocks};

@@ -1,5 +1,6 @@
 #include "editor_screen.hpp"
 
+#include "editor/selection.hpp"
 #include "world_view.hpp"
 
 #include <kr/content/match_assembly.hpp>
@@ -352,8 +353,11 @@ namespace kr::game {
         m_settings->place(m_tree, logical.width, logical.height);
         window.setCursorConfined(dragConfinement(m_camera));
         const bool scrolls = m_view == View::Editing && !m_settings->isOpen() && window.input().focused();
-        m_context.ui.showCursor(
-            window, mapViewCursor(m_camera, scrolls, {window.screenPointer(), window.screenBounds()}));
+        CursorKind cursor = mapViewCursor(m_camera, scrolls, {window.screenPointer(), window.screenBounds()});
+        if (cursor == CursorKind::Default) {
+            cursor = selectCursor(!inSettings && overSelectable());
+        }
+        m_context.ui.showCursor(window, cursor);
 
         glViewport(0, 0, size.width, size.height);
         glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
@@ -531,6 +535,18 @@ namespace kr::game {
         if (step.select && m_hover) {
             m_column->select(*m_session, tile);
         }
+    }
+
+    bool EditorScreen::overSelectable() const {
+        if (m_view != View::Editing || m_strokeTool != nullptr || !m_hover || !m_mapHovered) {
+            return false;
+        }
+        // The rule of a left press that selects: no tool has a use for it.
+        const MapTool* tool = m_column->tool();
+        return (tool == nullptr || !tool->usesLeftButton()) &&
+               selectionAt(m_document->data(), m_display->world().houseTypes(),
+                           {m_hover->tileX, m_hover->tileY})
+                   .has_value();
     }
 
     void EditorScreen::applyChange(const mapdoc::Change& change) {

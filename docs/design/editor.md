@@ -457,7 +457,7 @@ The terrain swatches are the base tiles of the tileset, held in the UI atlas as 
 | Input | Action |
 |---|---|
 | Left press and drag on the map | paint or place; one stroke, one undo step. Without a tool: select |
-| Right press and drag | Painting: nothing; trees, objects and placing tools: erase; Height: the opposite of raise or lower, flatten (left roughens) |
+| Right press and drag | Painting and placing tools: nothing is drawn (a right click lets go of the ground, house, tool or unit; with a warrior it turns the group); trees and objects: erase; Height: the opposite of raise or lower, flatten (left roughens) |
 | Arrows, screen edge, wheel | camera, as in a match |
 | Ctrl + wheel, Shift + wheel | brush size; strength |
 | Alt + left click | pick the kind, object or height under the pointer |

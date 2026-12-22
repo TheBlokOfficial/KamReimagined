@@ -76,6 +76,8 @@ namespace kr::game {
         void refreshReadout();
         // Gives the pointer to the tool of the shown page: starts, continues and ends its stroke.
         void updatePointer(const platform::Input& input, bool overUi, std::int32_t elapsedMs);
+        // Whether a left press on the map now would select what is under the pointer.
+        [[nodiscard]] bool overSelectable() const;
         // Shows what the document changed.
         void applyChange(const mapdoc::Change& change);
         void endStroke();
