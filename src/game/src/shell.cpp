@@ -280,7 +280,10 @@ namespace kr::game {
                 // Between two frames: no tick has run since the vote passed and none runs before the save.
                 if (returnPassed) {
                     returnAfterVote();
-                } else if (m_match->takeDevReturn() && !playerMode()) {
+                } else if (m_match->takeDevReturn() && !playerMode() &&
+                           m_match->origin() == MatchOrigin::Lobby) {
+                    // A match can run beside the hosted room without being its match (--scenario); ending
+                    // that one into the lobby would leave the menu waiting for a room nothing reopens.
                     endIntoLobby({});
                 }
             }
