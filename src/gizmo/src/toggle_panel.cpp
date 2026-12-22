@@ -44,24 +44,6 @@ namespace kr::gizmo {
                                               std::uint32_t{colour.g} << 8U | std::uint32_t{colour.r};
         }
 
-        // The colour as the layer puts it on a tile, drawn into the square `box`.
-        void addMark(ui::UiTree& tree, ui::ControlId parent, ui::Box box, const LegendEntry& entry) {
-            constexpr int kStroke = 2;
-            switch (entry.swatch) {
-            case Swatch::Fill:
-                addSquare(tree, parent, box, entry.colour);
-                break;
-            case Swatch::Outline:
-                addSquare(tree, parent, {box.x, box.y, box.width, kStroke}, entry.colour);
-                addSquare(tree, parent, {box.x, box.y + box.height - kStroke, box.width, kStroke},
-                          entry.colour);
-                addSquare(tree, parent, {box.x, box.y, kStroke, box.height}, entry.colour);
-                addSquare(tree, parent, {box.x + box.width - kStroke, box.y, kStroke, box.height},
-                          entry.colour);
-                break;
-            }
-        }
-
         // Fills `panel` with the legend of one layer, `width` wide, and returns its height.
         int addLegend(ui::UiTree& tree, ui::ControlId panel, std::span<const LegendEntry> legend, int width,
                       const data::LocalizedTexts& texts) {
@@ -100,7 +82,7 @@ namespace kr::gizmo {
                 const ui::ControlId rim =
                     tree.addFrame({x, y + kSwatchDrop - 1, kSwatch + 2, kSwatch + 2}, panel);
                 tree.control(rim).frameColor = kRimColour;
-                addMark(tree, panel, {x + 1, y + kSwatchDrop, kSwatch, kSwatch}, entry);
+                addSquare(tree, panel, {x + 1, y + kSwatchDrop, kSwatch, kSwatch}, entry.colour);
                 const int textX = x + kSwatch + 2 + kSwatchGap;
                 tree.addLabel({textX, y, x + cell - textX, kLegendRowHeight}, texts.text(entry.name),
                               kLegendFont, panel);

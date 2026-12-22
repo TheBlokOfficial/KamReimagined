@@ -9,8 +9,7 @@ until the first complete public release; the version lives in the top-level `pro
 - The map editor paints coal, iron ore and gold ore beside the ground kinds, and painted stone and ores can be mined.
 - The map editor's Players page is headed "Player settings", its start and remove buttons are shorter and say the details in their hints.
 - No text of the map editor's panel runs past the column's margin.
-- A mine site in the map layers is marked with one solid frame inside its tile instead of several thin squares.
-- The map layers, in the editor and in a match, no longer include steepness and connected areas.
+- The map layers, in the editor and in a match, no longer include mine sites, steepness and connected areas.
 - In the map editor, painting terrain shows under the mouse the ground a click would lay, in the brush's shape and size, instead of an outline.
 - The map editor's ground painting page is called "Painting".
 - The map editor's panel looks like the match panel: the game's own pictures on its tabs and buttons, the same pressed tab, thin outlines round player squares, shorter page titles and a bevel round each ground swatch.
@@ -29,7 +28,7 @@ until the first complete public release; the version lives in the top-level `pro
 - Try in the map editor (Ctrl+T) plays the map as it is, without saving, and returns to the edit when the match ends.
 - The map editor's Close button asks before discarding unsaved changes; closing the game window does not ask.
 - The map editor shows a minimap of the edited map with its roads, houses, warriors and the camera's view; clicking or dragging on it moves the camera.
-- The map editor has a box of map layers (the Layers button or L; G for the grid): passability, mine sites and grid, remembered between sessions.
+- The map editor has a box of map layers (the Layers button or L; G for the grid): passability and grid, remembered between sessions.
 - The map editor's left panel has a new layout: player squares with a plus, tabs and tool buttons, all ground kinds at once in rows by family, and undo, redo, layers, problems and "Try map" at the bottom.
 - The map editor's Players page sets up each player: human or computer, team, colour and start (a flag on the map shows it), and removes a player with their houses and units; Ctrl+Z brings them back.
 - In the map editor's height tool, Flatten has its opposite: the left button roughens the ground and the right button flattens it.

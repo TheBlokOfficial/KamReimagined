@@ -22,16 +22,11 @@ namespace kr::gizmo {
                (pixelsPerTile >= kMarkMinPixelsPerTile ? 1 : 0);
     }
 
-    // How a colour is put on a tile, so that layers lying on the same tile stay apart: a tint of the whole
-    // tile, or a frame just inside its edges.
-    enum class Swatch : std::uint8_t { Fill, Outline };
-
     // What one colour of a layer stands for. A legend with an unnamed entry is one row of squares, its
     // colours in order between the names of the first and the last entry, either of which may be 0.
     struct LegendEntry {
         std::uint32_t name; // text id, 0 for none
         render::Rgba8 colour;
-        Swatch swatch = Swatch::Fill;
     };
 
     struct LayerInfo {
@@ -62,12 +57,6 @@ namespace kr::gizmo {
         // The tint of one tile, a == 0 for none. The source has the members named by info().needs; `tile` may
         // lie outside the map.
         [[nodiscard]] virtual render::Rgba8 tileColour(const Source&, sim::TilePos) const { return {}; }
-
-        // The colour of one tile on the minimap, where a tile is too small for a frame: the tint,
-        // unless the layer draws otherwise on the map. Same preconditions as tileColour.
-        [[nodiscard]] virtual render::Rgba8 minimapColour(const Source& source, sim::TilePos tile) const {
-            return tileColour(source, tile);
-        }
 
         // Appends the layer's sparse drawings for the `visible` tiles to `out`; `pixelsPerTile` is the zoom
         // on screen, for dropping detail that would not be legible.

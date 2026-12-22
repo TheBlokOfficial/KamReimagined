@@ -115,7 +115,6 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextGizmoRoadWorks = kOwnTextBase + 111;
     inline constexpr std::uint32_t kTextGizmoFixedLook = kOwnTextBase + 112;
     inline constexpr std::uint32_t kTextGizmoDeposits = kOwnTextBase + 113;
-    inline constexpr std::uint32_t kTextGizmoMineSites = kOwnTextBase + 114;
     inline constexpr std::uint32_t kTextGizmoGrid = kOwnTextBase + 115;
     inline constexpr std::uint32_t kTextGizmoHeight = kOwnTextBase + 116;
     inline constexpr std::uint32_t kTextGizmoGround = kOwnTextBase + 117;
@@ -132,7 +131,6 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextGizmoIron = kOwnTextBase + 129;
     inline constexpr std::uint32_t kTextGizmoGold = kOwnTextBase + 130;
     inline constexpr std::uint32_t kTextGizmoSpent = kOwnTextBase + 131;
-    inline constexpr std::uint32_t kTextGizmoBoth = kOwnTextBase + 132;
     inline constexpr std::uint32_t kTextGizmoLow = kOwnTextBase + 133;
     inline constexpr std::uint32_t kTextGizmoHigh = kOwnTextBase + 134;
     inline constexpr std::uint32_t kTextGizmoNoWalk = kOwnTextBase + 136;

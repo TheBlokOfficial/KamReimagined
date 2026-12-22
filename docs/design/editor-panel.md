@@ -39,7 +39,7 @@ active, so it never sits on a page that replaces the tool.
 | Undo, redo | action | H | yes | foot |
 | Active player (keys 1-8) | state + option | H | yes | player squares |
 | Add a player | action | L | no | plus after the squares |
-| Layers box (L; three layers: passability, mine sites, grid) | toggle action | M | yes | foot; box over the map |
+| Layers box (L; two layers: passability, grid) | toggle action | M | yes | foot; box over the map |
 | Count of [map problems](editor.md#map-problems), opens the list (F3) | readout + action | M | yes | foot |
 | Try (Ctrl+T) | action | M | from any page | foot; also on Menu |
 | Save (Ctrl+S), save as, new, open, settings, close | actions | L | no | Menu tab |

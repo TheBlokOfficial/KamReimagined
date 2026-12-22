@@ -122,27 +122,6 @@ namespace kr::gizmo {
             return colour;
         }
 
-        constexpr render::Rgba8 kIronSite{40, 120, 255, 255};
-        constexpr render::Rgba8 kGoldSite{255, 215, 0, 255};
-        constexpr render::Rgba8 kBothSites{255, 60, 220, 255};
-        constexpr std::array<LegendEntry, 3> kMineLegend{
-            {{data::kTextGizmoIron, kIronSite, Swatch::Outline},
-             {data::kTextGizmoGold, kGoldSite, Swatch::Outline},
-             {data::kTextGizmoBoth, kBothSites, Swatch::Outline}}};
-
-        render::Rgba8 mineColour(const sim::Terrain& terrain, sim::TilePos tile) {
-            switch (terrain.mineSiteAt(tile.x, tile.y)) {
-            case sim::kMineSiteIron:
-                return kIronSite;
-            case sim::kMineSiteGold:
-                return kGoldSite;
-            case sim::kMineSiteMask:
-                return kBothSites;
-            default:
-                return {};
-            }
-        }
-
         // Heights run from blue over cyan and yellow to red, the stops at equal distances.
         constexpr std::array<render::Rgba8, 4> kHeightStops{
             {{40, 60, 230, 140}, {0, 210, 230, 140}, {255, 220, 0, 140}, {230, 30, 30, 140}}};
@@ -167,48 +146,25 @@ namespace kr::gizmo {
             return {mix(low.r, high.r), mix(low.g, high.g), mix(low.b, high.b), low.a};
         }
 
-        // Marks each tile of the map with what `colour` says of it, in the way `swatch` names.
+        // Tints each tile of the map with what `colour` says of it.
         class TileLayer final : public Layer {
         public:
             using Colour = render::Rgba8 (*)(const sim::Terrain&, sim::TilePos);
 
-            TileLayer(LayerInfo info, Colour colour, Swatch swatch) noexcept
-                : m_info(info), m_colour(colour), m_swatch(swatch) {}
+            TileLayer(LayerInfo info, Colour colour) noexcept : m_info(info), m_colour(colour) {}
 
             [[nodiscard]] const LayerInfo& info() const noexcept override { return m_info; }
 
             [[nodiscard]] render::Rgba8 tileColour(const Source& source, sim::TilePos tile) const override {
-                return m_swatch == Swatch::Fill ? minimapColour(source, tile) : render::Rgba8{};
-            }
-
-            [[nodiscard]] render::Rgba8 minimapColour(const Source& source,
-                                                      sim::TilePos tile) const override {
                 if (!source.terrain->containsTile(tile.x, tile.y)) {
                     return {};
                 }
                 return m_colour(*source.terrain, tile);
             }
 
-            void primitives(const Source& source, const render::TileRect& visible, float,
-                            render::MapDrawList& out) const override {
-                if (m_swatch == Swatch::Fill) {
-                    return;
-                }
-                for (std::int32_t y = visible.y0; y < visible.y1; ++y) {
-                    for (std::int32_t x = visible.x0; x < visible.x1; ++x) {
-                        const render::Rgba8 colour = minimapColour(source, {x, y});
-                        if (colour.a == 0) {
-                            continue;
-                        }
-                        addOutline(out, x, y, colour);
-                    }
-                }
-            }
-
         private:
             LayerInfo m_info;
             Colour m_colour;
-            Swatch m_swatch;
         };
 
         class GridLayer final : public Layer {
@@ -234,7 +190,7 @@ namespace kr::gizmo {
 
         private:
             LayerInfo m_info{
-                "terrain.grid", data::kTextGizmoGrid, data::kTextGizmoTerrain, kNeedsTerrain, 0, {}, 3};
+                "terrain.grid", data::kTextGizmoGrid, data::kTextGizmoTerrain, kNeedsTerrain, 0, {}, 2};
         };
 
         // One colour per family of kinds; the kinds of a family differ in shade.
@@ -315,10 +271,9 @@ namespace kr::gizmo {
     void addTerrainLayers(Registry& registry) {
         const auto add = [&registry](std::string_view id, std::uint32_t name, std::uint32_t group,
                                      std::span<const LegendEntry> legend, TileLayer::Colour colour,
-                                     std::uint8_t minimapRank, std::uint8_t editorRank = 0,
-                                     Swatch swatch = Swatch::Fill) {
+                                     std::uint8_t minimapRank) {
             registry.add(std::make_unique<TileLayer>(
-                LayerInfo{id, name, group, kNeedsTerrain, minimapRank, legend, editorRank}, colour, swatch));
+                LayerInfo{id, name, group, kNeedsTerrain, minimapRank, legend}, colour));
         };
         add("tiles.locks", data::kTextGizmoReserved, data::kTextGizmoTiles, kLockLegend, lockColour, 3);
         add("tiles.overlays", data::kTextGizmoRoadWorks, data::kTextGizmoTiles, kOverlayLegend, overlayColour,
@@ -326,8 +281,6 @@ namespace kr::gizmo {
         add("tiles.base", data::kTextGizmoFixedLook, data::kTextGizmoTiles, kBaseLegend, baseColour, 5);
         add("tiles.deposits", data::kTextGizmoDeposits, data::kTextGizmoTiles, kDepositLegend, depositColour,
             2);
-        add("tiles.mines", data::kTextGizmoMineSites, data::kTextGizmoTiles, kMineLegend, mineColour, 1, 2,
-            Swatch::Outline);
         registry.add(std::make_unique<GridLayer>());
         add("terrain.height", data::kTextGizmoHeight, data::kTextGizmoTerrain, kHeightLegend, heightColour,
             13);
