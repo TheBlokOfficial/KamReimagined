@@ -14,6 +14,12 @@ all four in one message; recommendation yes for each:
 
 Do not code the panel before the answer.
 
+**Already decided against the B4 pictures.** The white frame on chosen tabs and sub-tabs goes: a chosen button is the game's
+own pressed stone button (bevel turned inwards, icon moved by a pixel), with nothing drawn over it. Today's editor draws that
+frame too (`side_column.cpp`). The white outline stays only on flat picture fields (houses, swatches), as on the match's
+build page. So sub-tabs become small stone buttons that can be pressed; show this on a corrected picture (B5) with the four
+questions, and check that pressed is seen at a glance.
+
 **The panel's material** is untracked, in `.claude/heliotrop/returns/`; never stage it, it holds game sprites:
 `implementer-panel-b4.md` (the build table, more exact than [editor-panel.md](design/editor-panel.md); its section on
 differences says where they part), `panel-b4-*.png`, `panel-icons.png`, and `panel-mock/` with the scripts and icons (their
@@ -33,5 +39,5 @@ picture that tells what a button does. Overlays show only what the map cannot sh
 - Pass a frame's `elapsedMs` to the height brush once, not once per point of the pointer's path as the kind tool does.
 - The runs over every installed map are hidden behind `[all-maps]` (15 minutes); run them after a change of the map format.
 
-**Start with.** The four questions, then C4 in small slices: icons, head, tabs and foot first, the Terrain page second. C1's
+**Start with.** The B5 picture and the four questions, then C4 in small slices: icons, head, tabs and foot first, the Terrain page second. C1's
 document part (a new map with light variety) can run beside it.
