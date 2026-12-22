@@ -55,7 +55,6 @@ namespace kr::game {
         UnitTool m_unitTool;
         ui::BuildPanel m_build;
         ui::BuildPanelModel m_model; // reused every frame
-        ui::ControlId m_title = ui::kNoControl;
         std::array<ui::ControlId, kSubCount> m_subButtons{};
         ui::ControlId m_unitsBody = ui::kNoControl;
         std::vector<ui::ControlId> m_unitButtons; // as m_units

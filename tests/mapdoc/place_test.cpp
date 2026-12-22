@@ -164,6 +164,24 @@ TEST_CASE("A refused placement writes nothing", "[mapdoc]") {
     CHECK(document.revision() == revision);
 }
 
+TEST_CASE("A placed road has its owner until it is erased", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    EditorDocument document(testing::furnishedMap(), testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    const sim::TilePos tile{16, 24};
+
+    apply(document, display, [&](Stroke& stroke) { return placeRoad(stroke, display.world(), 0, tile); });
+    CHECK(document.data().map.terrain.roadOwnerAt(tile.x, tile.y) == 0);
+    requireHashOfRebuild(document, display);
+    apply(document, display, [&](Stroke& stroke) { return eraseAt(stroke, display.world(), tile); });
+    CHECK(document.data().map.terrain.roadOwnerAt(tile.x, tile.y) == sim::kRoadOwnerNone);
+    show(document, display, document.undo());
+    CHECK(document.data().map.terrain.roadOwnerAt(tile.x, tile.y) == 0);
+    requireHashOfRebuild(document, display);
+}
+
 TEST_CASE("A replaced entity is undone and redone in place", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");

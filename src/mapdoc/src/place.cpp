@@ -187,6 +187,7 @@ namespace kr::mapdoc {
             state.object = sim::Terrain::kNoObject;
             if (tile == entrance) {
                 state.overlay = static_cast<std::uint8_t>(sim::TileOverlay::Road);
+                state.roadOwner = player;
             }
             stroke.setTile(tile.x, tile.y, state);
         }
@@ -208,6 +209,7 @@ namespace kr::mapdoc {
         }
         TileState state = stroke.tile(tile.x, tile.y);
         state.overlay = static_cast<std::uint8_t>(sim::TileOverlay::Road);
+        state.roadOwner = player;
         if (display.treeRules().isWineOrCorn(state.object)) {
             state.object = sim::Terrain::kNoObject;
         }
@@ -275,6 +277,7 @@ namespace kr::mapdoc {
         case EraseKind::Road: {
             TileState state = stroke.tile(tile.x, tile.y);
             state.overlay = static_cast<std::uint8_t>(sim::TileOverlay::None);
+            state.roadOwner = sim::kRoadOwnerNone;
             stroke.setTile(tile.x, tile.y, state);
             break;
         }

@@ -38,6 +38,8 @@ namespace kr::sim {
         bool setKind(std::int32_t x, std::int32_t y, TerrainKind kind) noexcept;
         bool setOverlay(std::int32_t x, std::int32_t y, TileOverlay overlay) noexcept;
         bool setDeposit(std::int32_t x, std::int32_t y, std::uint8_t deposit) noexcept;
+        // Marks no dirty rect: nothing derived from the terrain reads the owner.
+        bool setRoadOwner(std::int32_t x, std::int32_t y, std::uint8_t owner) noexcept;
         // The ground under the surface (Terrain::groundAt, targetAt). Neither marks a dirty rect: nothing
         // derived from the terrain reads them.
         bool setGround(std::int32_t x, std::int32_t y, TerrainKind ground) noexcept;

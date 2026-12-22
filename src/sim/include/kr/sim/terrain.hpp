@@ -32,6 +32,10 @@ namespace kr::sim {
 
     inline constexpr std::uint8_t kTileOverlayMax = static_cast<std::uint8_t>(TileOverlay::WineSoil);
 
+    // Terrain::roadOwnerAt of a road nobody is known to own. Any other value is a player number below
+    // sim::kMaxPlayers.
+    inline constexpr std::uint8_t kRoadOwnerNone = 0xFF;
+
     // What occupies a tile (KaM Remake TKMTileLock, ADR-0007 point 2, ADR-0018 point 5). Fenced, Digged and
     // House lie exactly on the footprints of houses in the build state that allows them (World's load check);
     // RoadWork and FieldWork mark a road or field under construction. Digged blocks units like House, the
@@ -121,16 +125,17 @@ namespace kr::sim {
     // or destroyed (tick() never resizes). Vertex arrays are row-major, (width + 1) * (height + 1) entries;
     // tile arrays are row-major, width * height entries.
     struct TerrainView {
-        std::int32_t width = 0;                  // in tiles
-        std::int32_t height = 0;                 // in tiles
-        std::span<const std::uint8_t> heights;   // 0..Terrain::kMaxHeight
-        std::span<const std::uint8_t> kinds;     // TerrainKind values
-        std::span<const std::uint8_t> objects;   // per tile: map object id or Terrain::kNoObject
-        std::span<const std::uint8_t> overlays;  // per tile: TileOverlay values
-        std::span<const std::uint8_t> locks;     // per tile: TileLock values
-        std::span<const std::uint8_t> tileBases; // per tile: kTileBaseNone or a base override
-        std::span<const std::uint8_t> deposits;  // per tile: kDepositNone or an encoded deposit
-        std::span<const std::uint8_t> ground;    // TerrainKind under a mountain or deposit, per vertex
+        std::int32_t width = 0;                   // in tiles
+        std::int32_t height = 0;                  // in tiles
+        std::span<const std::uint8_t> heights;    // 0..Terrain::kMaxHeight
+        std::span<const std::uint8_t> kinds;      // TerrainKind values
+        std::span<const std::uint8_t> objects;    // per tile: map object id or Terrain::kNoObject
+        std::span<const std::uint8_t> overlays;   // per tile: TileOverlay values
+        std::span<const std::uint8_t> locks;      // per tile: TileLock values
+        std::span<const std::uint8_t> tileBases;  // per tile: kTileBaseNone or a base override
+        std::span<const std::uint8_t> deposits;   // per tile: kDepositNone or an encoded deposit
+        std::span<const std::uint8_t> ground;     // TerrainKind under a mountain or deposit, per vertex
+        std::span<const std::uint8_t> roadOwners; // per tile: player number or kRoadOwnerNone
 
         [[nodiscard]] constexpr std::int32_t vertexWidth() const noexcept { return width + 1; }
         [[nodiscard]] constexpr std::int32_t vertexHeight() const noexcept { return height + 1; }
@@ -234,6 +239,15 @@ namespace kr::sim {
             return m_deposits[tileIndex(x, y)];
         }
 
+        // Who laid the road of the tile; meaningful only where the overlay is a road, and kept when the
+        // overlay changes. It decides nothing but the road's colour.
+        [[nodiscard]] std::uint8_t roadOwnerAt(std::int32_t x, std::int32_t y) const noexcept {
+            return m_roadOwners[tileIndex(x, y)];
+        }
+        // Precondition: a player number or kRoadOwnerNone (asserts; release stores kRoadOwnerNone). In no
+        // journal: the fog memory keeps no owners.
+        void setRoadOwner(std::int32_t x, std::int32_t y, std::uint8_t owner) noexcept;
+
         // Every byte value is a valid height (0..kMaxHeight).
         void setVertexHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept;
         // A different kind clears the base override and the mine-site bits of the (up to) 4 tiles sharing the
@@ -264,14 +278,15 @@ namespace kr::sim {
         [[nodiscard]] std::span<const std::uint8_t> target() const noexcept { return m_target; }
         [[nodiscard]] std::span<const std::uint8_t> objects() const noexcept { return m_objects; }
         [[nodiscard]] std::span<const std::uint8_t> overlays() const noexcept { return m_overlays; }
+        [[nodiscard]] std::span<const std::uint8_t> roadOwners() const noexcept { return m_roadOwners; }
         [[nodiscard]] std::span<const std::uint8_t> locks() const noexcept { return m_locks; }
         [[nodiscard]] std::span<const std::uint8_t> tileBases() const noexcept { return m_tileBases; }
         [[nodiscard]] std::span<const std::uint8_t> mineSites() const noexcept { return m_mineSites; }
         [[nodiscard]] std::span<const std::uint8_t> deposits() const noexcept { return m_deposits; }
 
         [[nodiscard]] TerrainView view() const noexcept {
-            return {m_width,    m_height, m_heights,   m_kinds,    m_objects,
-                    m_overlays, m_locks,  m_tileBases, m_deposits, m_ground};
+            return {m_width, m_height,    m_heights,  m_kinds,  m_objects,   m_overlays,
+                    m_locks, m_tileBases, m_deposits, m_ground, m_roadOwners};
         }
 
         // A tile's object, overlay, lock and deposit before a write that changed one of them.
@@ -300,8 +315,8 @@ namespace kr::sim {
 
         // Archive description (core/archive.hpp), instantiated in terrain.cpp for SaveArchive, LoadArchive,
         // HashArchive and SchemaArchive. A load is rejected unless the edges are in 1..kMaxEdge, the arrays
-        // match them and every kind, ground, overlay, lock, base override, mine-site and deposit byte is
-        // valid; a failed load leaves `self` unchanged.
+        // match them and every kind, ground, overlay, road owner, lock, base override, mine-site and deposit
+        // byte is valid; a failed load leaves `self` unchanged.
         template <class Ar, class Self> static void visit(Ar& ar, Self& self);
 
         // Same as visit() with a HashArchive.
@@ -316,14 +331,15 @@ namespace kr::sim {
         std::int32_t m_height = 0;
         std::vector<std::uint8_t> m_heights;
         std::vector<std::uint8_t> m_kinds;
-        std::vector<std::uint8_t> m_ground;    // per vertex: TerrainKind under a mountain or deposit
-        std::vector<std::uint8_t> m_target;    // per vertex: height under a mountain
-        std::vector<std::uint8_t> m_objects;   // per tile
-        std::vector<std::uint8_t> m_overlays;  // per tile
-        std::vector<std::uint8_t> m_locks;     // per tile
-        std::vector<std::uint8_t> m_tileBases; // per tile
-        std::vector<std::uint8_t> m_mineSites; // per tile: kMineSite* bits
-        std::vector<std::uint8_t> m_deposits;  // per tile: kDepositNone or a deposit byte
+        std::vector<std::uint8_t> m_ground;     // per vertex: TerrainKind under a mountain or deposit
+        std::vector<std::uint8_t> m_target;     // per vertex: height under a mountain
+        std::vector<std::uint8_t> m_objects;    // per tile
+        std::vector<std::uint8_t> m_overlays;   // per tile
+        std::vector<std::uint8_t> m_roadOwners; // per tile: player number or kRoadOwnerNone
+        std::vector<std::uint8_t> m_locks;      // per tile
+        std::vector<std::uint8_t> m_tileBases;  // per tile
+        std::vector<std::uint8_t> m_mineSites;  // per tile: kMineSite* bits
+        std::vector<std::uint8_t> m_deposits;   // per tile: kDepositNone or a deposit byte
         std::vector<TileWrite> m_tileWrites;
         std::vector<VertexWrite> m_vertexWrites;
     };

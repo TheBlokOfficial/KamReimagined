@@ -36,6 +36,14 @@ namespace kr::sim {
         return true;
     }
 
+    bool TerrainState::setRoadOwner(std::int32_t x, std::int32_t y, std::uint8_t owner) noexcept {
+        if (m_terrain.roadOwnerAt(x, y) == owner) {
+            return false;
+        }
+        m_terrain.setRoadOwner(x, y, owner);
+        return true;
+    }
+
     bool TerrainState::setDeposit(std::int32_t x, std::int32_t y, std::uint8_t deposit) noexcept {
         if (m_terrain.depositAt(x, y) == deposit) {
             return false;

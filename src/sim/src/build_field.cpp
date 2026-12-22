@@ -255,6 +255,7 @@ namespace kr::sim {
         }
         case 8:
             setTileOverlay(tile, TileOverlay::Road);
+            m_terrainState.setRoadOwner(tile.x, tile.y, unit.owner);
             killObjectsByRoad(tile);
             m_terrainState.setLock(tile.x, tile.y, TileLock::None);
             refresh();

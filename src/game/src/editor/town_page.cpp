@@ -1,5 +1,7 @@
 #include "town_page.hpp"
 
+#include "picture_field.hpp"
+
 #include <kr/data/own_texts.hpp>
 
 #include <algorithm>
@@ -16,8 +18,9 @@ namespace kr::game {
         constexpr std::array<std::uint32_t, TownPage::kSubCount> kSubHints{data::kTextEditorTownHouses,
                                                                            data::kTextEditorTownUnits};
 
-        // The Units body, from the page's top left corner: flat fields five to a row, under captions that
-        // head all groups but the first, and the numbers below.
+        // The Units body: flat fields five to a row, under captions that head all groups but the first, and
+        // the numbers below. It has no title over it, so it starts close under the sub-tabs.
+        constexpr int kBodyTop = kSubTabStep + kSubTabHeight + 12 - kContentStep;
         constexpr int kFieldWidth = 32;
         constexpr int kFieldHeight = 30;
         constexpr int kFieldStepX = 37;
@@ -28,9 +31,9 @@ namespace kr::game {
         constexpr std::array<std::uint32_t, 3> kCaptions{
             data::kTextEditorInBarracks, data::kTextEditorInTownHall, data::kTextEditorAnimals};
         constexpr int kCaptionHeight = 16;
-        constexpr int kNumberLabelY = 304;
+        constexpr int kNumberLabelY = 308;
         constexpr int kNumberLabelHeight = 13;
-        constexpr int kNumberY = 317;
+        constexpr int kNumberY = 323;
         constexpr int kNumberHeight = 20;
         constexpr int kNumberWidth = 84;
         constexpr std::int32_t kEraseSprite = 340; // GUI.rxx
@@ -38,10 +41,9 @@ namespace kr::game {
         // One flat field with a picture, in place `index` of the group that starts at `y`.
         ui::ControlId addField(ui::UiTree& tree, ui::ControlId parent, int index, int y, std::int32_t sprite,
                                const std::string& hint) {
-            const ui::ControlId field =
-                tree.addFlatButton({index % kFieldColumns * kFieldStepX, y + index / kFieldColumns * kRowStep,
-                                    kFieldWidth, kFieldHeight},
-                                   tree.gui(sprite), parent);
+            const ui::Box box{index % kFieldColumns * kFieldStepX, y + index / kFieldColumns * kRowStep,
+                              kFieldWidth, kFieldHeight};
+            const ui::ControlId field = addPictureField(tree, box, tree.gui(sprite), parent).button;
             tree.control(field).hint = hint;
             return field;
         }
@@ -53,7 +55,6 @@ namespace kr::game {
           m_units(editorUnitFields(sim)), m_unitTool(sim.unitDat), m_build(tree, root()) {
         // The build page's own title line lands a little above the content, under the sub-tabs.
         m_build.place(tree, 0, -ui::kSidePageTop - 2);
-        m_title = addTitle(tree, texts.text(data::kTextEditorTitleUnits));
         for (std::size_t i = 0; i < m_subButtons.size(); ++i) {
             m_subButtons[i] =
                 tree.addButton(subTabBox(static_cast<int>(i)), tree.gui(kSubSprites[i]), root());
@@ -63,7 +64,7 @@ namespace kr::game {
     }
 
     void TownPage::addUnitsBody(ui::UiTree& tree) {
-        m_unitsBody = tree.addPanel({0, 0, ui::kSidePageWidth, kNumberY + kNumberHeight}, root());
+        m_unitsBody = tree.addPanel({0, kBodyTop, ui::kSidePageWidth, kNumberY + kNumberHeight}, root());
         std::array<int, 4> used{};
         for (const UnitField& unit : m_units) {
             const auto group = static_cast<std::size_t>(unit.group);
@@ -149,11 +150,6 @@ namespace kr::game {
         m_count->show(tree, m_unitTool.count());
         m_columns->show(tree, m_unitTool.columns());
         m_fish->show(tree, m_unitTool.fish());
-
-        const std::uint32_t title = chosen                 ? chosen->nameText
-                                    : m_unitTool.erasing() ? data::kTextEditorEraseUnits
-                                                           : data::kTextEditorTitleUnits;
-        tree.control(m_title).text = m_texts.text(title);
     }
 
     void TownPage::preset(const EditorShow& show) noexcept {
@@ -267,8 +263,6 @@ namespace kr::game {
     }
 
     void TownPage::refresh(ui::UiTree& tree, const EditorSession& session) {
-        // Houses are headed by the chosen house's or tool's name, which the build page shows itself.
-        tree.control(m_title).visible = m_chosen == Sub::Units;
         for (std::size_t i = 0; i < m_subButtons.size(); ++i) {
             tree.control(m_subButtons[i]).down = i == static_cast<std::size_t>(m_chosen);
         }
@@ -282,6 +276,19 @@ namespace kr::game {
         m_model.house = m_tool.house();
         m_model.fieldNumber = static_cast<std::uint8_t>(m_tool.stage(sim::FieldKind::Corn) + 1);
         m_model.wineNumber = static_cast<std::uint8_t>(m_tool.stage(sim::FieldKind::Wine) + 1);
+        const data::FieldStages& stages = session.display.world().fieldStages();
+        const auto note = [&](std::uint8_t number, std::size_t count) {
+            std::string text = m_texts.text(data::kTextEditorGrowthStage);
+            // The number comes first in every language, then how many there are.
+            for (const std::size_t value : {std::size_t{number}, count}) {
+                if (const std::size_t at = text.find("%d"); at != std::string::npos) {
+                    text.replace(at, 2, std::to_string(value));
+                }
+            }
+            return text;
+        };
+        m_model.fieldNote = note(*m_model.fieldNumber, stages.corn.size());
+        m_model.wineNote = note(*m_model.wineNumber, stages.wine.size());
         m_model.entries.clear();
         for (const BuildHouse& house : m_houses) {
             m_model.entries.push_back({.type = house.type,

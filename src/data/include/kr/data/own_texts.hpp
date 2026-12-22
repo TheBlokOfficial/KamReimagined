@@ -64,7 +64,6 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorTitleHeight = kOwnTextBase + 35;
     inline constexpr std::uint32_t kTextEditorTitleObjects = kOwnTextBase + 38;
     inline constexpr std::uint32_t kTextEditorTitleHouses = kOwnTextBase + 39;
-    inline constexpr std::uint32_t kTextEditorTitleUnits = kOwnTextBase + 40;
     inline constexpr std::uint32_t kTextEditorTitlePlayer = kOwnTextBase + 41;
     inline constexpr std::uint32_t kTextEditorToolGround = kOwnTextBase + 43;
     inline constexpr std::uint32_t kTextEditorToolObjects = kOwnTextBase + 46;
@@ -97,9 +96,10 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorPeopleForms = kOwnTextBase + 209;
     inline constexpr std::uint32_t kTextEditorSaveMap = kOwnTextBase + 211;
 
-    // The editor's Units page: the captions of its groups, the numbers a unit is placed with and erasing.
-    inline constexpr std::uint32_t kTextEditorInBarracks = kOwnTextBase + 260;
-    inline constexpr std::uint32_t kTextEditorInTownHall = kOwnTextBase + 261;
+    // What the hint of the editor's field and vineyard buttons adds after the name: %d the growth stage
+    // sown, from 1, then %d how many stages there are.
+    inline constexpr std::uint32_t kTextEditorGrowthStage = kOwnTextBase + 267;
+    // The editor's Units page: the caption of the animals, the numbers a unit is placed with and erasing.
     inline constexpr std::uint32_t kTextEditorAnimals = kOwnTextBase + 262;
     inline constexpr std::uint32_t kTextEditorCount = kOwnTextBase + 263;
     inline constexpr std::uint32_t kTextEditorColumns = kOwnTextBase + 264;
@@ -115,6 +115,17 @@ namespace kr::data {
     // The names of the player colours a list offers: the text of colour i, counted from 0 in the order of
     // the multiplayer colour list, is this id + i.
     inline constexpr std::uint32_t kTextColorNameBase = kOwnTextBase + 220;
+    // The editor's lock pages: their titles, the states a hint names after a house, unit or ware, and the
+    // captions over the warriors.
+    inline constexpr std::uint32_t kTextEditorTitleHouseLocks = kOwnTextBase + 250;
+    inline constexpr std::uint32_t kTextEditorTitleUnitLocks = kOwnTextBase + 251;
+    inline constexpr std::uint32_t kTextEditorTitleTradeLocks = kOwnTextBase + 252;
+    inline constexpr std::uint32_t kTextEditorLocked = kOwnTextBase + 253;
+    inline constexpr std::uint32_t kTextEditorFromStart = kOwnTextBase + 254;
+    inline constexpr std::uint32_t kTextEditorAfterRequired = kOwnTextBase + 255;
+    inline constexpr std::uint32_t kTextEditorAllowed = kOwnTextBase + 256;
+    inline constexpr std::uint32_t kTextEditorInBarracks = kOwnTextBase + 257;
+    inline constexpr std::uint32_t kTextEditorInTownHall = kOwnTextBase + 258;
 
     // The box of the map's debug layers: group titles, layer names, then the words of their legends.
     inline constexpr std::uint32_t kTextGizmoMovement = kOwnTextBase + 100;

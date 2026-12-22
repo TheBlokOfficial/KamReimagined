@@ -95,12 +95,19 @@ namespace kr::content {
 
         // Takes out of a stored map everything it holds for a player who does not play, so that the player
         // leaves no trace in the match: houses, units, groups with their march orders, alliances and goals
-        // from or about them, house locks and unlock rules, map reveals and the camera tile. Roads and
-        // fields are stored without an owner and stay; the computer player settings go with applyLobby.
+        // from or about them, house locks and unlock rules, map reveals and the camera tile. Their roads stay
+        // without an owner, fields are stored without one; the computer player settings go with applyLobby.
         void dropDisabledHands(const std::array<bool, kMaxPlayers>& enabled, OriginalMap& map) {
             const auto disabled = [&enabled](std::uint8_t hand) {
                 return hand < kMaxPlayers && !enabled[hand]; // nature is no player: its animals stay
             };
+            for (std::int32_t y = 0; y < map.terrain.height(); ++y) {
+                for (std::int32_t x = 0; x < map.terrain.width(); ++x) {
+                    if (disabled(map.terrain.roadOwnerAt(x, y))) {
+                        map.terrain.setRoadOwner(x, y, sim::kRoadOwnerNone);
+                    }
+                }
+            }
             std::erase_if(map.houses, [&](const MissionHouse& house) { return disabled(house.owner); });
             std::erase_if(map.units, [&](const MissionUnit& unit) { return disabled(unit.owner); });
             std::erase_if(map.alliances, [&](const MissionAlliance& alliance) {

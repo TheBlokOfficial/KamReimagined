@@ -1,4 +1,5 @@
 #include <kr/core/archive.hpp>
+#include <kr/sim/house.hpp>
 #include <kr/sim/terrain.hpp>
 
 #include <algorithm>
@@ -22,6 +23,7 @@ namespace kr::sim {
           m_target(m_heights),
           m_objects(static_cast<std::size_t>(m_width) * static_cast<std::size_t>(m_height), kNoObject),
           m_overlays(m_objects.size(), static_cast<std::uint8_t>(TileOverlay::None)),
+          m_roadOwners(m_objects.size(), kRoadOwnerNone),
           m_locks(m_objects.size(), static_cast<std::uint8_t>(TileLock::None)),
           m_tileBases(m_objects.size(), kTileBaseNone), m_mineSites(m_objects.size(), 0),
           m_deposits(m_objects.size(), kDepositNone) {
@@ -96,6 +98,19 @@ namespace kr::sim {
         }
     }
 
+    namespace {
+
+        bool isValidRoadOwner(std::uint8_t owner) noexcept {
+            return owner == kRoadOwnerNone || owner < kMaxPlayers;
+        }
+
+    }
+
+    void Terrain::setRoadOwner(std::int32_t x, std::int32_t y, std::uint8_t owner) noexcept {
+        assert(isValidRoadOwner(owner) && "Terrain: invalid road owner");
+        m_roadOwners[tileIndex(x, y)] = isValidRoadOwner(owner) ? owner : kRoadOwnerNone;
+    }
+
     void Terrain::setTileLock(std::int32_t x, std::int32_t y, TileLock lock) noexcept {
         const auto value = static_cast<std::uint8_t>(lock);
         assert(value <= kTileLockMax && "Terrain: unknown tile lock");
@@ -148,6 +163,7 @@ namespace kr::sim {
         ar.bytes(self.m_target, vertexCount);
         ar.bytes(self.m_objects, tileCount);
         ar.bytes(self.m_overlays, tileCount);
+        ar.bytes(self.m_roadOwners, tileCount);
         ar.bytes(self.m_locks, tileCount);
         ar.bytes(self.m_tileBases, tileCount);
         ar.bytes(self.m_mineSites, tileCount);
@@ -156,13 +172,15 @@ namespace kr::sim {
                  self.m_ground.size() == vertexCount && self.m_target.size() == vertexCount &&
                  self.m_objects.size() == tileCount && self.m_overlays.size() == tileCount &&
                  self.m_locks.size() == tileCount && self.m_tileBases.size() == tileCount &&
-                 self.m_mineSites.size() == tileCount && self.m_deposits.size() == tileCount);
+                 self.m_mineSites.size() == tileCount && self.m_deposits.size() == tileCount &&
+                 self.m_roadOwners.size() == tileCount);
         // Heights, targets and objects accept every byte value; the other arrays do not.
         if constexpr (Ar::kLoading) {
             ar.check(std::ranges::all_of(self.m_kinds, isValidTerrainKind));
             ar.check(std::ranges::all_of(self.m_ground, isValidTerrainKind));
             ar.check(
                 std::ranges::all_of(self.m_overlays, [](std::uint8_t v) { return v <= kTileOverlayMax; }));
+            ar.check(std::ranges::all_of(self.m_roadOwners, isValidRoadOwner));
             ar.check(std::ranges::all_of(self.m_locks, [](std::uint8_t v) { return v <= kTileLockMax; }));
             ar.check(std::ranges::all_of(self.m_tileBases, isValidTileBase));
             ar.check(std::ranges::all_of(self.m_mineSites,

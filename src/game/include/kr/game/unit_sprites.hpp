@@ -27,6 +27,8 @@ namespace kr::game {
 
     // Which units, flags and houses a frame draws.
     struct WorldDrawFilter {
+        // Units standing on these tiles, and the flags they bear, are drawn whole in red.
+        std::span<const sim::TilePos> redTiles{};
         // Tiles whose units and flags (by their bearer) are drawn; houses are clipped by the layer itself.
         render::TileRect unitClip{0, 0, std::numeric_limits<std::int32_t>::max(),
                                   std::numeric_limits<std::int32_t>::max()};

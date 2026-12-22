@@ -544,13 +544,23 @@ namespace kr::game {
         OwnerRun groups{all.subspan(groupsBegin, housesBegin - groupsBegin)};
         OwnerRun houses{all.subspan(housesBegin)};
 
+        const auto redden = [&](sim::TilePos tile, std::size_t from) {
+            if (std::ranges::find(filter.redTiles, tile) == filter.redTiles.end()) {
+                return;
+            }
+            for (std::size_t i = from; i < out.sprites.size(); ++i) {
+                out.sprites[i].reveal = render::kRevealDoomed;
+            }
+        };
         const auto addUnits = [&](std::uint32_t owner) {
             const auto begin = static_cast<std::uint32_t>(out.sprites.size());
             units.take(owner, [&](std::uint32_t slot) {
                 const sim::EntityId<sim::Unit> id = world.units().idAt(slot);
                 const sim::Unit& unit = *world.units().get(id);
                 if (inClip(filter.unitClip, unit.tile) && isVisible(filter, context.view, unit.tile)) {
+                    const std::size_t from = out.sprites.size();
                     addUnit(context, id, unit);
+                    redden(unit.tile, from);
                 }
             });
             closeRun(out, WorldDrawBatch::Kind::Sprites, begin);
@@ -564,7 +574,9 @@ namespace kr::game {
                     group.members.empty() ? nullptr : world.units().get(group.members[0]);
                 if (bearer != nullptr && inClip(filter.unitClip, bearer->tile) &&
                     isVisible(filter, context.view, bearer->tile)) {
+                    const std::size_t from = out.sprites.size();
                     addFlag(context, groupId, group);
+                    redden(bearer->tile, from);
                 }
             });
             closeRun(out, WorldDrawBatch::Kind::Sprites, begin);

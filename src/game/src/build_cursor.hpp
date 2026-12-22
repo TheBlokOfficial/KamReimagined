@@ -16,7 +16,8 @@ namespace kr::game {
 
     // What the build cursor draws on one tile (economy-g2-build-ui.md W1, W2); the renderer maps the kinds to
     // a cyan wire quad and GUI 481, 479, 482, 480.
-    enum class CursorMarkKind : std::uint8_t { OkQuad, Entrance, Block, BlockEntrance, BlockMine };
+    // Doomed marks nothing itself: what stands on its tile is drawn in red.
+    enum class CursorMarkKind : std::uint8_t { OkQuad, Entrance, Block, BlockEntrance, BlockMine, Doomed };
 
     struct CursorMark {
         sim::TilePos tile;

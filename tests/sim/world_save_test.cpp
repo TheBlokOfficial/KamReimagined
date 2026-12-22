@@ -404,7 +404,23 @@ namespace {
         SaveVersion{94, 0x7A5D'DE30'2DCC'939CULL}, // World m_absentHands and HandAbsent command (8.9j-a)
         SaveVersion{95, 0x7990'0D30'B2EA'E504ULL}, // Terrain ground and target per vertex
         SaveVersion{96, 0x26CA'6784'739A'4008ULL}, // World unit and trade locks per hand
+        SaveVersion{97, 0xA497'2E2D'353B'ACCDULL}, // Terrain road owner per tile
     };
+}
+
+TEST_CASE("A road's owner is saved and part of the state hash", "[sim][save]") {
+    World original = fixtureWorld();
+    original.terrainState().setOverlay(1, 1, kr::sim::TileOverlay::Road);
+    original.commitTerrainEdits();
+    const std::uint64_t neutral = stateHash(original);
+    original.terrainState().setRoadOwner(1, 1, 3);
+    CHECK(stateHash(original) != neutral);
+
+    const auto bytes = kr::sim::saveWorld(original);
+    World loaded = makeWorld();
+    REQUIRE(kr::sim::loadWorld(bytes, loaded) == ReadError::None);
+    CHECK(loaded.terrain().roadOwnerAt(1, 1) == 3);
+    CHECK(stateHash(loaded) == stateHash(original));
 }
 
 TEST_CASE("An AI hand's fog knowledge flag is saved and part of the state hash", "[sim][save][fog]") {
@@ -552,11 +568,11 @@ TEST_CASE("Fields placed between ticks close the tiles before a tick reads them,
 }
 
 TEST_CASE("Both terrain setup windows preserve the tick-zero world bytes", "[sim][save][terrain]") {
-    // Both setup windows give this same archive, recorded with world save version 96. A mismatch means the
+    // Both setup windows give this same archive, recorded with world save version 97. A mismatch means the
     // bytes of a setup world changed; replace the file only for an intended change, never to make a refactor
     // pass. On a version bump, write the bytes before finishSetup() once from a temporary dump and confirm
     // that they differ from the old file only by the format change.
-    const auto path = std::filesystem::path(KR_TEST_SAVES_DIR) / "terrain_setup_v96.bin";
+    const auto path = std::filesystem::path(KR_TEST_SAVES_DIR) / "terrain_setup_v97.bin";
     std::ifstream input(path, std::ios::binary | std::ios::ate);
     INFO(path);
     REQUIRE(input);

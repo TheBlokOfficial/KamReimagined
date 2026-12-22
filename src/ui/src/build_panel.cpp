@@ -120,7 +120,13 @@ namespace kr::ui {
         for (std::size_t i = 0; i < kModes.size(); ++i) {
             Control& button = tree.control(m_modeButtons[i]);
             button.down = model->mode == kModes[i].mode;
-            button.hint = hintWithKey(texts.text(kModes[i].hintText), kModes[i].keyName);
+            std::string name = texts.text(kModes[i].hintText);
+            if (kModes[i].mode == BuildMode::Field) {
+                name += model->fieldNote;
+            } else if (kModes[i].mode == BuildMode::Wine) {
+                name += model->wineNote;
+            }
+            button.hint = hintWithKey(name, kModes[i].keyName);
         }
         const std::array numbers{model->fieldNumber, model->wineNumber};
         for (std::size_t i = 0; i < m_modeNumbers.size(); ++i) {

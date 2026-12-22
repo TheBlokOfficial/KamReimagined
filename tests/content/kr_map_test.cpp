@@ -257,6 +257,7 @@ namespace {
         }
         terrain.setTileObject(1, 1, 7);
         terrain.setTileOverlay(2, 1, kr::sim::TileOverlay::Road);
+        terrain.setRoadOwner(2, 1, 1);
         terrain.setDeposit(3, 1, kr::sim::encodeDeposit({kr::data::DepositResource::Iron, 3, false}));
         terrain.setTileBase(4, 2, kr::sim::kTileBaseSet | 0x03);
         terrain.setMineSite(0, 2, kr::sim::kMineSiteGold);
@@ -285,6 +286,7 @@ namespace {
         CHECK(std::ranges::equal(left.target(), right.target()));
         CHECK(std::ranges::equal(left.objects(), right.objects()));
         CHECK(std::ranges::equal(left.overlays(), right.overlays()));
+        CHECK(std::ranges::equal(left.roadOwners(), right.roadOwners()));
         CHECK(std::ranges::equal(left.locks(), right.locks()));
         CHECK(std::ranges::equal(left.tileBases(), right.tileBases()));
         CHECK(std::ranges::equal(left.mineSites(), right.mineSites()));
@@ -466,6 +468,19 @@ TEST_CASE("a map without unit and trade lock sections reads as having none", "[c
     const auto read = kr::content::readKrMap(parts.write(dir), rules());
     REQUIRE(read.ok());
     CHECK(read.issues.empty());
+    checkSame(document, *read.document);
+}
+
+TEST_CASE("a map without the road owner layer reads with neutral roads", "[content][kr_map]") {
+    const fs::path dir = freshDir("kr_map_without_road_owners");
+    MapDocument document = makeDocument();
+    REQUIRE(kr::content::writeKrMap(dir, "m", document, rules()).empty());
+    Parts parts = takeApart(dir);
+    without("roadOwner")(parts);
+    document.map.terrain.setRoadOwner(2, 1, kr::sim::kRoadOwnerNone);
+
+    const auto read = kr::content::readKrMap(parts.write(dir), rules());
+    REQUIRE(read.ok());
     checkSame(document, *read.document);
 }
 

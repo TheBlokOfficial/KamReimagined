@@ -1,5 +1,6 @@
 #include "unit_tool.hpp"
 
+#include "editor_units.hpp"
 #include "tile_line.hpp"
 
 #include <kr/game/group_panel.hpp>
@@ -13,50 +14,37 @@
 namespace kr::game {
 
     std::vector<UnitField> editorUnitFields(const content::SimData& sim) {
-        // GUI.rxx button pictures: a citizen's is this plus the type id, the others' run in type order.
-        constexpr std::int32_t kCitizenIconBase = 141;
-        constexpr std::array<std::int32_t, 14> kWarriorIcons{61, 62, 63, 64, 65, 66, 67,
-                                                             68, 69, 70, 79, 80, 81, 82};
+        // GUI.rxx button pictures of the animals run in type order, and so do their names, which are not
+        // found by unit.dat record.
         constexpr std::int32_t kFirstAnimalIcon = 71;
-        // The animals' names are a run of their own, not found by unit.dat record.
         constexpr std::uint32_t kFirstAnimalNameText = 698;
 
         const data::UnitTypeTable& table = sim.unitDefinitions.types;
-        std::vector<std::string> trains;
-        std::vector<std::string> equips;
-        for (const data::HouseTypeDefinition& house : sim.houseTypes.types) {
-            trains.insert(trains.end(), house.trains.begin(), house.trains.end());
-            equips.insert(equips.end(), house.equips.begin(), house.equips.end());
-        }
-
         std::vector<UnitField> fields;
-        const auto add = [&](const data::UnitTypeDefinition& type, UnitField::Group group,
-                             std::int32_t icon) {
-            fields.push_back(
-                {.type = static_cast<sim::UnitType>(type.id),
-                 .kind = type.kind,
-                 .group = group,
-                 .shoal = table.rules.fishType == type.id,
-                 .icon = icon,
-                 .nameText = type.kind == data::UnitKind::Animal
-                                 ? kFirstAnimalNameText + static_cast<std::uint32_t>(icon - kFirstAnimalIcon)
-                                 : kUnitNameFirstText + type.datRecord});
-        };
-        for (const std::string& key : trains) {
-            if (const std::optional<std::size_t> id = table.idOfKey(key)) {
-                add(table.types[*id], UnitField::Group::Citizens,
-                    kCitizenIconBase + static_cast<std::int32_t>(*id));
+        const auto addPeople = [&](const std::vector<std::uint8_t>& ids, UnitField::Group group) {
+            for (const std::uint8_t id : ids) {
+                const data::UnitTypeDefinition& type = table.types[id];
+                fields.push_back({.type = static_cast<sim::UnitType>(id),
+                                  .kind = type.kind,
+                                  .group = group,
+                                  .icon = editorUnitPicture(id),
+                                  .nameText = kUnitNameFirstText + type.datRecord});
             }
-        }
-        std::size_t warriors = 0;
+        };
+        const EditorUnitGroups groups = editorUnitGroups(table, sim.houseTypes);
+        addPeople(groups.citizens, UnitField::Group::Citizens);
+        addPeople(groups.barracks, UnitField::Group::Barracks);
+        addPeople(groups.townHall, UnitField::Group::TownHall);
         std::int32_t animals = 0;
         for (const data::UnitTypeDefinition& type : table.types) {
-            if (type.kind == data::UnitKind::Warrior && warriors < kWarriorIcons.size()) {
-                const bool barracks = std::ranges::find(equips, type.key) != equips.end();
-                add(type, barracks ? UnitField::Group::Barracks : UnitField::Group::TownHall,
-                    kWarriorIcons[warriors++]);
-            } else if (type.kind == data::UnitKind::Animal) {
-                add(type, UnitField::Group::Animals, kFirstAnimalIcon + animals++);
+            if (type.kind == data::UnitKind::Animal) {
+                fields.push_back({.type = static_cast<sim::UnitType>(type.id),
+                                  .kind = type.kind,
+                                  .group = UnitField::Group::Animals,
+                                  .shoal = table.rules.fishType == type.id,
+                                  .icon = kFirstAnimalIcon + animals,
+                                  .nameText = kFirstAnimalNameText + static_cast<std::uint32_t>(animals)});
+                ++animals;
             }
         }
         return fields;
@@ -118,10 +106,10 @@ namespace kr::game {
             if (target.kind == mapdoc::UnitTargetKind::Nothing) {
                 out.push_back({tile, CursorMarkKind::Block});
             } else if (target.kind == mapdoc::UnitTargetKind::Unit) {
-                out.push_back({tile, CursorMarkKind::OkQuad});
+                out.push_back({tile, CursorMarkKind::Doomed});
             } else {
                 for (const auto& member : document.map.groups[target.index].members) {
-                    out.push_back({member.tile, CursorMarkKind::OkQuad});
+                    out.push_back({member.tile, CursorMarkKind::Doomed});
                 }
             }
             return;
@@ -183,10 +171,13 @@ namespace kr::game {
         } else if (mapdoc::canPlaceUnit(document, world, m_unit->type, tile)) {
             add(tile, sim::Direction::S, false);
         }
+        // Animals are small and close to the colour of what they live on, so half transparent they vanish
+        // into it: they are drawn whole.
         // Over everything on the map, and among itself as units are.
+        const bool animal = m_unit->kind == data::UnitKind::Animal;
         for (render::SpriteInstance& sprite : ghost) {
             sprite.sortKey += std::numeric_limits<std::int32_t>::max() / 2;
-            sprite.reveal = render::kRevealGhost;
+            sprite.reveal = animal ? render::kRevealFull : render::kRevealGhost;
         }
         sprites.addSprites(ghost);
     }

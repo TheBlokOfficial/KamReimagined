@@ -36,6 +36,9 @@ namespace kr::ui {
         // A number shown on the field and the wine button, such as a growth stage; none shows nothing.
         std::optional<std::uint8_t> fieldNumber = std::nullopt;
         std::optional<std::uint8_t> wineNumber = std::nullopt;
+        // Appended to the name in the hint of the field and the wine button (final text).
+        std::string fieldNote{};
+        std::string wineNote{};
     };
 
     // What a click on the page asks for.
