@@ -4,6 +4,8 @@
 #   tools/kr.ps1 build [target]         # build everything, or one target
 #   tools/kr.ps1 run [game options]     # build the game, then start it; e.g. run --scenario x.json --seed 5
 #   tools/kr.ps1 test [name regex]      # quick suite (no slow and gpu cases); -Full runs every test
+#   tools/kr.ps1 test -InFile <path>    # the test cases written in one test file
+#   tools/kr.ps1 test -Selection        # tests whose name contains the plain text in KR_TEST_SELECTION
 #   tools/kr.ps1 check                  # build and quick suite, the same as tools/check.ps1
 #   tools/kr.ps1 format [-All]          # clang-format on changed .cpp/.hpp files, or on all with -All
 #
@@ -17,11 +19,29 @@ param(
     [switch]$Full,
     [switch]$All,
     [string]$BuildDir = "",
+    [string]$InFile = "",
+    [switch]$Selection,
     [Parameter(ValueFromRemainingArguments)]
     [string[]]$Rest = @()
 )
 
 $ErrorActionPreference = "Stop"
+
+# A CTest name regex matching the Catch2 test cases written in a source file. CTest knows tests by name, not by file.
+function Get-KrTestFilter([string]$Path) {
+    $literal = '"(?:\\.|[^"\\])*"'
+    $pattern = "(?m)^\s*(?:TEMPLATE_)?TEST_CASE(?:_METHOD\s*\(\s*\w+\s*,|\s*\()\s*((?:$literal\s*)+)"
+    $names = foreach ($case in [regex]::Matches((Get-Content -Raw -LiteralPath $Path), $pattern)) {
+        # A long name may be split into adjacent string literals.
+        $name = -join ([regex]::Matches($case.Groups[1].Value, $literal) |
+                ForEach-Object { $_.Value.Substring(1, $_.Value.Length - 2) })
+        [regex]::Escape(($name -replace '\\(.)', '$1'))
+    }
+    if (-not $names) { throw "no test cases in $Path" }
+    # The dot ends the module prefix of the CTest name; template test cases carry the type after it.
+    "\.($($names -join '|'))( - .*)?$"
+}
+
 . (Join-Path $PSScriptRoot "env.ps1")
 $check = Join-Path $PSScriptRoot "check.ps1"
 $config = if ($Release) { "release" } else { "debug" }
@@ -46,6 +66,12 @@ try {
         }
         "test" {
             $filter = if ($Rest) { $Rest[0] } else { "" }
+            if ($InFile) { $filter = Get-KrTestFilter (Resolve-Path -LiteralPath $InFile).Path }
+            if ($Selection) {
+                $text = "$env:KR_TEST_SELECTION".Trim().Trim('"')
+                if (-not $text) { throw "KR_TEST_SELECTION is empty" }
+                $filter = [regex]::Escape($text)
+            }
             & $check -Config $config -BuildDir $BuildDir -Filter $filter -Full:$Full
         }
         "check" {

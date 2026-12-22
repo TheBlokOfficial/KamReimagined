@@ -1,0 +1,41 @@
+// Project settings for Zed. The paths name the toolchain folder that tools/env.ps1 uses by default.
+{
+  "lsp": {
+    "clangd": {
+      "binary": {
+        "path": "D:/Programy/winlibs/mingw64/bin/clangd.exe",
+        // Lets clangd ask the project's compiler for its system headers. Replaces any arguments from user settings.
+        "arguments": ["--query-driver=D:/Programy/winlibs/mingw64/bin/*"]
+      }
+    }
+  },
+  "dap": {
+    "GDB": {
+      "binary": "D:/Programy/winlibs/mingw64/bin/gdb.exe"
+    }
+  },
+  // clangd formats with the .clang-format rules, in the same release as the clang-format of tools/kr.ps1.
+  "languages": {
+    "C++": {
+      "format_on_save": "on",
+      "formatter": "language_server"
+    }
+  },
+  // Agent worktrees are whole copies of the project and would double every search result. The build/ directory stays
+  // visible: it is git-ignored, so search skips it anyway. The other entries repeat Zed's defaults, which this list
+  // replaces.
+  "file_scan_exclusions": [
+    "**/.claude/slots",
+    "**/.git",
+    "**/.svn",
+    "**/.hg",
+    "**/.jj",
+    "**/.sl",
+    "**/.repo",
+    "**/CVS",
+    "**/.DS_Store",
+    "**/Thumbs.db",
+    "**/.classpath",
+    "**/.settings"
+  ]
+}

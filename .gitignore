@@ -29,7 +29,7 @@ tools/toolchain.local.ps1
 /.claude/worktrees/
 /.claude/slots/
 
-# CLion build dirs
+# Build directories some IDEs create beside build/
 /cmake-build-*/
 
 __pycache__/

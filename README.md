@@ -9,7 +9,9 @@ The reference for game behaviour and asset formats is [KaM Remake](https://githu
 is not carried over.
 
 ## Requirements
-- Windows 10/11, a C++20 toolchain with MinGW-w64 (GCC), CMake 3.28 or newer and Ninja. JetBrains CLion only has to be installed, not opened: `tools/env.ps1` takes its bundled tools (and `clang-format`) from the newest install under `D:\Programy\JetBrains`
+- Windows 10/11, PowerShell 7 and the [WinLibs](https://winlibs.com/) toolchain (UCRT build with GCC 16) unpacked to
+  `D:\Programy\winlibs`, so that `mingw64\bin` holds g++, CMake 3.28 or newer, Ninja, GDB, clangd, clang-format and
+  ccache
 - Game assets exported from KaM Remake ([ADR-0003](docs/decisions/0003-asset-pipeline.md))
 
 Libraries (zlib, yyjson, GLFW, miniaudio, ENet, and Catch2 and stb_image for tests) are downloaded and built on the first
@@ -32,12 +34,18 @@ tools/kr.ps1 format           # clang-format on changed files; `-All` for every 
 itself starts at normal priority. For a short `kr`, add `Set-Alias kr D:\Projekty\KamReimagined\tools\kr.ps1` to your
 PowerShell `$PROFILE` (nothing edits it for you).
 
-The tools come from `KR_TOOLCHAIN` (a folder with `mingw64\bin`, `cmake\bin`, `ninja`; or `$KrToolchain = "<folder>"` in
-the git-ignored `tools/toolchain.local.ps1`), then `PATH`, then CLion. `KR_KAM_REMAKE_DIR` defaults to
+The tools come from `KR_TOOLCHAIN` (a toolchain folder with `mingw64\bin`; or `$KrToolchain = "<folder>"` in the
+git-ignored `tools/toolchain.local.ps1`), then `D:\Programy\winlibs`, then `PATH`. `KR_KAM_REMAKE_DIR` defaults to
 `D:\Gry\KaM Remake Beta r16397`; only the build (the importer) needs it, a built game runs without it and without
 any option pointing at an installation. The raw equivalents, with the tools on `PATH`: `cmake --preset debug`,
 `cmake --build --preset debug` (`--preset game-debug` for the game only), `ctest --preset debug-quick` (quick suite) or
 `ctest --preset debug` (all). See [tools/README.md](tools/README.md).
+
+### Zed
+The repository carries the editor setup: open the folder in [Zed](https://zed.dev/) and trust it. clangd reads
+`build/debug`, so run the task `kr: configure` once on a fresh checkout. C++ files are formatted on save. The tasks
+(`task: spawn`) configure, build, run, test (the whole quick suite, the current test file or the selected test name) and
+format; `debugger: start` builds the game and runs it under GDB, or under CodeLLDB.
 ## Controls
 The interface is driven with the mouse as in the original: the left button selects and presses, the right button
 orders. Keyboard and camera:

@@ -1,0 +1,52 @@
+[
+  {
+    "label": "kr: configure",
+    "command": "pwsh",
+    "args": ["-NoProfile", "-File", "tools/kr.ps1", "configure"],
+    "save": "all"
+  },
+  {
+    "label": "kr: build (debug)",
+    "command": "pwsh",
+    "args": ["-NoProfile", "-File", "tools/kr.ps1", "build"],
+    "save": "all"
+  },
+  {
+    "label": "kr: build (release)",
+    "command": "pwsh",
+    "args": ["-NoProfile", "-File", "tools/kr.ps1", "build", "-Release"],
+    "save": "all"
+  },
+  {
+    "label": "kr: run game",
+    "command": "pwsh",
+    "args": ["-NoProfile", "-File", "tools/kr.ps1", "run"],
+    "save": "all"
+  },
+  {
+    "label": "kr: test (quick suite)",
+    "command": "pwsh",
+    "args": ["-NoProfile", "-File", "tools/kr.ps1", "test"],
+    "save": "all"
+  },
+  {
+    "label": "kr: test this file",
+    "command": "pwsh",
+    "args": ["-NoProfile", "-File", "tools/kr.ps1", "test", "-Full", "-InFile", "$ZED_FILE"],
+    "save": "all"
+  },
+  {
+    "label": "kr: test selection",
+    "command": "pwsh",
+    "args": ["-NoProfile", "-File", "tools/kr.ps1", "test", "-Full", "-Selection"],
+    // Passed through the environment, so quotes and spaces in a test name reach the script unchanged.
+    "env": { "KR_TEST_SELECTION": "$ZED_SELECTED_TEXT" },
+    "save": "all"
+  },
+  {
+    "label": "kr: format changed files",
+    "command": "pwsh",
+    "args": ["-NoProfile", "-File", "tools/kr.ps1", "format"],
+    "save": "all"
+  }
+]
