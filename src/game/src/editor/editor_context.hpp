@@ -5,6 +5,7 @@
 
 #include <kr/core/logger.hpp>
 #include <kr/data/settings.hpp>
+#include <kr/game/application.hpp>
 #include <kr/game/camera.hpp>
 #include <kr/game/run_paths.hpp>
 #include <kr/platform/clock.hpp>
@@ -30,6 +31,7 @@ namespace kr::game {
         data::Settings& settings;     // read every frame, so a changed scroll speed applies at once
         std::uint64_t mapSeed;        // picks the variants of computed terrain looks, as in a match
         std::optional<Camera> camera; // where the camera starts, in place of the first start screen
+        std::optional<EditorShow> show = std::nullopt; // the state the editor opens in
     };
 
 }

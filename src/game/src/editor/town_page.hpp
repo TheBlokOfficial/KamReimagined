@@ -4,6 +4,7 @@
 #include "editor_page.hpp"
 
 #include <kr/data/localized_texts.hpp>
+#include <kr/game/application.hpp>
 
 namespace kr::game {
 
@@ -12,6 +13,12 @@ namespace kr::game {
     public:
         TownPage(ui::UiTree& tree, const data::LocalizedTexts& texts);
 
+        // Takes the sub-tab that `show` sets.
+        void preset(const EditorShow& show) noexcept {
+            if (show.page == EditorShow::Page::Houses || show.page == EditorShow::Page::Units) {
+                m_units = show.page == EditorShow::Page::Units;
+            }
+        }
         [[nodiscard]] int contentStep() const noexcept override { return kContentStep; }
         void handle(const ui::UiUpdate& update, const platform::Input& input,
                     EditorSession& session) override;

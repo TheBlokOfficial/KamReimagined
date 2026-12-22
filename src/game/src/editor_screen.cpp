@@ -32,6 +32,7 @@ namespace kr::game {
         constexpr int kNoticeY = 50;
         constexpr std::int64_t kNoticeNs = 2'500'000'000;
         constexpr int kMaxNameSuffix = 99;
+        constexpr std::int32_t kShowStrokeMs = 1000;
 
         // Connectivity is relabelled over the whole map, which a larger map only affords once per stroke.
         constexpr std::int64_t kLiveSettleTiles = std::int64_t{256} * 256;
@@ -66,6 +67,40 @@ namespace kr::game {
         m_errorBack = m_tree.addMenuButton({100, 630, 224, 30}, texts.text(232), m_page);
         show(View::Editing);
         open(source);
+        applyShow();
+    }
+
+    void EditorScreen::applyShow() {
+        if (!m_context.show || !m_session) {
+            return;
+        }
+        m_column->preset(*m_context.show);
+        const std::optional<sim::TilePos> tile = m_context.show->tile;
+        if (!tile) {
+            return;
+        }
+        const sim::TerrainView terrain = m_display->world().terrainView();
+        if (tile->x >= terrain.width || tile->y >= terrain.height) {
+            m_context.log.log(core::LogLevel::Error, "--editor-show: tile {}:{} is not on the {}x{} map",
+                              tile->x, tile->y, terrain.width, terrain.height);
+            m_tileOffMap = true;
+            return;
+        }
+        m_pinnedTile = tile;
+        m_paintPinned = m_context.show->paint;
+    }
+
+    void EditorScreen::paintPinned() {
+        MapTool* tool = m_column->tool();
+        if (tool == nullptr) {
+            return;
+        }
+        m_session->vertex = *m_pinnedTile;
+        m_strokeTool = tool;
+        static_cast<void>(m_document->beginStroke());
+        tool->press(*m_session, *m_pinnedTile, platform::MouseButton::Left);
+        tool->drag(*m_session, *m_pinnedTile, kShowStrokeMs);
+        endStroke();
     }
 
     EditorScreen::~EditorScreen() {
@@ -122,6 +157,10 @@ namespace kr::game {
         // past the last player.
         const std::uint8_t player = m_document->data().meta.defaultHuman;
         std::optional<Camera> wanted = m_context.camera;
+        m_pinnedTile.reset(); // it was on the map before
+        if (!wanted && m_context.show && m_context.show->tile && !m_session) {
+            wanted = cameraOnTile(*m_context.show->tile);
+        }
         if (!wanted && map.centerScreens[player]) {
             wanted = cameraOnTile(*map.centerScreens[player]);
         }
@@ -150,6 +189,9 @@ namespace kr::game {
         uploadWorld(m_context.terrain, m_context.sprites, m_display->world(), map.look, m_context.mapSeed,
                     m_teamColors);
         ++m_mapChanges; // a match leaves its own minimap in the renderer
+        if (std::exchange(m_paintPinned, false)) {
+            paintPinned();
+        }
     }
 
     void EditorScreen::onLeave() {
@@ -420,6 +462,12 @@ namespace kr::game {
         m_hover = point ? render::pickTerrain(m_display->world().terrainView(), m_camera.terrainCamera(),
                                               m_mapRect.size, *point)
                         : std::nullopt;
+        if (m_pinnedTile) {
+            m_hover = render::TerrainPick{.tileX = m_pinnedTile->x,
+                                          .tileY = m_pinnedTile->y,
+                                          .vertexX = m_pinnedTile->x,
+                                          .vertexY = m_pinnedTile->y};
+        }
         if (m_hover) {
             m_session->vertex = {m_hover->vertexX, m_hover->vertexY};
         }
@@ -448,7 +496,7 @@ namespace kr::game {
     void EditorScreen::updatePointer(const platform::Input& input, bool overUi, std::int32_t elapsedMs) {
         MapTool* tool = m_column->tool();
         const MapPointer::Step step = m_pointer.step(input, overUi, m_hover.has_value(), tool);
-        m_mapHovered = step.hover;
+        m_mapHovered = step.hover || m_pinnedTile.has_value();
         const sim::TilePos tile = m_hover ? sim::TilePos{m_hover->tileX, m_hover->tileY} : sim::TilePos{};
         if (step.press) {
             m_strokeTool = tool;
@@ -518,7 +566,8 @@ namespace kr::game {
         const MapTool* tool = m_column->tool();
         std::optional<std::pair<PaintAim, std::uint64_t>> wanted;
         // A running stroke shows what it painted.
-        if (tool != nullptr && m_strokeTool == nullptr && m_hover && m_mapHovered && input.pointerInside()) {
+        if (tool != nullptr && m_strokeTool == nullptr && m_hover && m_mapHovered &&
+            (input.pointerInside() || m_pinnedTile)) {
             if (const std::optional<PaintAim> aim =
                     tool->paintAim(*m_session, {m_hover->tileX, m_hover->tileY})) {
                 wanted = {*aim, m_mapChanges};

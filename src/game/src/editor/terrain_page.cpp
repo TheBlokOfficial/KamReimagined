@@ -259,6 +259,26 @@ namespace kr::game {
                         kTreeArea.radius * kPoint + kHalfTile);
     }
 
+    bool isPaletteKind(std::uint8_t number) noexcept {
+        return isOffered(static_cast<Kind>(number));
+    }
+
+    void TerrainPage::preset(const EditorShow& show) noexcept {
+        if (show.page && *show.page <= EditorShow::Page::Objects) {
+            m_chosen = static_cast<Tool>(*show.page);
+            m_inHand = true;
+        }
+        if (show.kind) {
+            m_kinds.setKind(static_cast<Kind>(*show.kind));
+        }
+        if (show.size) {
+            setRadius(*show.size);
+        }
+        if (show.squareBrush) {
+            m_area.shape = *show.squareBrush ? mapdoc::Shape::Square : mapdoc::Shape::Circle;
+        }
+    }
+
     TerrainPage::TerrainPage(ui::UiTree& tree, const data::LocalizedTexts& texts) : EditorPage(tree) {
         m_noToolTitle = texts.text(kTitleText);
         m_title = addTitle(tree, m_noToolTitle);

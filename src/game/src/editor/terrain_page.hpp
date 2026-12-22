@@ -4,6 +4,7 @@
 #include "editor_page.hpp"
 
 #include <kr/data/localized_texts.hpp>
+#include <kr/game/application.hpp>
 #include <kr/mapdoc/brush.hpp>
 #include <kr/sim/terrain_kind.hpp>
 
@@ -107,9 +108,15 @@ namespace kr::game {
         std::uint32_t m_strokeSeed = 0;           // new for every stroke
     };
 
+    // Whether the Painting page has a swatch for the ground kind of this number.
+    [[nodiscard]] bool isPaletteKind(std::uint8_t number) noexcept;
+
     class TerrainPage final : public EditorPage {
     public:
         TerrainPage(ui::UiTree& tree, const data::LocalizedTexts& texts);
+
+        // Takes the sub-tab, ground kind, brush size and shape that `show` sets, with that tool in hand.
+        void preset(const EditorShow& show) noexcept;
 
         void handle(const ui::UiUpdate& update, const platform::Input& input,
                     EditorSession& session) override;

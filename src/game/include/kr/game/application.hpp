@@ -32,6 +32,20 @@ namespace kr::game {
         int height = 0;
     };
 
+    // The state --editor-show opens the map editor in, for pictures of it. What is unset stays as the editor
+    // opens.
+    struct EditorShow {
+        // A tab of the side column with its sub-tab. The first three are in the order of the Terrain
+        // sub-tabs.
+        enum class Page : std::uint8_t { Painting, Height, Objects, Houses, Units, Players, Menu };
+        std::optional<Page> page;
+        std::optional<std::uint8_t> kind; // number of a ground kind the Painting page offers
+        std::optional<std::int32_t> size; // the brush size, 0..mapdoc::kMaxBrushRadius
+        std::optional<bool> squareBrush;  // false: the circle
+        std::optional<sim::TilePos> tile; // the pointer stays on this tile, counted from 0
+        bool paint = false; // one left click of the page's tool at `tile`, held for a second; needs `tile`
+    };
+
     struct ApplicationOptions {
         // --frames N: quit with exit code 0 after N rendered frames (smoke tests, CI).
         std::optional<std::int64_t> maxFrames;
@@ -103,6 +117,9 @@ namespace kr::game {
         // map of mapWidth x mapHeight. Unset = no editor. Excludes --map, --map-seed and --scenario, and with
         // a file also --map-size.
         std::optional<std::filesystem::path> editorMap;
+        // --editor-show <key=value,...>: see EditorShow. Needs --editor; the exit code of a --frames run is 1
+        // when the tile is not on the map.
+        std::optional<EditorShow> editorShow;
         // Set by --map, --scenario, --map-seed and --map-size: the game starts that match at once instead of
         // opening the main menu. --seed and --frames alone leave the menu on.
         bool startMatch = false;
@@ -120,7 +137,7 @@ namespace kr::game {
         "usage: kam_reimagined [--frames N [--screenshot <file.png>]] [--camera x,y[,zoom]] "
         "[--window-size WxH] [--seed N] "
         "[[--map-seed N] [--map-size N|WxH] | --map <file.map | map dir> | --scenario <file.json> | "
-        "--editor <file.map | map dir | new [--map-size N|WxH]>] "
+        "--editor <file.map | map dir | new [--map-size N|WxH]> [--editor-show <key=value,...>]] "
         "[--smooth-units] [--lang <code>] [--hand N] [--terrain-editor] [--gizmo[=id,...]] "
         "[--unlock-campaigns (dev/testing: all campaign missions selectable)] "
         "[--dev | --player (force developer or player mode of the menus)]";

@@ -50,6 +50,30 @@ TEST_CASE("parseCommandLine accepts no arguments", "[game][cli]") {
     CHECK_FALSE(result.options.maxFrames.has_value());
 }
 
+TEST_CASE("parseCommandLine takes --editor-show: it reads its list and refuses what it cannot show",
+          "[game][cli]") {
+    const auto result =
+        parse({"--editor", "new", "--editor-show", "tab=height,kind=8,size=3,shape=square,at=40:41,paint"});
+    REQUIRE(result.ok());
+    REQUIRE(result.options.editorShow.has_value());
+    const kr::game::EditorShow& show = *result.options.editorShow;
+    CHECK(show.page == kr::game::EditorShow::Page::Height);
+    CHECK(show.kind == 8);
+    CHECK(show.size == 3);
+    CHECK(show.squareBrush == true);
+    REQUIRE(show.tile.has_value());
+    CHECK(show.tile->x == 40);
+    CHECK(show.tile->y == 41);
+    CHECK(show.paint);
+
+    for (const char* bad : {"tab=town", "kind=0", "size=17", "shape=star", "at=40", "paint",
+                            "tab=players,at=1:1,paint", "size=3,"}) {
+        INFO(bad);
+        CHECK_FALSE(parse({"--editor", "new", "--editor-show", bad}).ok());
+    }
+    CHECK_FALSE(parse({"--editor-show", "size=3"}).ok());
+}
+
 TEST_CASE("the flags --dev and --player force the maturity mode, none leaves it to the build",
           "[game][cli]") {
     CHECK_FALSE(parse({}).options.playerMode.has_value());
