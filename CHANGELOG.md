@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- On Knights and Merchants maps, painting next to water and other ground the map stores no kind for draws the transitions, and that water is no longer walkable beside the new ground.
 - On Knights and Merchants maps saved with an old ground numbering, painting beside a mountain keeps that mountain's own border, and the ground flattens under houses near mountains as the map's pictures show.
 - The map editor's Players page offers teams 1 to 7, and its "Computer" box is called "AI".
 - The map editor's tabs and pages no longer move down as players are added: the panel keeps room for three rows of player squares.

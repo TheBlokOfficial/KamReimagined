@@ -234,6 +234,24 @@ TEST_CASE("loadOriginalMap raises vertex kinds the pictures show to be one too l
     CHECK(loadedKinds(original, tiles) == original.vertexKinds);
 }
 
+TEST_CASE("loadOriginalMap names the vertices a map stores no kind for", "[game][map]") {
+    const auto tiles = pictures();
+    const auto c = static_cast<std::uint8_t>(kr::sim::TerrainKind::Custom);
+    const std::uint8_t g = kGrass;
+    const std::uint8_t i = kIronRock;
+
+    // The pictures speak; a tie takes the lower kind number.
+    CHECK(loadedKinds(strip({kGrassPicture, kIronPicture}, {c, c, c}), tiles) ==
+          strip({kGrassPicture, kIronPicture}, {g, g, i}).vertexKinds);
+    // A stored kind is kept, whatever the picture shows.
+    const auto stored = strip({kIronPicture}, {g, g});
+    CHECK(loadedKinds(stored, tiles) == stored.vertexKinds);
+    // A picture that names no kind gives none.
+    std::vector<kr::data::TileDefinition> blank(1);
+    const auto unnamed = strip({0}, {c, c});
+    CHECK(loadedKinds(unnamed, blank) == unnamed.vertexKinds);
+}
+
 TEST_CASE("loadOriginalMap copies the object of record (x, y) to tile (x, y)", "[game][map]") {
     kr::data::MapFile map = syntheticMap(); // 3 x 4 vertices, 2 x 3 tiles
     map.tiles[0].object = 0;                // tile (0, 0)

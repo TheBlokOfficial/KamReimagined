@@ -212,6 +212,63 @@ namespace kr::content {
             }
         }
 
+        // The kind the picture of a tile shows at its corner (0..3, clockwise from the top left): that of the
+        // transition layer covering the corner, else the base tile's. Custom where neither names one.
+        std::uint8_t pictureKind(const data::TileLook& look, std::size_t corner,
+                                 std::span<const data::TileDefinition> tiles) {
+            std::uint8_t kind = look.baseTile < tiles.size()
+                                    ? tiles[look.baseTile].cornerKinds[(corner + 4U - look.rotation) % 4U]
+                                    : data::kMapTerrainKindCustom;
+            for (const data::TileLayerLook& layer : look.layers) {
+                if (layer.kind != data::kMapTerrainKindCustom && (layer.corners & (1U << corner)) != 0) {
+                    kind = layer.kind;
+                }
+            }
+            return kind;
+        }
+
+        // Maps store no kind for vertices under large areas of water, grass, dirt and other ground. Such a
+        // vertex would count as open ground, water included, and keep every tile around it on its file
+        // picture when a neighbouring vertex is painted. It takes the kind most pictures around it show, the
+        // lower number on a tie. One under pictures of no kind only (waterfalls, bridges) stays Custom.
+        void nameCustomKinds(std::vector<std::uint8_t>& kinds, std::int32_t width, std::int32_t height,
+                             std::span<const data::TileLook> looks,
+                             std::span<const data::TileDefinition> tiles) {
+            if (tiles.empty()) {
+                return;
+            }
+            for (std::int32_t y = 0; y < height; ++y) {
+                for (std::int32_t x = 0; x < width; ++x) {
+                    std::uint8_t& kind = kinds[static_cast<std::size_t>(y * width + x)];
+                    if (kind != data::kMapTerrainKindCustom) {
+                        continue;
+                    }
+                    std::array<std::uint8_t, 4> shown{};
+                    shown.fill(data::kMapTerrainKindCustom);
+                    // The vertex is corner c of the tile that lies this far from it.
+                    static constexpr std::array<std::array<std::int32_t, 2>, 4> kTileOfCorner{
+                        {{0, 0}, {-1, 0}, {-1, -1}, {0, -1}}};
+                    for (std::size_t corner = 0; corner < 4; ++corner) {
+                        const std::int32_t tx = x + kTileOfCorner[corner][0];
+                        const std::int32_t ty = y + kTileOfCorner[corner][1];
+                        if (tx >= 0 && ty >= 0 && tx + 1 < width && ty + 1 < height) {
+                            shown[corner] = pictureKind(
+                                looks[static_cast<std::size_t>(ty * (width - 1) + tx)], corner, tiles);
+                        }
+                    }
+                    std::ranges::sort(shown);
+                    std::ptrdiff_t most = 0;
+                    for (const std::uint8_t candidate : shown) {
+                        const std::ptrdiff_t count = std::ranges::count(shown, candidate);
+                        if (candidate != data::kMapTerrainKindCustom && count > most) {
+                            most = count;
+                            kind = candidate;
+                        }
+                    }
+                }
+            }
+        }
+
         // Many maps made with KaM Remake store vertex kinds in an older numbering without SnowOnGrass, so
         // every kind from there on is one too low: an iron mountain reads as a gold one, stone as deep snow.
         // It hides while tiles show their saved picture and breaks as soon as one is computed from its
@@ -251,16 +308,7 @@ namespace kr::content {
                         if (!canShift(kinds[vertex])) {
                             continue;
                         }
-                        std::uint8_t kind =
-                            look.baseTile < tiles.size()
-                                ? tiles[look.baseTile].cornerKinds[(corner + 4U - look.rotation) % 4U]
-                                : data::kMapTerrainKindCustom;
-                        for (const data::TileLayerLook& layer : look.layers) {
-                            if (layer.kind != data::kMapTerrainKindCustom &&
-                                (layer.corners & (1U << corner)) != 0) {
-                                kind = layer.kind;
-                            }
-                        }
+                        const std::uint8_t kind = pictureKind(look, corner, tiles);
                         if (kind == kinds[vertex]) {
                             shown[vertex] |= kShowsStored;
                         } else if (kind == kinds[vertex] + 1) {
@@ -412,7 +460,9 @@ namespace kr::content {
         if (!looks.ok()) {
             return fail("map tile looks: " + std::string(data::toString(looks.error)) + ": " + looks.message);
         }
-        sim::Terrain terrain = buildTerrain(map, repairedKinds(map, looks.looks, tiles));
+        std::vector<std::uint8_t> vertexKinds = repairedKinds(map, looks.looks, tiles);
+        nameCustomKinds(vertexKinds, map.verticesX, map.verticesY, looks.looks, tiles);
+        sim::Terrain terrain = buildTerrain(map, vertexKinds);
         const auto kinds = terrain.kinds();
         data::SavedTerrainLook look{std::move(looks.looks),
                                     std::vector<std::uint8_t>(kinds.begin(), kinds.end())};
