@@ -31,7 +31,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 |---|---|:---:|:---:|
 | Research i projekt | | 5/5 | ✓ |
 | Format mapy | [0055](decisions/0055-own-map-format.md) | 3/9 | w toku |
-| Nakładki | [0056](decisions/0056-gizmo-module.md) | 3/6 | w toku |
+| Nakładki | [0056](decisions/0056-gizmo-module.md) | 4/6 | w toku |
 | Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 3/5 | w toku |
 | Edytor: teren | | 0/4 | |
 | Edytor: baza i gracze | | 0/3 | |
@@ -63,7 +63,6 @@ F5 i S3 (zapis albo `sim`) dostają mapę przed startem.
 | A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor`; po A2 | 500/-400 | | | |
 | B2 | Edytor: baza i gracze | Jednostki, oddziały, towary, edycja postawionego domu; po B1 | 900/500 | | | |
 | C2 | Edytor: menu i sprawdzanie | Sprawdzanie mapy i liczniki zasobów; po S2 i B3 | 500/350 | | | |
-| G3 | Nakładki | Siatka, wysokości, rodzaje, pozostałe warstwy terenu | 600/400 | | | |
 | A4 | Nakładki | Warstwa stromości | 250/80 | | | |
 | G4 | Nakładki | Nakładki na minimapie | 350/80 | | | |
 | C3 | Edytor: menu i sprawdzanie | Minimapa z domami i jednostkami, nakładki w edytorze; po S2 i G4 | 600/300 | | | |
