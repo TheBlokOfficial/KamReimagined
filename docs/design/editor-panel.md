@@ -3,8 +3,7 @@
 Design note, 2026-12-22. Look and composition of the editor's left panel (slice C4 of [editor.md](editor.md#slices)).
 Behaviour of the panel stays as [editor.md](editor.md#panel) says, except where this note differs.
 
-**Status: accepted.** Two points are open: the [layout of the ground swatches](#ground-swatches-open) and the
-[problems button](#problems-button-open).
+**Status: accepted.** One point is open: the [problems button](#problems-button-open).
 
 **The editor is a plain set of tools.** It does not analyse the map or advise its author; that belongs to the map
 generator. So it shows no resource counts and no balance warnings.
@@ -149,28 +148,23 @@ page uses.
 
 | Page | Rows below the brush |
 |---|---|
-| Kind | [ground swatches](#ground-swatches-open) |
+| Kind | [ground swatches](#ground-swatches) |
 | Deposit | radio list "Kamień", "Węgiel", "Żelazo", "Złoto", "Ryby" at 46 (100 high); track bar "Ilość" (stage) at 152 |
 | Tree | none; no density control in the first release |
 | Object | flat 32x32 grid from 46, 5 columns, up to 6 rows, then paged; the first cell is "erase" |
 
 TODO: which objects the Object grid offers and their pictures.
 
-### Ground swatches (open)
+### Ground swatches
 
 A swatch is 32x32 in the columns of the match's grid (x = 9 + 37c, c 0..4); the chosen one has the white outline inside
 its own cell. Kind numbers are those of `assets_src/terrain/terrain_kinds.json`, by family: grass (Trawa) 1, 2, 3; sand
 (Piasek) 4, 8, 5, 6, 7; earth (Ziemia) 9, 10, 23, 11; water (Woda) 27, 28, 12, 13; snow (Śnieg) 15, 16, 17, 18, 14;
-other (Inne) 19, 22, 29. Alt+click on the map picks a kind in either layout.
+other (Inne) 19, 22, 29. Alt+click on the map picks a kind.
 
-**Open: the owner has not chosen between two layouts.**
-
-- **A, two steps, left-aligned** (ends 224): "Rodzina" (Metal) at (9, 48); six families at x 9 + 37c (c 0..2),
-  y 68 + 37r, with the tiles of kinds 1, 4, 9, 27, 15, 19; "Odmiany: <family>" (Metal) at (9, 148); the family's kinds in
-  one row at x 9 + 37i, y 168; the chosen kind's name (Grey, left) at (9, 208).
-- **B, all 24 kinds at once** (ends 289): one family per row r, x 9 + 37i, y 48 + 37r, no family step and no captions;
-  the chosen kind's name (Grey, left) at (9, 273). With three rows of players this ends at panel y 660, above the foot
-  at 694.
+All 24 kinds stand at once (ends 289): one family per row r, x 9 + 37i, y 48 + 37r, with no captions; the chosen kind's
+name (Grey, left) at (9, 273). With three rows of players this ends at panel y 660, above the foot at 694.
+Rejected: choosing the family first and then its kind, because the second row did not read as depending on the first.
 
 ### Town
 
