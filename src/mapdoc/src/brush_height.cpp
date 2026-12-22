@@ -75,17 +75,6 @@ namespace kr::mapdoc {
             return static_cast<std::int32_t>(power(sixthRoot, slope + 1) >> 14);
         }
 
-        bool underHouse(const sim::Terrain& terrain, const sim::World& display, sim::TilePos vertex) {
-            for (std::int32_t y = vertex.y - 1; y <= vertex.y; ++y) {
-                for (std::int32_t x = vertex.x - 1; x <= vertex.x; ++x) {
-                    if (terrain.containsTile(x, y) && !display.houseAt({x, y}).empty()) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-
         // The mean height of the neighbours of `vertex` on the map: the four beside it and the two along
         // the diagonal that splits a tile's mesh, rounded to the nearest unit.
         std::int32_t neighbourMean(const sim::Terrain& terrain, sim::TilePos vertex) {
@@ -201,9 +190,8 @@ namespace kr::mapdoc {
         return vertices;
     }
 
-    std::vector<HeightDab> heightBrushDabs(const sim::Terrain& terrain, const sim::World& display,
-                                           const HeightBrush& brush, BrushArea area, sim::TilePos centre,
-                                           bool erase) {
+    std::vector<HeightDab> heightBrushDabs(const sim::Terrain& terrain, const HeightBrush& brush,
+                                           BrushArea area, sim::TilePos centre, bool erase) {
         const std::int32_t radius = std::clamp(area.radius, 0, kMaxBrushRadius);
         const std::int32_t slope = std::clamp(brush.slope, kMinHeightSlope, kMaxHeightSlope);
         const bool roughening = brush.mode == HeightMode::Flatten && erase;
@@ -211,7 +199,7 @@ namespace kr::mapdoc {
         for (const sim::TilePos vertex : brushHeightVertices(terrain.view(), area, centre)) {
             const bool border =
                 vertex.x == 0 || vertex.y == 0 || vertex.x == terrain.width() || vertex.y == terrain.height();
-            if (underHouse(terrain, display, vertex) || (roughening && border)) {
+            if (roughening && border) {
                 continue;
             }
             const std::int32_t weight =
@@ -223,8 +211,8 @@ namespace kr::mapdoc {
         return dabs;
     }
 
-    void paintHeight(Stroke& stroke, const sim::World& display, const HeightBrush& brush, BrushArea area,
-                     sim::TilePos centre, std::int32_t elapsedMs, bool erase) {
+    void paintHeight(Stroke& stroke, const HeightBrush& brush, BrushArea area, sim::TilePos centre,
+                     std::int32_t elapsedMs, bool erase) {
         const sim::Terrain& terrain = stroke.data().map.terrain;
         HeightProgress& progress = stroke.heightProgress();
         const bool roughening = brush.mode == HeightMode::Flatten && erase;
@@ -235,7 +223,7 @@ namespace kr::mapdoc {
 
         const std::int32_t slope = std::clamp(brush.slope, kMinHeightSlope, kMaxHeightSlope);
         std::vector<Dab> dabs;
-        for (const HeightDab& dab : heightBrushDabs(terrain, display, brush, area, centre, erase)) {
+        for (const HeightDab& dab : heightBrushDabs(terrain, brush, area, centre, erase)) {
             if (brush.mode == HeightMode::Constant) {
                 stroke.setHeight(dab.at.x, dab.at.y, brush.level);
                 continue;

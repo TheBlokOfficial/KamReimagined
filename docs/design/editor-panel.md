@@ -148,7 +148,7 @@ page uses.
 | every tool | track bar "Pędzel": Painting 0..32, the side in tiles (0 is one vertex; default 5); Height 0..16, the radius around a vertex | 9 | 0 | 105x40 | 20 + 20 caption |
 | | circle, square | 120, 157 | 8 | 32x32 | flat field, GUI sprites 592, 593 |
 | Height (ends 268) | track bar "Nachylenie" 1..15, default 5 | 9 | 46 | 180x40 | |
-| | track bar "Szybkość" 1..150, default 40 | 9 | 92 | 180x40 | |
+| | track bar "Szybkość" 1..255, default 40 | 9 | 92 | 180x40 | |
 | | radio "Podnieś / obniż", "Pofałduj/równaj", "Wygładź", "Stała wysokość" | 9 | 142 | 180x80 | the hint names what the buttons do in the row under the mouse; the last two rows have none |
 | | track bar "Poziom" 0..255 | 9 | 228 | 180x40 | disabled unless the last mode |
 

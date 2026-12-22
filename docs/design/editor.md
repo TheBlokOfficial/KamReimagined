@@ -119,7 +119,8 @@ that a kind stroke removes a deposit whose ground it replaces.
 
 | Target | Valid when |
 |---|---|
-| Kind, height | not a vertex or tile under a house footprint; a kind also never takes a road's footing or a field's soil |
+| Kind | not a vertex or tile under a house footprint, and never one that takes a road's footing or a field's soil |
+| Height | every vertex, those under a house included; the house stays and is drawn on the new ground, as in the original's editor |
 | Deposit | painted with its ground kind (Stone, Coal, Iron, Gold): a tile whose four corners are that kind, with no house or object |
 | Tree | walkable soil, no overlay, lock, deposit, object or neighbouring tree |
 | Object | tile on the map, no house; a blocking one not on a unit or road |
@@ -255,7 +256,7 @@ namespace kr::mapdoc {
     struct BrushArea { Shape shape = Shape::Circle; std::int32_t size = 5, radius = 2; };
     enum class HeightMode : std::uint8_t { Raise, Lower, Flatten, Smooth, Constant };
     struct KindBrush { sim::TerrainKind kind; };
-    // Speed 1..150 height units a second at the centre (default 40), slope 1..15 (default 5, a cone); the
+    // Speed 1..255 (the largest height) units a second at the centre (default 40), slope 1..15 (default 5, a cone); the
     // weight at distance d is (1 - d / (radius + 1)) ^ ((slope + 1) / 6). `level` is the Constant height.
     struct HeightBrush { HeightMode mode; std::int32_t unitsPerSecond, slope; std::uint8_t level; };
     struct TreeBrush { std::uint8_t densityPercent; std::uint32_t seed; };

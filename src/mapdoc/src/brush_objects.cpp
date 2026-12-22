@@ -150,7 +150,7 @@ namespace kr::mapdoc {
                         paintKind(stroke, display, which, area, centre);
                     }
                 } else if constexpr (std::is_same_v<std::decay_t<decltype(which)>, HeightBrush>) {
-                    paintHeight(stroke, display, which, area, centre, elapsedMs, erase);
+                    paintHeight(stroke, which, area, centre, elapsedMs, erase);
                 } else {
                     for (const sim::TilePos pos :
                          brushTiles(stroke.data().map.terrain.view(), area, centre)) {

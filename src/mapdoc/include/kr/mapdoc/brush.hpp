@@ -65,15 +65,16 @@ namespace kr::mapdoc {
     enum class HeightMode : std::uint8_t { Raise, Lower, Flatten, Smooth, Constant };
 
     inline constexpr std::int32_t kMinHeightSpeed = 1;
-    inline constexpr std::int32_t kMaxHeightSpeed = 150;
+    // The largest height a second: the whole range of the terrain in one.
+    inline constexpr std::int32_t kMaxHeightSpeed = sim::Terrain::kMaxHeight;
     inline constexpr std::int32_t kDefaultHeightSpeed = 40;
     inline constexpr std::int32_t kMinHeightSlope = 1;
     inline constexpr std::int32_t kMaxHeightSlope = 15;
     inline constexpr std::int32_t kDefaultHeightSlope = 5;
 
-    // Heights of the vertices of brushHeightVertices(), in terrain height units, 0..255. A vertex with a
-    // house on a tile around it is left alone. On a mountain only the mountain moves; elsewhere the ground
-    // under the surface goes with it.
+    // Heights of the vertices of brushHeightVertices(), in terrain height units, 0..255, those under a
+    // house included; the house stays and follows the ground. On a mountain only the mountain moves;
+    // elsewhere the ground under the surface goes with it.
     //  Raise, Lower: up or down; erasing swaps the two.
     //  Flatten: towards the height the centre had at the stroke's first Flatten sample, never past it.
     //  Erasing roughens instead: each vertex moves away from the height of its neighbour one vertex right
@@ -129,11 +130,11 @@ namespace kr::mapdoc {
                                                                 BrushArea area, sim::TilePos centre);
 
     // The vertices a HeightBrush sample around the vertex `centre` changes, row-major: those of
-    // brushHeightVertices() without the ones a house keeps, and when roughening without the map's border.
-    // Constant gives every one the full weight.
+    // brushHeightVertices(), when roughening without the map's border. Constant gives every one the full
+    // weight.
     [[nodiscard]] std::vector<HeightDab> heightBrushDabs(const sim::Terrain& terrain,
-                                                         const sim::World& display, const HeightBrush& brush,
-                                                         BrushArea area, sim::TilePos centre, bool erase);
+                                                         const HeightBrush& brush, BrushArea area,
+                                                         sim::TilePos centre, bool erase);
 
     // One sample of `brush` around `centre`. Houses, units and fields are read from `display`, which must
     // show the stroke's document; terrain bytes are read from the stroke. `centre` is a vertex for a

@@ -254,8 +254,9 @@ namespace kr::content {
     // Many KaM Remake maps number the kinds from SnowOnGrass on one lower than sim::TerrainKind. With
     // `tiles` (KaM Remake tiles.json, indexed by tile id) such a vertex of a Remake-format map gets the
     // next kind when the pictures of the tiles around it show that one and not the file's, or, where no tile
-    // shows either, when most decided neighbours of the same file kind did. Deterministic. An empty `tiles`
-    // takes the file's kinds as they are.
+    // shows either, when most decided neighbours of the same file kind did. A vertex the file gives no kind
+    // (Custom) gets the kind most pictures around it show, and stays Custom where none shows any.
+    // Deterministic. An empty `tiles` takes the file's kinds as they are.
     [[nodiscard]] OriginalMapResult loadOriginalMap(const data::MapFile& map,
                                                     const data::TerrainTransitions& transitions,
                                                     std::span<const data::TileDefinition> tiles = {});

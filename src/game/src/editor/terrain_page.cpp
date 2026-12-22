@@ -223,9 +223,8 @@ namespace kr::game {
                         vertexPoint(session.vertex), half);
         // A dot on each vertex the brush changes, fainter where it changes less. Which button comes next
         // is unknown until it is down.
-        for (const mapdoc::HeightDab& dab :
-             mapdoc::heightBrushDabs(session.document.data().map.terrain, session.display.world(), m_brush,
-                                     m_area, session.vertex, m_held && erasing())) {
+        for (const mapdoc::HeightDab& dab : mapdoc::heightBrushDabs(
+                 session.document.data().map.terrain, m_brush, m_area, session.vertex, m_held && erasing())) {
             const auto alpha = static_cast<std::uint8_t>(std::min<std::int64_t>(
                 255, std::int64_t{dab.weight} * 255 * 5 / 2 / mapdoc::kFullHeightWeight));
             overlay.marks.push_back(
