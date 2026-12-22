@@ -6,6 +6,7 @@ if(WIN32)
 endif()
 target_link_libraries(kam_reimagined PRIVATE kr::game kr::platform)
 kr_set_warnings(kam_reimagined)
+kr_stamp_version(kam_reimagined)
 
 # The game's own data files ship in data/ next to the executable (see RunPaths::dataDir).
 # A file-level rule rather than POST_BUILD, so editing a data file re-copies it without relinking the game.

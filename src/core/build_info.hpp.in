@@ -8,6 +8,5 @@ namespace kr::core::build {
     inline constexpr int kVersionMajor = @PROJECT_VERSION_MAJOR@;
     inline constexpr int kVersionMinor = @PROJECT_VERSION_MINOR@;
     inline constexpr int kVersionPatch = @PROJECT_VERSION_PATCH@;
-    inline constexpr const char kVersionLabel[] = "@KR_VERSION_LABEL@";
 
 }

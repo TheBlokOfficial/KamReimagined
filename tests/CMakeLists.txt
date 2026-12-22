@@ -184,7 +184,7 @@ target_compile_definitions(kr_render_tests PRIVATE
 # `gpu` (exclude with `ctest -LE gpu`). Without a usable context they report SKIP (Catch2 exit code 4).
 # The shared RESOURCE_LOCK keeps them from opening windows at the same time under `ctest -j`.
 add_executable(kr_render_gpu_tests render/terrain_gpu_test.cpp render/terrain_layers_gpu_test.cpp
-    render/sprite_gpu_test.cpp render/ui_gpu_test.cpp)
+    render/sprite_gpu_test.cpp render/ui_gpu_test.cpp support/test_program.cpp)
 target_link_libraries(kr_render_gpu_tests PRIVATE kr::render Catch2::Catch2WithMain)
 target_compile_definitions(kr_render_gpu_tests PRIVATE
     KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"
@@ -436,7 +436,7 @@ target_compile_definitions(kr_game_tests PRIVATE
 add_dependencies(kr_game_tests kam_reimagined_data)
 
 # A real campaign map through game and render; same GPU rules as kr_render_gpu_tests.
-add_executable(kr_game_gpu_tests game/original_map_gpu_test.cpp)
+add_executable(kr_game_gpu_tests game/original_map_gpu_test.cpp support/test_program.cpp)
 target_link_libraries(kr_game_gpu_tests PRIVATE kr::game Catch2::Catch2WithMain)
 target_compile_definitions(kr_game_gpu_tests PRIVATE
     KR_TERRAIN_KINDS_PATH="${PROJECT_SOURCE_DIR}/assets_src/terrain/terrain_kinds.json"

@@ -11,8 +11,4 @@ namespace kr::core {
         return "KaM Reimagined";
     }
 
-    const char* versionLabel() noexcept {
-        return build::kVersionLabel;
-    }
-
 }
