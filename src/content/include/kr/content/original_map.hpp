@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/content/map_meta.hpp>
 #include <kr/data/ai_setup.hpp>
 #include <kr/data/color.hpp>
 #include <kr/data/deposit_table.hpp>
@@ -235,6 +236,8 @@ namespace kr::content {
         std::optional<OriginalMap> map;
         std::string error; // empty on success
         MissionTerrainStats mission;
+        // Set for a map of the project's own format only (loadMapFile).
+        std::optional<MapMeta> meta = {};
 
         [[nodiscard]] bool ok() const noexcept { return map.has_value(); }
     };
@@ -339,6 +342,9 @@ namespace kr::content {
     // .dat of the same name next to the map, laid on with `rules`. Without that file, with one that cannot be
     // read or without rules (null) the map loads without its mission and `missionNote` says why; otherwise
     // the note is empty. A map file that cannot be read or converted is an error.
+    // A .krmap file (the project's own format, kr_map.hpp) holds its mission itself: it loads whole with
+    // `meta` set and an empty note, or is an error; it needs `rules` with units and wares, reads no file but
+    // its own pair and ignores rules.enabledHands.
     [[nodiscard]] OriginalMapResult loadMapFile(const std::filesystem::path& mapPath,
                                                 const data::TerrainTransitions& transitions,
                                                 const MissionTerrainRules* rules, std::string& missionNote);

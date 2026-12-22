@@ -311,13 +311,8 @@ namespace kr::content {
             return std::nullopt;
         }
 
-        std::optional<MapIssue> parseManifest(std::string_view text, const KrMapRules& rules,
-                                              Manifest& manifest) {
-            const data::JsonParseResult parsed = data::parseJson(text);
-            if (!parsed.ok()) {
-                return MapIssue{MapError::BadJson, "json", parsed.error.toString()};
-            }
-            const data::JsonValue root = parsed.document.root();
+        // The version, the keys of the root and the size.
+        std::optional<MapIssue> checkRoot(const data::JsonValue& root, Manifest& manifest) {
             if (!root.isObject()) {
                 return MapIssue{MapError::BadJson, "json", "the root is not an object"};
             }
@@ -355,7 +350,19 @@ namespace kr::content {
                 return MapIssue{MapError::BadSize, "size", "map edge out of range"};
             }
             manifest.size = {static_cast<std::int32_t>(*width), static_cast<std::int32_t>(*height)};
+            return std::nullopt;
+        }
 
+        std::optional<MapIssue> parseManifest(std::string_view text, const KrMapRules& rules,
+                                              Manifest& manifest) {
+            const data::JsonParseResult parsed = data::parseJson(text);
+            if (!parsed.ok()) {
+                return MapIssue{MapError::BadJson, "json", parsed.error.toString()};
+            }
+            const data::JsonValue root = parsed.document.root();
+            if (auto issue = checkRoot(root, manifest)) {
+                return issue;
+            }
             const auto hash = root.find("layersHash").asString();
             if (!hash) {
                 return MapIssue{MapError::BadValue, "layersHash", "not a string"};
@@ -468,6 +475,38 @@ namespace kr::content {
             return !map.events.events.empty() || map.defaultGoals != DefaultGoals::None;
         }
 
+    }
+
+    bool isKrMapPath(const fs::path& path) {
+        // Compared as a path's own characters: a narrow copy of a name outside the code page would throw.
+        const auto extension = path.extension().u8string();
+        return std::ranges::equal(extension, std::u8string_view(u8".krmap"), [](char8_t a, char8_t b) {
+            return (a >= u8'A' && a <= u8'Z' ? static_cast<char8_t>(a - u8'A' + u8'a') : a) == b;
+        });
+    }
+
+    std::optional<KrMapSummary> readKrMapSummary(const fs::path& krmapPath,
+                                                 std::span<const data::Rgb8> playerColors) {
+        std::string json;
+        if (readBounded(krmapPath, kKrMapMaxJsonBytes, json)) {
+            return std::nullopt;
+        }
+        const data::JsonParseResult parsed = data::parseJson(json);
+        if (!parsed.ok()) {
+            return std::nullopt;
+        }
+        const data::JsonValue root = parsed.document.root();
+        Manifest manifest;
+        if (checkRoot(root, manifest) || detail::readSummarySections(root, playerColors, manifest.content)) {
+            return std::nullopt;
+        }
+        MapDocument& content = manifest.content;
+        return KrMapSummary{.width = manifest.size.width,
+                            .height = manifest.size.height,
+                            .meta = std::move(content.meta),
+                            .fightMode = content.map.fightMode,
+                            .playerColors = content.map.playerColors,
+                            .alliances = std::move(content.map.alliances)};
     }
 
     KrMapReadResult readKrMap(const fs::path& krmapPath, const KrMapRules& rules) {

@@ -103,11 +103,14 @@ namespace kr::game {
             named = named.parent_path();
         }
         // Built as a path, not through a narrow string: the directory name may not fit the active code page.
-        fs::path stem = named.filename();
-        stem += ".map";
-        const fs::path sameName = path / stem;
-        if (fs::is_regular_file(sameName, ec)) {
-            return {sameName, {}};
+        // A map of the project's own format wins over a Remake one of the same name, as in the map lists.
+        for (const char* extension : {".krmap", ".map"}) {
+            fs::path stem = named.filename();
+            stem += extension;
+            const fs::path sameName = path / stem;
+            if (fs::is_regular_file(sameName, ec)) {
+                return {sameName, {}};
+            }
         }
         // Error text must never throw: path::string() can throw on a name outside the code page.
         const auto text = [](const fs::path& p) {
@@ -135,7 +138,7 @@ namespace kr::game {
             return {{}, "map directory '" + text(path) + "' has no .map file"};
         }
         std::sort(maps.begin(), maps.end());
-        std::string error = "map directory '" + text(path) + "' has no " + text(sameName.filename()) +
+        std::string error = "map directory '" + text(path) + "' has no " + text(named.filename()) + ".map" +
                             " and holds several .map files, name one of them:";
         for (const fs::path& map : maps) {
             error += " " + text(map.filename());

@@ -29,15 +29,17 @@ namespace kr::content {
     // under a map's title in the list.
     [[nodiscard]] std::string mapSubText(const std::string& smallDesc);
 
+    // A map of either format: Remake's (.map, .dat, .txt) or the project's own (.krmap, kr_map.hpp), which
+    // gives no version text.
     struct MapEntry {
         std::string name;              // the folder name, as Remake lists it
-        std::filesystem::path mapPath; // <mapsDir>/<name>/<name>.map
+        std::filesystem::path mapPath; // <mapsDir>/<name>/<name>.map or .krmap
         int locCount = 0;       // first SET_MAX_PLAYER of the .dat (all locations, not only human ones)
         bool fightMode = false; // the .dat has SET_TACTIC
-        int sizeX = 0;          // map vertices, from the .map header
+        int sizeX = 0;          // map vertices
         int sizeY = 0;
         MapTextInfo texts;
-        MapLocations locations; // per location, from the .dat; colours of Kind::Palette stay unresolved
+        MapLocations locations; // per location; colours of Kind::Palette stay unresolved
     };
 
     // Remake's size class of a map: XS, S, M, L, XL or XXL by the area sizeX * sizeY, "???" beyond 320 x 320
@@ -47,7 +49,8 @@ namespace kr::content {
     // A 32-bit hash of the files that decide how a map plays and what its room allows: the <name>.map,
     // <name>.dat and <name>.txt next to `map.mapPath`, in that order, each as its byte count and its bytes
     // (FNV-1a 64 of the stream, low and high halves xor-ed). The name is not part of it, so equal files
-    // hash equal. A missing or unreadable .txt counts as empty; None when the .map or .dat cannot be read.
+    // hash equal. A missing or unreadable .txt counts as empty; None when the .map or .dat cannot be read,
+    // and for a .krmap map, which has no hash.
     // Reads the whole files (a 256 x 256 .map is about 1.5 MB), so call it on a pick, not per frame. Not
     // simulation state.
     [[nodiscard]] std::optional<std::uint32_t> mapContentHash(const MapEntry& map);
@@ -57,10 +60,15 @@ namespace kr::content {
     // exact name, so the order is the same on every machine. Other folders are skipped; a missing directory
     // gives an empty catalogue. `languageChain` is the language codes in lookup order (chosen language first,
     // English last); a LIBX id of the map's .txt is read from the first <name>.<code>.libx that has it.
+    // Maps of the project's own format are listed only when `ownMapColors` is given, the colours of the
+    // locations that name none (ImportData::playerColors): a list whose maps cannot all be played leaves it
+    // out. A folder is then listed by its <name>.krmap when it has one, if that file's summary is readable
+    // and <name>.krlayers lies next to it; the layers are not read.
     class MapCatalog {
     public:
-        [[nodiscard]] static MapCatalog scan(const std::filesystem::path& mapsDir,
-                                             std::span<const std::string> languageChain);
+        [[nodiscard]] static MapCatalog
+        scan(const std::filesystem::path& mapsDir, std::span<const std::string> languageChain,
+             std::optional<std::span<const data::Rgb8>> ownMapColors = std::nullopt);
 
         [[nodiscard]] const std::vector<MapEntry>& maps() const noexcept { return m_maps; }
 

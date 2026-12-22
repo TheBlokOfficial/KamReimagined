@@ -1,3 +1,4 @@
+#include <kr/content/kr_map.hpp>
 #include <kr/content/map_locations.hpp>
 #include <kr/content/match_assembly.hpp>
 #include <kr/data/map_info_file.hpp>
@@ -165,10 +166,21 @@ namespace kr::content {
                               {}};
             map->fightMode = request.fightMode;
         } else {
-            std::filesystem::path sibling = request.mapPath;
-            const data::MissionReadResult mission = data::readMission(sibling.replace_extension(".dat"));
-            const std::optional<data::MapInfoFile> info =
-                data::readMapInfo(sibling.replace_extension(".txt"));
+            // A map of the project's own format carries its mission and flags itself; a .dat or .txt next to
+            // it belongs to another map.
+            const bool own = isKrMapPath(request.mapPath);
+            if (own && lobby) {
+                return {.setup = std::nullopt,
+                        .error = "cannot start map '" + request.mapPath.string() +
+                                 "': a map of this format cannot be played in a lobby yet"};
+            }
+            data::MissionReadResult mission;
+            std::optional<data::MapInfoFile> info;
+            if (!own) {
+                std::filesystem::path sibling = request.mapPath;
+                mission = data::readMission(sibling.replace_extension(".dat"));
+                info = data::readMapInfo(sibling.replace_extension(".txt"));
+            }
             MissionTerrainRules rules = makeMissionRules(sim, importData);
             if (lobby) {
                 LobbyHands hands = readLobbyHands(request, mission.script.commands);
@@ -189,7 +201,7 @@ namespace kr::content {
             if (!missionNote.empty()) {
                 notes.push_back("warning: " + missionNote + "; the map starts without its mission");
                 loaded.map->playerColors = defaultPlayerColors(importData);
-            } else {
+            } else if (!own) {
                 for (const std::string& warning : loaded.mission.warnings) {
                     notes.push_back("mission warning: " + warning);
                 }
@@ -204,16 +216,22 @@ namespace kr::content {
             }
             map = std::move(loaded.map);
             // One fight flag for the goals, the chart period and the setup's mode, so they never disagree.
-            map->fightMode = request.fightMode ||
+            // A map of the project's own format stores the flag; a Remake map says it in its script.
+            map->fightMode = request.fightMode || map->fightMode ||
                              std::ranges::any_of(mission.script.commands, [](const data::MissionCommand& c) {
                                  return c.name == "SET_TACTIC";
                              });
             if (lobby) {
                 applyLobby(lobbyHands, request.slots, info, *map);
-            } else if (info && info->playableAsSp && !info->special && !info->coop) {
-                // Remake's single-player CanAddDefaultGoals: a map flagged playable as single player, not
+            } else {
+                // A single-player map gets the goals of its mode when flagged playable as single player, not
                 // special, not coop.
-                map->defaultGoals = map->fightMode ? DefaultGoals::Fight : DefaultGoals::Build;
+                const bool defaultGoals =
+                    loaded.meta ? loaded.meta->playableAsSp && !loaded.meta->special && !loaded.meta->coop
+                                : info && info->playableAsSp && !info->special && !info->coop;
+                if (defaultGoals) {
+                    map->defaultGoals = map->fightMode ? DefaultGoals::Fight : DefaultGoals::Build;
+                }
             }
         }
         std::optional<std::uint8_t> wanted = request.hand;

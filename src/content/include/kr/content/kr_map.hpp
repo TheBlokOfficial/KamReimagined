@@ -3,6 +3,7 @@
 #include <kr/content/map_document.hpp>
 #include <kr/data/kam_tiles.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -65,6 +66,26 @@ namespace kr::content {
 
         [[nodiscard]] bool ok() const noexcept { return document.has_value(); }
     };
+
+    // Whether `path` names a map of this format: the extension .krmap, in any case.
+    [[nodiscard]] bool isKrMapPath(const std::filesystem::path& path);
+
+    // What a map list shows of a map, read from its .krmap file alone.
+    struct KrMapSummary {
+        std::int32_t width = 0; // tiles
+        std::int32_t height = 0;
+        MapMeta meta;
+        bool fightMode = false;
+        std::array<data::Rgb8, kMaxPlayers> playerColors{}; // as readKrMap would give them
+        std::vector<MissionAlliance> alliances;
+    };
+
+    // Reads the version, size, texts, flags, locations and alliances of `krmapPath`, with `playerColors`
+    // for locations that name no colour (as KrMapRules::playerColors). The other content and the .krlayers
+    // file are not read, so readKrMap may still refuse the map. Empty when the file cannot be read or what
+    // is read of it is invalid; the file is not trusted.
+    [[nodiscard]] std::optional<KrMapSummary> readKrMapSummary(const std::filesystem::path& krmapPath,
+                                                               std::span<const data::Rgb8> playerColors);
 
     // Reads the map of `krmapPath` and the .krlayers file next to it. The files are not trusted: any content
     // gives a whole document or an issue, and allocations are bounded by the limits above and by the map

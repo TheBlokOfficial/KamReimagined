@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <limits>
+#include <tuple>
 #include <utility>
 
 namespace kr::content::detail {
@@ -89,8 +90,8 @@ namespace kr::content::detail {
             return std::string(text.data());
         }
 
-        data::Rgb8 defaultColor(const KrMapRules& rules, std::size_t player) {
-            return player < rules.playerColors.size() ? rules.playerColors[player] : data::Rgb8{};
+        data::Rgb8 defaultColor(std::span<const data::Rgb8> colors, std::size_t player) {
+            return player < colors.size() ? colors[player] : data::Rgb8{};
         }
 
         void addWares(JsonWriter& writer, std::string_view key,
@@ -559,10 +560,10 @@ namespace kr::content::detail {
                               .b = static_cast<std::uint8_t>(value & 0xFFU)};
         }
 
-        void readLocations(Reader& reader, const JsonValue& root, const KrMapRules& rules,
+        void readLocations(Reader& reader, const JsonValue& root, std::span<const data::Rgb8> playerColors,
                            MapDocument& document) {
             for (std::size_t i = 0; i < kMaxPlayers; ++i) {
-                document.map.playerColors[i] = defaultColor(rules, i);
+                document.map.playerColors[i] = defaultColor(playerColors, i);
             }
             const auto locations = reader.list(root.find("locations"), "locations", kMaxPlayers);
             for (std::size_t i = 0; i < locations.size() && reader.ok(); ++i) {
@@ -722,7 +723,7 @@ namespace kr::content::detail {
             }
         }
 
-        void readRules(Reader& reader, const JsonValue& root, const KrMapRules& rules, OriginalMap& map) {
+        void readAlliances(Reader& reader, const JsonValue& root, OriginalMap& map) {
             readEach(reader, root, "alliances", {"player", "other", "relation"},
                      [&](const JsonValue& entry, const std::string& where) {
                          map.alliances.push_back(
@@ -730,6 +731,10 @@ namespace kr::content::detail {
                               .other = player(reader, entry, where, "other"),
                               .alliance = reader.name<sim::Alliance>(entry, where, "relation", kAlliances)});
                      });
+        }
+
+        void readRules(Reader& reader, const JsonValue& root, const KrMapRules& rules, OriginalMap& map) {
+            readAlliances(reader, root, map);
             readEach(reader, root, "houseLocks", {"player", "type", "mode", "releaseAll"},
                      [&](const JsonValue& entry, const std::string& where) {
                          MissionHouseLock lock{.hand = player(reader, entry, where, "player")};
@@ -1009,7 +1014,7 @@ namespace kr::content::detail {
                 for (std::size_t i = 0; i < kMaxPlayers; ++i) {
                     const std::string where = at("locations", i);
                     if (i >= m_locations) {
-                        expect(m_map.playerColors[i] == defaultColor(m_rules, i), where,
+                        expect(m_map.playerColors[i] == defaultColor(m_rules.playerColors, i), where,
                                "a colour for a player without a location");
                         expect(!m_map.centerScreens[i], where, "a camera for a player without a location");
                         expect(!m_map.aiSetups[i], at("ai", i),
@@ -1290,12 +1295,34 @@ namespace kr::content::detail {
                                          MapDocument& document) {
         Reader reader;
         readTexts(reader, root, document);
-        readLocations(reader, root, rules, document);
+        readLocations(reader, root, rules.playerColors, document);
         readHouses(reader, root, rules, document.map);
         readUnits(reader, root, rules, document.map);
         readFields(reader, root, document.map);
         readRules(reader, root, rules, document.map);
         readAi(reader, root, document.map);
+        return reader.take();
+    }
+
+    std::optional<MapIssue> readSummarySections(const data::JsonValue& root,
+                                                std::span<const data::Rgb8> playerColors,
+                                                MapDocument& document) {
+        Reader reader;
+        readTexts(reader, root, document);
+        readLocations(reader, root, playerColors, document);
+        readAlliances(reader, root, document.map);
+        const MapMeta& meta = document.meta;
+        for (const auto& [text, limit, where] :
+             {std::tuple{&meta.title, kMaxTitleBytes, "texts/title"},
+              std::tuple{&meta.description, kMaxDescriptionBytes, "texts/description"},
+              std::tuple{&meta.author, kMaxTitleBytes, "texts/author"}}) {
+            if (text->size() > limit || !isPlainText(*text)) {
+                reader.bad(where, "too long, or not UTF-8 text without control characters");
+            }
+        }
+        if (meta.defaultHuman >= std::max<std::size_t>(meta.locations.size(), 1)) {
+            reader.bad("defaultHuman", "not a location of the map");
+        }
         return reader.take();
     }
 
