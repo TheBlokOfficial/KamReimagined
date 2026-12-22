@@ -151,10 +151,11 @@ namespace kr::sim {
         // The vertex past the last tile column or row is tested by the tile it closes.
         const TilePos tile{std::min(vertex.x, terrain().width() - 1),
                            std::min(vertex.y, terrain().height() - 1)};
-        // Without a leader on a passable tile there is no area to compare with: the walk keeps its target.
+        // Without a leader that has an area to compare with, the walk keeps its target.
         if (leader == nullptr ||
-            !m_terrainState.passability().passable(leader->next.x, leader->next.y,
-                                                   passabilityOf(leader->type)) ||
+            (!m_terrainState.passability().passable(leader->next.x, leader->next.y,
+                                                    passabilityOf(leader->type)) &&
+             standArea(leader->next, passabilityOf(leader->type)) == kNoArea) ||
             leaderReaches(*leader, tile)) {
             return vertex;
         }
@@ -179,13 +180,14 @@ namespace kr::sim {
 
     bool World::leaderReaches(const Unit& leader, TilePos tile) const noexcept {
         const Passability passability = passabilityOf(leader.type);
-        const TilePos from = leader.next;
-        if (!m_terrainState.passability().passable(from.x, from.y, passability) ||
-            !m_terrainState.passability().passable(tile.x, tile.y, passability)) {
+        const AreaId from = standArea(leader.next, passability);
+        // A walkable tile alone on its island has no area either, so kNoArea alone does not rule it out.
+        if (from == kNoArea &&
+            !m_terrainState.passability().passable(leader.next.x, leader.next.y, passability)) {
             return false;
         }
-        return m_terrainState.passability().walkConnectAt(tile.x, tile.y, passability) ==
-               m_terrainState.passability().walkConnectAt(from.x, from.y, passability);
+        return m_terrainState.passability().passable(tile.x, tile.y, passability) &&
+               m_terrainState.passability().walkConnectAt(tile.x, tile.y, passability) == from;
     }
 
     bool World::canGroupWalkTo(EntityId<Group> id, TilePos tile) const noexcept {
@@ -615,11 +617,10 @@ namespace kr::sim {
         }
         const TilePos slot = slotOf(group, index);
         const Passability passability = passabilityOf(unit->type);
-        const bool exact =
-            terrain().containsTile(slot.x, slot.y) &&
-            m_terrainState.passability().passable(slot.x, slot.y, passability) &&
-            m_terrainState.passability().walkConnectAt(slot.x, slot.y, passability) ==
-                m_terrainState.passability().walkConnectAt(unit->next.x, unit->next.y, passability);
+        const bool exact = terrain().containsTile(slot.x, slot.y) &&
+                           m_terrainState.passability().passable(slot.x, slot.y, passability) &&
+                           m_terrainState.passability().walkConnectAt(slot.x, slot.y, passability) ==
+                               standArea(unit->next, passability);
         unit->task = MemberOrderTask{.pending = PendingOrder::Walk,
                                      .orderTile = slot,
                                      .exact = exact,

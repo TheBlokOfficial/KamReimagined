@@ -112,8 +112,7 @@ namespace kr::sim {
             if (task.hitsLeft == 0) {
                 // S12: the candidates the builder can reach, but its own cell, and one random pick.
                 const Passability passability = passabilityOf(unit.type);
-                const AreaId area =
-                    m_terrainState.passability().walkConnectAt(unit.tile.x, unit.tile.y, passability);
+                const AreaId area = standArea(unit.tile, passability);
                 std::array<std::uint8_t, kMaxHitSpots> picks{};
                 std::int32_t count = 0;
                 for (std::uint8_t index = 0; index < kMaxHitSpots; ++index) {

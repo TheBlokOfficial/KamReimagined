@@ -34,7 +34,7 @@ namespace kr::sim {
         if (!terrain().containsTile(from.x, from.y)) {
             return {};
         }
-        const AreaId area = m_terrainState.passability().walkConnectAt(from.x, from.y, Passability::Walk);
+        const AreaId area = standArea(from, Passability::Walk);
         if (area == kNoArea) {
             return {};
         }
@@ -98,8 +98,7 @@ namespace kr::sim {
             for (const EntityId<Unit> warriorId : m_foodDemands) {
                 const Unit& warrior = *m_units.get(warriorId);
                 if (stores || !isFoodWare(m_wares, delivery.ware) || warrior.owner != carrier.owner ||
-                    m_terrainState.passability().walkConnectAt(warrior.tile.x, warrior.tile.y,
-                                                               Passability::Walk) != area) {
+                    standArea(warrior.tile, Passability::Walk) != area) {
                     continue;
                 }
                 const core::RngKey key{.seed = m_seed,

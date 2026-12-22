@@ -579,6 +579,11 @@ namespace kr::sim {
         // 13); none for an id that does not resolve.
         [[nodiscard]] std::optional<RouteGoal> houseGoal(EntityId<House> house,
                                                          std::int32_t distance100) const;
+        // The WalkConnect area a unit standing on `tile` can reach: the tile's own, or for a tile it cannot
+        // walk (mined or dug under it) that of the first neighbour it can step to, as such a unit may always
+        // step off. kNoArea off the map, with no way off and for a house cell, whose occupant leaves by the
+        // door.
+        [[nodiscard]] AreaId standArea(TilePos tile, Passability passability) const noexcept;
         // KaM Remake GetClosestTile, where an order to an unwalkable or taken tile leads (ADR-0009 pkt 6):
         // the first of UnitDefinitions::walk.closestTileDepth spiral tiles around `target` that is passable
         // for the unit's type, in the WalkConnect area of the tile walkUnitTo() starts from and free of other

@@ -93,7 +93,8 @@ namespace kr::sim {
                 if (unit.owner == owner && isFreeCarrier(unit) && !sendToEat(id, unit)) {
                     const TilePos start =
                         unit.insideHouse ? TilePos{.x = unit.next.x, .y = unit.next.y + 1} : unit.next;
-                    carriers.push_back({.id = id, .start = start, .area = walkArea(start)});
+                    carriers.push_back(
+                        {.id = id, .start = start, .area = standArea(start, Passability::Walk)});
                 }
                 const auto* task = std::get_if<BuildTask>(&unit.task);
                 const std::optional<std::uint8_t> ware =
