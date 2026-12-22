@@ -4,6 +4,7 @@
 #include <kr/render/map_draw_list.hpp>
 #include <kr/sim/direction.hpp>
 
+#include <cstdint>
 #include <span>
 #include <string_view>
 
@@ -21,19 +22,19 @@ namespace kr::gizmo {
                (pixelsPerTile >= kMarkMinPixelsPerTile ? 1 : 0);
     }
 
-    // What one colour of a layer stands for.
+    // What one colour of a layer stands for. A legend with an unnamed entry is one colour scale, its
+    // colours in order between the names of the first and the last entry.
     struct LegendEntry {
-        std::string_view name;
+        std::uint32_t name; // text id, 0 for none
         render::Rgba8 colour;
-        bool newLine = false; // starts a line of the legend
     };
 
     struct LayerInfo {
-        std::string_view id;    // unique, "group.name"
-        std::string_view name;  // shown to the person toggling layers
-        std::string_view group; // layers of one group are listed together
-        Needs needs = 0;        // the layer takes part only when the source has all of these
-        bool minimap = false;   // its tile colours also belong on the minimap
+        std::string_view id;     // unique, "group.name"
+        std::uint32_t name = 0;  // text id of the name shown to the person toggling layers
+        std::uint32_t group = 0; // text id of the group's title; layers of one group are listed together
+        Needs needs = 0;         // the layer takes part only when the source has all of these
+        bool minimap = false;    // its tile colours also belong on the minimap
         std::span<const LegendEntry> legend = {}; // empty when the colours need no explaining
     };
 

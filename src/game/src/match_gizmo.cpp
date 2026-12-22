@@ -73,15 +73,17 @@ namespace kr::game {
         m_renderer.drawTop(camera, view, heightsTexture);
     }
 
-    bool MatchGizmo::updatePanel(const platform::Input& input, const ui::UiAssets& assets, int logicalWidth,
-                                 int scale, bool uiCaptured) {
+    bool MatchGizmo::updatePanel(const platform::Input& input, const ui::UiAssets& assets,
+                                 const data::LocalizedTexts& texts, int logicalWidth, int scale,
+                                 bool uiCaptured) {
         if (!m_tree) {
             m_tree.emplace(assets);
             m_anchor = m_tree->addPanel({});
             // A match has its whole world, so the source meets every need drawGround() can fill.
             m_panel.emplace(*m_tree, m_anchor, ui::Box{0, 0, kPanelBoxWidth, 0}, m_registry,
                             static_cast<gizmo::Needs>(gizmo::kNeedsTerrain | gizmo::kNeedsPassability |
-                                                      gizmo::kNeedsWorld));
+                                                      gizmo::kNeedsWorld),
+                            texts);
         }
         m_tree->control(m_anchor).box = {logicalWidth - kPanelBoxWidth - kPanelMargin, kPanelMargin, 0, 0};
         m_tree->setPointerScale(scale);
@@ -90,7 +92,7 @@ namespace kr::game {
             return false;
         }
         const ui::UiUpdate update = m_tree->update(input);
-        m_panel->handle(update.checkChanges, m_registry);
+        m_panel->handle(update, m_registry);
         return update.captured;
     }
 

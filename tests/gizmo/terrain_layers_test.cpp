@@ -115,7 +115,7 @@ TEST_CASE("a minimap tile takes only the layers that belong on a minimap", "[giz
     class Solid final : public kr::gizmo::Layer {
     public:
         Solid(std::string_view id, bool minimap, kr::render::Rgba8 colour)
-            : m_info{id, id, "test", kr::gizmo::kNeedsTerrain, minimap}, m_colour(colour) {}
+            : m_info{id, 0, 0, kr::gizmo::kNeedsTerrain, minimap}, m_colour(colour) {}
         const kr::gizmo::LayerInfo& info() const noexcept override { return m_info; }
         kr::render::Rgba8 tileColour(const kr::gizmo::Source&, kr::sim::TilePos) const override {
             return m_colour;

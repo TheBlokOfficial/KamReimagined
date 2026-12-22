@@ -93,9 +93,9 @@ namespace kr::gizmo {
     using Needs = std::uint8_t;
     inline constexpr Needs kNeedsTerrain = 1, kNeedsPassability = 2, kNeedsWorld = 4;
     inline constexpr Needs kNeedsAi = 8;                // added by G6
-    struct LegendEntry { std::string_view name; render::Rgba8 colour; bool newLine; };
-    struct LayerInfo { std::string_view id, name, group; Needs needs; bool minimap;
-                       std::span<const LegendEntry> legend; };
+    struct LegendEntry { std::uint32_t name; render::Rgba8 colour; };   // text id; 0: a step of a colour scale
+    struct LayerInfo { std::string_view id; std::uint32_t name, group;   // text ids
+                       Needs needs; bool minimap; std::span<const LegendEntry> legend; };
     [[nodiscard]] constexpr int zoomBand(float pixelsPerTile) noexcept;   // same primitives within a band
 
     class Layer {
@@ -164,18 +164,19 @@ depends on it.
 class TogglePanel {
 public:
     // One checkbox per layer whose needs are within `available`, under `parent` inside `box`.
-    TogglePanel(ui::UiTree&, ui::ControlId parent, ui::Box box, const Registry&, Needs available);
-    void handle(std::span<const ui::UiCheckChange> changes, Registry&);   // ignores other controls
+    TogglePanel(ui::UiTree&, ui::ControlId parent, ui::Box box, const Registry&, Needs available,
+                const data::LocalizedTexts&);
+    void handle(const ui::UiUpdate&, Registry&);   // checkboxes and group headings, then shows the registry
+    int height() const;                            // changes with folding and with shown legends
 };
 ```
 
-The tree belongs to the host and must outlive the panel. Initial check marks follow the registry (set through
-`Control::value`). Layers whose colour encodes a value add a legend line. The match owns a small `UiTree` of its own
-rather than opening `PanelUi`'s private one, feeds `UiUpdate::checkChanges` to `handle`, draws it with
-`GameUi::drawTree`, and must not pass the pointer to the map while `UiTree::hovered()` is not `kNoControl` (TODO: where
-`MatchScreen` applies that; not verified). No new hotkey in a match; the editor's are in
-[editor.md](editor.md#input).
-
+The tree belongs to the host and must outlive the panel. `handle` reads the registry's state back, so a host that
+switches a layer by another route (a hotkey) calls it every frame. Titles, names and legends are own texts (ids from
+10100) read at construction. The match owns a small `UiTree` of its own rather than opening `PanelUi`'s private one,
+feeds `UiUpdate` to `handle`, draws it with `GameUi::drawTree`, and must not pass the pointer to the map while
+`UiTree::hovered()` is not `kNoControl` (TODO: where `MatchScreen` applies that; not verified). No new hotkey in a
+match; the editor's are in [editor.md](editor.md#input).
 ## Match host
 
 - **Flag**: `--gizmo` or `--gizmo=id,id`, parsed next to `--terrain-editor` in `command_line.cpp`, added to
@@ -228,17 +229,19 @@ editor.md.
 **Look of the box and the layers (C3a).** The box is read at a glance beside a brush, so it shows little and clips
 nothing:
 
-- Every text ends inside the frame with the same margin on all sides, at 1024x768 and at higher UI scales; a name that
-  does not fit is shortened, not cut.
-- A legend is shown only for an enabled layer, on rows of its own. It is a small square in the layer's colour with a
-  plain light label, because the yellow font tints coloured words into another colour and dark ones vanish on the box.
-- Groups fold, and only those with an enabled layer start open.
+- 170 UI pixels wide with 8 px inside the frame; captions and legends are in the light grey font, and names are short
+  enough to fit it in English and Polish.
+- A legend is shown only for an enabled layer, on rows of its own: small squares in the layer's colours with plain
+  labels, in two columns where the names fit. Height is one colour scale between "low" and "high".
+- Groups fold on a click of their heading, and only those with an enabled layer start open.
 - Passability tints only what is blocked: a green tint does not show on grass and says nothing.
-- Steepness is light enough for the terrain to stay readable under it; kind marks are smaller and told apart from sand.
-- The match's box is the same widget and gets the same look.
+- Steepness is light enough for the terrain to stay readable under it; kind marks are small and the sand family is
+  pink, apart from the yellow ground.
+- The match's box is the same widget.
 - Names, group titles and legends are own texts in English and Polish and follow the game's language.
-**Notes for C3b.** The host passes each `UiUpdate::checkChanges` to `gizmo::TogglePanel::handle` and treats
-`update.captured` as input that is not the map's; the panel's height comes from `height()`, not from its box. A legend is
-shown only for an enabled layer: with every legend shown the panel is about 550 UI pixels high, too much for the editor's
-box over an 800x768 map. The minimap tint is `gizmo::composeMinimapTile`, the composition of the `LayerInfo::minimap`
+**Notes for C3b.** The host passes each `UiTree::update` result to `gizmo::TogglePanel::handle` and treats
+`update.captured` as input that is not the map's; the panel's height comes from `height()`, not from its box. Which
+groups are folded is the panel's own state and is not remembered. With every layer on the panel is about 700 UI pixels
+high; folded it is three headings. The minimap tint is `gizmo::composeMinimapTile`, the composition of the
+`LayerInfo::minimap`
 layers.

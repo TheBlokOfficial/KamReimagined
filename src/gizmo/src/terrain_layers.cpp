@@ -2,6 +2,7 @@
 
 #include "marks.hpp"
 
+#include <kr/data/own_texts.hpp>
 #include <kr/sim/build_query.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/terrain.hpp>
@@ -19,11 +20,11 @@ namespace kr::gizmo {
         constexpr render::Rgba8 kDiggedLock{200, 80, 40, 170};
         constexpr render::Rgba8 kRoadWorkLock{255, 230, 0, 140};
         constexpr render::Rgba8 kFieldWorkLock{230, 0, 140, 150};
-        constexpr std::array<LegendEntry, 5> kLockLegend{{{"house", kHouseLock},
-                                                          {"fenced", kFencedLock},
-                                                          {"digged", kDiggedLock},
-                                                          {"road work", kRoadWorkLock, true},
-                                                          {"field work", kFieldWorkLock}}};
+        constexpr std::array<LegendEntry, 5> kLockLegend{{{data::kTextGizmoHouse, kHouseLock},
+                                                          {data::kTextGizmoFence, kFencedLock},
+                                                          {data::kTextGizmoDigging, kDiggedLock},
+                                                          {data::kTextGizmoRoad, kRoadWorkLock},
+                                                          {data::kTextGizmoField, kFieldWorkLock}}};
 
         render::Rgba8 lockColour(const sim::Terrain& terrain, sim::TilePos tile) {
             switch (terrain.lockAt(tile.x, tile.y)) {
@@ -46,8 +47,9 @@ namespace kr::gizmo {
         constexpr render::Rgba8 kDigOverlay{255, 140, 0, 160};
         constexpr render::Rgba8 kRoadOverlay{0, 90, 255, 150};
         constexpr render::Rgba8 kWineOverlay{230, 0, 140, 150};
-        constexpr std::array<LegendEntry, 3> kOverlayLegend{
-            {{"dig", kDigOverlay}, {"road", kRoadOverlay}, {"wine soil", kWineOverlay}}};
+        constexpr std::array<LegendEntry, 3> kOverlayLegend{{{data::kTextGizmoDigging, kDigOverlay},
+                                                             {data::kTextGizmoRoad, kRoadOverlay},
+                                                             {data::kTextGizmoVineyard, kWineOverlay}}};
 
         render::Rgba8 overlayColour(const sim::Terrain& terrain, sim::TilePos tile) {
             const sim::TileOverlay overlay = terrain.overlayAt(tile.x, tile.y);
@@ -72,7 +74,8 @@ namespace kr::gizmo {
 
         constexpr render::Rgba8 kSetBase{0, 200, 230, 130};
         constexpr render::Rgba8 kLayeredBase{230, 0, 200, 140};
-        constexpr std::array<LegendEntry, 2> kBaseLegend{{{"override", kSetBase}, {"layered", kLayeredBase}}};
+        constexpr std::array<LegendEntry, 2> kBaseLegend{
+            {{data::kTextGizmoPlainTile, kSetBase}, {data::kTextGizmoBlendedTile, kLayeredBase}}};
 
         render::Rgba8 baseColour(const sim::Terrain& terrain, sim::TilePos tile) {
             const std::uint8_t base = terrain.tileBaseAt(tile.x, tile.y);
@@ -87,11 +90,11 @@ namespace kr::gizmo {
         constexpr render::Rgba8 kIronDeposit{0, 90, 255, 160};
         constexpr render::Rgba8 kGoldDeposit{255, 200, 0, 170};
         constexpr render::Rgba8 kSpentDeposit{220, 30, 30, 170};
-        constexpr std::array<LegendEntry, 5> kDepositLegend{{{"stone", kStoneDeposit},
-                                                             {"coal", kCoalDeposit},
-                                                             {"iron", kIronDeposit},
-                                                             {"gold", kGoldDeposit, true},
-                                                             {"exhausted", kSpentDeposit}}};
+        constexpr std::array<LegendEntry, 5> kDepositLegend{{{data::kTextGizmoStone, kStoneDeposit},
+                                                             {data::kTextGizmoCoal, kCoalDeposit},
+                                                             {data::kTextGizmoIron, kIronDeposit},
+                                                             {data::kTextGizmoGold, kGoldDeposit},
+                                                             {data::kTextGizmoSpent, kSpentDeposit}}};
 
         render::Rgba8 depositColour(const sim::Terrain& terrain, sim::TilePos tile) {
             const auto deposit = sim::decodeDeposit(terrain.depositAt(tile.x, tile.y));
@@ -124,8 +127,9 @@ namespace kr::gizmo {
         constexpr render::Rgba8 kIronSite{0, 90, 255, 150};
         constexpr render::Rgba8 kGoldSite{255, 200, 0, 160};
         constexpr render::Rgba8 kBothSites{230, 0, 200, 160};
-        constexpr std::array<LegendEntry, 3> kMineLegend{
-            {{"iron", kIronSite}, {"gold", kGoldSite}, {"both", kBothSites}}};
+        constexpr std::array<LegendEntry, 3> kMineLegend{{{data::kTextGizmoIron, kIronSite},
+                                                          {data::kTextGizmoGold, kGoldSite},
+                                                          {data::kTextGizmoBoth, kBothSites}}};
 
         render::Rgba8 mineColour(const sim::Terrain& terrain, sim::TilePos tile) {
             switch (terrain.mineSiteAt(tile.x, tile.y)) {
@@ -143,10 +147,10 @@ namespace kr::gizmo {
         // Heights run from blue over cyan and yellow to red, the stops at equal distances.
         constexpr std::array<render::Rgba8, 4> kHeightStops{
             {{40, 60, 230, 140}, {0, 210, 230, 140}, {255, 220, 0, 140}, {230, 30, 30, 140}}};
-        constexpr std::array<LegendEntry, 4> kHeightLegend{{{"low", kHeightStops[0]},
-                                                            {"-", kHeightStops[1]},
-                                                            {"-", kHeightStops[2]},
-                                                            {"high", kHeightStops[3]}}};
+        constexpr std::array<LegendEntry, 4> kHeightLegend{{{data::kTextGizmoLow, kHeightStops[0]},
+                                                            {0, kHeightStops[1]},
+                                                            {0, kHeightStops[2]},
+                                                            {data::kTextGizmoHigh, kHeightStops[3]}}};
 
         render::Rgba8 heightColour(const sim::Terrain& terrain, sim::TilePos tile) {
             const int height =
@@ -164,10 +168,10 @@ namespace kr::gizmo {
             return {mix(low.r, high.r), mix(low.g, high.g), mix(low.b, high.b), low.a};
         }
 
-        constexpr render::Rgba8 kTooSteepForHouse{150, 60, 240, 160};
-        constexpr render::Rgba8 kTooSteepToWalk{220, 30, 30, 180};
+        constexpr render::Rgba8 kTooSteepForHouse{150, 60, 240, 100};
+        constexpr render::Rgba8 kTooSteepToWalk{220, 30, 30, 105};
         constexpr std::array<LegendEntry, 2> kSteepnessLegend{
-            {{"no house", kTooSteepForHouse}, {"no walk", kTooSteepToWalk}}};
+            {{data::kTextGizmoNoHouse, kTooSteepForHouse}, {data::kTextGizmoNoWalk, kTooSteepToWalk}}};
 
         // The slope alone: what else keeps a walker or a house off the tile is not shown.
         render::Rgba8 steepnessColour(const sim::Terrain& terrain, sim::TilePos tile) {
@@ -225,7 +229,8 @@ namespace kr::gizmo {
             }
 
         private:
-            LayerInfo m_info{"terrain.grid", "Grid", "terrain", kNeedsTerrain, false};
+            LayerInfo m_info{"terrain.grid", data::kTextGizmoGrid, data::kTextGizmoTerrain, kNeedsTerrain,
+                             false};
         };
 
         // One colour per family of kinds; the kinds of a family differ in shade.
@@ -234,11 +239,11 @@ namespace kr::gizmo {
             {0, 230, 60, 255},    // Grass
             {0, 150, 40, 255},    // Moss
             {150, 255, 140, 255}, // PaleGrass
-            {255, 250, 160, 255}, // CoastSand
-            {200, 230, 60, 255},  // GrassSand1
-            {220, 230, 60, 255},  // GrassSand2
-            {240, 230, 60, 255},  // GrassSand3
-            {255, 220, 0, 255},   // Sand
+            {255, 185, 215, 255}, // CoastSand
+            {255, 150, 205, 255}, // GrassSand1
+            {255, 140, 200, 255}, // GrassSand2
+            {255, 130, 195, 255}, // GrassSand3
+            {255, 115, 185, 255}, // Sand
             {190, 140, 60, 255},  // GrassDirt
             {160, 90, 30, 255},   // Dirt
             {175, 175, 175, 255}, // CobbleStone
@@ -267,15 +272,15 @@ namespace kr::gizmo {
         }
 
         constexpr std::array<LegendEntry, 9> kKindLegend{
-            {{"grass", kindColour(sim::TerrainKind::Grass)},
-             {"sand", kindColour(sim::TerrainKind::Sand)},
-             {"dirt", kindColour(sim::TerrainKind::GrassDirt)},
-             {"rock", kindColour(sim::TerrainKind::CobbleStone), true},
-             {"snow", kindColour(sim::TerrainKind::Snow)},
-             {"water", kindColour(sim::TerrainKind::Water)},
-             {"swamp", kindColour(sim::TerrainKind::Swamp), true},
-             {"lava", kindColour(sim::TerrainKind::Lava)},
-             {"ores", kindColour(sim::TerrainKind::GoldMount)}}};
+            {{data::kTextGizmoGrass, kindColour(sim::TerrainKind::Grass)},
+             {data::kTextGizmoSand, kindColour(sim::TerrainKind::Sand)},
+             {data::kTextGizmoDirt, kindColour(sim::TerrainKind::GrassDirt)},
+             {data::kTextGizmoRock, kindColour(sim::TerrainKind::CobbleStone)},
+             {data::kTextGizmoSnow, kindColour(sim::TerrainKind::Snow)},
+             {data::kTextGizmoWater, kindColour(sim::TerrainKind::Water)},
+             {data::kTextGizmoSwamp, kindColour(sim::TerrainKind::Swamp)},
+             {data::kTextGizmoLava, kindColour(sim::TerrainKind::Lava)},
+             {data::kTextGizmoOres, kindColour(sim::TerrainKind::GoldMount)}}};
 
         // A mark on every vertex in the colour of its kind, which is what a tile's look comes from.
         class KindLayer final : public Layer {
@@ -290,32 +295,36 @@ namespace kr::gizmo {
                 const sim::Terrain& terrain = *source.terrain;
                 for (std::int32_t y = visible.y0; y <= visible.y1; ++y) {
                     for (std::int32_t x = visible.x0; x <= visible.x1; ++x) {
-                        addMark(out, x, y, 80, kindColour(terrain.kindAt(x, y)));
+                        addMark(out, x, y, 56, kindColour(terrain.kindAt(x, y)));
                     }
                 }
             }
 
         private:
-            LayerInfo m_info{"terrain.kind", "Kind", "terrain", kNeedsTerrain, false, kKindLegend};
+            LayerInfo m_info{
+                "terrain.kind", data::kTextGizmoGround, data::kTextGizmoTerrain, kNeedsTerrain, false,
+                kKindLegend};
         };
 
     }
 
     void addTerrainLayers(Registry& registry) {
-        const auto add = [&registry](std::string_view id, std::string_view name, std::string_view group,
+        const auto add = [&registry](std::string_view id, std::uint32_t name, std::uint32_t group,
                                      std::span<const LegendEntry> legend, TileLayer::Colour colour) {
             registry.add(
                 std::make_unique<TileLayer>(LayerInfo{id, name, group, kNeedsTerrain, true, legend}, colour));
         };
-        add("tiles.locks", "Locks", "tiles", kLockLegend, lockColour);
-        add("tiles.overlays", "Overlays", "tiles", kOverlayLegend, overlayColour);
-        add("tiles.base", "Base override", "tiles", kBaseLegend, baseColour);
-        add("tiles.deposits", "Deposits", "tiles", kDepositLegend, depositColour);
-        add("tiles.mines", "Mine sites", "tiles", kMineLegend, mineColour);
+        add("tiles.locks", data::kTextGizmoReserved, data::kTextGizmoTiles, kLockLegend, lockColour);
+        add("tiles.overlays", data::kTextGizmoRoadWorks, data::kTextGizmoTiles, kOverlayLegend,
+            overlayColour);
+        add("tiles.base", data::kTextGizmoFixedLook, data::kTextGizmoTiles, kBaseLegend, baseColour);
+        add("tiles.deposits", data::kTextGizmoDeposits, data::kTextGizmoTiles, kDepositLegend, depositColour);
+        add("tiles.mines", data::kTextGizmoMineSites, data::kTextGizmoTiles, kMineLegend, mineColour);
         registry.add(std::make_unique<GridLayer>());
-        add("terrain.height", "Height", "terrain", kHeightLegend, heightColour);
+        add("terrain.height", data::kTextGizmoHeight, data::kTextGizmoTerrain, kHeightLegend, heightColour);
         registry.add(std::make_unique<KindLayer>());
-        add("terrain.steepness", "Steepness", "terrain", kSteepnessLegend, steepnessColour);
+        add("terrain.steepness", data::kTextGizmoSteepness, data::kTextGizmoTerrain, kSteepnessLegend,
+            steepnessColour);
     }
 
 }

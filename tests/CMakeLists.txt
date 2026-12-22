@@ -198,7 +198,9 @@ kr_add_tests(gizmo
         gizmo/registry_test.cpp
         gizmo/passability_layer_test.cpp
         gizmo/terrain_layers_test.cpp)
-target_compile_definitions(kr_gizmo_tests PRIVATE KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain")
+target_compile_definitions(kr_gizmo_tests PRIVATE
+    KR_TERRAIN_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/terrain"
+    KR_TEXTS_ASSETS_DIR="${PROJECT_SOURCE_DIR}/assets_src/texts")
 
 kr_add_tests(ui
     SOURCES
