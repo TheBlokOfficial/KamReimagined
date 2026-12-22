@@ -1,32 +1,21 @@
 #include "shell.hpp"
 
-#include "content_scenario_driver.hpp"
 #include "editor_screen.hpp"
 #include "guest_start.hpp"
 #include "join_text.hpp"
-#include "map_path.hpp"
-#include "match_saver.hpp"
+#include "match_launcher.hpp"
 #include "speech_locale.hpp"
 
-#include <kr/ai/classic_controller.hpp>
 #include <kr/content/map_catalog.hpp>
-#include <kr/content/match_assembly.hpp>
-#include <kr/content/scenario.hpp>
-#include <kr/content/start_snapshot.hpp>
 #include <kr/content/world_assembly.hpp>
 #include <kr/core/version.hpp>
-#include <kr/data/house_types.hpp>
 #include <kr/data/house_work_sounds.hpp>
 #include <kr/data/own_texts.hpp>
 #include <kr/data/pack_file.hpp>
-#include <kr/data/player_colors.hpp>
-#include <kr/data/saved_terrain_look.hpp>
-#include <kr/data/scenario_palette.hpp>
 #include <kr/data/sound_bank.hpp>
 #include <kr/data/unit_voices.hpp>
 #include <kr/game/autosave.hpp>
 #include <kr/game/data_file_policy.hpp>
-#include <kr/host/controller_set.hpp>
 #include <kr/host/start_snapshot_wire.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/render/terrain_appearance.hpp>
@@ -36,10 +25,8 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
-#include <cstdio>
 #include <filesystem>
 #include <memory>
-#include <random>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -70,13 +57,6 @@ namespace kr::game {
         constexpr std::uint32_t kReconnectedText = 741;    // "%s has reconnected"
         constexpr std::uint32_t kHostDroppedText = 752;    // "The host dropped %s from the game"
         constexpr std::uint32_t kReconnectAttemptText = 754;
-        constexpr std::string_view kLobbySaveExtension = ".krsave";
-
-        std::filesystem::path lobbySavePath(const std::filesystem::path& directory, const std::string& name) {
-            // Only stems offered from this directory reach the room. Their wire names are UTF-8.
-            const std::string filename = name + std::string(kLobbySaveExtension);
-            return directory / std::u8string(filename.begin(), filename.end());
-        }
 
         void postPeerNotices(MatchScreen& match, const std::vector<net::PeerStatus>& statuses) {
             for (const net::PeerStatus& status : statuses) {
@@ -96,23 +76,6 @@ namespace kr::game {
             }
         }
 
-        // Why a player could not load a network start, for the lobby's chat line; Remake has no text for it.
-        std::string_view startFailureText(net::StartFailedReason reason) {
-            switch (reason) {
-            case net::StartFailedReason::Fingerprint:
-                return "different game data";
-            case net::StartFailedReason::MapHash:
-                return "different map";
-            case net::StartFailedReason::StateHash:
-                return "different start state";
-            case net::StartFailedReason::Decode:
-                return "damaged start data";
-            case net::StartFailedReason::Other:
-                break;
-            }
-            return "load error";
-        }
-
         // The lobby's chat line for an abandoned start, naming the player at fault (`name`, empty when
         // unknown) and why.
         std::string startAbortLine(const data::LocalizedTexts& texts, const net::StartAborted& message,
@@ -126,46 +89,6 @@ namespace kr::game {
                              " could not load the match: " + std::string(startFailureText(message.failure));
         }
 
-        MapRoots mapRoots(const RunPaths& paths) {
-            return {.maps = paths.mapsDir, .mapsMp = paths.mapsMpDir, .campaigns = paths.campaignsDir};
-        }
-        // The build page's houses in grid order; the cost is the type's own or its houses.dat record's (the
-        // load already checked that one of them exists).
-        std::vector<GameInput::BuildHouse> buildMenuHouses(const content::SimData& sim) {
-            std::vector<GameInput::BuildHouse> houses;
-            for (const std::uint8_t id : sim.buildMenu.houses) {
-                const data::HouseTypeDefinition& type = sim.houseTypes.types[id];
-                const data::HouseBuildCost cost = data::houseBuildCost(type, sim.houseDat);
-                houses.push_back({.type = id,
-                                  .scriptId = type.scriptId,
-                                  .icon = type.guiIcon,
-                                  .woodCost = cost.wood,
-                                  .stoneCost = cost.stone});
-            }
-            return houses;
-        }
-
-        // The --scenario file as a world, with the palette that sits next to the game's other data files. The
-        // error names the file and the JSON path, as content::loadScenario() reports it.
-        std::optional<content::Scenario> loadStartingScenario(const ApplicationOptions& options,
-                                                              const std::filesystem::path& dataDir,
-                                                              const StartupAssets& assets, std::string& error,
-                                                              core::Logger& log) {
-            const std::filesystem::path palettePath = dataDir / "scenarios" / "palette.json";
-            const data::ScenarioPaletteResult palette = data::readScenarioPalette(palettePath);
-            if (!palette.ok()) {
-                error = palette.error.toString();
-                return std::nullopt;
-            }
-            content::ScenarioLoadResult loaded = content::loadScenario(
-                options.scenarioPath, assets.sim, assets.importData, palette.palette, log, options.matchSeed);
-            if (!loaded.ok()) {
-                error = "cannot load scenario: " + loaded.error;
-                return std::nullopt;
-            }
-            return std::move(loaded.scenario);
-        }
-
         // The generated world or the map the command line asks for; the seed and the hand are filled in by
         // the caller, as for a request from the menu.
         content::MatchRequest commandLineRequest(const ApplicationOptions& options) {
@@ -177,12 +100,6 @@ namespace kr::game {
                     .hand = std::nullopt,
                     .color = std::nullopt,
                     .dynamicFog = options.dynamicFog};
-        }
-
-        std::uint64_t drawPlatformEntropy() {
-            std::random_device device;
-            const std::uint64_t high = device();
-            return (high << 32U) | device();
         }
 
         std::string engineTitle() {
@@ -221,6 +138,19 @@ namespace kr::game {
         if (m_audio != nullptr) {
             loadClickSounds();
         }
+        m_launcher.emplace(LaunchContext{.assets = m_assets,
+                                         .paths = m_paths,
+                                         .rulesFingerprint = m_rulesFingerprint,
+                                         .terrain = m_terrainRenderer,
+                                         .sprites = m_sprites ? &*m_sprites : nullptr,
+                                         .log = m_log,
+                                         .sound = m_soundDirector ? &*m_soundDirector : nullptr,
+                                         .window = m_window,
+                                         .clock = m_clock,
+                                         .title = m_title,
+                                         .ui = m_ui ? &*m_ui : nullptr,
+                                         .options = m_options,
+                                         .settings = m_settings});
     }
 
     void Shell::applyDisplay(const data::DisplaySettings& display) {
@@ -524,8 +454,15 @@ namespace kr::game {
         // The UI is shared by the menu and the match; without it there is no menu either.
         if (m_ui && !m_options.startMatch) {
             openMenu();
-        } else if (std::string error; !startMatch(MatchOrigin::CommandLine, error)) {
-            return 1;
+        } else {
+            MatchSource source =
+                FromMap{.request = commandLineRequest(m_options), .origin = MatchOrigin::CommandLine};
+            if (!m_options.scenarioPath.empty()) {
+                source = FromScenario{m_options.scenarioPath};
+            }
+            if (std::string error; !launch(std::move(source), error)) {
+                return 1;
+            }
         }
         std::int64_t frames = 0;
         while (!m_window.shouldClose()) {
@@ -567,9 +504,9 @@ namespace kr::game {
         applyLive(); // the Options page changes it live
         switch (request.kind) {
         case menu::MenuRequest::Kind::StartMission:
-            m_flow.queue({.request = request.match,
-                          .origin = MatchOrigin::Menu,
-                          .campaign = m_menu->takeStartedCampaign()});
+            m_flow.queue(FromMap{.request = request.match,
+                                 .origin = MatchOrigin::Menu,
+                                 .campaign = m_menu->takeStartedCampaign()});
             return Transition::startMission();
         case menu::MenuRequest::Kind::Quit:
             return Transition::quit();
@@ -659,7 +596,7 @@ namespace kr::game {
         // Read clicks against the list drawn on the previous frame before applying discovery updates.
         serviceDiscovery();
         if (lobbyStart) {
-            m_flow.queue({.request = std::move(lobbyStart), .origin = MatchOrigin::Lobby});
+            m_flow.queue(FromMap{.request = std::move(*lobbyStart), .origin = MatchOrigin::Lobby});
             return Transition::startMission();
         }
         playBriefing();
@@ -1259,37 +1196,11 @@ namespace kr::game {
             m_remote->reportLoad(load.failure);
             return;
         }
-        GuestMatch& match = *load.match;
-        m_saveTemplate.reset();
-        // A guest saves its own match too, so that after a lost host one of the guests can host it on.
-        if (m_rulesFingerprint) {
-            content::SaveFile& save = m_saveTemplate.emplace();
-            save.header.rulesFingerprint = *m_rulesFingerprint;
-            save.header.mapName = match.mapName;
-            save.header.mapPath = storeMapPath(match.mapPath, mapRoots(m_paths));
-            save.header.mode = match.mode;
-            save.header.localHand = match.localHand;
-            save.session.playerColors = match.playerColors;
-            save.session.look = match.look; // before the session takes it
-            save.session.seed = match.world.seed();
-            save.session.localHand = match.localHand;
-            save.session.mode = match.mode;
-            // As the host keeps them, so a guest hosting on after a lost host can still offer these hands.
-            save.session.netMatch.hands = host::absentSavedHands(m_remote->savedHands(), *m_remote->start());
-        }
-        // No controllers: the host runs the computer hands and sends their commands with its turns.
-        enterMatch(std::move(match.world), std::move(match.look), match.playerColors, match.localHand,
-                   nullptr, {}, std::nullopt, match.mapPath, {}, match.startTile, match.inputDelay,
-                   match.speedTenths,
-                   GameSession::GuestLink{.toHost = &m_remote->transport(), .hostPeer = m_remote->hostPeer()},
-                   *m_remote->start(), std::move(match.inbox));
-        std::array<std::string, sim::kMaxPlayers> names;
-        for (const net::MatchStartSlot& slot : m_remote->start()->slots) {
-            if (slot.hand < names.size()) {
-                names[slot.hand] = slot.name;
-            }
-        }
-        m_match->setPlayerNames(std::move(names));
+        park(m_launcher->launch(
+            AsGuest{.match = std::move(*load.match),
+                    .start = *m_remote->start(),
+                    .link = {.toHost = &m_remote->transport(), .hostPeer = m_remote->hostPeer()},
+                    .absentHands = host::absentSavedHands(m_remote->savedHands(), *m_remote->start())}));
         // The world is on the GPU and its first turns are ready before the guest acknowledges the start.
         m_remote->reportLoad(std::nullopt);
     }
@@ -1481,252 +1392,43 @@ namespace kr::game {
         return std::make_unique<EditorScreen>(m_window, *m_ui, source);
     }
 
-    bool Shell::launch(const PendingLaunch& launch, std::string& pageText) {
-        if (!launch.request) {
-            return loadMatch(launch.save, launch.origin, pageText);
-        }
-        m_menuRequest = launch.request;
-        m_menuCampaign = launch.campaign;
-        return startMatch(launch.origin, pageText);
-    }
-
-    bool Shell::startMatch(MatchOrigin origin, std::string& pageText) {
+    bool Shell::launch(MatchSource source, std::string& pageText) {
         saveSettings(); // a crash in the match must not lose what the menu changed
-        std::string error;
-        // Either the scenario's world or the map to build one from (--scenario excludes --map).
-        std::optional<content::Scenario> scenario;
-        std::optional<content::MatchSetup> setup;
-        const host::LobbySave* saved = origin == MatchOrigin::Lobby && m_lobby->room().saveDescription()
-                                           ? &*m_lobby->room().saveDescription()
-                                           : nullptr;
-        bool fromLobby = false;
-        std::optional<menu::CampaignRef> campaign;
-        std::uint64_t matchSeed = 0;
-        bool fromMenu = false;             // only menu matches are saved, never --map or --scenario
-        std::optional<Transition> restart; // what the results screen's Restart does; none: no button
-        if (!m_options.scenarioPath.empty()) {
-            scenario = loadStartingScenario(m_options, m_paths.dataDir, m_assets, error, m_log);
-            if (scenario) {
-                // The scenario's world is built with its seed already (--seed replaced the file's in
-                // loadScenario).
-                matchSeed = scenario->seed;
-            }
-        } else {
-            fromMenu = m_menuRequest.has_value();
-            campaign = std::exchange(m_menuCampaign, std::nullopt);
-            content::MatchRequest request = m_menuRequest ? *m_menuRequest : commandLineRequest(m_options);
-            fromLobby = fromMenu && origin == MatchOrigin::Lobby;
-            const auto humans = std::ranges::count_if(request.slots, [](const content::MatchSlot& slot) {
-                return slot.kind == content::SlotKind::Human;
-            });
-            // A match of several humans has no Restart: they go back to the lobby together.
-            if (fromMenu && humans <= 1 && !saved) {
-                // Before --hand is put in, and without the lobby's seed: a restart draws a new one.
-                content::MatchRequest again = request;
-                again.seed = 0;
-                restart = Transition::restart(std::move(again));
-            }
-            m_menuRequest.reset();
-            // A lobby start brings the room's seed, which every peer of the match must share; --seed reaches
-            // it as the room's entropy instead of replacing it here.
-            if (m_options.matchSeed && !fromLobby) {
-                request.seed = *m_options.matchSeed;
-            } else if (request.seed == 0 && !saved) {
-                request.seed = drawPlatformEntropy();
-            }
-            if (!request.hand) {
-                request.hand = m_options.hand; // --hand; a hand chosen in the menu wins
-            }
-            matchSeed = request.seed;
-            content::AssembleResult assembled =
-                content::assembleMatch(request, m_assets.sim, m_assets.importData, m_log);
-            if (assembled.ok()) {
-                setup = std::move(assembled.setup);
-            } else {
-                error = std::move(assembled.error);
-                // The page names the file and puts the detail in a paragraph of its own.
-                pageText = request.mapPath.empty() || !m_ui
-                               ? error
-                               : m_ui->texts().text(630, request.mapPath.string()) + "||" + error;
+        std::optional<MatchOrigin> scenarioOrigin;
+        if (auto* map = std::get_if<FromMap>(&source)) {
+            if (!m_options.scenarioPath.empty()) {
+                // --scenario stands in for every map asked for during the run. A scenario started for a lobby
+                // is no lobby match.
+                scenarioOrigin = map->origin == MatchOrigin::Lobby ? MatchOrigin::Menu : map->origin;
+                source = FromScenario{m_options.scenarioPath};
+            } else if (map->origin == MatchOrigin::Lobby && m_netStart) {
+                // The hosted lobby's start. A Restart of its match has none and runs on this machine alone.
+                source = hostedStart(std::move(map->request));
             }
         }
-        // The hosted lobby's start; a Restart of its match has none, and runs on this machine alone.
-        const std::optional<net::MatchStart> netStart = fromLobby ? m_netStart : std::nullopt;
-        // The players of other machines; the developer's test guest only stands in for one.
-        const bool remoteHumans =
-            netStart && std::ranges::any_of(netStart->slots, [this](const net::MatchStartSlot& slot) {
-                return slot.kind == net::LobbySlotKind::Human && slot.peer != LobbySession::kOwnerPeer &&
-                       !(m_devGuest && slot.peer == DevGuest::kGuestPeer);
-            });
+        const bool network = std::holds_alternative<FromLobby>(source);
+        Launched launched = m_launcher->launch(std::move(source));
         // The start fails for every player at once: the router tells the peers, and all return to the lobby.
         const auto abandonStart = [this](net::StartFailedReason reason) {
             m_router->abortStart(reason);
             abortToLobby(m_router->takeAborts());
         };
-        if (!scenario && !setup) {
-            m_log.log(core::LogLevel::Error, "{}", error);
-            if (netStart) {
-                abandonStart(net::StartFailedReason::Other);
-                return true;
-            }
-            if (pageText.empty()) {
-                pageText = std::move(error);
-            }
+        if (launched.startFailure) {
+            abandonStart(*launched.startFailure);
+            return true;
+        }
+        if (!launched.screen) {
+            pageText = std::move(launched.pageText);
             return false;
         }
-        std::optional<net::MatchSnapshot> wire;
-        std::optional<host::SavedMatchStart> savedStart;
-        std::vector<ai::Assignment> savedControllers;
-        if (netStart) {
-            if (!m_rulesFingerprint) {
-                m_log.log(core::LogLevel::Error, "cannot start the network match: game data unavailable");
-                abandonStart(net::StartFailedReason::Fingerprint);
-                return true;
-            }
+        // A local match starts with an empty chat; a network one goes on with the lobby's.
+        if (!network) {
+            m_chatLog.clear();
         }
-        if (netStart && saved) {
-            auto loaded =
-                host::loadSavedMatchStart(lobbySavePath(m_paths.savesMpDir, saved->name), *saved, *netStart,
-                                          setup->startTiles, m_assets.sim, *m_rulesFingerprint);
-            if (!loaded.match) {
-                m_log.log(core::LogLevel::Error, "cannot load the network save: {}",
-                          startFailureText(loaded.failure));
-                abandonStart(loaded.failure);
-                return true;
-            }
-            savedStart = std::move(loaded.match);
-            auto controllers = host::restoreControllers(savedStart->save.controllers,
-                                                        ai::classicControllerFactory(m_assets.sim.aiTactics),
-                                                        savedStart->world);
-            if (!controllers) {
-                abandonStart(net::StartFailedReason::Decode);
-                return true;
-            }
-            savedControllers = std::move(*controllers);
-            const auto local =
-                std::ranges::find(netStart->slots, LobbySession::kOwnerPeer, &net::MatchStartSlot::peer);
-            setup->localHand = local->hand;
-            setup->startTile = setup->startTiles[local->location];
-            setup->world = std::move(savedStart->world);
-            setup->mode = savedStart->save.session.mode;
-            setup->playerColors = savedStart->save.session.playerColors;
-            setup->look = std::move(savedStart->save.session.look);
-            wire = std::move(savedStart->snapshot);
-        } else if (netStart) {
-            // The host plays from the snapshot it sends, loaded by the same function as on every peer, so
-            // all start from one world and a packing fault shows here first.
-            const content::StartSnapshot snapshot =
-                content::packStartSnapshot(*setup, *m_rulesFingerprint, netStart->mapKey, netStart->mapHash);
-            content::LoadStartSnapshotResult loaded =
-                content::loadStartSnapshot(snapshot, m_assets.sim, m_rulesFingerprint, netStart->mapHash);
-            if (!loaded.ok()) {
-                const net::StartFailedReason reason = startFailure(loaded.status);
-                m_log.log(core::LogLevel::Error, "cannot load the network match's start: {}",
-                          startFailureText(reason));
-                abandonStart(reason);
-                return true;
-            }
-            setup->world = std::move(*loaded.world);
-            wire = host::toMatchSnapshot(snapshot, netStart->startId, netStart->inputDelay);
-        }
-        std::vector<std::string> notes;
-        std::string missionPath;
-        if (setup) {
-            notes = std::move(setup->notes);
-            missionPath = setup->mapPath;
-        }
-        m_saveTemplate.reset();
-        if (setup && fromMenu && m_rulesFingerprint) {
-            content::SaveFile& save = m_saveTemplate.emplace();
-            save.header.rulesFingerprint = *m_rulesFingerprint;
-            save.header.mapName = setup->mapName;
-            save.header.mapPath = storeMapPath(setup->mapPath, mapRoots(m_paths));
-            save.header.mode = setup->mode;
-            save.header.localHand = setup->localHand;
-            save.session.playerColors = setup->playerColors;
-            save.session.look = setup->look; // before the session takes it
-            save.session.seed = matchSeed;
-            save.session.localHand = setup->localHand;
-            save.session.mode = setup->mode;
-            if (savedStart) {
-                // Kept in every save of the match, so the next resume can still seat a player on such a hand.
-                save.session.netMatch.hands = std::move(savedStart->absentHands);
-            }
-            if (campaign) {
-                save.session.campaignId = campaign->id;
-                save.session.campaignMission = static_cast<std::uint8_t>(campaign->mission);
-            }
-        }
-        // A scenario has no mission colours of its own: player_colors.json's.
-        const std::array<data::Rgb8, content::kMaxPlayers> playerColors =
-            setup ? setup->playerColors : content::defaultPlayerColors(m_assets.importData);
-        // A lobby match's seed comes from the room, so --seed would change the room's entropy, not this seed.
-        if (fromLobby) {
-            std::printf("match seed %s\n", std::to_string(matchSeed).c_str());
-        } else {
-            std::printf("match seed %s (replay with --seed %s)\n", std::to_string(matchSeed).c_str(),
-                        std::to_string(matchSeed).c_str());
-        }
-        std::fflush(stdout);
-        // Before the world leaves the scenario: the run takes its starting tick from it.
-        std::unique_ptr<ContentScenarioDriver> driver;
-        if (scenario) {
-            driver = std::make_unique<ContentScenarioDriver>(*scenario);
-        }
-        sim::World world = scenario ? std::move(scenario->world) : std::move(setup->world);
-        const std::uint8_t localHand =
-            scenario ? content::chooseLocalHand(world, m_options.hand ? m_options.hand : scenario->localHand,
-                                                notes)
-                     : setup->localHand;
-        data::SavedTerrainLook look = scenario ? std::move(scenario->look) : std::move(setup->look);
-        content::MissionAiSetups aiSetups = scenario ? scenario->aiSetups : setup->aiSetups;
-        // As for a mission: the local hand is human even when the scenario makes it AI.
-        if (scenario && localHand < content::kMaxPlayers && aiSetups[localHand]) {
-            notes.push_back("warning: hand " + std::to_string(localHand) +
-                            " is a computer player in the scenario; a human plays it instead");
-            aiSetups[localHand].reset();
-            world.setHandController(localHand, sim::HandController::Human);
-        }
-        for (const std::string& note : notes) {
-            // The notes carry their own prefix; the logger adds the level. A warning of the mission script
-            // keeps its "mission warning: " text, so it is told apart from the shell's own warnings.
-            constexpr std::string_view kWarning = "warning: ";
-            std::string_view text = note;
-            if (text.starts_with(kWarning)) {
-                text.remove_prefix(kWarning.size());
-            }
-            m_log.log(core::LogLevel::Warning, "{}", text);
-        }
-        std::optional<RestoredStart> restored;
-        if (savedStart) {
-            restored = RestoredStart{.snapshot = std::move(savedStart->save.startSnapshot),
-                                     .log = std::move(savedStart->save.commandLog),
-                                     .turns = std::move(savedStart->turns),
-                                     .camera = std::nullopt,
-                                     .deletedMessages = {},
-                                     .notices = {}};
-        }
-        enterMatch(std::move(world), std::move(look), playerColors, localHand, std::move(driver),
-                   scenario ? scenario->description : std::string{}, std::move(restored), missionPath,
-                   savedStart ? std::move(savedControllers)
-                              : host::makeControllers(aiSetups, m_assets.sim.aiTactics),
-                   setup ? setup->startTile : std::nullopt,
-                   savedStart || remoteHumans ? netStart->inputDelay : 1U,
-                   netStart ? netStart->speedTenths : host::kNormalSpeed, std::nullopt, netStart);
-        // A scenario started for a lobby is no lobby match.
-        m_match->setOrigin(origin == MatchOrigin::Lobby && !fromLobby ? MatchOrigin::Menu : origin,
-                           std::move(campaign));
-        if (netStart) {
-            std::array<std::string, sim::kMaxPlayers> names;
-            for (const net::MatchStartSlot& slot : netStart->slots) {
-                if (slot.hand < names.size()) {
-                    names[slot.hand] = slot.name;
-                }
-            }
-            m_match->setPlayerNames(std::move(names));
-        }
-        if (restart) {
-            m_match->setRestart(std::move(*restart));
+        std::optional<net::MatchSnapshot> wire = std::move(launched.wire);
+        park(std::move(launched));
+        if (scenarioOrigin) {
+            m_match->setOrigin(*scenarioOrigin, std::nullopt);
         }
         if (wire) {
             if (!m_router->startMatch(m_match->matchHost(), std::move(*wire))) {
@@ -1747,171 +1449,23 @@ namespace kr::game {
         return true;
     }
 
-    bool Shell::loadMatch(const std::filesystem::path& path, MatchOrigin origin, std::string& pageText) {
-        saveSettings();
-        content::LoadSaveResult loaded =
-            content::loadSave(path, m_assets.sim, m_rulesFingerprint.value_or(0));
-        // A loaded match must not rerun the controllers' start pass; one that cannot be rebuilt fails the
-        // load.
-        std::optional<std::vector<ai::Assignment>> controllers;
-        if (loaded.status == content::SaveStatus::Ok) {
-            controllers =
-                host::restoreControllers(loaded.save->controllers,
-                                         ai::classicControllerFactory(m_assets.sim.aiTactics), *loaded.world);
-        }
-        if (!controllers) {
-            pageText = "cannot load " + path.string();
-            m_log.log(core::LogLevel::Error, "{}", pageText);
-            return false;
-        }
-        const std::optional<std::string> resolvedMission =
-            resolveMapPath(loaded.save->header.mapPath, mapRoots(m_paths));
-        if (!resolvedMission) {
-            pageText = "cannot load " + path.string() + ": the map path leaves the game folders";
-            m_log.log(core::LogLevel::Error, "{}", pageText);
-            return false;
-        }
-        const std::string missionPath = *resolvedMission;
-        content::SaveFile& save = *loaded.save;
-        std::vector<NoticeLog::Entry> noticeEntries;
-        for (const content::SavedNotice& notice : save.session.notices) {
-            noticeEntries.push_back({.group = notice.group,
-                                     .house = notice.house,
-                                     .tile = notice.tile,
-                                     .text = notice.text,
-                                     .read = notice.read});
-        }
-        NoticeLog notices;
-        notices.restore(std::move(noticeEntries), save.session.noticesUnseen);
-        RestoredStart restored{.snapshot = std::move(save.startSnapshot),
-                               .log = std::move(save.commandLog),
-                               .turns = host::restoreTurns(save.turns, loaded.world->tickCount()),
-                               .camera = save.session.camera,
-                               .deletedMessages = save.session.deletedMessages,
-                               .notices = std::move(notices)};
-        save.world.clear();
-        const std::array<data::Rgb8, content::kMaxPlayers> playerColors = save.session.playerColors;
-        const std::uint8_t localHand = save.session.localHand;
-        data::SavedTerrainLook look = save.session.look;
-        std::optional<menu::CampaignRef> campaign;
-        if (!save.session.campaignId.empty()) {
-            campaign =
-                menu::CampaignRef{.id = save.session.campaignId, .mission = save.session.campaignMission};
-        }
-        m_saveTemplate = std::move(save); // header and session as saved; the next autosave refreshes the rest
-        enterMatch(std::move(*loaded.world), std::move(look), playerColors, localHand, nullptr, {},
-                   std::move(restored), missionPath, std::move(*controllers));
-        m_match->setOrigin(origin, std::move(campaign));
-        m_match->setRestart(Transition::restart(path)); // the save as it is on disk when Restart is clicked
-        installMatch();
-        return true;
+    FromLobby Shell::hostedStart(content::MatchRequest request) {
+        const bool remoteHumans =
+            std::ranges::any_of(m_netStart->slots, [this](const net::MatchStartSlot& slot) {
+                return slot.kind == net::LobbySlotKind::Human && slot.peer != LobbySession::kOwnerPeer &&
+                       !(m_devGuest && slot.peer == DevGuest::kGuestPeer);
+            });
+        return {.request = std::move(request),
+                .start = *m_netStart,
+                .save = m_lobby->room().saveDescription(),
+                .remoteHumans = remoteHumans};
     }
 
-    data::LocalizedTexts Shell::missionTexts(const std::string& mapPath) const {
-        if (mapPath.empty() || !m_ui) {
-            return {};
-        }
-        const std::filesystem::path map(mapPath);
-        return data::loadMapTexts(map.parent_path(), map.stem().string(), m_ui->languageChain());
-    }
-
-    void Shell::enterMatch(sim::World world, data::SavedTerrainLook look,
-                           const std::array<data::Rgb8, content::kMaxPlayers>& playerColors,
-                           std::uint8_t localHand, std::unique_ptr<ContentScenarioDriver> driver,
-                           const std::string& description, std::optional<RestoredStart> restored,
-                           const std::string& missionPath, std::vector<ai::Assignment> controllers,
-                           std::optional<sim::TilePos> startTile, std::uint32_t inputDelay, int speedTenths,
-                           std::optional<GameSession::GuestLink> guest,
-                           std::optional<net::MatchStart> networkStart,
-                           std::optional<host::TurnInbox> guestInbox) {
-        if (!guest && !networkStart) {
-            m_chatLog.clear();
-        }
-        // The header and session of a match without a save template: its diagnostic save, written on a
-        // desync, carries them.
-        content::SaveFile diagnosticBase;
-        if (!m_saveTemplate) {
-            // Before the session takes the world and look. The mission mode is not known here and stays the
-            // default; it only labels the Load page's entry.
-            content::SaveHeader& header = diagnosticBase.header;
-            header.rulesFingerprint = m_rulesFingerprint.value_or(0);
-            header.mapName =
-                description.empty() ? std::filesystem::path(missionPath).stem().string() : description;
-            header.mapPath = storeMapPath(missionPath, mapRoots(m_paths));
-            header.localHand = localHand;
-            content::SaveSession& saved = diagnosticBase.session;
-            saved.playerColors = playerColors;
-            saved.look = look;
-            saved.seed = world.seed();
-            saved.localHand = localHand;
-        }
-        const bool remotePlayers = guest || (networkStart && networkStart->slots.size() > 1);
-        GameSession session(m_terrainRenderer, m_sprites ? &*m_sprites : nullptr,
-                            {.smoothUnits = m_options.smoothUnits, .mapSeed = m_options.mapSeed},
-                            std::move(world), std::move(look), m_assets.sim.unitDat, inputDelay, speedTenths,
-                            guest, std::move(networkStart));
-        if (guestInbox) {
-            session.restoreGuestInbox(std::move(*guestInbox));
-        }
-        session.setPlayerColors(playerColors);
-        if (driver) {
-            session.setScenarioDriver(std::move(driver));
-        }
-        GameInput::Options inputOptions{.viewpoint = Viewpoint::of(localHand),
-                                        // An edit goes straight into the local world, past the host's
-                                        // turns, so with other machines in the match it would desync them.
-                                        .terrainEditor =
-                                            m_options.terrainEditor && !remotePlayers && inputDelay == 1,
-                                        .scrollSpeed = scrollSpeedOfPosition(m_settings.input.scrollSpeed),
-                                        .wares = m_assets.sim.wares,
-                                        .buildMenu = buildMenuHouses(m_assets.sim),
-                                        .startCamera = std::nullopt};
-        if (startTile) {
-            // The centre of the tile the script names; zoom stays the default.
-            inputOptions.startCamera = Camera{.centreX = static_cast<float>(startTile->x) + 0.5F,
-                                              .centreY = static_cast<float>(startTile->y) + 0.5F};
-        }
-        if (restored) {
-            session.restoreHistory(std::move(restored->snapshot), std::move(restored->log),
-                                   std::move(restored->turns));
-            session.setDeletedMessages(std::move(restored->deletedMessages));
-            session.setNotices(std::move(restored->notices));
-            if (restored->camera) {
-                inputOptions.startCamera = Camera{.centreX = restored->camera->centreX,
-                                                  .centreY = restored->camera->centreY,
-                                                  .zoom = restored->camera->zoom};
-            }
-        }
-        // A new match brings its mission's controllers, a loaded one its saved ones made again; a loaded
-        // match must not rerun the start pass.
-        session.setControllers(std::move(controllers), !restored);
-        const std::string mapName = m_saveTemplate ? m_saveTemplate->header.mapName : description;
-        auto saver = std::make_unique<MatchSaver>(std::exchange(m_saveTemplate, std::nullopt),
-                                                  std::move(diagnosticBase), m_paths.savesDir,
-                                                  m_paths.savesMpDir, m_settings.gameplay, m_log);
-        // Read before the session and the saver move.
-        const std::filesystem::path saveDirectory = saver->directory(session);
-        const std::string lastSaveName = saver->lastSaveName();
-        m_pendingMatch =
-            std::make_unique<MatchScreen>(MatchHost{m_window,
-                                                    m_clock,
-                                                    m_title,
-                                                    m_ui ? &*m_ui : nullptr,
-                                                    {.terrainEditor = m_options.terrainEditor},
-                                                    m_assets.minimapSettings,
-                                                    m_assets.minimapColours,
-                                                    m_assets.kindWater,
-                                                    m_soundDirector ? &*m_soundDirector : nullptr,
-                                                    mapName,
-                                                    missionTexts(missionPath),
-                                                    saveDirectory,
-                                                    m_rulesFingerprint,
-                                                    lastSaveName,
-                                                    &m_settings},
-                                          std::move(session), inputOptions, description, std::move(saver));
+    void Shell::park(Launched launched) {
+        m_pendingMatch = std::move(launched.screen);
         m_match = m_pendingMatch.get();
         m_hostDropped = 0;
-        m_hostDelay = std::max<std::uint32_t>(inputDelay, 1);
+        m_hostDelay = std::max<std::uint32_t>(launched.inputDelay, 1);
     }
 
 }
