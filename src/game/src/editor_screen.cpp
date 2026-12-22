@@ -168,7 +168,8 @@ namespace kr::game {
         m_camera = openingCamera(m_cameraMap, m_mapRect.size, wanted);
         m_session.emplace(EditorSession{.document = *m_document,
                                         .display = *m_display,
-                                        .player = player,
+                                        // An opened map may name a player who has no square.
+                                        .player = player < mapdoc::kMaxMapPlayers ? player : std::uint8_t{0},
                                         .mapPath = source.mapPath,
                                         .apply = [this](const mapdoc::Change& change) {
                                             applyChange(change);

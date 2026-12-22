@@ -59,20 +59,16 @@ namespace {
 
 }
 
-TEST_CASE("The players' squares of any map stay above the editor's tabs and apart", "[game][editor]") {
-    for (std::size_t players = 1; players <= kr::content::kMaxPlayers; ++players) {
-        INFO("players " << players);
-        const std::size_t shown = players < kr::mapdoc::kMaxMapPlayers ? players + 1 : players;
-        for (std::size_t i = 0; i < shown; ++i) {
-            INFO("square " << i);
-            const kr::ui::Box box = kr::game::PlayerSelector::squareBox(i, players);
-            CHECK(box.x >= 0);
-            CHECK(box.x + box.width <= kr::game::kPanelWidth);
-            CHECK(box.y + box.height < kr::game::kTabsTop);
-            for (std::size_t other = 0; other < i; ++other) {
-                const kr::ui::Box before = kr::game::PlayerSelector::squareBox(other, players);
-                CHECK((before.y + before.height <= box.y || before.x + before.width <= box.x));
-            }
+TEST_CASE("The players' squares stay above the editor's tabs and apart", "[game][editor]") {
+    for (std::size_t i = 0; i < kr::mapdoc::kMaxMapPlayers; ++i) {
+        INFO("square " << i);
+        const kr::ui::Box box = kr::game::PlayerSelector::squareBox(i);
+        CHECK(box.x >= 0);
+        CHECK(box.x + box.width <= kr::game::kPanelWidth);
+        CHECK(box.y + box.height < kr::game::kTabsTop);
+        for (std::size_t other = 0; other < i; ++other) {
+            const kr::ui::Box before = kr::game::PlayerSelector::squareBox(other);
+            CHECK((before.y + before.height <= box.y || before.x + before.width <= box.x));
         }
     }
 }
