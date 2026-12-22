@@ -1134,9 +1134,11 @@ namespace {
         return {.hand = kr::sim::kNoHand, .command = kr::sim::HandLeft{.target = hand}};
     }
 
-    // Writes the save with the turns `makeTurns` gives for the scripts of hands 0 and 1.
+    // Writes the save with the turns `makeTurns` gives for the scripts of hands 0 and 1, and `queued` in the
+    // world's queue, as a turn of the saved tick is.
     template <typename MakeTurns>
-    ThreeHumanSave writeThreeHumanSave(const std::string& name, MakeTurns makeTurns) {
+    ThreeHumanSave writeThreeHumanSave(const std::string& name, MakeTurns makeTurns,
+                                       const std::vector<kr::sim::IssuedCommand>& queued = {}) {
         const auto* data = scenarioData();
         auto scenario = kr::content::testing::loadTestScenario(std::string(kThreeHumans));
         const auto hostScript = scriptFor(scenario.world, 0);
@@ -1152,6 +1154,9 @@ namespace {
         save.startSnapshot = kr::sim::saveWorld(scenario.world);
         while (scenario.world.tickCount() < kResumeTick) {
             scenario.world.tick();
+        }
+        for (const kr::sim::IssuedCommand& issued : queued) {
+            scenario.world.enqueue(issued.hand, issued.command);
         }
         save.world = kr::sim::saveWorld(scenario.world);
         save.turns = makeTurns(*hostScript, *guestScript);
@@ -1341,6 +1346,43 @@ TEST_CASE("A departure saved in the turns is dropped for a hand a player takes a
     CHECK(match.host.log == match.guest.log);
     // The waiting departure of the untaken hand runs in the first turn sealed after the resume.
     const Departures expected{{kResumeTick + kResumeDelay + 1, std::uint8_t{2}}};
+    CHECK(match.hostDepartures == expected);
+    CHECK(match.guestDepartures == expected);
+}
+
+// The turn of the saved tick is already in the world's queue, saved and hashed with the world. A departure
+// there is dropped for a retaken hand too, and the guests load the same world as the host.
+TEST_CASE("A departure queued in the saved world is dropped for a hand a player takes again at the resume",
+          "[game][net][save][determinism]") {
+    const auto* data = scenarioData();
+    if (data == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    const ThreeHumanSave saved = writeThreeHumanSave("queued",
+                                                     [](const HandScript&, const HandScript&) {
+                                                         kr::content::SavedTurns turns;
+                                                         turns.delay = kResumeDelay;
+                                                         return turns;
+                                                     },
+                                                     {departureOf(1), departureOf(2)});
+
+    const kr::net::MatchStart start = resumeStart(saved.description, {0, 1});
+    auto resume =
+        kr::host::loadSavedMatchStart(saved.path, saved.description, start, {}, data->sim, kFingerprint);
+    REQUIRE(resume.match);
+    auto& resumed = *resume.match;
+    CHECK_FALSE(
+        std::ranges::any_of(resumed.world.pendingCommands(),
+                            [](const kr::sim::IssuedCommand& issued) { return isDepartureOf(issued, 1); }));
+    CHECK(stateHash(resumed.world) == resumed.snapshot.stateHash);
+
+    ResumedMatch match(resumed);
+    CHECK(stateHash(match.guest.world) == stateHash(match.host.world));
+    for (std::uint64_t tick = kResumeTick; tick < kResumeTick + 30; ++tick) {
+        match.step(saved.hostScript, saved.guestScript);
+        CHECK(stateHash(match.guest.world) == stateHash(match.host.world));
+    }
+    const Departures expected{{kResumeTick + 1, std::uint8_t{2}}};
     CHECK(match.hostDepartures == expected);
     CHECK(match.guestDepartures == expected);
 }

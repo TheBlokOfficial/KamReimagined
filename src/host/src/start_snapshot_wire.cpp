@@ -1,4 +1,5 @@
 #include <kr/content/world_assembly.hpp>
+#include <kr/core/state_hasher.hpp>
 #include <kr/data/deflate.hpp>
 #include <kr/host/start_snapshot_wire.hpp>
 #include <kr/sim/command_codec.hpp>
@@ -203,6 +204,20 @@ namespace kr::host {
             (!turns.sealed.empty() &&
              (turns.sealed.front().tick <= tick || turns.sealed.back().tick > tick + turns.sealedAhead))) {
             return corrupt;
+        }
+        // The turn of the saved tick is already in the world's queue. The guests load the host's world bytes,
+        // so a departure dropped here is dropped on every peer, and the hash they check is of that world.
+        bool dropped = false;
+        for (const net::MatchStartSlot& slot : start.slots) {
+            if (slot.kind == net::LobbySlotKind::Human) {
+                dropped = loaded.world->dropPendingDepartures(slot.hand) || dropped;
+            }
+        }
+        if (dropped) {
+            core::StateHasher hasher;
+            loaded.world->hashState(hasher);
+            snapshot.stateHash = hasher.value();
+            snapshot.world = data::deflate(sim::saveWorld(*loaded.world));
         }
         RestoredTurns restored = restoreTurns(withoutRetakenDepartures(turns, start), tick);
         if (std::ranges::any_of(restored.scheduler.waitingCommands(), invalidHand, &SealedCommand::issued)) {

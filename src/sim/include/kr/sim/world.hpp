@@ -128,6 +128,9 @@ namespace kr::sim {
 
         // The commands the next tick() applies, in enqueue order: what a command log records before the tick.
         [[nodiscard]] std::span<const IssuedCommand> pendingCommands() const noexcept { return m_pending; }
+        // Removes every queued HandLeft of `target` and returns whether there was one. It changes the state
+        // hash, so peers in lockstep must all start from the world that results.
+        bool dropPendingDepartures(std::uint8_t target);
 
         // Every hand starts Human. State: saved and hashed. Ignored for a hand >= kMaxPlayers or an unknown
         // controller.

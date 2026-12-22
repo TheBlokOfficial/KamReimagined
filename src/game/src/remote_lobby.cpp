@@ -67,11 +67,8 @@ namespace kr::game {
 
     RemoteLobby::MatchLinkUpdate RemoteLobby::pollMatch(std::uint64_t nowMs, std::uint64_t nextKey,
                                                         const OpenRejoinLink& connect) {
-        for (LobbyEvent& event : poll()) {
-            if (auto* chat = std::get_if<LobbyChat>(&event)) {
-                m_chat.push_back(std::move(*chat));
-            }
-        }
+        std::vector<LobbyEvent> events = poll();
+        keepChat(events);
         if (!m_disconnectReason) {
             return WaitMode::Others;
         }
@@ -143,11 +140,12 @@ namespace kr::game {
                 m_rejoinSent = false;
                 m_left.reset();
                 m_disconnectReason.reset();
-                // The host can send all of its resync state in the same poll as acceptance.
-                std::vector<LobbyEvent> ignored;
+                // The host can send all of its resync state, and chat, in the same poll as acceptance.
+                std::vector<LobbyEvent> events;
                 for (++entry; entry != received.end(); ++entry) {
-                    handle(*entry, ignored);
+                    handle(*entry, events);
                 }
+                keepChat(events);
                 return *accepted;
             }
             if (const auto* refused = std::get_if<net::RejoinRefused>(&*message)) {
@@ -159,6 +157,14 @@ namespace kr::game {
             }
         }
         return WaitMode::Reconnecting;
+    }
+
+    void RemoteLobby::keepChat(std::vector<LobbyEvent>& events) {
+        for (LobbyEvent& event : events) {
+            if (auto* chat = std::get_if<LobbyChat>(&event)) {
+                m_chat.push_back(std::move(*chat));
+            }
+        }
     }
 
     void RemoteLobby::handle(const net::Received& received, std::vector<LobbyEvent>& events) {
