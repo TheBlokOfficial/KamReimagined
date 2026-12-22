@@ -49,6 +49,30 @@ that reduces the rebuild cost (about 132 s per `world.hpp` touch). The other sta
   from its most-included user saves. Forward declarations and a `WorldView` follow only on a clear gain; replacing
   includes alone removes few dependents.
 
+  Measured 2026-12-22 on a Ryzen 5 9600X (6 cores), 31 GB, GCC 16.2, ccache 4.14.2, Debug, no PCH or unity,
+  `tools/check.ps1 -NoTests` (`-j6`), otherwise idle apart from the desktop. Each run appends a new declaration (a
+  comment alone leaves the preprocessed text as it was, so ccache would answer). Median of three wall times:
+
+  | Touched | Time | Compiled | Note |
+  |---|---|---|---|
+  | `world.hpp` | 186 s | 260 | compiling ends at about 176 s, links take about 9 s |
+  | `world.hpp`, trial | 166 s | 234 | `terrain_appearance.hpp` takes a new `field_entry.hpp` instead of `world.hpp` |
+  | `shell.cpp` | 16 s | 1 | |
+  | `world.cpp` | 17 s | 1 | |
+
+  `world.hpp` reaches 260 translation units, 114 of which include it directly. The rest get it through many headers
+  at once, mostly the `content` chain: `original_map.hpp` lies on the path of 125 units, yet dropping its include
+  alone would free 9, against 26 for `terrain_appearance.hpp` (the best single header). A unit takes about 4 s to
+  compile, about 0.9 s of it for `world.hpp` with everything it includes.
+
+  Estimate for a full diet: at most 77 units stop compiling (183 name `World` or a field type, found by text
+  search), which gives about 120-130 s, up to a third faster. It needs about 40 headers to drop the include, with
+  forward declarations, narrower headers and new includes in their users; the realistic gain is lower than the
+  ceiling.
+
+  Result: **below the bar** (at least a quarter faster for a change of moderate size). The moderate change gives 11 %,
+  and only a large one could pass a quarter. Recommendation: do not pursue the diet.
+
 **Out of scope.**
 
 - S2, `MultiplayerSession`: the multiplayer plumbing stays in `Shell`
