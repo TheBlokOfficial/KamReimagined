@@ -9,6 +9,7 @@
 #include <kr/game/panel_layout.hpp>
 #include <kr/game/pending_view.hpp>
 #include <kr/mapdoc/map_file.hpp>
+#include <kr/mapdoc/new_map.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/render/sprite_renderer.hpp>
 #include <kr/render/terrain_appearance.hpp>
@@ -74,7 +75,10 @@ namespace kr::game {
         const content::ImportData& importData = m_context.assets.importData;
         const mapdoc::EditRules rules = editRules();
         if (source.mapPath.empty()) {
-            m_document.emplace(mapdoc::EditorDocument::flat(source.width, source.height, rules));
+            const auto seed =
+                static_cast<std::uint64_t>(m_context.clock.nowNs()); // different ground each time
+            m_document.emplace(
+                mapdoc::newMap({.width = source.width, .height = source.height, .seed = seed}, rules));
         } else {
             const content::MissionTerrainRules missionRules =
                 content::makeMissionRules(m_context.assets.sim, importData);
