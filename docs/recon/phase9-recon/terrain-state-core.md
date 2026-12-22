@@ -224,7 +224,8 @@ Must stay green and unchanged: every case the first command below matches, and `
 `state_archive_test.cpp`, `terrain_appearance_test.cpp`. The mission cases (`[determinism][mission][kam][slow]`) and
 "local terrain work" (`[game][scenario][determinism][slow]`) run only with `-Full`; the save cases are tagged
 `[sim][save]`. Goldens are never regenerated: `tests/content/mission_golden_hashes.hpp`,
-`tests/content/terrain_edit_golden_hashes.hpp`, `tests/data/saves/terrain_setup_v94.bin`.
+`tests/content/terrain_edit_golden_hashes.hpp`, `tests/content/terrain_work_golden_hashes.hpp`,
+`tests/data/saves/terrain_setup_v94.bin`.
 
 Run both; the first must report 0 skipped (it needs the Remake data, `KR_KAM_REMAKE_DIR`):
 

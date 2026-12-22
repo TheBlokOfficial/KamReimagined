@@ -108,7 +108,10 @@ In `fieldAllowed` (`world_fields.cpp:37-56`) only the object read at `:50` chang
 
 ## Tests
 
-No test change. The case "Replacing a ripe field marks logistics even when the field is unchanged" in
+Write first, before any writer moves: a small case in `tests/sim/` that tree growth and tree felling report the tree's
+tile with the `Object` bit in `lastTerrainDirty()`. A missing mark there changes no hash, so no golden catches it.
+
+The case "Replacing a ripe field marks logistics even when the field is unchanged" in
 `tests/sim/world_save_test.cpp` already calls `finishSetup()` after its checks and compares the save. Do not add an
 earlier call: it would stop the case testing the saved flag while the mark is pending.
 

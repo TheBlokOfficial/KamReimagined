@@ -54,9 +54,10 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie` wpisuje mapowanie; `?` t
 | 13 | Teren | [`terrain-writers-b`](recon/phase9-recon/terrain-writers-b.md) (sim): reszta zapisów `World` i usunięcie starej ewidencji zmian; po 12 | 1250/180 | | | |
 | 14 | Zależności nagłówków | `header-measure` (sim/game): pomiar przebudowy po dotknięciu `world.hpp` i próba na najczęściej dołączającym pliku; dalsza praca tylko przy wyraźnym zysku | 300/50 | | | |
 
-Zakres i kolejność do 1.0: [ADR-0054](decisions/0054-scope-of-1-0.md). Dwa równoległe tory: ekrany (3–9) i teren (10–13), każdy w swoim slocie; wspólny jest tylko `tests/CMakeLists.txt`.
+Zakres i kolejność do 1.0: [ADR-0054](decisions/0054-scope-of-1-0.md). Dwa równoległe tory: ekrany (3–9) i teren (10–13), każdy w swoim slocie; wspólny jest tylko `tests/CMakeLists.txt`. Tor terenu zaczyna się od 11, bo pomiar (10) wymaga maszyny bez innych buildów.
 
 ## Audyt
 
-Marker: `4e66b37a` (21.12, audyt fazy 8: pola stanu, determinizm, parsery, otwarte poprawki, długi bieg MP z zapisem i
-powrotem do gry). Nieaudytowane od markera do `main`: lokalne polecenia edycji terenu i testy zgodności stanu oraz zapisów.
+Marker: `958142af` (22.12, przegląd zmian po audycie fazy 8: polecenia edycji terenu w scenariuszach, testy zgodności
+stanu i zapisów, sprawdzone celowo wprowadzonymi błędami). Nieaudytowane od markera do `main`: polecenie `demolish` w
+scenariuszach, testy pilnujące terenu, przejście na WinLibs.
