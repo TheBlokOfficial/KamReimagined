@@ -95,6 +95,9 @@ menu; any of the four skips the menu and starts that match.
 - `--dynamic-fog`: fog of war that closes again when units leave (the default is the original's classic fog)
 - `--unlock-campaigns`: counts every campaign mission as unlocked
 - `--terrain-editor`: enables the terrain editor (see Controls)
+- `--gizmo[=id,...]`: debug layers over the match map, those listed switched on: `passability.walk`,
+  `passability.wolf`, `passability.fish`, `passability.crab`, `passability.walk_road`. Developer builds only, never with
+  another player in the match; an unknown id is an error, and without ids nothing is shown
 - `--frames <number>`: closes the game after the given number of frames (tests); without a match option those are menu frames
 
 ## LAN multiplayer

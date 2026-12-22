@@ -2,6 +2,7 @@ kr_add_module(render
         DEPS core platform data sim
         SOURCES
         src/gl_program.cpp
+        src/map_draw_renderer.cpp
         src/map_object_layer.cpp
         src/sprite_atlas_gl.cpp
         src/sprite_renderer.cpp

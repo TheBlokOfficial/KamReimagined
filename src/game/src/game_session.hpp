@@ -4,6 +4,7 @@
 #include "content_scenario_driver.hpp"
 #include "fog_debug_animation.hpp"
 #include "map_view.hpp"
+#include "match_gizmo.hpp"
 #include "match_pacer.hpp"
 #include "notice_log.hpp"
 #include "player_intents.hpp"
@@ -215,6 +216,8 @@ namespace kr::game {
         // The players' colours in hand order, which decide the selected flag's colour
         // (render::selectedFlagTeam).
         void setPlayerColors(std::span<const data::Rgb8> colors);
+        // The debug layers draw() shows over the ground while the match has one human; null for none.
+        void setGizmo(std::unique_ptr<MatchGizmo> gizmo) noexcept { m_gizmo = std::move(gizmo); }
         // The colour of `hand`, empty for a hand without one.
         [[nodiscard]] std::optional<data::Rgb8> playerColor(std::uint8_t hand) const noexcept {
             return hand < m_playerColors.size() ? std::optional<data::Rgb8>(m_playerColors[hand])
@@ -410,6 +413,7 @@ namespace kr::game {
         SeenTerrainView m_seenView;           // the hand's remembered objects, roads, fields and locks
         FogAnimation m_fogAnimation;          // temporary, see fog_debug_animation.hpp
         std::vector<std::uint8_t> m_fogShown; // animated RG8 uploaded to the terrain
+        std::unique_ptr<MatchGizmo> m_gizmo;  // null: none
     };
 
 }
