@@ -42,7 +42,8 @@ namespace {
 
     // Both starts give the same match.
     void checkSameStart(const fs::path& map, const fs::path& copy,
-                        const std::vector<content::MatchSlot>& slots, const content::ImportData& importData) {
+                        const std::vector<content::MatchSlot>& slots, const content::ImportData& importData,
+                        bool sameColors = true) {
         const content::AssembleResult direct = assemble(map, slots, importData);
         const content::AssembleResult ours = assemble(copy, slots, importData);
         INFO((slots.empty() ? "single player" : "lobby") << ' ' << direct.error << ' ' << ours.error);
@@ -52,7 +53,9 @@ namespace {
         }
         CHECK(direct.setup->localHand == ours.setup->localHand);
         CHECK(direct.setup->mode == ours.setup->mode);
-        CHECK(direct.setup->playerColors == ours.setup->playerColors);
+        if (sameColors) {
+            CHECK(direct.setup->playerColors == ours.setup->playerColors);
+        }
         CHECK(direct.setup->startTiles == ours.setup->startTiles);
         CHECK(stateHash(direct.setup->world) == stateHash(ours.setup->world));
     }
@@ -103,25 +106,16 @@ TEST_CASE("A location left closed leaves no trace in a match", "[mapdoc]") {
     fs::remove_all(dir);
 }
 
-// Scripted events are the one part of a mission a copy drops, so the Remake map is loaded without them too.
-TEST_CASE("Every installed Remake map saved as a copy starts the same match", "[mapdoc][kam][slow]") {
-    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
-    if (kamDir == nullptr || content::testing::gamePackDir().empty()) {
-        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
-    }
-    const testing::GameData& data = testing::gameData();
-    content::ImportData importData = data.import;
-    importData.eventsDir.clear();
-    const auto missionRules = content::makeMissionRules(data.sim, importData);
-    const fs::path out = freshDir("kr_mapdoc_remake_start_test");
-    int compared = 0;
-    for (const char* root : {"Campaigns", "Maps", "MapsMP"}) {
-        std::error_code error;
-        for (const auto& entry : fs::recursive_directory_iterator(fs::path(kamDir) / root, error)) {
-            const fs::path path = entry.path();
-            if (path.extension() != ".map" || !fs::exists(fs::path(path).replace_extension(".dat"))) {
-                continue;
-            }
+namespace {
+
+    // Scripted events are the one part of a mission a copy drops, so each Remake map is loaded without them.
+    void compareStarts(const std::vector<fs::path>& maps) {
+        const testing::GameData& data = testing::gameData();
+        content::ImportData importData = data.import;
+        importData.eventsDir.clear();
+        const auto missionRules = content::makeMissionRules(data.sim, importData);
+        const fs::path out = freshDir("kr_mapdoc_remake_start_test");
+        for (const fs::path& path : maps) {
             INFO(path.string());
             std::string note;
             auto loaded = content::loadMapFile(path, importData.transitions, &missionRules, note);
@@ -152,11 +146,35 @@ TEST_CASE("Every installed Remake map saved as a copy starts the same match", "[
             if (!everyone.empty()) {
                 checkSameStart(path, copy, everyone, importData);
             }
-            ++compared;
+            // A closed location matches too where the mission laid no road, field or house for it, which a
+            // copy would keep. Its colour, which nobody sees, stays as the map stores it.
+            if (path.stem() == "Cursed Land") {
+                REQUIRE(everyone.size() > 1);
+                everyone.pop_back();
+                checkSameStart(path, copy, everyone, importData, false);
+            }
             fs::remove_all(out / name);
         }
+        fs::remove_all(out);
     }
-    WARN("compared " << compared << " maps");
-    CHECK(compared > 0);
-    fs::remove_all(out);
+
+}
+
+TEST_CASE("Varied installed Remake maps saved as copies start the same match", "[mapdoc][kam][slow]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr || content::testing::gamePackDir().empty()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    compareStarts(testing::variedRemakeMaps(kamDir));
+}
+
+TEST_CASE("Every installed Remake map saved as a copy starts the same match",
+          "[.all-maps][mapdoc][kam][slow]") {
+    const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (kamDir == nullptr || content::testing::gamePackDir().empty()) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    const std::vector<fs::path> maps = testing::allRemakeMaps(kamDir);
+    CHECK_FALSE(maps.empty());
+    compareStarts(maps);
 }
