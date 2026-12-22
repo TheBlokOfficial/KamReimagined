@@ -57,7 +57,8 @@ namespace kr::game {
         std::optional<sim::TilePos> tile;   // the pointer stays on this tile, counted from 0
         std::optional<ui::BuildMode> build; // the tool of the Houses page
         std::optional<std::uint8_t> house;  // a house type of the build grid, chosen in place of `build`
-        bool paint = false; // one left click of the page's tool at `tile`, held for a second; needs `tile`
+        bool paint = false;  // one left click of the page's tool at `tile`, held for a second; needs `tile`
+        bool select = false; // selects what stands at `tile`, after `paint`; needs `tile`
     };
 
     struct ApplicationOptions {

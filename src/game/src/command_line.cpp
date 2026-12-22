@@ -146,6 +146,10 @@ namespace kr::game {
                 show.paint = true;
                 return true;
             }
+            if (item == "select") {
+                show.select = true;
+                return true;
+            }
             const std::size_t equals = item.find('=');
             if (equals == std::string_view::npos) {
                 return false;
@@ -221,7 +225,7 @@ namespace kr::game {
                            "unit-locks|trade-locks, kind=N (a ground kind of the Painting page), size=0.." +
                            std::to_string(mapdoc::kMaxBrushSize) +
                            ", shape=circle|square, tool=road|field|vineyard|erase, house=N (a house type), "
-                           "at=X:Y, paint";
+                           "at=X:Y, paint, select";
                 }
                 if (comma == std::string_view::npos) {
                     break;
@@ -230,6 +234,9 @@ namespace kr::game {
             }
             if (show.paint && !show.tile) {
                 return "--editor-show: paint needs at=X:Y";
+            }
+            if (show.select && !show.tile) {
+                return "--editor-show: select needs at=X:Y";
             }
             if (show.paint && show.page && *show.page > EditorShow::Page::Houses) {
                 return "--editor-show: paint needs tab=painting, height, objects or houses, which have a "

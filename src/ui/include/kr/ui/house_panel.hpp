@@ -106,6 +106,7 @@ namespace kr::ui {
         std::string recruitHint;
         bool recruitRefused = false; // recruits may not enter: the red triangle on the recruit cell (D7)
         UnitChooser chooser;         // canAct: a recruit and every ware of the chosen type's equipment
+        bool training = true;        // false: no chooser, the arms and recruits only
     };
 
     // The market page (economy-g5-market-panel.md Panel): the 28 ware cells in ware id order, the chosen From
@@ -207,8 +208,8 @@ namespace kr::ui {
     public:
         // An empty page, to be replaced by one built when its place in the tree's draw order comes.
         HousePanel() = default;
-        // Adds the page (hidden) to `tree`.
-        explicit HousePanel(UiTree& tree);
+        // Adds the page (hidden) to `tree`, inside `parent` when one is given (see addSidePage).
+        explicit HousePanel(UiTree& tree, ControlId parent = kNoControl);
 
         // Puts the page's origin at (x, y) of the window.
         void place(UiTree& tree, int x, int y) const;

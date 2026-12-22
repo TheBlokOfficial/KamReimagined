@@ -25,7 +25,8 @@ namespace kr::game {
         // Makes its controls under `parent`, whose origin must be the panel's top left corner.
         PlayerSelector(ui::UiTree& tree, ui::ControlId parent, const EditorContext& context);
 
-        void handle(const EditorFrame& frame);
+        // True when the player chose a square this frame, also the active one's or the plus.
+        bool handle(const EditorFrame& frame);
         void refresh(ui::UiTree& tree, const EditorSession& session);
 
     private:

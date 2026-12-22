@@ -182,8 +182,8 @@ namespace kr::ui {
 
     }
 
-    HousePanel::HousePanel(UiTree& tree) {
-        m_page = addSidePage(tree, kPageBox);
+    HousePanel::HousePanel(UiTree& tree, ControlId parent) {
+        m_page = addSidePage(tree, kPageBox, parent);
         m_flag = tree.addImage(kFlagBox, render::kNoUiSprite, m_page);
         tree.control(m_flag).interactive = true; // the hint needs the pointer
         m_name = tree.addLabel(kNameBox, {}, FontId::Outline, m_page, TextAlign::Center);
@@ -472,7 +472,8 @@ namespace kr::ui {
             }
         }
         const bool barracks = model->barracks.has_value() && !confirm && !model->site;
-        applyChooser(kBarracksChooser, barracks ? &model->barracks->chooser : nullptr);
+        applyChooser(kBarracksChooser,
+                     barracks && model->barracks->training ? &model->barracks->chooser : nullptr);
         // A ware cell: the market has no triangles.
         const auto applyCell = [&tree](const Cell& cell, const WareCell& data) {
             tree.control(cell.bevel).hint = data.hint;

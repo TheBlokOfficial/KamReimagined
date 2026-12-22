@@ -43,7 +43,13 @@ namespace kr::game {
         [[nodiscard]] MapTool* tool() const noexcept { return m_pages.tool(); }
         // Esc with no stroke running.
         void escape() { m_pages.escape(); }
-        void select(EditorSession& session, sim::TilePos tile) { m_selection.select(session, tile); }
+        // A left click on `tile` while no tool works.
+        void select(EditorSession& session, sim::TilePos tile);
+        // The flag of the selected group, as SelectionPage::selectedFlag.
+        [[nodiscard]] SelectedFlag selectedFlag(const sim::World& world,
+                                                std::span<const data::Rgb8> playerColors) const {
+            return m_selection.selectedFlag(world, playerColors);
+        }
         [[nodiscard]] bool textFocus(const ui::UiTree& tree) const {
             const EditorPage* page = m_pages.shown();
             return page != nullptr && page->textFocus(tree);

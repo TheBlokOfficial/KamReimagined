@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- In the map editor, a click with no tool in hand selects a house, unit, warrior group or animal and shows its values in the match's panel.
 - The map editor's Town tab places houses, roads, fields and vineyards for the active player, with a chosen growth stage, and the right button erases them.
 - The map editor's Players tab has sub-tabs: the player's settings and their locks of houses, units and trade.
 - Roads take their owner's colour on the minimap and in the menu's map preview; saved maps keep who owns a road.

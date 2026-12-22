@@ -9,6 +9,7 @@
 #include "editor/menu_page.hpp"
 #include "editor/player_selector.hpp"
 #include "editor/players_page.hpp"
+#include "editor/selection.hpp"
 #include "editor/terrain_page.hpp"
 #include "editor/town_page.hpp"
 
@@ -20,6 +21,7 @@
 #include <kr/game/panel_layout.hpp>
 #include <kr/mapdoc/display_world.hpp>
 #include <kr/mapdoc/editor_document.hpp>
+#include <kr/mapdoc/place.hpp>
 #include <kr/mapdoc/stroke.hpp>
 #include <kr/ui/panel_kit.hpp>
 #include <kr/ui/text_layout.hpp>
@@ -100,6 +102,26 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
     kr::mapdoc::DisplayWorld display(document.data(), *sim.data, kr::content::testing::testLogger());
     kr::game::EditorSession session{.document = document, .display = display, .mapPath = {}, .apply = {}};
     const std::vector<kr::game::BuildHouse> houses = kr::game::buildMenuHouses(*sim.data);
+
+    // One of every house the flat ground takes, to select: an entrance every eight tiles.
+    kr::mapdoc::EditorDocument village =
+        kr::mapdoc::EditorDocument::flat(64, 64, {.sim = *sim.data, .import = *import.data});
+    kr::mapdoc::DisplayWorld villageDisplay(village.data(), *sim.data, kr::content::testing::testLogger());
+    std::vector<kr::sim::TilePos> placed;
+    for (std::size_t i = 0; i < sim.data->houseTypes.types.size() && i < 49; ++i) {
+        const kr::sim::TilePos tile{static_cast<std::int32_t>(6 + i % 7 * 8),
+                                    static_cast<std::int32_t>(8 + i / 7 * 8)};
+        kr::mapdoc::Stroke& stroke = village.beginStroke();
+        if (kr::mapdoc::placeHouse(stroke, villageDisplay.world(), 0, static_cast<std::uint8_t>(i), tile)) {
+            placed.push_back(tile);
+        }
+        villageDisplay.mirror(village.data(), stroke.takeChange());
+        villageDisplay.settle();
+        village.endStroke();
+    }
+    REQUIRE(placed.size() > 20);
+    kr::game::EditorSession villageSession{
+        .document = village, .display = villageDisplay, .mapPath = {}, .apply = {}};
 
     const fs::path dataDir = fs::path(dir) / "data";
     const auto locales = kr::data::readLocales(dataDir / "locales.txt");
@@ -220,6 +242,31 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
                 CHECK(fonts.size(control.font, control.text, 0, false).width <= box.width - kButtonMargin);
             } else {
                 CHECK(fonts.size(control.font, control.text, 0, false).width <= box.width);
+            }
+        }
+
+        // The page of a selected thing, after the others' checks: it shows the match's panels, filled by
+        // what is selected. Only what is on show counts.
+        kr::game::SelectionPage selection(tree, texts, sim.data->wares);
+        const kr::ui::ControlId selectionEnd = tree.addPanel({0, 0, 0, 0});
+        selection.place(tree, 0, kr::game::kTabsTop + selection.contentStep());
+        for (const kr::sim::TilePos tile : placed) {
+            selection.select(villageSession, tile);
+            REQUIRE(selection.isOpen());
+            selection.refresh(tree, villageSession);
+            for (kr::ui::ControlId id = selection.root(); id < selectionEnd; ++id) {
+                bool shown = true;
+                for (kr::ui::ControlId up = id; up != kr::ui::kNoControl; up = tree.control(up).parent) {
+                    shown = shown && tree.control(up).visible;
+                }
+                if (!shown) {
+                    continue;
+                }
+                const kr::ui::Box box = tree.absoluteBox(id);
+                INFO("selected at " << tile.x << ":" << tile.y << ", control " << id);
+                CHECK(box.x >= 0);
+                CHECK(box.x + box.width <= kr::ui::kSidePageWidth);
+                CHECK(box.y + box.height <= kWindowHeight - kr::game::kFootHeight);
             }
         }
 

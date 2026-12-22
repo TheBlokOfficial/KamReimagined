@@ -56,6 +56,10 @@ namespace kr::ui {
         bool acceptsStorm = false;
         // False for a single citizen: only the flag, name, scroll and condition show (Remake's unit page).
         bool showArmy = true;
+        // False: no order buttons and no activity; the formation and member count of a group still show.
+        bool showOrders = true;
+        // False: no condition label and bar.
+        bool showCondition = true;
         // The join mode: the army controls give way to the "Select group" label and Cancel (Remake's join
         // page).
         bool joining = false;
@@ -129,9 +133,10 @@ namespace kr::ui {
     public:
         // An empty page, to be replaced by one built when its place in the tree's draw order comes.
         ArmyPanel() = default;
-        // Adds the page (hidden) to `tree`. Hints are the button's text and ` ('<key>')`, or the text with
-        // the key in place of its %s (split's hint names the key twice).
-        ArmyPanel(UiTree& tree, const data::LocalizedTexts& texts);
+        // Adds the page (hidden) to `tree`, inside `parent` when one is given (see addSidePage). Hints are
+        // the button's text and ` ('<key>')`, or the text with the key in place of its %s (split's hint
+        // names the key twice).
+        ArmyPanel(UiTree& tree, const data::LocalizedTexts& texts, ControlId parent = kNoControl);
 
         // Puts the page's origin at (x, y) of the window.
         void place(UiTree& tree, int x, int y) const;
@@ -158,6 +163,7 @@ namespace kr::ui {
         ControlId m_flag = kNoControl;
         ControlId m_name = kNoControl;
         ControlId m_scroll = kNoControl;
+        ControlId m_conditionLabel = kNoControl;
         ControlId m_bar = kNoControl;
         ControlId m_activity = kNoControl;
         ControlId m_stack = kNoControl;

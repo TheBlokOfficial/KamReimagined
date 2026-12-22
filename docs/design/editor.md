@@ -408,10 +408,12 @@ A disabled button has no hint, as in a match. Every text exists in English and P
 else an own text.
 
 Two pages have no tab and replace the current one: the **validation list**, opened by the problem count, and the
-**selected house or group**.
+**selected house, unit or group**.
 
-**Tools and pages.** A tool paints only while its page is shown. On a page without a tool (Players, Menu, the validation
-list) a left click selects, and returning to the tool's tab restores the tool. What the brush draws on the
+**Tools and pages.** A tool paints only while its page is shown. With no tab open, on a page without a tool (Players,
+Menu, the validation list) or with the tool let go, a left click selects; returning to the tool's tab restores the tool.
+A selection is kept as a place in the document (type and tile) and closes when the document no longer holds it, on a
+click on empty ground, Esc, a tab or a player square. What the brush draws on the
 ground and the highlighted tool button show that a tool is active.
 
 The painting tool draws no outline: the tiles under the brush are shown as a left press would leave them, transitions
