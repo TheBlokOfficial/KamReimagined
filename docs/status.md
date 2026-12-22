@@ -48,17 +48,17 @@ F6 (`sim`) dostaje mapę przed startem.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| C4 | Edytor: menu i sprawdzanie | Lewy panel ([projekt](design/editor-panel.md)): najpierw makieta B4 (układ z B3 z oryginalnych części panelu meczu), po wyborze właściciela kod: gracze, zakładki, podzakładki, stopka, strona terenu | 700/500 | | | |
+| C4 | Edytor: menu i sprawdzanie | Lewy panel ([projekt](design/editor-panel.md)): wygląd B5 przyjęty; ikony, gracze, zakładki, podzakładki i stopka, potem strona terenu | 700/500 | w toku | 215 | |
 | B3 | Edytor: baza i gracze | Strona graczy (dodawanie, usuwanie, drużyny i kolory są gotowe w dokumencie mapy); po C4 | 300/250 | | | |
-| C1 | Edytor: menu i sprawdzanie | Nowa mapa (trawa, opcja lekko urozmaicona), otwieranie, zapis | 650/480 | | | |
+| C1 | Edytor: menu i sprawdzanie | Strona menu: nowa mapa (tworzenie, także lekko urozmaiconej, jest gotowe w dokumencie mapy), otwieranie, zapis; po C4 | 450/250 | | | |
 | A2 | Edytor: teren | Strona wysokości (pędzle są gotowe); po C4 | 200/150 | | | |
 | B1 | Edytor: baza i gracze | Domy, drogi, pola; po B3 | 750/400 | | | |
 | A3 | Edytor: teren | Złoża i obiekty; po A2 | 400/300 | | | |
 | A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor`; po A2 | 500/-400 | | | |
 | B2 | Edytor: baza i gracze | Jednostki, oddziały, towary, edycja postawionego domu; po B1 | 900/500 | | | |
 | C2 | Edytor: menu i sprawdzanie | Sprawdzanie mapy i liczniki zasobów; po B3 | 500/350 | | | |
-| F4 | Format mapy | Podgląd i strony menu dla obu formatów | 900/350 | | | |
-| F6 | Format mapy | Osiadanie góry i grunt po węglu, miejsce na kopalnię obok węgla ([ADR-0059](decisions/0059-mining-reveals-the-ground.md)) | 500/250 | | | |
+| F4 | Format mapy | Podgląd i strony menu dla obu formatów | 900/350 | w toku | 215 | |
+| F6 | Format mapy | Osiadanie góry i grunt po węglu, miejsce na kopalnię obok węgla ([ADR-0059](decisions/0059-mining-reveals-the-ground.md), [mapa](recon/mining-ground-recon/f6-map.md)) | 1000/400 | w toku | 215 | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
 [ADR-0054](decisions/0054-scope-of-1-0.md).
