@@ -181,7 +181,7 @@ Each leaves `main` green and ends with a contact sheet or an editor picture. Lin
 |---|---|---|---|---|
 | 1 | Chains: graph choice, main river and ridge, width and taper per chain, water target, flow order; tests | 900 / 450 | One long river and ridge | none |
 | 2 | Barren rock everywhere, comb pass, mine-site test | 700 / 150 | No stone mountains | none; touches `homes.cpp`, so after the relief work |
-| 3 | Fords | 600 / 150 | Rivers run on through crossings | 1 |
+| 3 | Causeways (instead of the fords described above) | 600 / 150 | A straight, even strip of land across the flow; the river keeps its width and direction on both sides | 1 |
 | 4 | Edge features: layout rectangle, sea and belt, opening clipping, rivers end in the sea and start in the belt | 900 / 500 | Sea and mountain frame | 1, 2 |
 | 5 | Mouths without a sea (swamp, streams), split arms, source and mouth rule enforced | 700 / 300 | No river stops nowhere | 1, 3 |
 | 6 | Passes: opening flanks and climb | 800 / 300 | A way climbing between mountains | 1, 2 |
@@ -205,7 +205,7 @@ mouth. Run the `[slow]` case (`:162`) after slices 1 and 4; it does not cover th
 
 ## Questions for the owner
 
-1. Ford: sand shallows with water specks (recommended) or a dry gap?
+1. Decided: a crossing is a causeway, a straight strip of land across the flow, not a sand ford and not an irregular gap.
 2. May the map grow past the recommended size to make room for a sea or mountains (recommended: yes, to 256)?
 3. How often a sea or mountain frame (recommended: most maps have one, some neither)?
 4. May the main river run between allies, with wide crossings (recommended: yes)?

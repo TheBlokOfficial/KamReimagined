@@ -35,9 +35,11 @@ tylko plasterki bieżącej fazy; drobiazgi do późniejszych faz czekają w [bac
 |---|---|---|:---:|:---:|:---:|:---:|
 | 11.6c | Generator: pogłębienie | Najpierw wyraźniejsza rzeźba terenu, bo mapy są za płaskie; potem plasterki 3–8 z projektu: arkusze i odbiór, charakter i pomiary, drogi i skala, ładne rzeki i grzbiety, osady i zagajniki, zapis na warstwy | 3600/3000 | | | |
 | 11.5c | Warstwy: edytor | Plasterki 3–5 z projektu: plik, panel, warstwy generatora | 2400/1350 | | | |
-| 11.7 | Generator: wzorce | Zrzuty z gry (`--screenshot`, `--camera`) z map Remake'a: bajorka, plaże, morza, góry, skarpy, kępy, bagna, potoki, wulkany, mosty, wodospady i ich zestawienia; drugi agent wybiera najlepsze bez nazw map, właściciel ogląda finalistów | ? | | | |
+| 11.7 | Generator: wzorce | Zrzuty z gry (`--screenshot`, `--camera`) z map Remake'a: bajorka, plaże, morza, góry, skarpy, kępy, bagna, potoki, wulkany, mosty, wodospady i ich zestawienia; drugi agent wybiera najlepsze bez nazw map, właściciel ogląda finalistów; ponumerowany katalog w szufladkach (`screenshots/inspiration/`, poza gitem) jako wzór dla agentów | ? | w toku | | |
 | 11.3 | Generator: grunt | Limity nachylenia z kodu do plików danych, pierwszy z trzech plasterków stałych reguł ([mapa](recon/data-rules-recon/map.md)) | ? | | | |
 | 11.4 | Generator: grunt | Wygląd malowanego terenu: twarda krawędź piasku i wody przy skale, powtarzalna siatka kafli na dużej skale | ? | | | |
+| 11.8 | Generator: proporcje | Mapy prostokątne: szerokość i wysokość zamiast jednego boku w `mapgen`, `tools/mapgen` i na stronie generatora | ? | | | |
+| 11.9 | Większe mapy | Pomiar obecnego A* na dużych mapach, potem szukanie tras blokami (z daleka tylko osiągalność i szacunek, dokładnie tylko najbliższy odcinek) i zniesienie limitu 256; zaczyna się od rozpoznania i projektu | ? | | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
 [ADR-0054](decisions/0054-scope-of-1-0.md).

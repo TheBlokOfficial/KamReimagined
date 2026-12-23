@@ -149,6 +149,7 @@ namespace kr::mapgen::detail {
         std::vector<std::uint8_t> ground; // per vertex: the plain kind under it
         std::vector<std::uint8_t> height; // per vertex
         std::vector<std::uint8_t> under;  // per vertex: height under a mountain, else `height`
+        std::vector<std::uint8_t> pinned; // per vertex: 1 where limitSlopes() must not move the ground
         std::vector<std::uint8_t> object; // per tile
         std::vector<std::uint8_t> deposit;
     };
@@ -163,6 +164,12 @@ namespace kr::mapgen::detail {
     void closeBorders(const Context& context, Plan& plan);
     // The barrier mask, and the keep-open mask of openings and home cores.
     void rasterise(const Context& context, Plan& plan, Masks& masks);
+    // Fills `content` with grass on the base ground: landforms, valleys along the water barriers, slopes
+    // up to the rock barriers and level ground round every start.
+    void buildRelief(const Context& context, const Plan& plan, const Masks& masks, Content& content);
+    // Evens out the ground under the surfaces until neighbouring vertices, diagonal ones too, differ by
+    // at most the numbers' step, leaving the pinned vertices where they are.
+    void limitSlopes(const Context& context, Content& content);
     // Relief, barrier terrain, start cores and every player's deposits.
     void buildHomes(const Context& context, const Plan& plan, Masks& masks, Content& content);
     // A way from every region's seed to each of its openings, round the deposits; widens the keep-open mask.
