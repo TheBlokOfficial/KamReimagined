@@ -1,5 +1,7 @@
 #include "brush_kind.hpp"
 
+#include "brush_objects.hpp"
+
 #include <kr/core/isqrt.hpp>
 #include <kr/sim/passability.hpp>
 
@@ -206,6 +208,7 @@ namespace kr::mapdoc {
                 settleDeposit(stroke, display, tile, brush.kind, gradedAmount(area, centre, tile, full),
                               full);
             }
+            scatterPainted(stroke, display, brush, area, centre);
             return;
         }
         // One vertex covers no tile; it may complete any of the four around it.

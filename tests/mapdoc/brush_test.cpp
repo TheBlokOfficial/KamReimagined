@@ -91,6 +91,100 @@ TEST_CASE("Tree brush keeps trees off roads, fields, houses and each other", "[m
     CHECK(houseTiles > 0);
 }
 
+namespace {
+
+    // One sample over the whole map.
+    void sample(EditorDocument& document, DisplayWorld& display, const Brush& brush) {
+        Stroke& stroke = document.beginStroke();
+        paint(stroke, display.world(), brush, {.shape = Shape::Square, .size = kMaxBrushSize},
+              {kEdge / 2, kEdge / 2}, 16, false);
+        display.mirror(document.data(), stroke.takeChange());
+        display.settle();
+        document.endStroke();
+    }
+
+    // Requires some objects, none of them on a house, field, road or deposit.
+    void checkBareGround(const EditorDocument& document, const DisplayWorld& display) {
+        const sim::Terrain& terrain = document.data().map.terrain;
+        int placed = 0;
+        for (std::int32_t y = 0; y < kEdge; ++y) {
+            for (std::int32_t x = 0; x < kEdge; ++x) {
+                if (terrain.objectAt(x, y) == sim::Terrain::kNoObject) {
+                    continue;
+                }
+                ++placed;
+                INFO("object at " << x << ", " << y);
+                CHECK(display.world().houseAt({x, y}).empty());
+                CHECK_FALSE(display.world().fieldAt({x, y}));
+                CHECK(terrain.overlayAt(x, y) == sim::TileOverlay::None);
+                CHECK(terrain.depositAt(x, y) == sim::kDepositNone);
+            }
+        }
+        CHECK(placed > 0);
+    }
+
+    struct Painted {
+        std::vector<std::uint8_t> first;
+        std::vector<std::uint8_t> repeated;
+    };
+
+    // Lays a patch of coal deposits, then paints `brush` twice, checking the ground it chose.
+    Painted paintTwice(const Brush& brush) {
+        EditorDocument document(testing::furnishedMap(), testing::rules());
+        DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+        Stroke& coal = document.beginStroke();
+        paint(coal, display.world(), KindBrush{.kind = sim::TerrainKind::Coal},
+              {.shape = Shape::Square, .size = 5}, {26, 26}, 16, false);
+        display.mirror(document.data(), coal.takeChange());
+        document.endStroke();
+        REQUIRE(document.data().map.terrain.depositAt(26, 26) != sim::kDepositNone);
+
+        sample(document, display, brush);
+        checkBareGround(document, display);
+        Painted painted{.first = objectsOf(document), .repeated = {}};
+        sample(document, display, brush);
+        painted.repeated = objectsOf(document);
+        return painted;
+    }
+
+}
+
+TEST_CASE("Scattering depends on the seed alone and keeps to bare ground", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const data::ObjectGroups& groups = testing::gameData().import.objectGroups;
+    // Stumps and stones both, and every entry blocking or not as the map elements have it.
+    const std::vector<std::uint8_t>& stones = groups.groups[4].objects;
+
+    for (const bool replace : {false, true}) {
+        INFO("replace " << replace);
+        const Brush scatter = ScatterBrush{.objects = stones,
+                                           .ground = data::ObjectGround::Roadable,
+                                           .densityPercent = 40,
+                                           .seed = 5,
+                                           .replace = replace};
+        const Painted once = paintTwice(scatter);
+        CHECK(once.repeated == once.first);
+        CHECK(paintTwice(scatter).first == once.first);
+    }
+
+    // Painting a kind scatters too; grass under the road and beside the house stays as it is.
+    const Brush kind = KindBrush{
+        .kind = sim::TerrainKind::Grass,
+        .scatter = KindScatter{.groups = &groups, .densityPercent = 40, .seed = 5},
+    };
+    const Painted once = paintTwice(kind);
+    CHECK(once.repeated == once.first);
+    CHECK(paintTwice(kind).first == once.first);
+
+    const Brush trees =
+        TreeBrush{.densityPercent = 60, .seed = 5, .stage = TreeStage::Mixed, .replace = true};
+    const Painted planted = paintTwice(trees);
+    CHECK(planted.repeated == planted.first);
+    CHECK(paintTwice(trees).first == planted.first);
+}
+
 TEST_CASE("A cancelled stroke gives the document its objects back", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
