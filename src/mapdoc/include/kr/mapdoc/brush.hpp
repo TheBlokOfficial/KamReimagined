@@ -32,10 +32,10 @@ namespace kr::mapdoc {
         std::int32_t radius = 2;
     };
 
-    // A terrain kind on the vertices of brushVertices(). A vertex is left alone when a house stands on a
-    // tile around it, or when the kind would leave a road there unroadable or a field there without soil
-    // under it. A deposit on a tile around a changed vertex is removed unless the new kind is its own:
-    // Stone, Coal, Iron or IronMount, Gold or GoldMount.
+    // A terrain kind on the vertices of brushVertices(). Every vertex is written, whatever stands on the
+    // tiles around it: a house, road or field stays, also on ground where the game could not have placed
+    // it. A deposit on a tile around a changed vertex is removed unless the new kind is its own: Stone,
+    // Coal, Iron or IronMount, Gold or GoldMount.
     // Painting a mountain kind or Coal keeps the ground kind underneath; any other kind replaces it. Only a
     // mountain has a height above its ground, kept when one mountain kind is painted over another.
     // Stone, Coal, Iron and Gold also lay a deposit on each tile of the area (with size 0: around the

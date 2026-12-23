@@ -5,6 +5,7 @@
 #include <kr/mapdoc/map_file.hpp>
 #include <kr/sim/build_query.hpp>
 #include <kr/sim/ore_dig.hpp>
+#include <kr/sim/world_save.hpp>
 
 #include <string>
 #include <vector>
@@ -187,26 +188,53 @@ TEST_CASE("Coal lies flat on the ground it keeps", "[mapdoc]") {
     document.endStroke();
 }
 
-TEST_CASE("The kind brush leaves alone what a house, road or field stands on", "[mapdoc]") {
+TEST_CASE("A house, road and field over painted water are kept by a save and by a match", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
     }
+    const content::SimData& data = testing::gameData().sim;
     EditorDocument document(testing::furnishedMap(), testing::rules());
-    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    DisplayWorld display(document.data(), data, content::testing::testLogger());
     const sim::Terrain& terrain = document.data().map.terrain;
+    const std::string dry = fileBytes(document);
 
+    // Two brushes wide enough for the storehouse, the road row and the corn field.
     Stroke& stroke = document.beginStroke();
-    sample(document, display, stroke, Kind::Water, Shape::Square, kMaxBrushSize, {16, 16});
+    sample(document, display, stroke, Kind::Water, Shape::Square, kMaxBrushSize, {10, 8});
+    sample(document, display, stroke, Kind::Water, Shape::Square, kMaxBrushSize, {20, 20});
     document.endStroke();
-    CHECK(terrain.kindAt(10, 12) == Kind::Grass); // the storehouse
-    const sim::PassabilityRules& rules = display.world().passabilityRules();
-    const auto groundAt = [&](std::int32_t x, std::int32_t y) {
-        return sim::tileSurroundings(terrain, x, y, sim::HeightScale::Terrain);
-    };
-    // A corner of water still leaves soil or a road's footing, two do not.
-    CHECK(sim::tileIsSoil(groundAt(20, 20), rules)); // the corn field
-    CHECK(sim::tileRoadable(groundAt(5, 4), rules)); // the road
-    CHECK(terrain.kindAt(26, 26) == Kind::Water);
+    for (const sim::TilePos tile : {sim::TilePos{10, 12}, sim::TilePos{10, 4}, sim::TilePos{20, 20}}) {
+        INFO("tile " << tile.x << ", " << tile.y);
+        CHECK(terrain.kindAt(tile.x, tile.y) == Kind::Water);
+    }
+    const std::string wet = fileBytes(document);
+    REQUIRE(document.undo());
+    CHECK(fileBytes(document) == dry);
+    REQUIRE(document.redo());
+    CHECK(fileBytes(document) == wet);
+
+    const std::filesystem::path maps = std::filesystem::temp_directory_path() / "kr_mapdoc_wet_test";
+    std::filesystem::remove_all(maps);
+    REQUIRE(saveNewMap(document.data(), maps, "Wet", testing::rules()).empty());
+    content::KrMapReadResult read = content::readKrMap(
+        maps / "Wet" / "Wet.krmap", {.tiles = testing::gameData().import.tileDefinitions,
+                                     .houses = data.houseTypes,
+                                     .units = data.unitDefinitions.types,
+                                     .wares = data.wares,
+                                     .fieldStages = data.fieldStages,
+                                     .playerColors = testing::gameData().import.playerColors});
+    std::filesystem::remove_all(maps);
+    REQUIRE(read.ok());
+
+    sim::World match = content::buildWorld(read.document->map, data, 1, content::testing::testLogger());
+    for (int tick = 0; tick < 3000; ++tick) {
+        match.tick();
+    }
+    CHECK_FALSE(match.houseAt({10, 12}).empty());
+    CHECK(match.fieldAt({20, 20}));
+    CHECK(match.terrain().overlayAt(10, 4) == sim::TileOverlay::Road);
+    sim::World loaded = content::makeRulesWorld(data, 1);
+    CHECK(sim::loadWorld(sim::saveWorld(match), loaded) == core::ReadError::None);
 }
 
 TEST_CASE("Painted ore is mineable, survives a save and goes with an undo", "[mapdoc]") {
