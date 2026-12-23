@@ -47,7 +47,7 @@ Opis każdego plasterka jest w tabeli jego projektu: F w [map-format.md](design/
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| Z1 | Zamknięcie fazy 10 | Audyt ryzyk od markera do `main` (zapis i hash stanu, determinizm, format mapy, protokół), brakujące krytyczne testy i poprawki | ? | | | |
+| Z1 | Zamknięcie fazy 10 | Audyt ryzyk od markera do `main` (zapis i hash stanu, determinizm, format mapy, protokół), brakujące krytyczne testy i poprawki | ? | w toku | | |
 | Z2 | Zamknięcie fazy 10 | Testy wolne i na wszystkich mapach (`[slow]`, `[all-maps]`), odnowienie nagrań, jeśli zmiana formatu zapisu je zmieniła; potem wersja 0.5.0 i tag | ? | | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
