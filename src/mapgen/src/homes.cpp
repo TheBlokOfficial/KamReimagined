@@ -31,14 +31,6 @@ namespace kr::mapgen::detail {
             return static_cast<std::int32_t>(core::isqrt(static_cast<std::uint64_t>(dx * dx + dy * dy)));
         }
 
-        // How far a mountain rises at a vertex `depth` steps from the nearest one that is not mountain. The
-        // first ring stays on the ground: a tile it shares with grass is only painted as the passage into
-        // rock, so it would look like grass running up the mountain.
-        std::int32_t climb(std::int32_t depth) {
-            constexpr std::array<std::int32_t, 6> kClimb{0, 0, 11, 22, 31, 36};
-            return kClimb[at(std::min(depth, 5))];
-        }
-
         // Steps of each masked vertex from the nearest one outside the mask.
         std::vector<std::int32_t> depths(std::int32_t side, const std::vector<std::uint8_t>& inside) {
             std::vector<std::int32_t> depth(inside.size(), kUnreached);
@@ -108,9 +100,7 @@ namespace kr::mapgen::detail {
             for (std::size_t i = 0; i < rock.size(); ++i) {
                 rock[i] = masks.barrier.values[i] == kRock ? 1 : 0;
             }
-            const std::vector<std::int32_t> depth = depths(side, rock);
             const std::vector<std::uint8_t> metal = ridgeMetals(context, rock);
-            const core::ValueNoise crest = context.noise(Pass::Barriers, 3, 6);
             for (std::int32_t y = 0; y < side; ++y) {
                 for (std::int32_t x = 0; x < side; ++x) {
                     const std::size_t i = cell(side, x, y);
@@ -119,9 +109,6 @@ namespace kr::mapgen::detail {
                         content.height[i] = content.under[i] = byte(content.height[i] - kShoreStep);
                     } else if (masks.barrier.values[i] == kRock) {
                         content.kind[i] = metal[i];
-                        const std::int32_t swell = (crest.sample(x, y).toInt() - 128) * 14 / 128;
-                        content.height[i] =
-                            byte(content.under[i] + climb(depth[i]) + (depth[i] >= 2 ? swell : 0));
                     }
                 }
             }
@@ -240,6 +227,7 @@ namespace kr::mapgen::detail {
                     return;
                 }
                 const std::int32_t level = m_content.under[cell(m_side, spot->x + foot / 2, spot->y)];
+                std::vector<std::int32_t> mountain; // the massif's vertices
 
                 // The mountain: its foot exact, its sides and top ragged.
                 std::vector<std::uint8_t> inside(m_content.kind.size(), 0);
@@ -263,14 +251,6 @@ namespace kr::mapgen::detail {
                         }
                     }
                 }
-                // A ridge the massif leans on is the same mountain, so no outline runs between them.
-                std::vector<std::uint8_t> whole = inside;
-                for (std::size_t i = 0; i < whole.size(); ++i) {
-                    if (m_masks.barrier.values[i] == kRock) {
-                        whole[i] = 1;
-                    }
-                }
-                const std::vector<std::int32_t> depth = depths(m_side, whole);
                 for (std::int32_t y = std::max(spot->y - rows, 0); y <= spot->y; ++y) {
                     for (std::int32_t x = 0; x < m_side; ++x) {
                         const std::size_t i = cell(m_side, x, y);
@@ -286,12 +266,13 @@ namespace kr::mapgen::detail {
                         m_content.kind[i] = kindByte(ores ? ore : barren);
                         m_content.ground[i] = kindByte(TerrainKind::Grass);
                         m_content.under[i] = byte(level);
-                        // The first row rises less than a mine's slope limit.
-                        m_content.height[i] = byte(level + std::min(row * 8, climb(depth[i] + 1)));
+                        m_content.height[i] = byte(level);
                         m_content.pinned[i] = 1;
                         m_masks.stamped.values[i] = kBlocking;
+                        mountain.push_back(static_cast<std::int32_t>(i));
                     }
                 }
+                joinRidges(std::move(mountain), barren);
                 // Free, flat ground in front of the foot, ragged at the sides and drawn in towards the
                 // front: a level rectangle would show on the slopes and in whatever grows round it.
                 for (std::int32_t y = spot->y; y <= spot->y + kFootRoom + 1; ++y) {
@@ -322,8 +303,28 @@ namespace kr::mapgen::detail {
                         m_masks.keepOpen.values[i] = 1;
                     }
                 }
-                fill(resource, ore, spot->x - wider, spot->y - rows + 1, spot->x + foot + wider - 1,
-                     spot->y - 1, spot->x + foot / 2, spot->y - 4, tiles);
+                fill(resource, ore, barren, spot->x - wider, spot->y - rows + 1, spot->x + foot + wider - 1,
+                     spot->y - 1, spot->x + foot / 2, spot->y - 4, tiles, subject);
+            }
+
+            // A ridge a massif leans on is the same mountain, so the whole of it takes the massif's metal:
+            // two metals that meet on soft ground would spread one along the other's outline.
+            void joinRidges(std::vector<std::int32_t> mountain, TerrainKind metal) {
+                std::vector<std::uint8_t> seen(m_content.kind.size(), 0);
+                for (std::size_t next = 0; next < mountain.size(); ++next) {
+                    const std::int32_t x = mountain[next] % m_side;
+                    const std::int32_t y = mountain[next] / m_side;
+                    for (std::int32_t ny = std::max(y - 1, 0); ny <= std::min(y + 1, m_side - 1); ++ny) {
+                        for (std::int32_t nx = std::max(x - 1, 0); nx <= std::min(x + 1, m_side - 1); ++nx) {
+                            const std::size_t i = cell(m_side, nx, ny);
+                            if (m_masks.barrier.values[i] == kRock && seen[i] == 0) {
+                                seen[i] = 1;
+                                m_content.kind[i] = kindByte(metal);
+                                mountain.push_back(static_cast<std::int32_t>(i));
+                            }
+                        }
+                    }
+                }
             }
 
             // Holds the patches laid from here on away from what already stands: a patch that fills the
@@ -547,11 +548,12 @@ namespace kr::mapgen::detail {
                 return best;
             }
 
-            // Lays up to `tiles` deposits on the tiles of the rectangle whose corners are all of `kind`, the
-            // nearest to the centre first, richer in the middle.
-            void fill(DepositResource resource, TerrainKind kind, std::int32_t x0, std::int32_t y0,
-                      std::int32_t x1, std::int32_t y1, std::int32_t cx, std::int32_t cy,
-                      std::int32_t tiles) {
+            // Lays up to `tiles` deposits on the tiles of the rectangle whose corners are all of the ore
+            // kind, the nearest to the centre first. Ore left without a deposit turns barren, as its tile
+            // would otherwise show ore that no miner finds.
+            void fill(DepositResource resource, TerrainKind kind, TerrainKind barren, std::int32_t x0,
+                      std::int32_t y0, std::int32_t x1, std::int32_t y1, std::int32_t cx, std::int32_t cy,
+                      std::int32_t tiles, std::int32_t subject) {
                 std::vector<std::pair<std::int32_t, std::int32_t>> found; // distance, tile
                 const std::uint8_t wanted = kindByte(kind);
                 for (std::int32_t y = std::max(y0, 0); y <= std::min(y1, m_context.size - 1); ++y) {
@@ -565,12 +567,88 @@ namespace kr::mapgen::detail {
                     }
                 }
                 std::sort(found.begin(), found.end());
-                const std::size_t count = std::min(found.size(), at(tiles));
-                for (std::size_t i = 0; i < count; ++i) {
-                    const std::int32_t stage = i * 3 < count ? 5 : (i * 3 < count * 2 ? 4 : 3);
-                    m_content.deposit[at(found[i].second)] =
-                        sim::encodeDeposit({resource, static_cast<std::uint8_t>(stage), false});
+                found.resize(std::min(found.size(), at(tiles)));
+                const std::vector<std::uint8_t> stages = oreStages(found, subject);
+                for (std::size_t i = 0; i < found.size(); ++i) {
+                    m_content.deposit[at(found[i].second)] = sim::encodeDeposit({resource, stages[i], false});
                 }
+
+                const std::int32_t size = m_context.size;
+                for (std::int32_t y = std::max(y0, 0); y <= std::min(y1 + 1, size); ++y) {
+                    for (std::int32_t x = std::max(x0, 0); x <= std::min(x1 + 1, size); ++x) {
+                        const std::size_t i = cell(m_side, x, y);
+                        if (m_content.kind[i] != wanted) {
+                            continue;
+                        }
+                        bool holds = false;
+                        for (std::int32_t ty = std::max(y - 1, 0); ty <= std::min(y, size - 1); ++ty) {
+                            for (std::int32_t tx = std::max(x - 1, 0); tx <= std::min(x, size - 1); ++tx) {
+                                holds = holds || m_content.deposit[cell(size, tx, ty)] != sim::kDepositNone;
+                            }
+                        }
+                        if (!holds) {
+                            m_content.kind[i] = kindByte(barren);
+                        }
+                    }
+                }
+            }
+
+            // The stage of each tile of an ore body: full almost everywhere, with a few small connected
+            // patches that are richer or poorer, at no particular depth, so that the body has no poor rim
+            // round a rich middle.
+            [[nodiscard]] std::vector<std::uint8_t>
+            oreStages(const std::vector<std::pair<std::int32_t, std::int32_t>>& body,
+                      std::int32_t subject) const {
+                constexpr std::uint8_t kFull = 4;
+                const OreNumbers& ore = m_context.numbers.ore;
+                core::RandomStream random = m_context.random(Pass::Homes, subject + 0x30000);
+                const std::int32_t size = m_context.size;
+                const auto count = static_cast<std::int32_t>(body.size());
+                std::vector<std::uint8_t> stages(body.size(), kFull);
+                const auto beside = [&](std::size_t a, std::size_t b) {
+                    return std::abs(body[a].second % size - body[b].second % size) +
+                               std::abs(body[a].second / size - body[b].second / size) ==
+                           1;
+                };
+                // One patch of at most `quota` tiles; returns how many it took.
+                const auto patch = [&](std::uint8_t stage, std::int32_t quota) {
+                    std::vector<std::size_t> open;
+                    for (std::size_t i = 0; i < body.size(); ++i) {
+                        if (stages[i] == kFull) {
+                            open.push_back(i);
+                        }
+                    }
+                    const std::int32_t wanted =
+                        std::min(random.between(ore.patch.low, ore.patch.high), quota);
+                    std::vector<std::size_t> taken;
+                    while (std::ssize(taken) < wanted && !open.empty()) {
+                        const std::size_t next =
+                            open[at(random.below(static_cast<std::int32_t>(open.size())))];
+                        taken.push_back(next);
+                        stages[next] = stage;
+                        open.clear();
+                        for (std::size_t i = 0; i < body.size(); ++i) {
+                            if (stages[i] == kFull &&
+                                std::ranges::any_of(taken, [&](std::size_t t) { return beside(t, i); })) {
+                                open.push_back(i);
+                            }
+                        }
+                    }
+                    return static_cast<std::int32_t>(taken.size());
+                };
+
+                for (std::int32_t left = count * ore.richPercent / 100; left > 0;) {
+                    const std::int32_t took = patch(kFull + 1, left);
+                    left = took > 0 ? left - took : 0;
+                }
+                const auto& [first, second, third] = ore.poorWeights;
+                for (std::int32_t left = count * ore.poorPercent / 100; left > 0;) {
+                    const std::int32_t draw = random.below(first + second + third);
+                    const std::uint8_t stage = draw < first ? 1 : (draw < first + second ? 2 : 3);
+                    const std::int32_t took = patch(stage, left);
+                    left = took > 0 ? left - took : 0;
+                }
+                return stages;
             }
 
             const Context& m_context;
@@ -620,12 +698,37 @@ namespace kr::mapgen::detail {
         for (std::size_t i = 0; i < rock.size(); ++i) {
             rock[i] = isMount(content.kind[i]) ? 1 : 0;
         }
-        const std::vector<std::int32_t> depth = depths(context.side(), rock);
-        for (std::size_t i = 0; i < rock.size(); ++i) {
-            if (depth[i] == 1) {
-                content.height[i] = content.under[i];
-            } else if (depth[i] > 1 && (masks.barrier.values[i] == kRock || content.pinned[i] != 0)) {
-                content.height[i] = std::max(content.height[i], byte(content.under[i] + climb(depth[i])));
+        const std::int32_t side = context.side();
+        const std::vector<std::int32_t> depth = depths(side, rock);
+        const FoldNumbers& folds = context.numbers.folds;
+        core::RandomStream random = context.random(Pass::Homes, 0x40000);
+        std::vector<std::int32_t> noise(rock.size());
+        for (std::int32_t& value : noise) {
+            value = random.signedRange(folds.noise);
+        }
+        for (std::int32_t y = 0; y < side; ++y) {
+            for (std::int32_t x = 0; x < side; ++x) {
+                const std::size_t i = cell(side, x, y);
+                // The first ring stays on the ground: a tile it shares with grass is only painted as the
+                // passage into rock, so it would look like grass running up the mountain.
+                if (depth[i] == 1) {
+                    content.height[i] = content.under[i];
+                    continue;
+                }
+                if (depth[i] < 2 || (masks.barrier.values[i] != kRock && content.pinned[i] == 0)) {
+                    continue;
+                }
+                const std::int32_t west = std::max(x - 1, 0);
+                const std::int32_t north = std::max(y - 1, 0);
+                // Each vertex shares its noise with its north, west and north west neighbours, unevenly, so
+                // that the hollows are short and run along the tile diagonal.
+                const std::int32_t jitter =
+                    (5 * noise[i] + 2 * noise[cell(side, x, north)] + noise[cell(side, west, y)] +
+                     2 * noise[cell(side, west, north)]) /
+                    10;
+                const std::int32_t under = content.under[i];
+                const std::int32_t lift = folds.lift[at(std::min(depth[i], 4) - 2)];
+                content.height[i] = byte(std::max(under + lift + jitter, under - folds.hollow));
             }
         }
     }

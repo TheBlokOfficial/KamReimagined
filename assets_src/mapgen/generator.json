@@ -34,6 +34,8 @@
     "ironFoot": 11,
     "goldFoot": 8
   },
+  "folds": {"noise": 61, "lift": [22, 32, 38], "hollow": 8},
+  "ore": {"richPercent": 8, "poorPercent": 17, "poorWeights": [7, 10, 12], "patch": [3, 8]},
   "trees": {"woodThreshold": 172, "woodPercent": 45, "strayPerMille": 3, "timber": 24},
   "attempts": {"candidates": 48, "maps": 8, "keepCharacter": 5}
 }
