@@ -1,6 +1,8 @@
 #include "work.hpp"
 
+#include <kr/content/mine_sites.hpp>
 #include <kr/core/isqrt.hpp>
+#include <kr/data/house_footprint.hpp>
 
 #include <algorithm>
 #include <cstdlib>
@@ -54,17 +56,61 @@ namespace kr::mapgen::detail {
             return depth;
         }
 
-        void buildBarriers(const Context& context, const Plan& plan, const Masks& masks, Content& content) {
+        // The barren mountain of every rock vertex: iron, with gold on a ridge here and there. A ridge is
+        // of one metal as a whole, because a seam between two beside grass puts three kinds on a tile; the
+        // largest stays iron so that gold never takes over a map.
+        std::vector<std::uint8_t> ridgeMetals(const Context& context, const std::vector<std::uint8_t>& rock) {
+            const std::int32_t side = context.side();
+            std::vector<std::vector<std::int32_t>> ridges;
+            std::vector<std::uint8_t> seen(rock.size(), 0);
+            for (std::size_t first = 0; first < rock.size(); ++first) {
+                if (rock[first] == 0 || seen[first] != 0) {
+                    continue;
+                }
+                std::vector<std::int32_t> ridge{static_cast<std::int32_t>(first)};
+                seen[first] = 1;
+                for (std::size_t next = 0; next < ridge.size(); ++next) {
+                    const std::int32_t x = ridge[next] % side;
+                    const std::int32_t y = ridge[next] / side;
+                    for (std::int32_t ny = std::max(y - 1, 0); ny <= std::min(y + 1, side - 1); ++ny) {
+                        for (std::int32_t nx = std::max(x - 1, 0); nx <= std::min(x + 1, side - 1); ++nx) {
+                            const std::size_t i = cell(side, nx, ny);
+                            if (rock[i] != 0 && seen[i] == 0) {
+                                seen[i] = 1;
+                                ridge.push_back(static_cast<std::int32_t>(i));
+                            }
+                        }
+                    }
+                }
+                ridges.push_back(std::move(ridge));
+            }
+            std::size_t largest = 0;
+            for (std::size_t r = 1; r < ridges.size(); ++r) {
+                if (ridges[r].size() > ridges[largest].size()) {
+                    largest = r;
+                }
+            }
+            core::RandomStream random = context.random(Pass::Barriers, 0x10000);
+            std::vector<std::uint8_t> metal(rock.size(), kindByte(TerrainKind::IronMount));
+            for (std::size_t r = 0; r < ridges.size(); ++r) {
+                if (random.below(100) < 30 && r != largest) {
+                    for (const std::int32_t vertex : ridges[r]) {
+                        metal[at(vertex)] = kindByte(TerrainKind::GoldMount);
+                    }
+                }
+            }
+            return metal;
+        }
+
+        void buildBarriers(const Context& context, const Masks& masks, Content& content) {
             const std::int32_t side = context.side();
             std::vector<std::uint8_t> rock(masks.barrier.values.size(), 0);
             for (std::size_t i = 0; i < rock.size(); ++i) {
                 rock[i] = masks.barrier.values[i] == kRock ? 1 : 0;
             }
             const std::vector<std::int32_t> depth = depths(side, rock);
+            const std::vector<std::uint8_t> metal = ridgeMetals(context, rock);
             const core::ValueNoise crest = context.noise(Pass::Barriers, 3, 6);
-            // Near a home a ridge is stone: a south edge of barren ore mountain would offer a mine with no
-            // ore under it.
-            const std::int32_t stoneReach = context.numbers.homeRadius + 12;
             for (std::int32_t y = 0; y < side; ++y) {
                 for (std::int32_t x = 0; x < side; ++x) {
                     const std::size_t i = cell(side, x, y);
@@ -72,10 +118,7 @@ namespace kr::mapgen::detail {
                         content.kind[i] = content.ground[i] = kindByte(TerrainKind::Water);
                         content.height[i] = content.under[i] = byte(content.height[i] - kShoreStep);
                     } else if (masks.barrier.values[i] == kRock) {
-                        const bool near = std::any_of(plan.homes.begin(), plan.homes.end(), [&](Point home) {
-                            return distance(x - home.x / kSub, y - home.y / kSub) <= stoneReach;
-                        });
-                        content.kind[i] = kindByte(near ? TerrainKind::Stone : TerrainKind::IronMount);
+                        content.kind[i] = metal[i];
                         const std::int32_t swell = (crest.sample(x, y).toInt() - 128) * 14 / 128;
                         content.height[i] =
                             byte(content.under[i] + climb(depth[i]) + (depth[i] >= 2 ? swell : 0));
@@ -104,6 +147,82 @@ namespace kr::mapgen::detail {
                     content.height[i] = content.under[i];
                 } else if (depth[i] > 1 && (masks.barrier.values[i] == kRock || content.pinned[i] != 0)) {
                     content.height[i] = std::max(content.height[i], byte(content.under[i] + climb(depth[i])));
+                }
+            }
+        }
+
+        // Removes south edge vertices of mountains until no legal mine plan is left without ore in the
+        // rectangle its miner digs in. Mountain only shrinks, and only along edges facing down the map.
+        void closeEmptyMineFeet(const Context& context, Content& content) {
+            const std::int32_t size = context.size;
+            const std::int32_t side = context.side();
+            const auto& kinds = context.rules.sim.terrainKinds;
+            const auto& tiles = context.rules.import.tileDefinitions;
+            core::RandomStream random = context.random(Pass::Homes, 0x20000);
+            const auto cut = [&](std::int32_t x, std::int32_t y) {
+                const std::size_t i = cell(side, x, y);
+                content.kind[i] = content.ground[i] = kindByte(TerrainKind::Grass);
+                content.height[i] = content.under[i];
+            };
+            const auto siteAt = [&](std::int32_t x, std::int32_t y) {
+                const auto kind = [&](std::int32_t vx, std::int32_t vy) {
+                    return static_cast<TerrainKind>(content.kind[cell(side, vx, vy)]);
+                };
+                return content::mineSiteFromCorners(
+                    {kind(x, y), kind(x + 1, y), kind(x + 1, y + 1), kind(x, y + 1)}, kinds, tiles);
+            };
+
+            for (bool changed = true; changed;) {
+                changed = false;
+                for (const data::HouseTypeDefinition& type : context.rules.sim.houseTypes.types) {
+                    if (type.mine != data::MineKind::Iron && type.mine != data::MineKind::Gold) {
+                        continue;
+                    }
+                    const bool iron = type.mine == data::MineKind::Iron;
+                    const DepositResource ore = iron ? DepositResource::Iron : DepositResource::Gold;
+                    const std::uint8_t bit = iron ? sim::kMineSiteIron : sim::kMineSiteGold;
+                    const data::OreArea area = *context.rules.sim.houseEconomy[type.id].oreArea;
+                    // Bottom up: a cut can open a site only in the row above it.
+                    for (std::int32_t y = size - 2; y >= 1; --y) {
+                        for (std::int32_t x = 1; x < size - 1; ++x) {
+                            bool legal = true;
+                            std::int32_t west = size;
+                            std::int32_t east = 0;
+                            std::int32_t row = 0;
+                            data::forEachFootprintTile(
+                                type, x, y, [&](data::FootprintTile tile, data::HousePlanTile) {
+                                    legal = legal && tile.x >= 1 && tile.y >= 1 && tile.x <= size - 2 &&
+                                            tile.y <= size - 2 && (siteAt(tile.x, tile.y) & bit) != 0;
+                                    west = std::min(west, static_cast<std::int32_t>(tile.x));
+                                    east = std::max(east, static_cast<std::int32_t>(tile.x));
+                                    row = std::max(row, static_cast<std::int32_t>(tile.y));
+                                });
+                            if (!legal) {
+                                continue;
+                            }
+                            const data::FootprintTile below = data::tileBelowEntrance(type, x, y);
+                            bool found = false;
+                            for (std::int32_t oy = std::max(below.y - area.top, 0);
+                                 oy <= std::min(below.y + area.bottom, size - 1); ++oy) {
+                                for (std::int32_t ox = std::max(below.x - area.left, 0);
+                                     ox <= std::min(below.x + area.right, size - 1); ++ox) {
+                                    const auto deposit =
+                                        sim::decodeDeposit(content.deposit[cell(size, ox, oy)]);
+                                    found = found || (deposit && deposit->resource == ore);
+                                }
+                            }
+                            if (found) {
+                                continue;
+                            }
+                            // A notch of uneven width at an uneven place, so the edge does not comb.
+                            const std::int32_t notch = west + 1 + random.below(std::max(east - west, 1));
+                            cut(notch, row);
+                            if (random.below(3) == 0) {
+                                cut(notch + (random.below(2) == 0 ? -1 : 1), row);
+                            }
+                            changed = true;
+                        }
+                    }
                 }
             }
         }
@@ -273,9 +392,17 @@ namespace kr::mapgen::detail {
                         m_masks.stamped.values[i] = kBlocking;
                     }
                 }
-                // Free, flat ground in front of the foot.
+                // Free, flat ground in front of the foot, ragged at the sides and drawn in towards the
+                // front: a level rectangle would show on the slopes and in whatever grows round it.
                 for (std::int32_t y = spot->y; y <= spot->y + kFootRoom + 1; ++y) {
-                    for (std::int32_t x = spot->x - 2; x <= spot->x + foot + 2; ++x) {
+                    const std::int32_t taper = std::max(0, y - spot->y - (kFootRoom - 2));
+                    const auto reach = [&](std::int32_t end) {
+                        const std::int32_t ragged = (m_shape.sample(end, y).toInt() - 128) * 3 / 128;
+                        return std::clamp(2 + ragged - taper, -2, 2);
+                    };
+                    const std::int32_t west = spot->x - reach(spot->x);
+                    const std::int32_t east = spot->x + foot + reach(spot->x + foot);
+                    for (std::int32_t x = west; x <= east; ++x) {
                         if (x < 0 || x >= m_side || y >= m_side) {
                             continue;
                         }
@@ -299,7 +426,30 @@ namespace kr::mapgen::detail {
                      spot->y - 1, spot->x + foot / 2, spot->y - 4, tiles);
             }
 
+            // Holds the patches laid from here on away from what already stands: a patch that fills the
+            // ground up to a mine front takes on its straight edges.
+            void keepOffMassifs() {
+                m_clearance.assign(m_content.kind.size(), kUnreached);
+                for (std::size_t i = 0; i < m_clearance.size(); ++i) {
+                    if (m_masks.stamped.values[i] != 0) {
+                        m_clearance[i] = 0;
+                    }
+                }
+                flood(
+                    m_side, m_clearance,
+                    [](std::int32_t, std::int32_t, std::int32_t dx, std::int32_t dy) {
+                        return dx == 0 || dy == 0 ? 10 : 14;
+                    },
+                    [](std::int32_t, std::int32_t) {});
+            }
+
         private:
+            // Tenths of a tile from the nearest massif or mine front; far where there is none.
+            [[nodiscard]] std::int32_t clearance(std::int32_t x, std::int32_t y) const {
+                const std::int32_t away = m_clearance.empty() ? kUnreached : m_clearance[cell(m_side, x, y)];
+                return away == kUnreached ? 1000 : away;
+            }
+
             struct Patch {
                 std::vector<std::int32_t> vertices; // in the order they were taken, nearest first
                 std::vector<std::int32_t> tiles;    // tiles whose four corners are taken, in that order
@@ -317,6 +467,9 @@ namespace kr::mapgen::detail {
                             return false;
                         }
                     }
+                }
+                if (clearance(x, y) < 22 + (m_shape.sample(x, y).toInt() - 128) * 28 / 128) {
+                    return false;
                 }
                 const std::int32_t core = m_context.numbers.coreRadius;
                 return std::none_of(m_plan.homes.begin(), m_plan.homes.end(), [&](Point home) {
@@ -338,7 +491,7 @@ namespace kr::mapgen::detail {
                     const std::int32_t across = ((y - sy) * ax - (x - sx) * ay) * 16 / 10 * stretch / 100;
                     const bool abroad = m_plan.regionOf[cell(m_side, x, y)] != player;
                     return distance(along, across) + (m_shape.sample(x, y).toInt() - 128) * 56 / 128 +
-                           (abroad ? 24 : 0);
+                           (abroad ? 24 : 0) + std::max(0, 90 - clearance(x, y)) / 2;
                 };
 
                 using Entry = std::pair<std::int32_t, std::int32_t>;
@@ -397,7 +550,7 @@ namespace kr::mapgen::detail {
                     const std::int32_t skirt = 1 + (m_shape.sample(x, y).toInt() > 128 ? 2 : 0);
                     for (std::int32_t dy = -skirt; coal && dy <= skirt; ++dy) {
                         for (std::int32_t dx = -skirt; dx <= skirt; ++dx) {
-                            if (free(x + dx, y + dy, true)) {
+                            if (dx * dx + dy * dy <= skirt * skirt + 1 && free(x + dx, y + dy, true)) {
                                 const std::size_t i = cell(m_side, x + dx, y + dy);
                                 if (m_content.kind[i] == kindByte(TerrainKind::Grass)) {
                                     m_content.kind[i] = m_content.ground[i] = kindByte(TerrainKind::Dirt);
@@ -526,6 +679,7 @@ namespace kr::mapgen::detail {
             Content& m_content;
             std::int32_t m_side;
             core::ValueNoise m_shape;
+            std::vector<std::int32_t> m_clearance; // per vertex, from keepOffMassifs()
         };
 
     }
@@ -535,7 +689,7 @@ namespace kr::mapgen::detail {
         buildRelief(context, plan, masks, content);
         // Before the mountains stand on it, so that their feet and the mine fronts take gentle levels.
         limitSlopes(context, content);
-        buildBarriers(context, plan, masks, content);
+        buildBarriers(context, masks, content);
 
         const auto& [stone, coal, iron, gold] = numbers.deposits;
         Depositor depositor(context, plan, masks, content);
@@ -546,6 +700,7 @@ namespace kr::mapgen::detail {
         for (std::int32_t p = 0; p < context.players; ++p) {
             depositor.massif(p, DepositResource::Gold, numbers.goldFoot, gold.tiles, gold.walk, p * 8 + 1);
         }
+        depositor.keepOffMassifs();
         for (std::int32_t p = 0; p < context.players; ++p) {
             depositor.patch(p, DepositResource::Stone, stone.tiles, stone.walk, p * 8 + 2);
         }
@@ -556,6 +711,8 @@ namespace kr::mapgen::detail {
             depositor.patch(p, DepositResource::Coal, first, coal.walk, p * 8 + 3);
             depositor.patch(p, DepositResource::Coal, coal.tiles - first, coal.walk + 4, p * 8 + 4);
         }
+        // Once all ore lies, and before the heights settle round what is left of the mountains.
+        closeEmptyMineFeet(context, content);
         // The level mine fronts and mountain bases cut into the slopes round them.
         limitSlopes(context, content);
         settleMountains(context, masks, content);

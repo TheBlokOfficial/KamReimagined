@@ -19,6 +19,8 @@ namespace kr::mapgen::detail {
         // A town stands neither at the bottom of a hollow nor on a summit.
         constexpr std::int32_t kLowestHome = 26;
         constexpr std::int32_t kHighestHome = 50;
+        // Tenths of a vertex past a start core over which the calm of a town passes into the country.
+        constexpr std::int32_t kTownCalm = 300;
 
         // Distance in tenths of a vertex from the nearest vertex of the barrier `material`, kUnreached
         // everywhere when the map has none.
@@ -139,28 +141,45 @@ namespace kr::mapgen::detail {
 
         const std::vector<std::int32_t> water = distancesTo(side, masks.barrier, kWater);
         const std::vector<std::int32_t> rock = distancesTo(side, masks.barrier, kRock);
+        const std::int32_t core = context.numbers.coreRadius + 2;
+        // Per mille of a town's calm at (x, y).
+        const auto townCalm = [&](std::int32_t x, std::int32_t y) {
+            std::int32_t nearest = core * 10 + 2 * kTownCalm;
+            for (const Point& home : plan.homes) {
+                const std::int32_t dx = x - home.x / kSub;
+                const std::int32_t dy = y - home.y / kSub;
+                nearest = std::min(nearest, static_cast<std::int32_t>(core::isqrt(
+                                                static_cast<std::uint64_t>(100 * (dx * dx + dy * dy)))));
+            }
+            const std::int32_t outline = nearest + signedSample(rim, x, y) * 90 / 128;
+            return ease(core * 10 + kTownCalm - outline, kTownCalm);
+        };
         std::vector<std::int32_t> level(vertices, 0);
         for (std::int32_t y = 0; y < side; ++y) {
             for (std::int32_t x = 0; x < side; ++x) {
                 const std::size_t i = cell(side, x, y);
                 const std::int32_t valley = slopeAt(water[i], numbers.valleyReach, reaches, strengths, x, y);
                 const std::int32_t foot = slopeAt(rock[i], numbers.footReach, strengths, reaches, x, y);
-                // Rolling country in some places, calm ground in others, and a calm valley floor.
-                const std::int32_t rolling =
-                    std::clamp(95 + signedSample(country, x, y) * 160 / 128, 20, 190) *
-                    (1000 - std::min(valley, 1000) / 2) / 1000;
+                // Wide calm meadows, rolling country here and there, the roughest ground on the slopes
+                // beside water and rock, and a calm valley floor.
+                const std::int32_t wild = 8 + ease(signedSample(country, x, y) + 20, 100) * 187 / 1000;
+                const std::int32_t beside = std::min(std::max(valley, foot), 1000);
+                const std::int32_t shoulder = beside * (1000 - beside) / 250;
+                const std::int32_t rolling = (wild + shoulder * 90 / 1000) *
+                                             (1000 - std::min(valley, 1000) / 2) / 1000 *
+                                             (1000 - townCalm(x, y) * 7 / 10) / 1000;
                 const std::int32_t local = signedSample(hills, x, y) * numbers.hills / 128 +
                                            signedSample(bumps, x, y) * numbers.bumps / 128;
-                // The roughness of single vertices, which calm country keeps half of.
+                // The roughness of single vertices, which all but fades on calm ground: spread evenly it
+                // reads as noise.
                 const std::int32_t rough =
-                    (grain.below(2 * numbers.grain + 1) - numbers.grain) * (100 + rolling) / 200;
+                    (grain.below(2 * numbers.grain + 1) - numbers.grain) * (20 + rolling) / 200;
                 level[i] = held(kBaseHeight + signedSample(broad, x, y) * numbers.broad / 128 +
                                 local * rolling / 100 + rough - valley * numbers.valleyDepth / 1000 +
                                 foot * numbers.footRise / 1000);
             }
         }
 
-        const std::int32_t core = context.numbers.coreRadius + 2;
         const std::int32_t farthest = core + numbers.homeBlend * 3 / 2 + 4;
         for (const Point& home : plan.homes) {
             const std::int32_t hx = home.x / kSub;
@@ -196,7 +215,7 @@ namespace kr::mapgen::detail {
                     const std::int32_t weight = ease(width - std::max(outline, 0), width);
                     // A trace of the unevenness stays in the town, which is level but not a table.
                     std::int32_t& height = level[cell(side, x, y)];
-                    height = town + (height - town) * (1000 - weight * 3 / 4) / 1000;
+                    height = town + (height - town) * (1000 - weight * 2 / 3) / 1000;
                 }
             }
         }
