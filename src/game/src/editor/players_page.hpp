@@ -85,14 +85,14 @@ namespace kr::game {
         // Gives up picking a start or placing discs.
         bool escape() override;
 
-        // Adds to the sprites of the frame, over the world, what marks the active player: a house on their
-        // start tile, if they have one, and a sun on the centre of each of their discs. While a start is
-        // being picked, the house is drawn on `pointed` too, the tile under the pointer.
+        // Adds to the sprites of the frame, over the world, a house on the active player's start tile, if
+        // they have one, and a sun in its owner's colour on the centre of every player's discs. While a
+        // start is being picked, the house is drawn on `pointed` too, the tile under the pointer.
         void addMarks(const EditorSession& session, const sim::TerrainView& terrain,
                       std::optional<sim::TilePos> pointed, render::WorldSpriteLayer& sprites) const;
-        // Outlines on the ground what each of the active player's discs uncovers.
-        void drawRevealAreas(const EditorSession& session, render::TerrainRenderer& terrain,
-                             const render::TerrainCamera& camera, render::Viewport view) const;
+        // Appends to `overlay`, to be drawn on the ground, a circle of its radius for every player's disc,
+        // tinted and outlined in the owner's colour.
+        void drawRevealAreas(const EditorSession& session, render::MapDrawList& overlay) const;
 
     private:
         // The sub-tabs, left to right: the settings, then the locks in LockKind's order.

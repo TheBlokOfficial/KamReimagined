@@ -725,7 +725,13 @@ namespace kr::game {
         scene.filter.redTiles = redTiles;
         WorldLayers layers;
         layers.onGround = [&] {
-            m_column->drawOnGround(*m_session, m_context.terrain, camera, view, m_mapChanges);
+            m_groundOverlay.clear();
+            m_column->drawOnGround(*m_session, m_context.terrain, camera, view, m_mapChanges,
+                                   m_groundOverlay);
+            if (m_cursorRenderer) {
+                m_cursorRenderer->upload(m_groundOverlay);
+                m_cursorRenderer->drawTop(camera, view, m_context.terrain.heightsTexture());
+            }
             if (const sim::House* house = m_column->flaggedHouse(world);
                 house != nullptr && house->owner < m_teamColors.size()) {
                 drawRallyLine(m_context.terrain, camera, view, world, *house, m_teamColors[house->owner]);
