@@ -26,7 +26,7 @@ namespace kr::mapgen::detail {
         constexpr std::int32_t kTownCalm = 300;
 
         // Breadth in vertices of a fold of the ground and of a swell under the folds.
-        constexpr std::int32_t kFoldWidth = 5;
+        constexpr std::int32_t kFoldWidth = 3;
         constexpr std::int32_t kSwellWidth = 11;
         constexpr std::int32_t kFine = 8; // noise points per vertex, so that turned coordinates stay smooth
         constexpr std::int32_t kBend = 7; // how far, in vertices, a fold strays from a straight line
@@ -76,7 +76,7 @@ namespace kr::mapgen::detail {
             }
             return {(direction * 2 + random.between(-1, 1) + 16) % 16,
                     random.between(numbers.foldStretch.low, numbers.foldStretch.high),
-                    random.between(300, 850)};
+                    random.between(450, 850)};
         }
 
         // Noise drawn out along the folds' direction, over the vertex grid.
@@ -275,7 +275,7 @@ namespace kr::mapgen::detail {
                 const std::int32_t strength = std::max(rolling, calm);
                 const std::int32_t bend = signedSample(bends, x, y) * kBend * kFine / 128;
                 const std::int32_t clear =
-                    std::clamp(folds.clarity + signedSample(clarity, x, y) * 600 / 128, 0, 1000);
+                    std::clamp(folds.clarity + signedSample(clarity, x, y) * 450 / 128, 0, 1000);
                 const std::int32_t small =
                     (furrows.sample(x, y, bend) * clear + signedSample(bumps, x, y) * (1000 - clear)) / 1000;
                 const std::int32_t force = 100 + signedSample(calms, x, y) * 55 / 128;
