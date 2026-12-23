@@ -185,6 +185,21 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextGizmoLava = kOwnTextBase + 144;
     inline constexpr std::uint32_t kTextGizmoOres = kOwnTextBase + 145;
 
+    // The map editor's page that changes the size of the map. The texts with %s take a number or a range.
+    inline constexpr std::uint32_t kTextEditorResize = kOwnTextBase + 360;
+    inline constexpr std::uint32_t kTextEditorResizeLeft = kOwnTextBase + 361;
+    inline constexpr std::uint32_t kTextEditorResizeTop = kOwnTextBase + 362;
+    inline constexpr std::uint32_t kTextEditorResizeRight = kOwnTextBase + 363;
+    inline constexpr std::uint32_t kTextEditorResizeBottom = kOwnTextBase + 364;
+    inline constexpr std::uint32_t kTextEditorResizeSize = kOwnTextBase + 365;
+    inline constexpr std::uint32_t kTextEditorResizeLimits = kOwnTextBase + 366;
+    inline constexpr std::uint32_t kTextEditorResizeRemoves = kOwnTextBase + 367;
+    inline constexpr std::uint32_t kTextEditorResizeHouses = kOwnTextBase + 368;
+    inline constexpr std::uint32_t kTextEditorResizeUnits = kOwnTextBase + 369;
+    inline constexpr std::uint32_t kTextEditorResizeStarts = kOwnTextBase + 370;
+    inline constexpr std::uint32_t kTextEditorResizeApply = kOwnTextBase + 371;
+    inline constexpr std::uint32_t kTextEditorResizeHint = kOwnTextBase + 372;
+
     struct OwnTextsResult {
         // One library per code of the requested chain, in that order; meaningful only when ok().
         std::vector<TextLibrary> libraries;

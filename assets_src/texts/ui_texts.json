@@ -190,5 +190,18 @@
     "10290": { "eng": "Random elements", "pol": "Losowe elementy" },
     "10291": { "eng": "Different tiles of the same ground; off: one picture", "pol": "Różne kafle tego samego terenu; wyłączone: jeden obrazek" },
     "10292": { "eng": "Random rotation", "pol": "Losowy obrót" },
-    "10293": { "eng": "Off: the R key turns the tiles being laid", "pol": "Wyłączone: klawisz R obraca stawiane kafle" }
+    "10293": { "eng": "Off: the R key turns the tiles being laid", "pol": "Wyłączone: klawisz R obraca stawiane kafle" },
+  "10360": { "eng": "Map size", "pol": "Rozmiar mapy" },
+  "10361": { "eng": "Left", "pol": "Z lewej" },
+  "10362": { "eng": "Top", "pol": "Z góry" },
+  "10363": { "eng": "Right", "pol": "Z prawej" },
+  "10364": { "eng": "Bottom", "pol": "Z dołu" },
+  "10365": { "eng": "New size: %s", "pol": "Nowy rozmiar: %s" },
+  "10366": { "eng": "A side has to be %s tiles", "pol": "Bok musi mieć %s kafli" },
+  "10367": { "eng": "Removes:", "pol": "Usunie:" },
+  "10368": { "eng": "houses %s", "pol": "domy %s" },
+  "10369": { "eng": "units %s", "pol": "jednostki %s" },
+  "10370": { "eng": "start positions %s", "pol": "pozycje startowe %s" },
+  "10371": { "eng": "Apply", "pol": "Zastosuj" },
+  "10372": { "eng": "Tiles per side: above 0 adds, below 0 cuts", "pol": "Kafle na bok: powyżej 0 dodaje, poniżej 0 obcina" }
 }

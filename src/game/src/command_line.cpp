@@ -131,7 +131,7 @@ namespace kr::game {
         // Sets what one "key=value" item of --editor-show names; false on an unknown key or a bad value.
         bool parseEditorShowItem(std::string_view item, EditorShow& show) {
             using Page = EditorShow::Page;
-            constexpr std::array<std::pair<std::string_view, Page>, 10> kPages{
+            constexpr std::array<std::pair<std::string_view, Page>, 11> kPages{
                 {{"painting", Page::Painting},
                  {"height", Page::Height},
                  {"objects", Page::Objects},
@@ -141,7 +141,8 @@ namespace kr::game {
                  {"menu", Page::Menu},
                  {"house-locks", Page::HouseLocks},
                  {"unit-locks", Page::UnitLocks},
-                 {"trade-locks", Page::TradeLocks}}};
+                 {"trade-locks", Page::TradeLocks},
+                 {"resize", Page::Resize}}};
             if (item == "paint") {
                 show.paint = true;
                 return true;
@@ -211,6 +212,23 @@ namespace kr::game {
                 (key == "count"     ? show.count
                  : key == "columns" ? show.columns
                                     : show.fish) = static_cast<std::int32_t>(*number);
+            } else if (key == "sides") {
+                std::string_view rest = value;
+                for (std::size_t side = 0; side < show.sides.size(); ++side) {
+                    const std::size_t colon = rest.find(':');
+                    if ((colon == std::string_view::npos) != (side + 1 == show.sides.size())) {
+                        return false;
+                    }
+                    const std::string_view number = rest.substr(0, colon);
+                    const bool cut = number.starts_with('-');
+                    const auto tiles = parseUnsigned(number.substr(cut ? 1 : 0));
+                    if (!tiles || *tiles > static_cast<std::uint32_t>(kMaxMapEdge)) {
+                        return false;
+                    }
+                    const auto count = static_cast<std::int32_t>(*tiles);
+                    show.sides[side] = cut ? -count : count;
+                    rest.remove_prefix(colon == std::string_view::npos ? rest.size() : colon + 1);
+                }
             } else if (key == "at") {
                 const std::size_t colon = value.find(':');
                 if (colon == std::string_view::npos) {
@@ -236,7 +254,8 @@ namespace kr::game {
                 if (!parseEditorShowItem(item, show)) {
                     return "--editor-show: bad '" + std::string(item) +
                            "'; it takes tab=painting|height|objects|houses|units|players|menu|house-locks|"
-                           "unit-locks|trade-locks, kind=N (a ground kind of the Painting page), size=0.." +
+                           "unit-locks|trade-locks|resize, sides=L:T:R:B (of resize), kind=N (a ground kind "
+                           "of the Painting page), size=0.." +
                            std::to_string(mapdoc::kMaxBrushSize) +
                            ", shape=circle|square, tool=road|field|vineyard|erase, house=N (a house type), "
                            "unit=N (a unit type), count=N, columns=N, fish=N, direction=0..7, at=X:Y, paint, "

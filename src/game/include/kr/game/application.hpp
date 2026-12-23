@@ -48,7 +48,8 @@ namespace kr::game {
             Menu,
             HouseLocks,
             UnitLocks,
-            TradeLocks
+            TradeLocks,
+            Resize // the size page of the Menu tab
         };
         std::optional<Page> page;
         std::optional<std::uint8_t> kind;   // number of a ground kind the Painting page offers
@@ -63,6 +64,7 @@ namespace kr::game {
         std::optional<std::int32_t> columns;
         std::optional<std::int32_t> fish;
         std::optional<std::uint8_t> direction; // a group's facing, 0..7 clockwise from north
+        std::array<std::int32_t, 4> sides{};   // of the size page: left, top, right, bottom
         bool paint = false;  // one left click of the page's tool at `tile`, held for a second; needs `tile`
         bool select = false; // selects what stands at `tile`, after `paint`; needs `tile`
     };

@@ -2,6 +2,7 @@
 
 #include <kr/content/map_document.hpp>
 #include <kr/mapdoc/edit_rules.hpp>
+#include <kr/mapdoc/resize.hpp>
 #include <kr/mapdoc/stroke.hpp>
 
 #include <cstddef>
@@ -43,6 +44,10 @@ namespace kr::mapdoc {
         // Takes back what the stroke wrote and closes it. The result also holds the changes the stroke
         // has not handed out yet; it is empty without an open stroke.
         [[nodiscard]] Change cancelStroke();
+        // Moves the sides of the map as resizedMap() does, as one step of the history, and returns what
+        // that changed. Nothing and no value while a stroke is open, when `by` is all zeros or when a new
+        // side would be outside 1..sim::Terrain::kMaxEdge.
+        [[nodiscard]] std::optional<Change> resize(const MapResize& by);
         // Takes back the last step, or repeats the last one taken back, and returns what that changed.
         // Nothing happens and the result is empty while a stroke is open or when there is no such step.
         [[nodiscard]] std::optional<Change> undo();
@@ -58,6 +63,8 @@ namespace kr::mapdoc {
         void markSaved() noexcept { m_savedState = state(); }
 
     private:
+        // Adds `edit` as the newest step, dropping what could be redone and the oldest steps over the limits.
+        void push(Edit edit);
         [[nodiscard]] Change replay(const Edit& edit, bool redo);
         [[nodiscard]] std::uint64_t state() const noexcept {
             return m_undo.empty() ? m_baseState : m_undo.back().state;

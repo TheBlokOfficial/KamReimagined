@@ -364,6 +364,7 @@ kr_add_tests(mapdoc
         mapdoc/players_test.cpp
         mapdoc/rebuild_measure_test.cpp
         mapdoc/remake_copy_test.cpp
+        mapdoc/resize_test.cpp
         mapdoc/units_test.cpp)
 target_compile_definitions(kr_mapdoc_tests PRIVATE
     KR_GAME_DATA_DIR="${kr_game_data}")

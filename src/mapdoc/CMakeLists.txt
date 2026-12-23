@@ -12,5 +12,6 @@ kr_add_module(mapdoc
         src/new_map.cpp
         src/place.cpp
         src/players.cpp
+        src/resize.cpp
         src/units.cpp
         src/validate.cpp)

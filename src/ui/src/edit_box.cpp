@@ -14,6 +14,8 @@ namespace kr::ui {
             return code >= 32 && code <= 126 && c != '|';
         case AllowedChars::Digits:
             return c >= '0' && c <= '9';
+        case AllowedChars::SignedDigits:
+            return (c >= '0' && c <= '9') || c == '-';
         case AllowedChars::Chat:
             return code >= 32 && code != 127 && c != '|' && code != 176;
         }

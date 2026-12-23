@@ -7,6 +7,7 @@
 
 #include <kr/content/map_preview.hpp>
 #include <kr/game/minimap_drag.hpp>
+#include <kr/mapdoc/resize.hpp>
 
 #include <cstdint>
 #include <vector>
@@ -25,9 +26,10 @@ namespace kr::game {
         void show(ui::UiTree& tree, bool columnShown);
         // Once a frame: aims the camera, redraws the image when due and places the outline. `tint`, unless
         // empty, goes over the image; `tintRevision` rises whenever what it gives changes without the map.
-        // `showStarts` draws the players' starts; a change of it redraws at once.
+        // `showStarts` draws the players' starts; a change of it redraws at once. A `resize` other than all
+        // zeros draws the bounds the map would get, shrinking the picture when they reach past the map.
         void handle(const EditorFrame& frame, const MinimapTint& tint, std::uint32_t tintRevision,
-                    bool showStarts);
+                    bool showStarts, const mapdoc::MapResize& resize);
         [[nodiscard]] bool hovered(const ui::UiTree& tree) const { return tree.hovered() == m_minimap; }
 
     private:
@@ -38,6 +40,8 @@ namespace kr::game {
         GameUi& m_ui;
         const render::TerrainRenderer& m_terrain;
         Minimap m_image;
+        mapdoc::MapResize m_resize; // as last drawn
+        MinimapFit m_fit;           // of the picture on screen
         MinimapRefresh m_refresh;
         MinimapDrag m_drag;
     };

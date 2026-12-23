@@ -14,7 +14,8 @@ namespace kr::game {
         // The match's menu column, as far under the tabs.
         constexpr int kSaveY = ui::kSidePageTop;
         constexpr int kTryY = kSaveY + ui::kSidePageButtonStep;
-        constexpr int kSettingsY = kTryY + ui::kSidePageButtonStep;
+        constexpr int kResizeY = kTryY + ui::kSidePageButtonStep;
+        constexpr int kSettingsY = kResizeY + ui::kSidePageButtonStep;
         constexpr int kLeaveY = kSettingsY + kMenuButtonHeight + kMenuQuitGap;
 
         constexpr int kStatusY = kLeaveY + kMenuButtonHeight + ui::kSidePageGap;
@@ -23,10 +24,11 @@ namespace kr::game {
     }
 
     EditorMenuPage::EditorMenuPage(ui::UiTree& tree, const data::LocalizedTexts& texts)
-        : EditorPage(tree), m_tree(tree), m_entry(tree, root(), texts) {
+        : EditorPage(tree), m_tree(tree), m_entry(tree, root(), texts), m_resize(tree, root(), texts) {
         const auto addPage = [&] {
             return tree.addPanel({0, kSubPageY, kMenuPageWidth, ui::kSidePageHeight}, root());
         };
+        m_resizeTitle = addTitle(tree, texts.text(data::kTextEditorResize));
         m_title = addTitle(tree, texts.text(data::kTextEditorSaveTitle)); // the name entry's
 
         m_menuRoot = addPage();
@@ -36,6 +38,7 @@ namespace kr::game {
         };
         m_save = addButton(kSaveY, data::kTextEditorSaveMap);
         m_try = addButton(kTryY, data::kTextEditorTry);
+        m_resizeButton = addButton(kResizeY, data::kTextEditorResize);
         m_settings = addButton(kSettingsY, kMenuSettingsText);
         m_leave = addButton(kLeaveY, data::kTextEditorDiscard);
         m_statusLabel = tree.addLabel({0, kStatusY, kMenuPageWidth, kStatusHeight}, {}, ui::FontId::Grey,
@@ -57,7 +60,18 @@ namespace kr::game {
             }
             return;
         }
+        if (m_resize.isOpen()) {
+            if (m_resize.handle(m_tree, update, session)) {
+                m_resize.close(m_tree);
+            }
+            return;
+        }
         click(update, session.document.unsaved());
+    }
+
+    void EditorMenuPage::openResize(const mapdoc::MapResize& by) {
+        home();
+        m_resize.open(m_tree, by);
     }
 
     void EditorMenuPage::click(const ui::UiUpdate& update, bool unsaved) {
@@ -76,6 +90,8 @@ namespace kr::game {
                 m_request = EditorRequest{.kind = EditorRequest::Kind::AskName};
             } else if (click.control == m_try) {
                 requestTry();
+            } else if (click.control == m_resizeButton) {
+                m_resize.open(m_tree);
             } else if (click.control == m_settings) {
                 m_request = EditorRequest{.kind = EditorRequest::Kind::Settings};
             } else if (click.control == m_leave) {
@@ -92,6 +108,13 @@ namespace kr::game {
         if (const std::optional<NameEntry::Result> result = m_entry.handleKeys(tree, keys)) {
             apply(*result);
         }
+        if (m_resize.hasFocus(tree)) {
+            if (keys.wasPressed(platform::Key::Escape)) {
+                m_resize.close(tree);
+            } else if (keys.wasPressed(platform::Key::Enter)) {
+                tree.clearFocus(); // applying takes the button, so a cut is never made by a stray Enter
+            }
+        }
     }
 
     void EditorMenuPage::apply(const NameEntry::Result& result) {
@@ -104,6 +127,7 @@ namespace kr::game {
 
     void EditorMenuPage::home() {
         m_entry.close(m_tree);
+        m_resize.close(m_tree);
         m_asked = false;
     }
 
@@ -112,19 +136,25 @@ namespace kr::game {
             m_entry.close(m_tree);
             return true;
         }
+        if (m_resize.isOpen()) {
+            m_resize.close(m_tree);
+            return true;
+        }
         return std::exchange(m_asked, false);
     }
 
-    void EditorMenuPage::refresh(ui::UiTree& tree, const EditorSession&) {
+    void EditorMenuPage::refresh(ui::UiTree& tree, const EditorSession& session) {
         showView(tree);
+        m_resize.refresh(tree, session);
     }
 
     void EditorMenuPage::showView(ui::UiTree& tree) {
-        tree.control(m_menuRoot).visible = !m_entry.isOpen() && !m_asked;
+        tree.control(m_menuRoot).visible = atHome();
         tree.control(m_quitRoot).visible = m_asked;
         tree.control(m_statusLabel).visible = !m_status.empty();
         tree.control(m_statusLabel).text = m_status;
         tree.control(m_title).visible = m_entry.isOpen();
+        tree.control(m_resizeTitle).visible = m_resize.isOpen();
         m_entry.refresh(tree);
     }
 
