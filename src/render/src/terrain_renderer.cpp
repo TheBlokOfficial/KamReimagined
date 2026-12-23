@@ -168,8 +168,6 @@ namespace kr::render {
         GLint tickLocation = -1;
 
         struct HighlightLocations {
-            GLint tile = -1;
-            GLint vertex = -1;
             GLint part = -1;
             GLint origin = -1;
             GLint texelScale = -1;
@@ -366,9 +364,7 @@ namespace kr::render {
             return result;
         }
         const GLuint highlightProgram = impl->highlightProgram.get();
-        impl->highlight = {glGetUniformLocation(highlightProgram, "uTile"),
-                           glGetUniformLocation(highlightProgram, "uVertex"),
-                           glGetUniformLocation(highlightProgram, "uPart"),
+        impl->highlight = {glGetUniformLocation(highlightProgram, "uPart"),
                            glGetUniformLocation(highlightProgram, "uOrigin"),
                            glGetUniformLocation(highlightProgram, "uTexelScale"),
                            glGetUniformLocation(highlightProgram, "uViewportSize"),
@@ -572,40 +568,6 @@ namespace kr::render {
         glBindTextureUnit(kFogUnit, impl.fog.get());
         const GLsizei tileCount = (range.x1 - range.x0) * (range.y1 - range.y0);
         glDrawArrays(GL_TRIANGLES, 0, 6 * tileCount);
-        glBindVertexArray(0);
-        glUseProgram(0);
-    }
-
-    void TerrainRenderer::drawHighlight(const TerrainCamera& camera, Viewport viewport,
-                                        const TerrainPick& pick) const {
-        const Impl& impl = *m_impl;
-        const bool tileOnMap =
-            pick.tileX >= 0 && pick.tileX < impl.width && pick.tileY >= 0 && pick.tileY < impl.height;
-        const bool vertexOnMap = pick.vertexX >= 0 && pick.vertexX <= impl.width && pick.vertexY >= 0 &&
-                                 pick.vertexY <= impl.height;
-        if (!tileOnMap || !vertexOnMap || !(camera.pixelsPerTile > 0.0F) || viewport.width <= 0 ||
-            viewport.height <= 0) {
-            return;
-        }
-        const ScreenPoint origin = terrainOrigin(camera, viewport);
-        const GLuint program = impl.highlightProgram.get();
-        const Impl::HighlightLocations& at = impl.highlight;
-        glProgramUniform2i(program, at.tile, pick.tileX, pick.tileY);
-        glProgramUniform2i(program, at.vertex, pick.vertexX, pick.vertexY);
-        glProgramUniform2f(program, at.origin, origin.x, origin.y);
-        glProgramUniform1f(program, at.texelScale, camera.texelScale());
-        glProgramUniform2f(program, at.viewport, static_cast<float>(viewport.width),
-                           static_cast<float>(viewport.height));
-
-        glUseProgram(program);
-        glBindVertexArray(impl.emptyVao.get());
-        glBindTextureUnit(kHeightsUnit, impl.heights.get());
-        glProgramUniform1i(program, at.part, 0);
-        glProgramUniform4f(program, at.colour, 1.0F, 0.95F, 0.6F, 1.0F);
-        glDrawArrays(GL_LINE_LOOP, 0, 4);
-        glProgramUniform1i(program, at.part, 1);
-        glProgramUniform4f(program, at.colour, 1.0F, 0.25F, 0.0F, 1.0F);
-        glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
         glBindVertexArray(0);
         glUseProgram(0);
     }

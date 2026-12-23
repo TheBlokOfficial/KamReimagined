@@ -147,10 +147,6 @@ namespace kr::render {
         // simulation tick, the phase of the tile animations. Nothing is drawn before setTerrain().
         void draw(const TerrainCamera& camera, Viewport viewport, std::uint32_t tick) const;
 
-        // Draws over the terrain: an outline of the picked tile that follows its heights and a marker on the
-        // picked vertex. Same viewport contract as draw(); a pick off the uploaded map draws nothing.
-        void drawHighlight(const TerrainCamera& camera, Viewport viewport, const TerrainPick& pick) const;
-
         // Draws the outline of the shape formed by `tiles` in one colour over what is drawn
         // (buildTileOutline: corners close on sloped terrain, an edge shared by two tiles is drawn once);
         // tiles off the uploaded map are skipped. Same viewport contract as draw().

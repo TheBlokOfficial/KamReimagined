@@ -11,7 +11,6 @@
 using kr::core::BinaryWriter;
 using kr::core::ReadError;
 using kr::sim::generateTerrain;
-using kr::sim::SetVertexHeight;
 using kr::sim::Terrain;
 using kr::sim::TerrainDirty;
 using kr::sim::TerrainDirtyMask;
@@ -41,7 +40,7 @@ namespace {
 
     World sampleWorld() {
         World world(sampleTerrain(), kSeed);
-        world.enqueue(SetVertexHeight{.x = 1, .y = 1, .height = 200});
+        world.terrainState().setHeight(1, 1, 200);
         world.tick();
         world.tick();
         return world;

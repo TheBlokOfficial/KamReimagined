@@ -160,7 +160,7 @@ TEST_CASE("roadConnected follows the road network through terrain changes", "[si
 
     // Water on the corners of tile (7, 5) cuts the road there.
     for (const TilePos vertex : {TilePos{7, 5}, TilePos{8, 5}, TilePos{7, 6}, TilePos{8, 6}}) {
-        world.enqueue(kr::sim::SetVertexKind{.x = vertex.x, .y = vertex.y, .kind = TerrainKind::Water});
+        world.terrainState().setKind(vertex.x, vertex.y, TerrainKind::Water);
     }
     world.tick();
     REQUIRE_FALSE(world.lastTerrainDirty().empty());

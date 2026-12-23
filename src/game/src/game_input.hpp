@@ -10,7 +10,6 @@
 #include <kr/game/camera.hpp>
 #include <kr/game/group_march.hpp>
 #include <kr/game/group_panel.hpp>
-#include <kr/game/terrain_editor.hpp>
 #include <kr/game/unit_pick.hpp>
 #include <kr/platform/input.hpp>
 #include <kr/render/terrain_picking.hpp>
@@ -41,8 +40,6 @@ namespace kr::game {
         struct Options {
             // Whose hand the player commands and watches (ADR-0010 point 5); ordering needs a hand.
             Viewpoint viewpoint = Viewpoint::of(0);
-            // --terrain-editor: the only way the TerrainEditor reacts to input.
-            bool terrainEditor = false;
             // Camera speed from the options (kScrollSpeedPerPosition x the slider position); read once per
             // match.
             float scrollSpeed = kScrollSpeed;
@@ -114,20 +111,13 @@ namespace kr::game {
             m_confirmDemolish = false;
         }
 
-        // Once per simulated tick, before World::tick(): the command the world's input yields, if any.
-        [[nodiscard]] std::optional<sim::Command> commandForTick() noexcept {
-            return m_options.terrainEditor ? m_editor.commandForTick() : std::nullopt;
-        }
-
         [[nodiscard]] const Viewpoint& viewpoint() const noexcept { return m_options.viewpoint; }
-        [[nodiscard]] bool terrainEditorEnabled() const noexcept { return m_options.terrainEditor; }
         [[nodiscard]] const Camera& camera() const noexcept { return m_camera; }
         // Centres the camera on a point in tile units, clamped as everywhere else.
         void centreCamera(float tileX, float tileY, const MapRect& map) noexcept;
         // The minimap's fit, as of its last rebuild, for turning a press on the image into a tile; it must
         // outlive the input. Null: the image does not act.
         void setMinimapFit(const MinimapFit* fit) noexcept { m_minimapFit = fit; }
-        [[nodiscard]] const TerrainEditor& editor() const noexcept { return m_editor; }
         [[nodiscard]] const std::optional<render::TerrainPick>& hover() const noexcept { return m_hover; }
         // The group the player selected (a left click on one of its warriors) and the warrior clicked; empty
         // when none, and again once the group dies. Presentation state outside World, read by the panel and
@@ -237,7 +227,6 @@ namespace kr::game {
         Options m_options;
         Camera m_camera;
         CameraMap m_cameraMap;
-        TerrainEditor m_editor;
         std::optional<render::TerrainPick> m_hover;
         std::optional<GroupSelection> m_selection;
         sim::EntityId<sim::House> m_house;

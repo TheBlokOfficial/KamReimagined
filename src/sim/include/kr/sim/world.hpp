@@ -116,14 +116,14 @@ namespace kr::sim {
               const data::WareTable& wares = {}, data::MarketRatios marketRatios = {},
               data::WareDistribution wareDistribution = {});
 
-        // Collected for the next tick() without an issuing hand (kNoHand): terrain edits. A group order
-        // enqueued this way is rejected.
+        // Collected for the next tick() without an issuing hand (kNoHand): the match host's HandLeft and
+        // HandAbsent. A group order enqueued this way is rejected.
         void enqueue(const Command& command);
         // Collected for the next tick() as issued by `hand`; a command that needs a hand changes nothing when
         // `hand` is Lost as the tick runs (handOutcome). A group order runs only for a living group owned
         // by `hand` that acceptsGroupOrder() lets through for the source of the hand's controller (and with
-        // the arguments orderGroupWalk() accepts); otherwise it changes nothing. Terrain edits ignore the
-        // hand.
+        // the arguments orderGroupWalk() accepts); otherwise it changes nothing. HandLeft and HandAbsent
+        // ignore the hand.
         void enqueue(std::uint8_t hand, const Command& command);
 
         // The commands the next tick() applies, in enqueue order: what a command log records before the tick.
@@ -828,9 +828,6 @@ namespace kr::sim {
         [[nodiscard]] SeenTile liveTile(std::uint32_t tile) const noexcept;
         void rememberChangedTiles();
 
-        void apply(const SetVertexHeight& command) noexcept;
-        void apply(const AdjustVertexHeight& command) noexcept;
-        void apply(const SetVertexKind& command) noexcept;
         // goal.cpp, beside the goals that otherwise decide an outcome.
         void apply(const HandLeft& command);
         void apply(std::uint8_t hand, const Surrender& command);
@@ -966,8 +963,6 @@ namespace kr::sim {
         // A player's walk, halt, formation or link command forgets the group's offenders (KaM Remake does the
         // same); an AI hand's command keeps them. The group must be alive.
         void clearPlayerOffenders(std::uint8_t hand, EntityId<Group> id);
-
-        void writeHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept;
 
         [[nodiscard]] bool canPlaceUnit(UnitType type, TilePos tile) const noexcept;
         // Precondition: canPlaceUnit(type, tile) and room in the pool. With `inside`, the unit is inside that

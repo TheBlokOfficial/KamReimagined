@@ -191,7 +191,7 @@ namespace {
         // Pixels of tile (2, 2) are read at tile texel (x, y); texel scale 1 maps texels onto pixels.
         std::vector<std::uint8_t> render(const LayerScene& scene, std::uint32_t tick = 0) {
             m_renderer.setTerrain(scene.terrain.view(), 1, scene.saved);
-            return m_target.render(m_renderer, kCamera, std::nullopt, tick);
+            return m_target.render(m_renderer, kCamera, tick);
         }
 
         [[nodiscard]] std::size_t layerCount() const { return m_renderer.tileLayerCount(); }
@@ -511,7 +511,7 @@ TEST_CASE("real KaM tileset: mask and animation sprites", "[render][gpu][kam]") 
     renderer.setTerrain(terrain.view(), 1);
     OffscreenTarget target(kViewport);
     REQUIRE(target.complete());
-    const auto pixels = target.render(renderer, {16.0F, 16.0F, 1}, std::nullopt, 17);
+    const auto pixels = target.render(renderer, {16.0F, 16.0F, 1}, 17);
     CHECK(std::count(pixels.begin(), pixels.end(), std::uint8_t{0}) <
           static_cast<std::ptrdiff_t>(pixels.size()));
 }

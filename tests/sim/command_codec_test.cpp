@@ -18,11 +18,6 @@ namespace {
     std::vector<IssuedCommand> sampleCommands() {
         const EntityId<Group> group{.slot = 7, .generation = 3};
         return {
-            {.hand = kr::sim::kNoHand, .command = kr::sim::SetVertexHeight{.x = 1, .y = -2, .height = 200}},
-            {.hand = kr::sim::kNoHand,
-             .command = kr::sim::AdjustVertexHeight{.x = 3, .y = 4, .delta = -70000}},
-            {.hand = kr::sim::kNoHand,
-             .command = kr::sim::SetVertexKind{.x = 5, .y = 6, .kind = kr::sim::TerrainKind::Sand}},
             {.hand = 0,
              .command = kr::sim::OrderGroupWalk{.group = group, .tile = {9, 8}, .direction = Direction::SW}},
             {.hand = 1,
@@ -144,81 +139,81 @@ TEST_CASE("Commands survive an encode and decode, every alternative", "[sim][com
         CHECK(decoded->at(i).hand == commands[i].hand);
         CHECK(decoded->at(i).command.index() == commands[i].command.index());
     }
-    const auto& walk = std::get<kr::sim::OrderGroupWalk>(decoded->at(3).command);
+    const auto& walk = std::get<kr::sim::OrderGroupWalk>(decoded->at(0).command);
     CHECK(walk.group == EntityId<Group>{.slot = 7, .generation = 3});
     CHECK(walk.tile == kr::sim::TilePos{9, 8});
     CHECK(walk.direction == Direction::SW);
-    CHECK_FALSE(std::get<kr::sim::OrderGroupWalk>(decoded->at(4).command).direction.has_value());
-    CHECK(std::get<kr::sim::OrderGroupFormation>(decoded->at(6).command).rowDelta == -300);
-    const auto& attack = std::get<kr::sim::OrderGroupAttackUnit>(decoded->at(7).command);
+    CHECK_FALSE(std::get<kr::sim::OrderGroupWalk>(decoded->at(1).command).direction.has_value());
+    CHECK(std::get<kr::sim::OrderGroupFormation>(decoded->at(3).command).rowDelta == -300);
+    const auto& attack = std::get<kr::sim::OrderGroupAttackUnit>(decoded->at(4).command);
     CHECK(attack.group == EntityId<Group>{.slot = 7, .generation = 3});
     CHECK(attack.target == EntityId<kr::sim::Unit>{.slot = 70000, .generation = 9});
-    const auto& house = std::get<kr::sim::OrderGroupAttackHouse>(decoded->at(8).command);
+    const auto& house = std::get<kr::sim::OrderGroupAttackHouse>(decoded->at(5).command);
     CHECK(house.group == EntityId<Group>{.slot = 7, .generation = 3});
     CHECK(house.house == EntityId<kr::sim::House>{.slot = 513, .generation = 2});
-    CHECK(std::get<kr::sim::OrderGroupStorm>(decoded->at(9).command).group ==
+    CHECK(std::get<kr::sim::OrderGroupStorm>(decoded->at(6).command).group ==
           EntityId<Group>{.slot = 7, .generation = 3});
-    const auto& place = std::get<kr::sim::PlaceHousePlan>(decoded->at(10).command);
+    const auto& place = std::get<kr::sim::PlaceHousePlan>(decoded->at(7).command);
     CHECK((place.type == 13 && place.x == -1 && place.y == 40));
-    CHECK(std::get<kr::sim::AddFieldPlan>(decoded->at(12).command).kind == kr::sim::PlanKind::Wine);
-    CHECK(std::get<kr::sim::RemoveFieldPlan>(decoded->at(13).command).tile == kr::sim::TilePos{6, 7});
-    const auto& repair = std::get<kr::sim::SetRepair>(decoded->at(14).command);
+    CHECK(std::get<kr::sim::AddFieldPlan>(decoded->at(9).command).kind == kr::sim::PlanKind::Wine);
+    CHECK(std::get<kr::sim::RemoveFieldPlan>(decoded->at(10).command).tile == kr::sim::TilePos{6, 7});
+    const auto& repair = std::get<kr::sim::SetRepair>(decoded->at(11).command);
     CHECK((repair.house == EntityId<kr::sim::House>{.slot = 300, .generation = 4} && repair.on));
-    CHECK(std::get<kr::sim::DemolishHouse>(decoded->at(15).command).house ==
+    CHECK(std::get<kr::sim::DemolishHouse>(decoded->at(12).command).house ==
           EntityId<kr::sim::House>{.slot = 301, .generation = 5});
-    const auto& order = std::get<kr::sim::SetWareOrder>(decoded->at(16).command);
+    const auto& order = std::get<kr::sim::SetWareOrder>(decoded->at(13).command);
     CHECK((order.house == EntityId<kr::sim::House>{.slot = 302, .generation = 6} && order.slot == 2 &&
            order.delta == -500));
-    const auto& enqueue = std::get<kr::sim::SchoolEnqueue>(decoded->at(17).command);
+    const auto& enqueue = std::get<kr::sim::SchoolEnqueue>(decoded->at(14).command);
     CHECK((enqueue.house == EntityId<kr::sim::House>{.slot = 303, .generation = 7} && enqueue.unitType == 4 &&
            enqueue.count == 10 && enqueue.moveTo == 2));
-    const auto& choice = std::get<kr::sim::SetUnitChoice>(decoded->at(18).command);
+    const auto& choice = std::get<kr::sim::SetUnitChoice>(decoded->at(15).command);
     CHECK((choice.building == kr::sim::UnitChooser::Barracks && choice.unitType == kr::sim::UnitType{21}));
-    const auto& remove = std::get<kr::sim::SchoolRemove>(decoded->at(19).command);
+    const auto& remove = std::get<kr::sim::SchoolRemove>(decoded->at(16).command);
     CHECK((remove.house == EntityId<kr::sim::House>{.slot = 304, .generation = 8} && remove.slot == 3 &&
            remove.andFollowing));
-    const auto& move = std::get<kr::sim::SchoolMove>(decoded->at(20).command);
+    const auto& move = std::get<kr::sim::SchoolMove>(decoded->at(17).command);
     CHECK((move.house == EntityId<kr::sim::House>{.slot = 305, .generation = 9} && move.from == 5 &&
            move.to == 0));
-    const auto& equip = std::get<kr::sim::EquipWarriors>(decoded->at(21).command);
+    const auto& equip = std::get<kr::sim::EquipWarriors>(decoded->at(18).command);
     CHECK((equip.house == EntityId<kr::sim::House>{.slot = 306, .generation = 10} && equip.unitType == 22 &&
            equip.count == 100));
-    const auto& rally = std::get<kr::sim::SetRallyPoint>(decoded->at(22).command);
+    const auto& rally = std::get<kr::sim::SetRallyPoint>(decoded->at(19).command);
     CHECK((rally.house == EntityId<kr::sim::House>{.slot = 307, .generation = 11} &&
            rally.tile == kr::sim::TilePos{-3, 70000}));
-    const auto& feed = std::get<kr::sim::OrderGroupFeed>(decoded->at(23).command);
+    const auto& feed = std::get<kr::sim::OrderGroupFeed>(decoded->at(20).command);
     CHECK((feed.group == EntityId<kr::sim::Group>{.slot = 308, .generation = 12} && feed.hungryOnly));
-    const auto& wares = std::get<kr::sim::SetMarketWares>(decoded->at(24).command);
+    const auto& wares = std::get<kr::sim::SetMarketWares>(decoded->at(21).command);
     CHECK((wares.house == EntityId<kr::sim::House>{.slot = 309, .generation = 13} &&
            wares.side == kr::sim::MarketSide::To && wares.ware == 27));
-    const auto& amount = std::get<kr::sim::SetMarketAmount>(decoded->at(25).command);
+    const auto& amount = std::get<kr::sim::SetMarketAmount>(decoded->at(22).command);
     CHECK((amount.house == EntityId<kr::sim::House>{.slot = 310, .generation = 14} && amount.delta == -1000));
-    const auto& delivery = std::get<kr::sim::SetDeliveryMode>(decoded->at(26).command);
+    const auto& delivery = std::get<kr::sim::SetDeliveryMode>(decoded->at(23).command);
     CHECK((delivery.house == EntityId<kr::sim::House>{.slot = 311, .generation = 15} &&
            delivery.mode == kr::sim::DeliveryMode::TakeOut));
-    const auto& accept = std::get<kr::sim::SetHouseAccept>(decoded->at(27).command);
+    const auto& accept = std::get<kr::sim::SetHouseAccept>(decoded->at(24).command);
     CHECK((accept.house == EntityId<kr::sim::House>{.slot = 312, .generation = 16} && accept.ware == 27 &&
            !accept.accept && accept.all));
-    const auto& recruits = std::get<kr::sim::SetBarracksRecruitAccept>(decoded->at(28).command);
+    const auto& recruits = std::get<kr::sim::SetBarracksRecruitAccept>(decoded->at(25).command);
     CHECK((recruits.house == EntityId<kr::sim::House>{.slot = 313, .generation = 17} && !recruits.accept));
-    const auto& distribution = std::get<kr::sim::SetWareDistribution>(decoded->at(29).command);
+    const auto& distribution = std::get<kr::sim::SetWareDistribution>(decoded->at(26).command);
     CHECK((distribution.ware == 3 && distribution.house == 2 && distribution.value == 4));
-    const auto& closed = std::get<kr::sim::SetClosedForWorker>(decoded->at(30).command);
+    const auto& closed = std::get<kr::sim::SetClosedForWorker>(decoded->at(27).command);
     CHECK(closed.house == EntityId<kr::sim::House>{.slot = 314, .generation = 18});
-    const auto& takeOut = std::get<kr::sim::SetHouseTakeOut>(decoded->at(31).command);
+    const auto& takeOut = std::get<kr::sim::SetHouseTakeOut>(decoded->at(28).command);
     CHECK((takeOut.house == EntityId<kr::sim::House>{.slot = 315, .generation = 19} && takeOut.ware == 26 &&
            !takeOut.allow && takeOut.all));
-    const auto& woodcutter = std::get<kr::sim::SetWoodcutterMode>(decoded->at(32).command);
+    const auto& woodcutter = std::get<kr::sim::SetWoodcutterMode>(decoded->at(29).command);
     CHECK((woodcutter.house == EntityId<kr::sim::House>{.slot = 316, .generation = 20} &&
            woodcutter.mode == kr::sim::WoodcutterMode::PlantOnly));
-    const auto& split = std::get<kr::sim::OrderGroupSplit>(decoded->at(33).command);
+    const auto& split = std::get<kr::sim::OrderGroupSplit>(decoded->at(30).command);
     CHECK((split.group == EntityId<Group>{.slot = 317, .generation = 21} && split.single));
-    const auto& link = std::get<kr::sim::OrderGroupLink>(decoded->at(34).command);
+    const auto& link = std::get<kr::sim::OrderGroupLink>(decoded->at(31).command);
     CHECK((link.group == EntityId<Group>{.slot = 318, .generation = 22} &&
            link.target == EntityId<Group>{.slot = 319, .generation = 23}));
-    CHECK(std::get<kr::sim::HandLeft>(decoded->at(35).command).target == 26);
-    CHECK(std::holds_alternative<kr::sim::Surrender>(decoded->at(36).command));
-    CHECK(std::get<kr::sim::HandAbsent>(decoded->at(37).command).target == 27);
+    CHECK(std::get<kr::sim::HandLeft>(decoded->at(32).command).target == 26);
+    CHECK(std::holds_alternative<kr::sim::Surrender>(decoded->at(33).command));
+    CHECK(std::get<kr::sim::HandAbsent>(decoded->at(34).command).target == 27);
     // The encoding is canonical and covers every field, so equal bytes mean equal commands.
     CHECK(kr::sim::encodeCommands(*decoded) == bytes);
 

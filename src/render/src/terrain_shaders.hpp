@@ -322,18 +322,11 @@ void main() {
     // four corners), part 1 a small diamond on the selected vertex (a triangle fan). Corners are projected
     // exactly like kTerrainVertex, so the outline sits on the drawn heights.
     inline constexpr const char* kHighlightVertex = R"glsl(
-layout(binding = 0) uniform usampler2D uHeights;
-
-uniform ivec2 uTile;
-uniform ivec2 uVertex;
 uniform int uPart;
 uniform vec2 uOrigin;
 uniform float uTexelScale;
 uniform vec2 uViewportSize;
 
-const ivec2 kOutline[4] = ivec2[](ivec2(0, 0), ivec2(1, 0), ivec2(1, 1), ivec2(0, 1));
-const vec2 kDiamond[4] = vec2[](vec2(0.0, -1.0), vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(-1.0, 0.0));
-const float kMarkerRadius = 4.0; // pixels
 uniform float uLineWidth; // pixels, part 2 only
 
 uniform vec4 uLine; // part 3: from and to in lifted texels
@@ -345,11 +338,6 @@ layout(location = 0) in vec3 aOutline;
 out float vCover; // signed pixel distance from the line axis, part 2 only
 out float vAlong; // pixel distance from the line's start, part 3 only
 
-vec2 cornerScreen(ivec2 vertex) {
-    vec2 texel = vec2(vertex) * kTileTexels - vec2(0.0, float(texelFetch(uHeights, vertex, 0).r) * kTexelsPerHeight);
-    return uOrigin + texel * uTexelScale;
-}
-
 void main() {
     vCover = 0.0;
     vAlong = 0.0;
@@ -359,16 +347,11 @@ void main() {
         vec2 to = uOrigin + uLine.zw * uTexelScale;
         screen = (gl_VertexID == 0 ? from : to) + vec2(0.5);
         vAlong = float(gl_VertexID) * length(to - from);
-    } else if (uPart == 2) {
+    } else {
         // Wide GL lines do not exist in core profile: the mesh already holds the stroke's quads, a pixel of soft
         // edge wider than the line (what GL_LINE_SMOOTH gives).
         screen = aOutline.xy;
         vCover = aOutline.z;
-    } else if (uPart == 0) {
-        // Lines through pixel centres rasterise to exactly one pixel per step instead of flickering between two.
-        screen = cornerScreen(uTile + kOutline[gl_VertexID]) + vec2(0.5);
-    } else {
-        screen = cornerScreen(uVertex) + kDiamond[gl_VertexID] * kMarkerRadius;
     }
     gl_Position = vec4(screen.x / uViewportSize.x * 2.0 - 1.0, 1.0 - screen.y / uViewportSize.y * 2.0, 0.0, 1.0);
 }

@@ -208,10 +208,7 @@ namespace kr::content {
         Kill,
         HandLeft,
         Surrender,
-        HandAbsent,
-        SetVertexHeight,
-        AdjustVertexHeight,
-        SetVertexKind
+        HandAbsent
     };
 
     // Names in sim::PlanKind order after House.
@@ -224,8 +221,7 @@ namespace kr::content {
         std::optional<std::uint8_t>
             hand; // the issuing hand of a hand order (checked against players in game)
         ScenarioOrderKind kind = ScenarioOrderKind::Halt;
-        // A vertex for terrain edits, a house position for PlaceHousePlan, or a tile for the other plans
-        // and RallyPoint.
+        // A house position for PlaceHousePlan, or a tile for the other plans and RallyPoint.
         ScenarioPoint at;
         std::string houseType; // PlaceHousePlan: key of houses.json
         std::uint8_t houseTypeId =
@@ -274,10 +270,6 @@ namespace kr::content {
         // HandLeft: the hand whose player leaves; HandAbsent: the hand whose player is not there. 0..255, not
         // checked against players, so a scenario can pin the command's drop of a hand outside the match.
         std::uint8_t leftTarget = 0;
-        std::uint8_t vertexHeight = 0;      // SetVertexHeight: absolute height in terrain units, 0..255
-        std::int32_t vertexHeightDelta = 0; // AdjustVertexHeight: signed change in terrain units
-        std::string vertexKind; // SetVertexKind: terrain kind name, resolved when building the scenario
-        sim::TerrainKind vertexKindId = sim::TerrainKind::Grass;
     };
 
     // Pass conditions (ADR-0017, design note scenario-tests.md E7). The parser checks shape and that the

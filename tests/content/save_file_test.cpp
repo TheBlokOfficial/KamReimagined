@@ -75,10 +75,9 @@ namespace {
 
     // Append-only: one row per kSaveContainerVersion from 6 on, never edited once committed.
     constexpr std::array kContainerVersions{
-        ContainerVersion{6, 0x9B47'9221'EC58'89AFULL},
-        ContainerVersion{7, 0x7018'BFA5'FF50'E0DBULL},
-        ContainerVersion{8, 0x4810'2C09'296F'263EULL},
-        ContainerVersion{9, 0x3C32'ECBB'B51A'6187ULL},
+        ContainerVersion{6, 0x9B47'9221'EC58'89AFULL},  ContainerVersion{7, 0x7018'BFA5'FF50'E0DBULL},
+        ContainerVersion{8, 0x4810'2C09'296F'263EULL},  ContainerVersion{9, 0x3C32'ECBB'B51A'6187ULL},
+        ContainerVersion{10, 0xB9A2'2073'64B1'8162ULL},
     };
 
     // A hash of writeSave()'s bytes for a save with every list one entry long and every value set and
@@ -479,10 +478,10 @@ TEST_CASE("A save round-trips its message log", "[content][save]") {
     CHECK(empty.save->session.notices.empty());
     CHECK_FALSE(empty.save->session.noticesUnseen);
 
-    // Older layouts are incompatible, including v8 which lacks the network metadata.
+    // Older layouts are incompatible, including v9 whose commands are numbered differently.
     const std::string current = fileBytes(path);
-    REQUIRE(current[4] == static_cast<char>(9));
-    for (const char older : {char{8}, char{7}, char{6}, char{5}}) {
+    REQUIRE(current[4] == static_cast<char>(kr::content::kSaveContainerVersion));
+    for (const char older : {char{9}, char{8}, char{7}, char{6}, char{5}}) {
         std::string bytes = current;
         bytes[4] = older;
         writeBytes(path, bytes);

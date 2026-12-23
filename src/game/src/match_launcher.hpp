@@ -84,7 +84,7 @@ namespace kr::game {
         platform::Clock& clock;
         TitleStats& title;
         GameUi* ui; // null: a UI file is missing
-        // scenarioPath, matchSeed, hand, terrainEditor, mapSeed, smoothUnits, gizmo, gizmoLayers, camera and
+        // scenarioPath, matchSeed, hand, mapSeed, smoothUnits, gizmo, gizmoLayers, camera and
         // playerBuild are read.
         const ApplicationOptions& options;
         data::Settings& settings; // live
@@ -143,11 +143,6 @@ namespace kr::game {
                                             bool savedStart, std::optional<std::uint64_t> cliSeed,
                                             std::optional<std::uint8_t> cliHand,
                                             const std::function<std::uint64_t()>& drawSeed);
-
-    // Whether the development terrain editor accepts edits: it was asked for (`flag`), no other machine is
-    // in the match (`guest`, `startSlots` of a hosted start, 0 without one) and the input delay is 1 tick.
-    [[nodiscard]] bool terrainEditorAllowed(bool flag, bool guest, std::size_t startSlots,
-                                            std::uint32_t inputDelay);
 
     // Whether this match may have debug layers: they were asked for (`flag`), this is a developer build and
     // no other machine is in the match (`guest`, `startSlots` of a hosted start, 0 without one). They show

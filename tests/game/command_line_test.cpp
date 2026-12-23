@@ -272,17 +272,15 @@ TEST_CASE("parseCommandLine reads --smooth-units, off by default", "[game][cli]"
     CHECK(*result.options.maxFrames == 2);
 }
 
-TEST_CASE("parseCommandLine reads --lang, --hand and --terrain-editor", "[game][cli]") {
+TEST_CASE("parseCommandLine reads --lang and --hand", "[game][cli]") {
     const auto defaults = parse({});
     CHECK(defaults.options.language == "pol");
     CHECK_FALSE(defaults.options.hand.has_value());
-    CHECK_FALSE(defaults.options.terrainEditor);
 
-    const auto result = parse({"--lang", "eng", "--hand", "26", "--terrain-editor"});
+    const auto result = parse({"--lang", "eng", "--hand", "26"});
     REQUIRE(result.ok());
     CHECK(result.options.language == "eng");
     CHECK(result.options.hand == 26);
-    CHECK(result.options.terrainEditor);
     CHECK(parse({"--hand", "0"}).options.hand == 0);
 }
 
@@ -357,8 +355,6 @@ TEST_CASE("parseCommandLine rejects --scenario without a path or with a map opti
     for (const std::vector<std::string_view>& args :
          std::vector<std::vector<std::string_view>>{{"--scenario", "a.json", "--map", "a.map"},
                                                     {"--map", "a.map", "--scenario", "a.json"},
-                                                    {"--scenario", "a.json", "--terrain-editor"},
-                                                    {"--terrain-editor", "--scenario", "a.json"},
                                                     {"--scenario", "a.json", "--map-seed", "1"},
                                                     {"--map-size", "64", "--scenario", "a.json"}}) {
         const auto result = parse(args);

@@ -23,7 +23,7 @@ TEST_CASE("a unit whose tile turns too steep to walk still leaves it", "[game][s
     REQUIRE(world.units().get(mason)->tile == stand);
 
     // The vertex shared by the stand tile and the militiaman's tile.
-    world.enqueue(kr::sim::kNoHand, kr::sim::SetVertexHeight{.x = 10, .y = 6, .height = 80});
+    world.terrainState().setHeight(10, 6, 80);
     runToTick(run, scenario, ++tick);
     REQUIRE_FALSE(world.passability().passable(stand.x, stand.y, kr::sim::Passability::Walk));
     REQUIRE_FALSE(world.passability().passable(9, 6, kr::sim::Passability::Walk));

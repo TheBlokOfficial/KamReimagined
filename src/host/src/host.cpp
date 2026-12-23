@@ -11,10 +11,7 @@
 namespace kr::host {
 
     bool isHostOnly(const sim::Command& command) noexcept {
-        return std::holds_alternative<sim::SetVertexHeight>(command) ||
-               std::holds_alternative<sim::AdjustVertexHeight>(command) ||
-               std::holds_alternative<sim::SetVertexKind>(command) ||
-               std::holds_alternative<sim::HandLeft>(command) ||
+        return std::holds_alternative<sim::HandLeft>(command) ||
                std::holds_alternative<sim::HandAbsent>(command);
     }
 

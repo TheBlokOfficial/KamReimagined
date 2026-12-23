@@ -66,15 +66,6 @@ TEST_CASE("Restart asks for the request without its seed and --hand", "[game][ma
     CHECK_FALSE(resolveStart(requestOf(2), true, true, false, std::nullopt, std::nullopt, drawn).restart);
 }
 
-TEST_CASE("The terrain editor needs a match no other machine is in", "[game][match-launcher]") {
-    CHECK(terrainEditorAllowed(true, false, 0, 1));
-    CHECK(terrainEditorAllowed(true, false, 1, 1));       // a fresh solo lobby
-    CHECK_FALSE(terrainEditorAllowed(true, false, 2, 1)); // a lobby with a guest
-    CHECK_FALSE(terrainEditorAllowed(true, false, 1, 4)); // a resumed multiplayer save
-    CHECK_FALSE(terrainEditorAllowed(true, true, 1, 1));
-    CHECK_FALSE(terrainEditorAllowed(false, false, 0, 1));
-}
-
 TEST_CASE("Debug layers need a developer build and a match no other machine is in",
           "[game][match-launcher]") {
     CHECK(gizmoAllowed(true, false, false, 0));

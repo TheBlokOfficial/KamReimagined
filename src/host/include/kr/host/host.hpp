@@ -30,10 +30,10 @@ namespace kr::host {
     // The game speed of x1, in tenths of a multiplier.
     inline constexpr int kNormalSpeed = 10;
 
-    // Whether `command` is one no player or controller may send, so the host drops it when one does: the
-    // terrain edits are a local tool outside matches, and only the host reports a hand as left (HandLeft),
-    // when it loses that hand's peer, or as absent (HandAbsent), when a saved match starts without that
-    // hand's player. A Surrender is not: a player sends it for his own hand.
+    // Whether `command` is one no player or controller may send, so the host drops it when one does: only
+    // the host reports a hand as left (HandLeft), when it loses that hand's peer, or as absent (HandAbsent),
+    // when a saved match starts without that hand's player. A Surrender is not: a player sends it for his own
+    // hand.
     [[nodiscard]] bool isHostOnly(const sim::Command& command) noexcept;
 
     // A registered peer the host lost in the match, as Host::peerLost() reported it.
@@ -71,8 +71,8 @@ namespace kr::host {
         // with the host's own hash of that tick, or kept until recordHash() gives it (never more than
         // kMaxPendingHashes, oldest dropped) and ignored when the tick is older than the ring. Dropped:
         // anything from a peer without a connected slot, an Intent from a receive-only peer, a TickDone from
-        // a peer that is not paced, a terrain edit (a local tool outside matches), a HandLeft (the host's
-        // own) and every message kind a peer does not send to the host.
+        // a peer that is not paced, a HandLeft or HandAbsent (the host's own) and every message kind a peer
+        // does not send to the host.
         void receive(net::PeerId peer, const net::Message& message);
 
         // True when the tick that `tickCount` (the world's tickCount() now) starts may run: every paced peer
@@ -128,7 +128,7 @@ namespace kr::host {
         // The save container's parts of the controllers as they are now; empty for none.
         [[nodiscard]] std::vector<content::SavedController> savedControllers() const;
         // A controller's command goes to the scheduler under the controller's hand, like a peer's intent with
-        // no client number. A terrain edit and a HandLeft are dropped, as from a peer.
+        // no client number. A HandLeft and a HandAbsent are dropped, as from a peer.
         void submitController(const sim::IssuedCommand& issued);
 
         // TurnScheduler::sealThrough(nextKey), each sealed turn sent to Connected peers as a TurnBundle
