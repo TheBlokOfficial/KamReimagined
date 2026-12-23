@@ -23,8 +23,6 @@ namespace kr::content {
         namespace fs = std::filesystem;
 
         constexpr std::uint32_t kLayerMagic = 0x4C4D524BU; // "KRML"
-        // Tile look base of a tile without a saved look.
-        constexpr std::uint16_t kNoSavedLookTile = 0xFFFF;
         constexpr std::size_t kLookBytes = 4 + 4 * data::kTileLookMaxLayers;
 
         // In the order the file holds them.
@@ -110,7 +108,7 @@ namespace kr::content {
         bool isValidLook(std::span<const std::byte> record, std::size_t tileCount) {
             core::BinaryReader reader(record);
             const std::uint16_t base = reader.readU16();
-            bool valid = base == kNoSavedLookTile || base < tileCount;
+            bool valid = base == data::kNoSavedLook || base < tileCount;
             valid = reader.readU8() < 4 && valid; // rotation
             valid = reader.readU8() <= data::kTileLookMaxBlending && valid;
             for (std::size_t i = 0; i < data::kTileLookMaxLayers; ++i) {

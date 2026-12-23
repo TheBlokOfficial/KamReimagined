@@ -236,6 +236,12 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorResizeStarts = kOwnTextBase + 370;
     inline constexpr std::uint32_t kTextEditorResizeApply = kOwnTextBase + 371;
     inline constexpr std::uint32_t kTextEditorResizeHint = kOwnTextBase + 372;
+    inline constexpr std::uint32_t kTextEditorResizeFields = kOwnTextBase + 373;
+    inline constexpr std::uint32_t kTextEditorResizeReveals = kOwnTextBase + 374;
+    inline constexpr std::uint32_t kTextEditorResizeOrders = kOwnTextBase + 375;
+    inline constexpr std::uint32_t kTextEditorResizeDefence = kOwnTextBase + 376;
+    inline constexpr std::uint32_t kTextEditorResizeFlags = kOwnTextBase + 377;
+    inline constexpr std::uint32_t kTextEditorResizeMoved = kOwnTextBase + 378;
 
     struct OwnTextsResult {
         // One library per code of the requested chain, in that order; meaningful only when ok().

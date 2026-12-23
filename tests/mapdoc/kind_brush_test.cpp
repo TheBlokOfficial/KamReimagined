@@ -7,7 +7,9 @@
 #include <kr/sim/ore_dig.hpp>
 #include <kr/sim/world_save.hpp>
 
+#include <array>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace kr;
@@ -157,6 +159,28 @@ TEST_CASE("A painted mountain keeps the ground beneath", "[mapdoc]") {
     sample(document, display, stroke, Kind::Custom, Shape::Circle, 0, {8, 8});
     CHECK(terrain.kindAt(8, 8) == Kind::Dirt);
     CHECK(terrain.groundAt(8, 8) == Kind::Dirt);
+    document.endStroke();
+}
+
+// An imported map holds ore and rock with the same kind as their ground; digging would then uncover rock.
+TEST_CASE("Painting over a mountain stored as its own ground lays grass beneath", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    content::MapDocument imported = EditorDocument::flat(16, 16, testing::rules()).data();
+    const std::array<std::pair<Kind, Kind>, 3> cases{
+        {{Kind::Iron, Kind::Stone}, {Kind::Stone, Kind::Stone}, {Kind::Iron, Kind::Coal}}};
+    for (std::int32_t i = 0; i < 3; ++i) {
+        imported.map.terrain.setVertexKind(4 * i + 2, 8, cases[static_cast<std::size_t>(i)].first);
+        imported.map.terrain.setVertexGround(4 * i + 2, 8, cases[static_cast<std::size_t>(i)].first);
+    }
+
+    EditorDocument document(imported, testing::rules());
+    Stroke& stroke = document.beginStroke();
+    for (std::int32_t i = 0; i < 3; ++i) {
+        stroke.setKind(4 * i + 2, 8, cases[static_cast<std::size_t>(i)].second);
+        CHECK(document.data().map.terrain.groundAt(4 * i + 2, 8) == Kind::Grass);
+    }
     document.endStroke();
 }
 

@@ -2,6 +2,7 @@
 
 #include <kr/data/kam_tiles.hpp>
 #include <kr/data/terrain_kinds.hpp>
+#include <kr/sim/terrain.hpp>
 #include <kr/sim/terrain_kind.hpp>
 
 #include <array>
@@ -19,5 +20,10 @@ namespace kr::content {
     [[nodiscard]] std::uint8_t mineSiteFromCorners(std::array<sim::TerrainKind, 4> corners,
                                                    const data::TerrainKindTable& kinds,
                                                    std::span<const data::TileDefinition> tiles);
+
+    // mineSiteFromCorners of the four vertices of tile (x, y), which must be a tile of `terrain`.
+    [[nodiscard]] std::uint8_t mineSiteOfTile(const sim::Terrain& terrain, std::int32_t x, std::int32_t y,
+                                              const data::TerrainKindTable& kinds,
+                                              std::span<const data::TileDefinition> tiles);
 
 }

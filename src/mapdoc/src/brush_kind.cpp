@@ -3,6 +3,7 @@
 #include "brush_objects.hpp"
 
 #include <kr/core/isqrt.hpp>
+#include <kr/mapdoc/deposit_kinds.hpp>
 
 #include <algorithm>
 #include <cstdlib>
@@ -10,21 +11,6 @@
 namespace kr::mapdoc {
 
     namespace {
-
-        // Whether ground of `kind` is where ore of `resource` lies.
-        bool isGroundOf(sim::TerrainKind kind, data::DepositResource resource) {
-            switch (resource) {
-            case data::DepositResource::Stone:
-                return kind == sim::TerrainKind::Stone;
-            case data::DepositResource::Coal:
-                return kind == sim::TerrainKind::Coal;
-            case data::DepositResource::Iron:
-                return kind == sim::TerrainKind::Iron || kind == sim::TerrainKind::IronMount;
-            case data::DepositResource::Gold:
-                return kind == sim::TerrainKind::Gold || kind == sim::TerrainKind::GoldMount;
-            }
-            return false;
-        }
 
         void removeDeposits(Stroke& stroke, const KindBrush& brush, sim::TilePos vertex) {
             const sim::Terrain& terrain = stroke.data().map.terrain;
@@ -97,12 +83,6 @@ namespace kr::mapdoc {
             }
         }
 
-        // Whether painting the kind lays ore to mine; the bare gold and iron mountain kinds hold none.
-        bool isOre(sim::TerrainKind kind) {
-            return kind == sim::TerrainKind::Stone || kind == sim::TerrainKind::Coal ||
-                   kind == sim::TerrainKind::Iron || kind == sim::TerrainKind::Gold;
-        }
-
         // The amount for a tile of a brush of size above 0: `amount` in the middle, less on the rings
         // further out the steeper the slope. Rings are counted over the whole brush, so the map's edge
         // does not move them.
@@ -124,21 +104,6 @@ namespace kr::mapdoc {
             const std::int32_t most = kMaxDepositSlope;
             const std::int32_t fall = (2 * steepest * std::clamp(slope, 0, most) + most) / (2 * most);
             return static_cast<std::uint8_t>(amount - fall);
-        }
-
-        data::DepositResource resourceOf(sim::TerrainKind kind) {
-            switch (kind) {
-            case sim::TerrainKind::Coal:
-                return data::DepositResource::Coal;
-            case sim::TerrainKind::Iron:
-            case sim::TerrainKind::IronMount:
-                return data::DepositResource::Iron;
-            case sim::TerrainKind::Gold:
-            case sim::TerrainKind::GoldMount:
-                return data::DepositResource::Gold;
-            default:
-                return data::DepositResource::Stone;
-            }
         }
 
         // Makes the deposit of a tile whose corners are all `kind` agree with it, unless a house stands

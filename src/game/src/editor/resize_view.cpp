@@ -20,7 +20,7 @@ namespace kr::game {
         constexpr int kFieldWidth = ui::kSidePageWidth - kFieldX - kStepWidth;
         constexpr int kSizeY = kRowsY + 4 * kRowStep;
         constexpr int kMessageY = kSizeY + ui::kSidePageLabelStep + ui::kSidePageGap;
-        constexpr int kMessageHeight = 4 * ui::kSidePageLabelHeight;
+        constexpr int kMessageHeight = 6 * ui::kSidePageLabelHeight;
         constexpr int kApplyY = kMessageY + kMessageHeight + ui::kSidePageGap;
         constexpr int kBackY = kApplyY + ui::kSidePageButtonStep;
         constexpr int kShiftStep = 10;
@@ -147,6 +147,15 @@ namespace kr::game {
             add(data::kTextEditorResizeHouses, loss.houses);
             add(data::kTextEditorResizeUnits, loss.units);
             add(data::kTextEditorResizeStarts, loss.starts);
+            add(data::kTextEditorResizeFields, loss.fields);
+            add(data::kTextEditorResizeReveals, loss.reveals);
+            add(data::kTextEditorResizeOrders, loss.marchOrders);
+            add(data::kTextEditorResizeDefence, loss.defencePositions);
+            add(data::kTextEditorResizeFlags, loss.flags);
+            if (loss.movedAiPositions > 0) {
+                message += message.empty() ? "" : "\n";
+                message += m_texts.text(data::kTextEditorResizeMoved, std::to_string(loss.movedAiPositions));
+            }
         }
         tree.control(m_message).text = std::move(message);
         tree.control(m_apply).enabled = valid && m_entered != mapdoc::MapResize{};

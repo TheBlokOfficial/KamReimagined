@@ -39,33 +39,8 @@ namespace kr::mapdoc {
             if (!fits(world, house)) {
                 return false;
             }
-            const sim::EntityId<sim::House> id =
-                world.insertBuiltHouse(house.type, house.owner, house.x, house.y);
-            if (id.empty()) {
-                return false;
-            }
-            if (house.repair) {
-                world.setRepair(house.owner, id, true);
-            }
-            content::applyHouseStart(world, id, house);
-            // Wares the house type cannot hold are dropped, as a build drops them.
-            for (std::size_t ware = 0; ware < house.stock.size(); ++ware) {
-                if (house.stock[ware] != 0) {
-                    world.addStoreWares(id, ware, house.stock[ware]);
-                }
-                if (house.input[ware] != 0) {
-                    world.addInputWares(id, ware, house.input[ware]);
-                }
-                if (house.output[ware] != 0) {
-                    world.addOutputWares(id, ware, house.output[ware]);
-                }
-            }
-            for (std::uint8_t i = 0; i < house.recruits; ++i) {
-                if (!world.placeRecruit(id)) {
-                    return false;
-                }
-            }
-            return true;
+            const content::InsertedHouse inserted = content::insertMissionHouse(world, house);
+            return !inserted.id.empty() && inserted.missingRecruits == 0;
         }
 
     }

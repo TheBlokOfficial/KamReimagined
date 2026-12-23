@@ -9,6 +9,7 @@ kr_add_module(content
         src/map_locations.cpp
         src/map_preview.cpp
         src/match_assembly.cpp
+        src/mine_sites.cpp
         src/mission_ai.cpp
         src/mission_terrain.cpp
         src/mission_units.cpp

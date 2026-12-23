@@ -126,8 +126,15 @@ TEST_CASE("A cut removes what crosses the edge and leaves a map that plays", "[m
     const testing::GameData& data = testing::gameData();
     const content::MapDocument before = fullMap();
     const MapResize cut{.left = -4, .right = -2, .bottom = -3};
-    // The store at the left edge, a serf, two warriors and the second player's start.
-    CHECK(resizeLoss(before, cut, data.sim.houseTypes) == ResizeLoss{.houses = 1, .units = 3, .starts = 1});
+    // The store at the left edge, a serf, two warriors and the second player's start; the field, reveal,
+    // march order and defence position near the left edge.
+    CHECK(resizeLoss(before, cut, data.sim.houseTypes) == ResizeLoss{.houses = 1,
+                                                                     .units = 3,
+                                                                     .starts = 1,
+                                                                     .fields = 1,
+                                                                     .reveals = 1,
+                                                                     .marchOrders = 1,
+                                                                     .defencePositions = 1});
 
     EditorDocument document(before, testing::rules());
     REQUIRE(document.resize(cut));
@@ -170,6 +177,23 @@ TEST_CASE("Ground added beside a mountain is the ground beneath it", "[mapdoc]")
     CHECK(terrain.heightAt(0, 30) == 20);
     CHECK(terrain.targetAt(0, 30) == 20);
     CHECK(terrain.kindAt(2, 30) == sim::TerrainKind::Stone);
+}
+
+TEST_CASE("Places on the last vertex column and row survive a resize", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    content::MapDocument document = fullMap();
+    document.map.centerScreens[0] = sim::TilePos{40, 12};
+    document.map.groupOrders = {{.group = 1, .tile = {15, 40}, .direction = {}}};
+    document.map.clearUps = {{.hand = 0, .at = {40, 40}, .radius = 5}};
+
+    const content::MapDocument resized = resizedMap(document, {.top = 2}, testing::rules());
+    CHECK(resized.map.centerScreens[0] == sim::TilePos{40, 14});
+    REQUIRE(resized.map.groupOrders.size() == 1);
+    CHECK(resized.map.groupOrders.front().tile == sim::TilePos{15, 42});
+    REQUIRE(resized.map.clearUps.size() == 1);
+    CHECK(resized.map.clearUps.front().at == sim::TilePos{40, 42});
 }
 
 // Hidden: prints how long applying takes.

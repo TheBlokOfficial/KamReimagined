@@ -51,15 +51,6 @@ namespace kr::mapdoc {
                                          : std::optional(static_cast<std::size_t>(found - fields.begin()));
         }
 
-        bool unitOn(const content::MapDocument& document, sim::TilePos tile) {
-            return std::ranges::any_of(document.map.units,
-                                       [tile](const auto& unit) { return unit.tile == tile; }) ||
-                   std::ranges::any_of(document.map.groups, [tile](const content::MissionGroup& group) {
-                       return std::ranges::any_of(group.members,
-                                                  [tile](const auto& member) { return member.tile == tile; });
-                   });
-        }
-
         bool hasRoad(const sim::Terrain& terrain, std::int32_t x, std::int32_t y) {
             return terrain.containsTile(x, y) && terrain.overlayAt(x, y) == sim::TileOverlay::Road;
         }
@@ -147,6 +138,15 @@ namespace kr::mapdoc {
             return state;
         }
 
+    }
+
+    bool unitOn(const content::MapDocument& document, sim::TilePos tile) {
+        return std::ranges::any_of(document.map.units,
+                                   [tile](const auto& unit) { return unit.tile == tile; }) ||
+               std::ranges::any_of(document.map.groups, [tile](const content::MissionGroup& group) {
+                   return std::ranges::any_of(group.members,
+                                              [tile](const auto& member) { return member.tile == tile; });
+               });
     }
 
     bool canPlaceHouse(const content::MapDocument& document, const sim::World& display, std::uint8_t player,

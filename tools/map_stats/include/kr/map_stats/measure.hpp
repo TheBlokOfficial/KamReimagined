@@ -66,7 +66,9 @@ namespace kr::map_stats {
         std::int32_t height = 0;
         std::array<std::uint64_t, kKinds> kindVertices{};
         std::uint64_t walkableTiles = 0;
-        std::uint64_t buildableTiles = 0; // a house may stand there, judged tile by tile
+        // Tiles whose ground can carry a house, the free tile at the map edge included in the rule; judged
+        // tile by tile, fields and houses on the map are not considered.
+        std::uint64_t buildableTiles = 0;
         std::uint64_t waterTiles = 0;
         std::uint64_t treeTiles = 0; // growing or full trees, stumps excluded
         Adjacency adjacency{};

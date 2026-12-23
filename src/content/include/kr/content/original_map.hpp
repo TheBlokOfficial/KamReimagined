@@ -370,6 +370,16 @@ namespace kr::content {
     // destroying the house.
     void applyHouseStart(sim::World& world, sim::EntityId<sim::House> id, const MissionHouse& house);
 
+    struct InsertedHouse {
+        sim::EntityId<sim::House> id;     // empty when the world refused the house
+        std::int32_t missingRecruits = 0; // recruits the barracks could not hold
+    };
+
+    // Inserts `house` finished, with its repair setting, start values (applyHouseStart), stock, input and
+    // output wares and recruits. Wares the house type cannot hold are dropped. The plan is not checked
+    // beyond what World::insertBuiltHouse does: the caller makes sure its tiles are on the map and free.
+    InsertedHouse insertMissionHouse(sim::World& world, const MissionHouse& house);
+
     // Sets the map's alliances in `world` (World::setAlliance), then inserts its houses with their start
     // values (applyHouseStart), stock
     // (World::addStoreWares), input and output wares (addInputWares, addOutputWares) and recruits

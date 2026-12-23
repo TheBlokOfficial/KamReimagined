@@ -63,8 +63,8 @@ namespace kr::content {
             return sim::HouseLock::Default;
         }
 
-        // Every plan tile of `house` on the map and unlocked. Not KaM Remake's placement rule (no inset, no
-        // free ring): only what keeps the world's locks consistent.
+        // Every plan tile of `house` on the map and unlocked. Not the rule for building (no free tile at the
+        // map edge or around the house): only what keeps the world's locks consistent.
         bool fitsUnlocked(const sim::World& world, const MissionHouse& house) {
             const auto& types = world.houseTypes().types;
             if (house.type >= types.size()) {
@@ -738,6 +738,35 @@ namespace kr::content {
         }
     }
 
+    InsertedHouse insertMissionHouse(sim::World& world, const MissionHouse& house) {
+        InsertedHouse inserted{.id = world.insertBuiltHouse(house.type, house.owner, house.x, house.y)};
+        const sim::EntityId<sim::House> id = inserted.id;
+        if (id.empty()) {
+            return inserted;
+        }
+        if (house.repair) {
+            world.setRepair(house.owner, id, true);
+        }
+        applyHouseStart(world, id, house);
+        for (std::size_t ware = 0; ware < house.stock.size(); ++ware) {
+            if (house.stock[ware] != 0) {
+                world.addStoreWares(id, ware, house.stock[ware]);
+            }
+            if (house.input[ware] != 0) {
+                world.addInputWares(id, ware, house.input[ware]);
+            }
+            if (house.output[ware] != 0) {
+                world.addOutputWares(id, ware, house.output[ware]);
+            }
+        }
+        for (std::uint8_t i = 0; i < house.recruits; ++i) {
+            if (!world.placeRecruit(id)) {
+                ++inserted.missingRecruits;
+            }
+        }
+        return inserted;
+    }
+
     PopulateFailures populateWorld(sim::World& world, const OriginalMap& map, PopulatedIds* ids) {
         PopulateFailures failures;
         PopulatedIds placed;
@@ -766,38 +795,19 @@ namespace kr::content {
             world.setUnlockRule(rule.hand, rule.when, rule.type, rule.mode);
         }
         for (const MissionHouse& house : map.houses) {
-            // SET_STOCK places without KaM Remake's checks; a house off the map or on another's tiles would
-            // lose its locks when the other is destroyed, and every later save would be refused.
+            // A mission can place a house without a check of its ground; one off the map or on another's
+            // tiles would lose its locks when the other is destroyed, and every later save would be refused.
             if (!fitsUnlocked(world, house)) {
                 placed.houses.emplace_back();
                 ++failures.houses;
                 continue;
             }
-            placed.houses.push_back(world.insertBuiltHouse(house.type, house.owner, house.x, house.y));
-            if (placed.houses.back().empty()) {
+            const InsertedHouse inserted = insertMissionHouse(world, house);
+            placed.houses.push_back(inserted.id);
+            if (inserted.id.empty()) {
                 ++failures.houses;
-                continue;
             }
-            if (house.repair) {
-                world.setRepair(house.owner, placed.houses.back(), true);
-            }
-            applyHouseStart(world, placed.houses.back(), house);
-            for (std::size_t ware = 0; ware < house.stock.size(); ++ware) {
-                if (house.stock[ware] != 0) {
-                    world.addStoreWares(placed.houses.back(), ware, house.stock[ware]);
-                }
-                if (house.input[ware] != 0) {
-                    world.addInputWares(placed.houses.back(), ware, house.input[ware]);
-                }
-                if (house.output[ware] != 0) {
-                    world.addOutputWares(placed.houses.back(), ware, house.output[ware]);
-                }
-            }
-            for (std::uint8_t i = 0; i < house.recruits; ++i) {
-                if (!world.placeRecruit(placed.houses.back())) {
-                    ++failures.units;
-                }
-            }
+            failures.units += static_cast<std::size_t>(inserted.missingRecruits);
         }
         for (const MissionField& field : map.fields) {
             if (!world.insertMissionField(field.tile, field.kind, field.stage)) {
