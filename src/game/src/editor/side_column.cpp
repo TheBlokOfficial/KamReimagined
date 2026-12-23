@@ -44,7 +44,11 @@ namespace kr::game {
     SideColumn::SideColumn(ui::UiTree& tree, const EditorContext& context)
         : m_backdrop(addPanelBackdrop(tree)), m_tabRow(addStonePanel(tree)),
           m_terrain(tree, context.ui.texts(), context.assets.importData.objectGroups,
-                    context.assets.sim.mapElements, context.assets.sim.treeRules),
+                    context.assets.sim.mapElements, context.assets.sim.treeRules,
+                    {.sim = context.assets.sim,
+                     .import = context.assets.importData,
+                     .dataDir = context.paths.dataDir,
+                     .log = context.log}),
           m_town(tree, context.ui.texts(), context.assets.sim),
           m_players(tree, context.ui.texts(),
                     {.houses = context.assets.sim.houseTypes,
@@ -82,9 +86,10 @@ namespace kr::game {
     void SideColumn::preset(const EditorShow& show) noexcept {
         if (show.page) {
             // In EditorShow::Page's order.
-            constexpr std::array<int, 12> kTabOfPage{
-                kTerrainTab,    kTerrainTab, kTerrainTab, kTownTab,    kTownTab,    kPlayersTab,
-                kEditorMenuTab, kPlayersTab, kPlayersTab, kPlayersTab, kTerrainTab, kEditorMenuTab};
+            constexpr std::array<int, 13> kTabOfPage{kTerrainTab, kTerrainTab, kTerrainTab,    kTownTab,
+                                                     kTownTab,    kPlayersTab, kEditorMenuTab, kPlayersTab,
+                                                     kPlayersTab, kPlayersTab, kTerrainTab,    kEditorMenuTab,
+                                                     kTerrainTab};
             m_pages.select(kTabOfPage[static_cast<std::size_t>(*show.page)]);
             if (*show.page == EditorShow::Page::Problems) {
                 m_checks.list().open();
@@ -96,6 +101,24 @@ namespace kr::game {
         if (show.page == EditorShow::Page::Resize) {
             const std::array<std::int32_t, 4>& sides = show.sides;
             m_menu.openResize({.left = sides[0], .top = sides[1], .right = sides[2], .bottom = sides[3]});
+        }
+    }
+
+    void SideColumn::script(const EditorShow& show, ui::UiTree& tree, EditorSession& session) {
+        m_terrain.scriptGenerator(show, tree, session);
+        if (show.undo) {
+            step(session, false);
+        }
+        if (show.redo) {
+            step(session, true);
+        }
+    }
+
+    void SideColumn::step(EditorSession& session, bool redo) {
+        mapdoc::EditorDocument& document = session.document;
+        // Empty while a stroke is being painted, so nothing happens until the button is released.
+        if (const std::optional<mapdoc::Change> change = redo ? document.redo() : document.undo()) {
+            session.apply(*change);
         }
     }
 
@@ -119,6 +142,13 @@ namespace kr::game {
     }
 
     void SideColumn::handle(const EditorFrame& frame) {
+        // The map takes no edits while one is generated to replace it: only the minimap still works.
+        if (generating()) {
+            m_terrain.finishGeneration(frame.session);
+            m_minimap.handle(frame, m_layers.minimapTint(frame.session), m_layers.revision(), showsStarts(),
+                             mapdoc::MapResize{});
+            return;
+        }
         bool undo = false;
         bool redo = false;
         for (const ui::UiClick& click : frame.update.clicks) {
@@ -158,12 +188,8 @@ namespace kr::game {
         const bool shiftZ = z && input.modifiersAtPress(platform::Key::Z).shift;
         undo = undo || (z && !shiftZ);
         redo = redo || y || shiftZ;
-        // Empty while a stroke is being painted, so nothing happens until the button is released.
         if (undo || redo) {
-            mapdoc::EditorDocument& document = frame.session.document;
-            if (const std::optional<mapdoc::Change> change = redo ? document.redo() : document.undo()) {
-                frame.session.apply(*change);
-            }
+            step(frame.session, redo);
         }
 
         // Ctrl+S saves and Ctrl+T tries from any page.
@@ -179,6 +205,7 @@ namespace kr::game {
 
         if (textFocus(frame.tree)) {
             m_menu.textKeys(frame.tree, frame.keys);
+            m_terrain.textKeys(frame.tree, frame.keys);
         }
         m_selection.animate(frame.nowNs);
         // A page that is no longer shown gets no release of its held button.
@@ -221,9 +248,10 @@ namespace kr::game {
         show(tree, m_shown);
         for (int i = 0; i < kEditorTabCount; ++i) {
             tree.control(m_tabs[static_cast<std::size_t>(i)]).down = i == m_pages.litTab();
+            tree.control(m_tabs[static_cast<std::size_t>(i)]).enabled = !generating();
         }
-        tree.control(m_undo).enabled = session.document.canUndo();
-        tree.control(m_redo).enabled = session.document.canRedo();
+        tree.control(m_undo).enabled = !generating() && session.document.canUndo();
+        tree.control(m_redo).enabled = !generating() && session.document.canRedo();
 
         m_selector.refresh(tree, session);
         m_checks.refresh(tree, session);

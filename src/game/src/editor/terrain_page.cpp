@@ -30,15 +30,17 @@ namespace kr::game {
 
         // The sub-tabs, in Tool's order: their pictures, names and titles.
         constexpr int kTwoTitleLines = 40;
-        constexpr int kToolCount = 3;
-        // GUI.rxx sprites: the brushes, the elevation and a tree for the objects.
-        constexpr std::array<std::int32_t, kToolCount> kToolSprites{383, 388, 385};
+        constexpr int kToolCount = 4;
+        // GUI.rxx sprites: the brushes, the elevation, a tree for the objects and the generator's.
+        constexpr std::array<std::int32_t, kToolCount> kToolSprites{383, 388, 385, 672};
         constexpr std::int32_t kCircleSprite = 592;
         constexpr std::int32_t kSquareSprite = 593;
         constexpr std::array<std::uint32_t, kToolCount> kToolHints{
-            data::kTextEditorToolGround, data::kTextEditorHeight, data::kTextEditorToolObjects};
+            data::kTextEditorToolGround, data::kTextEditorHeight, data::kTextEditorToolObjects,
+            data::kTextEditorTitleGenerator};
         constexpr std::array<std::uint32_t, kToolCount> kToolTitles{
-            data::kTextEditorTitleGround, data::kTextEditorTitleHeight, data::kTextEditorTitleObjects};
+            data::kTextEditorTitleGround, data::kTextEditorTitleHeight, data::kTextEditorTitleObjects,
+            data::kTextEditorTitleGenerator};
         // From the content's top: the brush size with the shape, then the swatches.
         constexpr int kSliderHeight = 40; // with its caption
         // The shape's fields are as large as the player squares, at the right and level with the bar's foot;
@@ -480,7 +482,10 @@ namespace kr::game {
     }
 
     void TerrainPage::preset(const EditorShow& show) noexcept {
-        if (show.page && *show.page <= EditorShow::Page::Objects) {
+        if (show.page == EditorShow::Page::Generator) {
+            m_chosen = Tool::Generator;
+            m_inHand = true;
+        } else if (show.page && *show.page <= EditorShow::Page::Objects) {
             m_chosen = static_cast<Tool>(*show.page);
             m_inHand = true;
         }
@@ -497,8 +502,9 @@ namespace kr::game {
 
     TerrainPage::TerrainPage(ui::UiTree& tree, const data::LocalizedTexts& texts,
                              const data::ObjectGroups& groups, const data::MapElements& elements,
-                             const sim::TreeRules& trees)
-        : EditorPage(tree), m_objects(m_area, groups, elements, trees) {
+                             const sim::TreeRules& trees, const GeneratorSources& generator)
+        : EditorPage(tree), m_objects(m_area, groups, elements, trees),
+          m_generator(tree, root(), texts, generator), m_tree(tree) {
         m_noToolTitle = texts.text(kTitleText);
         m_amountNote = texts.text(data::kTextEditorDepositAmount);
         m_title = addTitle(tree, m_noToolTitle);
@@ -720,11 +726,17 @@ namespace kr::game {
             return &m_heights;
         case Tool::Object:
             return &m_objects;
+        case Tool::Generator:
+            break;
         }
         return nullptr;
     }
 
-    void TerrainPage::handle(const ui::UiUpdate& update, const platform::Input& input, EditorSession&) {
+    void TerrainPage::handle(const ui::UiUpdate& update, const platform::Input& input,
+                             EditorSession& session) {
+        if (m_inHand && m_chosen == Tool::Generator) {
+            m_generator.handle(update, m_tree, session);
+        }
         for (const ui::UiClick& click : update.clicks) {
             const bool left = click.button == platform::MouseButton::Left;
             const auto swatch = std::ranges::find(m_swatches, click.control, &Swatch::button);
@@ -834,7 +846,12 @@ namespace kr::game {
         }
         tree.control(m_title).text =
             m_inHand ? m_toolTitles[static_cast<std::size_t>(m_chosen)] : m_noToolTitle;
-        tree.control(m_brushControls).visible = m_inHand;
+        tree.control(m_brushControls).visible = m_inHand && m_chosen != Tool::Generator;
+        m_generator.show(tree, m_inHand && m_chosen == Tool::Generator);
+        m_generator.refresh(tree);
+        for (const ui::ControlId button : m_toolButtons) {
+            tree.control(button).enabled = !generating();
+        }
         tree.control(m_objectControls).visible = m_inHand && m_chosen == Tool::Object;
         tree.control(m_scatter).value = m_kinds.scatter() ? 1 : 0;
         refreshObjects(tree);
@@ -878,8 +895,12 @@ namespace kr::game {
     }
 
     bool TerrainPage::escape() {
-        // A sub-tab without a tool has nothing to put away.
-        const bool had = tool() != nullptr;
+        const bool generatorOpen = m_inHand && m_chosen == Tool::Generator;
+        if (generatorOpen && m_generator.escape()) {
+            return true;
+        }
+        // A sub-tab without a tool or page has nothing to put away.
+        const bool had = tool() != nullptr || generatorOpen;
         m_inHand = false;
         return had;
     }

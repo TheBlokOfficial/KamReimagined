@@ -54,8 +54,12 @@ namespace kr::game {
         }
         // Opens the tab and sub-tab and takes the tool settings that `show` sets.
         void preset(const EditorShow& show) noexcept;
+        // Presses what `show` lists on the Generator page and on Undo and Redo.
+        void script(const EditorShow& show, ui::UiTree& tree, EditorSession& session);
 
         [[nodiscard]] MapTool* tool() const noexcept { return m_pages.tool(); }
+        // True while a map is being generated to replace the edited one; the map takes no edits then.
+        [[nodiscard]] bool generating() const noexcept { return m_terrain.generating(); }
         // Esc with no stroke running.
         void escape() {
             const EditorPage* before = m_pages.shown();
@@ -110,6 +114,8 @@ namespace kr::game {
         }
 
     private:
+        // Takes back the last step or repeats the last one taken back, and shows what that changed.
+        static void step(EditorSession& session, bool redo);
         // Whether what the player settings place is marked, on the map and every player's start on the
         // minimap: only while those settings are up.
         [[nodiscard]] bool showsStarts() const noexcept {

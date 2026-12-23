@@ -81,6 +81,7 @@ namespace kr::game {
             return;
         }
         m_column->preset(*m_context.show);
+        m_scriptPending = true;
         const std::optional<sim::TilePos> tile = m_context.show->tile;
         if (!tile) {
             return;
@@ -233,6 +234,10 @@ namespace kr::game {
         if (std::exchange(m_selectPinned, false)) {
             m_column->select(*m_session, *m_pinnedTile);
         }
+        // Last: a generated map takes the place of the one painted and selected on.
+        if (std::exchange(m_scriptPending, false)) {
+            m_column->script(*m_context.show, m_tree, *m_session);
+        }
     }
 
     void EditorScreen::onLeave() {
@@ -371,7 +376,7 @@ namespace kr::game {
                 }
             }
             // An Esc that left the error view must not also put the tool away.
-            if (escape && !back) {
+            if (escape && !back && !m_column->generating()) {
                 if (m_strokeTool != nullptr) {
                     cancelStroke();
                 } else {
@@ -380,7 +385,11 @@ namespace kr::game {
             }
             // Going back from the question, or away from it, keeps the program open.
             m_closePending = m_closePending && m_column->asking();
-            updatePointer(input, overUi, elapsedMs);
+            if (m_column->generating()) {
+                m_mapHovered = false; // no tool and no selection until the new map is in
+            } else {
+                updatePointer(input, overUi, elapsedMs);
+            }
             // A running stroke goes on under the box, but its outline would be drawn across it.
             m_mapHovered = m_mapHovered && !overBox;
             m_column->refresh(m_tree, *m_session);

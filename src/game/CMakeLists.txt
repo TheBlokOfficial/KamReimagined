@@ -1,5 +1,5 @@
 kr_add_module(game
-        DEPS core platform data sim content render gizmo ui menu audio ai host net mapdoc
+        DEPS core platform data sim content render gizmo ui menu audio ai host net mapdoc mapgen
         SOURCES
         src/alert_tracker.cpp
         src/application.cpp
@@ -14,6 +14,7 @@ kr_add_module(game
         src/editor/build_tool.cpp
         src/editor/check_view.cpp
         src/editor/editor_icons.cpp
+        src/editor/generator_view.cpp
         src/gizmo_drawing.cpp
         src/editor/layers.cpp
         src/editor/lock_pages.cpp
