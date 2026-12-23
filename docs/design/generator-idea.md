@@ -9,11 +9,12 @@ design in [map-generator.md](map-generator.md).
   edges and detail.
 - **The land explains itself.** Each thing follows from its neighbour: relief leads the rivers, water and rock leave the
   ways through, the ground decides the plants. The result looks like a landscape someone could have made by hand, with
-  a dominant feature, calm ground for towns and visible rises and valleys in between.
+  calm ground for towns, visible rises and valleys in between and usually a dominant feature, which may be small or
+  missing with many players.
 - **Few hard rules.** Only the conditions of play are rules: room for a town, a full set of deposits (iron for
-  everybody or for nobody), a way to everybody. Everything else is a quality measured on the finished plan, the same way for any number of players. There is no table
-  of cases, map type or whole-map template: a river in the middle is one possible outcome, never a switch. Measures
-  reject bad plans and do not search for one best plan.
+  everybody or for nobody), a way to everybody. Everything else is a quality measured on the finished plan, the same way
+  for any number of players. There is no table of cases, map type or whole-map template: a river in the middle is one
+  possible outcome, never a switch. Measures reject bad plans and do not search for one best plan.
 - **No composition is wrong, only badly made.** Any arrangement can look good when its parts are fitted to each other with
   care. The examples in the design notes and the pattern book show craft to learn from; they are never rules about what
   may stand where, and a component knows several good arrangements, not one.

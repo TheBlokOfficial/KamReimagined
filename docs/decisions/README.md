@@ -88,4 +88,4 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0059](0059-mining-reveals-the-ground.md) | Wydobycie odsłania grunt spod złoża: osiadanie góry kamienia, grunt po węglu, miejsce kopalni obok węgla | Accepted (2026-12-22) |
 | [0060](0060-editor-layers.md) | Warstwy w edytorze map: stos krajobrazu w pliku `.kredit`, gra czyta mapę jak dotąd | Accepted (2026-12-23) |
 | [0061](0061-map-generator.md) | Generator map, pierwsza wersja: najpierw plan regionów z barierami, moduł `mapgen`, podzakładka terenu | Accepted (2026-12-23) |
-| [0062](0062-generator-composition-sketch.md) | Szkic kompozycji przed planem generatora: rozrzucone miejsca z grafem sąsiedztwa, najpierw duży element, bez rozpoznawalnej siatki | Proposed (2026-12-23) |
+| [0062](0062-generator-composition-sketch.md) | Szkic kompozycji przed planem generatora: rozrzucone miejsca z grafem sąsiedztwa, najpierw duży element, bez rozpoznawalnej siatki | Accepted (2026-12-23) |

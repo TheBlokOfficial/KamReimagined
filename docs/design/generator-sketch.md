@@ -2,15 +2,15 @@
 
 Follows [generator-idea.md](generator-idea.md); extends [map-generator.md](map-generator.md) and
 [rivers-ridges](../recon/generator-recon/rivers-ridges.md), and replaces the latter's slice 4 (sea and edge mountain
-belt). Proposed in [ADR-0062](../decisions/0062-generator-composition-sketch.md).
+belt). Decided in [ADR-0062](../decisions/0062-generator-composition-sketch.md).
 
 ## Goal
 
 Today the plan starts from the homes (`src/mapgen/src/layout.cpp:35-72`, `:219-264`), so nothing composes the map as a
 whole. A **sketch** drawn first gives it one dominant feature, scenes with a character of their own, quiet ground and
 things that relate to their neighbours. A scene (a **place**) is about 25 tiles across: about 5x5 places on a 128 map,
-8x8 on 200, 10x10 on 256. Places keep that size on a larger map; an element's area is a share of the map. No trace of
-this division may show.
+8x8 on 200, 10x10 on 256. A larger map gets more scenes, not larger ones: places keep their size, while the dominant
+element's area is a share of the map. No trace of this division may show.
 
 ## Variants
 
@@ -80,10 +80,12 @@ under one draw in ten at 8 players on 200, against nearly all when any point may
 - Teams are grouped by nearness: from the outermost home the nearest free ones are added, teams staying equal. Fields
   are seeded from free places.
 - The hard check stays `minHomeSpacing` (50 tiles, `assets_src/mapgen/generator.json:10`).
-- A home may stand away from the outer ring, so the **Exposure** and **Solitude** measures (map-generator section 3) are
-  built with the towns: they reject a home open to enemies all round, or alone among them.
-- At 12 players (recommended edge 245) there are about 90 places and a home takes 3 to 4, so up to about half are town
-  ground (estimate). The dominant element is small there, or missing.
+- A home may stand anywhere, the middle of the map included: homes always along the edges and corners make dull maps.
+  A map whose homes leave the outer ring has a distinct character of its own that carries this arrangement.
+- Homes leave the outer ring only once the **Exposure** and **Solitude** measures (map-generator section 3) exist, so
+  they are built with the towns: they reject a home open to enemies all round, or alone among them.
+- At 10-12 players the dominant element may be small or missing: at 12 (recommended edge 245) there are about 90 places
+  and a home takes 3 to 4, so up to about half are town ground (estimate).
 
 ## How the sketch gets onto the map
 
@@ -113,10 +115,10 @@ sketch that is regularly ignored is seen.
 ## Variety
 
 "Mountains above, sea below" must be one outcome among many. The dominant kind comes from the amounts; a sea may take
-any side or a corner; a belt may lie on an edge or cross the map at any drawn angle; a massif may stand in the middle.
-Only a river with a waterfall is tied to the screen. Over 500 seeds the report gives the share per dominant kind, its
-position and direction. Mountains on one side facing the sea on the other should stay under about a quarter: a report
-line, never a quota on draws.
+any side or a corner; a belt may lie on an edge or cross the map at any drawn angle; the element need not lie in the
+middle, though a massif may stand there. Only a river with a waterfall is tied to the screen. Over 500 seeds the report
+gives the share per dominant kind, its position and direction. Mountains on one side facing the sea on the other appear
+on at most about a quarter of maps: a report line checks it, never a quota on draws.
 
 ## No visible grid
 
@@ -171,11 +173,3 @@ The first version has one element per map and no secondary elements or showpiece
 - Regions and barriers from the plan may smear the sketch: the built/asked count and the pictures show it.
 - The grid test may also react to the wanted NW-SE grain or home spacing.
 - Slices 1 to 3 change every map for a given seed.
-
-## Open for the owner
-
-1. May homes leave the outer ring once the play measures exist? Recommended: yes; 16 of 18 studied hand-made maps keep
-   them outside (`../research/kam-remake/map-composition.md:66`), but that is not needed for a map to play.
-2. May the dominant element be small or missing at 10-12 players? Recommended: yes.
-3. Does a larger map get more scenes rather than larger ones? Recommended: yes.
-4. Should mountains facing the sea appear on at most about a quarter of maps? Recommended: yes.

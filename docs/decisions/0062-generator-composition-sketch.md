@@ -1,8 +1,8 @@
 # ADR-0062: A composition sketch before the generator's plan
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-23
-- **Decided by:** user (pending; see [contract](../../.claude/heliotrop/contract.md), section User decisions)
+- **Decided by:** user (see [contract](../../.claude/heliotrop/contract.md), section User decisions)
 
 ## Context
 
@@ -21,7 +21,8 @@ belt, river) is a forced border drawn only by the chains.
 **No grid may be recognisable on a map**, whether of places, of noise or of anything else the generator divides the map
 by. A test on the masks catches lattices fixed to the map; contact sheets judge the rest.
 
-The first version has one element per map, without secondary elements or a showpiece.
+The first version has at most one element per map, without secondary elements or a showpiece. At 10-12 players it may
+be small or missing.
 
 ## Alternatives considered
 
@@ -33,8 +34,10 @@ The first version has one element per map, without secondary elements or a showp
 
 ## Consequences
 
-- Maps get a dominant feature, calm and wild country, with one set of rules for any number of players.
-- Homes may stand away from the outer ring, so the Exposure and Solitude measures have to be built with them.
+- Maps get a dominant feature where there is room for one, and calm and wild country, with one set of rules for any
+  number of players.
+- Homes may stand anywhere, the middle included, once the Exposure and Solitude measures exist, so these are built with
+  the free home search.
 - The sketch proposes and the conditions of play win; the report counts what was asked for and built.
 - The element replaces the separate sea and edge mountain draw planned in
   [rivers-ridges](../recon/generator-recon/rivers-ridges.md), slice 4.

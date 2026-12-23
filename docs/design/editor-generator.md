@@ -96,14 +96,16 @@ already has a built town. The generator does not touch buildings; it only knows 
   or more teams: a shared middle, so each team watches one side.
 - **Equal means, not equal looks.** By default every player starts with about the same amount of each ore and about the
   same number of places where a mine really fits, iron above all, because not every shape of mountain takes one. The
-  arrangement differs freely. A setting loosens this from competitive to uneven; the conditions of play hold at any
-  value. Coal follows from what the gold and iron at a start need to be used up.
+  arrangement differs freely. Coal follows from what the gold and iron at a start need to be used up.
 - **A map without iron** is valid when no player has any: everybody then fights with leather and wood, without the
   highest tier. Iron missing for only some of the players is a fault, on an uneven map too.
-- **Fairness** is judged between teams, not between players. For an even map the plan is mirrored or rotated and the
-  terrain made separately, because mine sites and slopes do not survive a mirror; equal amounts in a different
-  arrangement are the model. Symmetry is an option of the generator, not of editing by hand. Uneven maps are welcome,
-  but every player always keeps the full set of deposits the map offers, room for a town and a connection.
+- **Fairness and symmetry** are two separate settings of the player, each a continuous slider, not a switch. Fairness is
+  judged between teams, not between players: its slider sets how far apart the teams may be, from competitive to uneven.
+  Symmetry is how symmetric the layout is between teams: towards the symmetric end the plan is mirrored or rotated and
+  the terrain made separately, because mine sites and slopes do not survive a mirror. Equal amounts in a different
+  arrangement are the model of a fair map. Both belong to the generator, not to editing by hand. The conditions of play
+  hold at any value of either: every player keeps the full set of deposits the map offers, room for a town and a
+  connection.
 
 ### Look
 
@@ -136,8 +138,8 @@ already has a built town. The generator does not touch buildings; it only knows 
   it; water, sand and soil never meet in one tile, so every bank is wide enough to separate its neighbours.
 - **A wood is one wood.** Its species belong together over its whole area: broadleaf on meadow, pine on dirt. Ground that
   changes under a wood does not cut it into two kinds of trees; either the wood stops there or the ground follows it.
-- **One dominant feature** per map that the rest gives way to, quiet ground where towns stand, and one or two places
-  with no task except beauty.
+- **One dominant feature** that the rest gives way to is usual, though with many players it may be small or missing;
+  quiet ground where towns stand, and one or two places with no task except beauty.
 - **Grain.** Folds run from the top left to the bottom right, along the diagonal every tile is split on; ridges across
   it look jagged.
 - **Edges.** Each pair of materials has its own kind of border, never one smooth noise curve for all: ice breaks off over
@@ -237,9 +239,10 @@ crossing, ornament), components offer to fill it, and a map must work with any o
 
 ### Player's settings
 
-Few, and they steer instead of switching features. Proposed set: character (calm to surprising, always natural),
-fairness (even, natural, wild), richness of deposits, and hiding the map before the match; size follows from the
-number of players, climate is random unless chosen. The editor additionally switches components on and off.
+Few, and they steer instead of switching features. Fairness and symmetry are two sliders ([Play](#play)). Proposed
+beside them: character (calm to surprising, always natural), richness of deposits, and hiding the map before the match;
+size follows from the number of players, climate is random unless chosen. The editor additionally switches components on
+and off.
 
 ### Open for the design
 

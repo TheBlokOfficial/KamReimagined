@@ -126,7 +126,7 @@ weighted score picking the best (pulls every map to one shape, needs weights tha
 | Large elements | rivers, massifs, openings | number follows the plan, length and extent follow the map |
 | Widths | river, ridge, open ground on a way | grow by about the square root of `edge / recommendedEdge(players)`, capped |
 
-Extra area goes into fewer, larger shapes and calm ground. A middle level between plan and detail (groups of groves with
+Extra area goes into more scenes, not larger ones, and calm ground. A middle level between plan and detail (groups of groves with
 meadow between them, side valleys, spurs of a ridge) keeps it from becoming an even scatter: its noise wavelength scales
 with the region size and its groups are counted per region. A larger map plays slower, so size may be chosen, preset
 from the player count. Outside the recommended range the editor warns and generates within 128..256. When
@@ -346,4 +346,5 @@ limit.
   pass is selected there, so the overlays panel needs no switch for it.
 - Mask layers by hand: a painted mask and a seed run through `fill`.
 - Components offering to fill a role with a weight, once there is a third barrier component.
-- Mirrored even maps; player settings for character, fairness, richness and hiding the map.
+- Player settings for character, fairness, symmetry, richness and hiding the map; at the symmetric end of the symmetry
+  slider the plan is mirrored or rotated.
