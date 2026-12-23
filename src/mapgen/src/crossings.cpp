@@ -27,6 +27,7 @@ namespace kr::mapgen::detail {
         // Height units: how far the water lies under a deck, so that the faces have something to show,
         // the lowest a deck stands for that, and how much its middle and its sunny side stand up.
         constexpr std::int32_t kDrop = 26;
+        constexpr std::int32_t kFrontDrop = 18; // a face seen head on looks taller, and hides its piers
         constexpr std::int32_t kLowestDeck = 30;
         constexpr std::int32_t kHighestDeck = 70;
         constexpr std::int32_t kMostRise = 10;
@@ -592,7 +593,7 @@ namespace kr::mapgen::detail {
                 std::int32_t drop = kShoreStep;
                 if (crossing.bridge) {
                     level = std::clamp(level, kLowestDeck, kHighestDeck);
-                    drop = kDrop;
+                    drop = crossing.northSouth ? kDrop : kFrontDrop;
                 }
 
                 // Lines and vertices out from the crossing over which the ground keeps its own shape less.
@@ -611,7 +612,11 @@ namespace kr::mapgen::detail {
                                // A step in the water's surface shows as a dark or a bright line.
                                const std::int32_t weight =
                                    std::max(kEaseWater - std::max(aside - shoulder, pastEnd(along)), 0);
-                               lift(i, own + (level - drop - own) * weight / kEaseWater);
+                               // A west-east bridge has no face to the north, and water sunk there
+                               // would only lie in the shade of its deck.
+                               const bool behind = !crossing.northSouth && line < crossing.firstLine;
+                               const std::int32_t below = behind ? kShoreStep : drop;
+                               lift(i, own + (level - below - own) * weight / kEaseWater);
                            }
                        });
 
