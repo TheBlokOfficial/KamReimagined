@@ -33,13 +33,13 @@ The order is the order of work wherever the slices leave a choice.
 | 11 | [Map problems](#map-problems): what stops the map from starting or painting made invalid | no | C2 |
 | 12 | Layers over the map: passability, grid | yes | C3b |
 | 13 | New map with a chosen size: grass with rare grass variants and slightly uneven ground, one player, nothing else | partly (generator window) | C1 |
+| 14 | Resize a map: tiles added or cut on each of the four sides, shown as a frame on the minimap and applied by a button as one undo step; not live, because a cut also removes houses and units | yes (live) | C5 |
 
 ### From Remake, put off
 
 | Function | Until | Reason |
 |---|---|---|
 | Copy, paste and flip a region | later in phase 10, if missed | speeds work up, not needed to make a map |
-| Resize a map | later in phase 10, if missed | the size is chosen when the map is made |
 | Random map generator window | phase 11 | the generator is its own phase |
 | Economic or tactical map mode | with a use for tactical maps | skirmish maps are economic |
 | Goals, alliances matrix | after 1.0 | a skirmish uses the default victory rule and teams |
@@ -354,6 +354,10 @@ no computer plays it in a test match. The file stores alliances only: teams are 
 when a map opens, so a team of one is forgotten on closing. Changing a team rewrites the alliances of the player and of
 the members of the old and new team.
 
+**Map defaults and the lobby.** The map gives default values (teams, colours, starting places, later the computer
+player's settings). The lobby opens with them and may override what it shows itself; what it does not show stays as the
+map says.
+
 **Player limits.** The editor adds up to 24; the format (`locations`) and the simulation hold 27. A lobby has 12 player
 slots, so at most 12 people play, plus the locations only a computer may take.
 
@@ -625,6 +629,7 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 | C3a | The look of [the layer box and its layers](gizmo.md), with names and legends in English and Polish; no editor hosting | gizmo, data, game | `toggle_panel.*`, layer files, `match_gizmo.cpp`, `ui_texts.json` | 400/250 | G3, G4 |
 | C3b | Minimap with houses and units; [the floating box](#the-floating-box) with header, legend and remembered state; L and G | game, data | `minimap.{hpp,cpp}`, `ed/{minimap_view,layers}.cpp`, `data` settings | 600/300 | S2a, C3a |
 | C4 | The left panel of [editor-panel.md](editor-panel.md) | game | `ed/side_column.cpp`, pages | 400/300 | C3b, A1 |
+| C5 | Resize a map on a page of Options: tiles added or cut per side, frame on the minimap, what a cut removes named before applying, one undo step | mapdoc, game | `mapdoc/src/resize.cpp`, `ed/menu_page.cpp` | 800/400 | C2 |
 
 **Notes for the next slices.**
 

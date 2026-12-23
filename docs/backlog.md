@@ -61,6 +61,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-113** (2026-12-22) A match started with `--map` gives the human the map's default player even where every player is a computer, so it is no longer a run of computers only; phase 12 tournaments need a way to ask for one.
 - **B-114** (2026-12-22) Imported Remake maps keep ground the editor's brush cannot repaint cleanly: about 11 % of vertices (335 of 414 maps) are `Custom`, and a tile with such a corner keeps its saved picture when its neighbour is painted. Four in five could take their kind from the pictures around them, but hand-placed and special tiles (waterfalls, bridges) must keep theirs, so first measure where the computed picture equals the saved one.
 - **B-120** (2026-12-23) Editor: a bucket that fills a connected area of one ground kind with the chosen kind, as a third brush shape beside the circle and the square, so the swatches keep choosing what to pour. Bounded by the kind, not by single tile pictures. Needs a new icon.
+- **B-121** (2026-12-23) Check that the lobby opens with the map's own teams, colours and places and overrides only what it shows; close whatever gap is found.
 
 ## Economy
 
