@@ -5,125 +5,66 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+### New
+
+- A map editor in the main menu makes new maps and edits existing ones, including Knights and Merchants maps.
+- The editor paints ground, deposits, height and objects, places houses, roads and units, and sets up players.
+- The editor can resize a map, list its problems, undo, and try the map in a match without saving.
+- Your own maps can be played in single player, in the multiplayer lobby and on the dedicated server.
+
+### Changed
+
 - Saves made by 0.4.0 no longer load; the Load list marks them as incompatible.
-- A map editor, opened from the main menu on a new map, a map of the game's own format or a Knights and Merchants map:
-  - A side panel in the look of the match panel, with player squares and a plus to add a player, and a minimap that shows roads, houses, citizens, warriors and the camera's view (click or drag to move the camera). The map's name and the X, Y and Z under the mouse stand over the top left corner of the map.
-  - A new map is grass on slightly uneven ground, different each time. An opened map shows the loading page and starts on the default player's start, with that player chosen.
-  - The Painting page lays ground picked from pictures, with a circle or square brush whose size is its side in tiles (1 to 32, also Ctrl+mouse wheel; 0 paints a single corner). The ground a click would lay shows under the mouse; Alt+click picks the ground under the pointer; a right click or a second click on the chosen ground lets go of it.
-  - Painting also goes under houses, roads and fields, which stay. "Random elements" and "Random rotation" can be switched (with rotation off, as for water at first, R turns the tiles, so a river can flow one way), and "Mask" keeps a stroke on the kind of ground it started on.
-  - Stone, coal, iron and gold are painted with an amount from 1 to 5, more in the middle of the brush than at its rim (a slope slider sets how much), cover an existing mountain under the whole brush, and can be mined.
-  - On Knights and Merchants maps painting draws the transitions to water and other neighbouring ground (that water is no longer walkable beside the new ground), and keeps a mountain's own border and flat house ground on maps with an old ground numbering.
-  - The Height page raises and lowers, flattens, roughens, smooths or sets a fixed height, also under houses, with its own brush size, shape, slope and speed (up to 255). The brush shows its outline and the vertices it will change, and a hint names what each mouse button does.
-  - The Objects page offers every placeable map object in ten categories, scattered with a density from 1 to 5 or placed one by one, with a choice of tree age and object replacing; the right button removes. Ground painting can scatter fitting objects.
-  - The Town tab places houses, roads, fields and vineyards with a chosen growth stage, and citizens, warrior groups and animals, and erases them; a right click lets go of the tool.
-  - A left click with no tool in hand selects a house, unit, group, animal or shoal and edits it: a house's health, repair, delivery, worker, wares and barracks flag point, a unit's condition, a group's direction, columns and size, a shoal's fish. The right button moves a selected citizen, group or animal and, dragged, turns a citizen or group.
-  - The Players tab sets human or AI, team (1 to 7), colour (the 26 of the multiplayer lobby), start and fog reveal markers, and the locks of houses, units and trade. A player is removed with their houses and units, a map always has at least one, and keys 1-8 choose the player.
-  - A player's start is a small house on the map and a numbered circle on the minimap, with lines joining a team. A player without a start is marked at their storehouse, else their first house or unit, also on the map lists' previews.
-  - Every ore and stone vein shows how many wares it yields, and every water body how many fish it holds.
-  - The Layers button or L shows passability and the grid (G), remembered between sessions.
-  - A map's size changes on any of its four sides; the page names what a cut removes.
-  - The "Map settings" page turns dynamic fog of war on or off and may lock it; single player, the lobby and the test match follow it.
-  - A button at the foot counts the problems of the map and lists them, and a click or F3 goes to the place; a map without a human player cannot be tested.
-  - Ctrl+Z undoes, Ctrl+Y or Ctrl+Shift+Z redoes.
-  - Ctrl+S saves; a new map or a Knights and Merchants map is saved as a copy under a new name in the Maps folder, keeping the description and author (in English where there are several languages) but not the mission texts and scripted events.
-  - "Try map" (Ctrl+T) plays the map as it is, without saving, and returns to the editor after the match.
-  - Closing the editor or the window with unsaved changes asks first; a failed save or test says so, as does a map opened without its mission.
-  - The map editor's map list renames (F2) and deletes (Delete, to the recycle bin) maps of the game's own format, after asking.
-- A map in the game's own format placed in the Maps folder appears in the single player map list and can be played.
-- A map in the game's own format placed in the MapsMP folder can be picked in the multiplayer lobby and on the dedicated server; machines with different copies of it do not start together.
-- Maps in the game's own format show their preview picture in the menu and the multiplayer lobby; roads show their owner's colour there, fields do not.
-- Roads take their owner's colour on the minimap and in the menu's map preview; saved maps keep who owns a road.
-- Citizens are shown on the minimap, in a match and when spectating.
-- Mining uncovers the ground under a deposit: a stone mountain sinks hit by hit to the height under it, mined-out coal shows the ground beneath, and places for iron and gold mines beside them stay usable.
-- A side panel tab is drawn pressed only while its own page is what the panel shows.
-- Imported Remake missions start their houses as the script sets them: damaged, closed to the worker, not taking or giving out wares, and with the barracks' flag point.
-- A map can forbid a player to train given units and to trade given wares; Remake missions with such blocks now apply them.
-- The dedicated server refuses players over its `max-players` limit; a place freed by a leaver can be taken again.
-- A match whose map differs between the players is called off with a message instead of leaving everyone waiting.
-- Chat lines sent while a player is returning to a match are no longer lost.
-- A player who took their hand back in a resumed multiplayer save is no longer reported as having left the match.
+- The minimap shows citizens, and roads in their owner's colour.
+- Mining uncovers the ground under a deposit, and a stone mountain sinks as it is mined.
+
+### Fixed
+
+- Remake missions now set up their houses and their training and trade blocks as their scripts say.
+- The lobby respects maps that block colour choice, and keeps the colours of a map's computer players for them.
+- The dedicated server now enforces its player limit.
+- A match with differing maps is called off with a message instead of leaving everyone waiting.
+- Chat lines are no longer lost while a player is returning to a match.
+- A player back in a resumed multiplayer save is no longer reported as having left.
 
 ## [0.4.0] - 2026-12-21
 
-- A multiplayer save resumed from the match start, with a guest taking a saved hand, runs.
-- A defeated host who opens the statistics no longer pauses the players still playing.
-- Chat and password fields stop at 255 characters, the most the network carries, instead of silently dropping a longer text.
-- Player names and chat refuse characters that could fake chat lines.
-- The dedicated server accepts a `server.properties` saved with a UTF-8 BOM and limits what a connected peer can make it write to its log.
-- The single-player map preview shows the selected map when returning from a multiplayer lobby.
-- The match chat leaf stays visible over the open chat panel. Local defeat leaves the playlist playing.
-- Multiplayer lobbies play sounds for room creation, arrivals, departures, and chat messages.
-- Multiplayer match notices now appear in the shared lobby and match chat, including results, return votes, and reconnect attempts.
-- Drag the handle to resize the match chat panel. The chat action toggle enables copying messages and recalling sent text with the arrow keys.
-- Multiplayer match chat plays sounds for panel actions and new messages. New lines flash the taskbar when the game window is unfocused.
-- The multiplayer lobby's Saved list shows the host's saves and seats players by their saved names. Once the required hands are taken and everyone is ready, Start resumes the match from the saved tick.
-- Hosts can save multiplayer matches from the in-game menu. Manual saves and autosaves go to `SavesMP`, and the first periodic autosave is at tick 600.
-- The save format is now v9. The Load list marks v8 saves as incompatible.
-- The multiplayer notice log shows when a player loses their connection and when they reconnect.
-- Dedicated servers wait for disconnected players to return. The room owner can drop a player after 15 seconds of waiting, and a match ends after 60 seconds with every remaining player disconnected.
-- If a guest loses the connection during a multiplayer match, the game automatically tries to reconnect so the guest can resume playing. The match waits until the guest returns or is dropped.
-- The Multiplayer server list shows compatible LAN rooms with their name, phase and connected player count. Select a room to join it.
-- Games hosted through Create Server appear in the LAN list under the chosen name while in the lobby, loading or playing a match.
-- Dedicated servers now announce their name, port, phase and player counts on the LAN every two seconds. Set `beacon=false` in `server.properties` to disable announcements.
-- The dedicated server ships in its own ZIP alongside each game build. Double-click `KamReimagined-Server.exe` to host a lobby that players on the same build can join by IP address.
-- A match can be played on the dedicated server: on Start every player loads the server's world, the server runs the match and checks every player's state against its own, and once all players have left the match the lobby opens again for the next one.
-- On a dedicated server a player whose game stops reporting and holds the match back for 15 seconds is removed from it, so the others play on; the other players are shown who the match waits for meanwhile, and the server keeps its input delay in step with the players' connection.
-- On a dedicated server the first player to join hosts the lobby and can promote another player to host; when the host leaves, the player who joined earliest of those left becomes host.
-- The dedicated server takes its options (port, name, maximum players, log file, data and map folders) from the command line and from a `server.properties` file (created with the defaults on the first start), and Ctrl+C or SIGTERM stops it cleanly: connected players are told it stopped and it exits with code 0.
-- The camera at match start (and after loading a save) no longer begins outside the map when the start position is near an edge or corner.
-- In a multiplayer match the input delay follows the players' connection: it grows at once when the ping gets worse or the host speeds the game up, and shrinks back after the ping improves or the speed drops, so commands lag less on a good connection and the match stalls less on a bad one.
+### New
 
-- In a multiplayer match the host can change the game speed with F5-F8 and the guests follow it; the lobby speed stays the default and guests cannot change it.
-
-- In a multiplayer match the host can pause with P at any time and the pause stops the match for everyone; guests cannot pause and see the waiting window naming the host.
-
-- In a multiplayer match the speed clock shows only while the game speed differs from the speed set in the lobby. F5 returns to the lobby speed, and pressing F6-F8 again at its own speed returns to the lobby speed too (x1 in single player, as before).
-- A player whose connection is lost mid-match leaves without being defeated: his houses and units stay, without orders, the others play on and their message log shows "<name> has quit". Surrender is a command of the player's own hand, so every machine agrees when it defeats him. A guest who quits a multiplayer match through the menu surrenders first: the others see "<name> was defeated!" and then "<name> has quit".
-- When the host leaves a match, every guest gets "The host has quit" and returns to the menu instead of freezing.
-- Joining a server by an IPv4 address (the PC's LAN address or 127.0.0.1) works; before, it always failed with a connection error.
-- The victory and defeat window dims the game view like the pause does, and the pause and that window share one look.
-- A defeated player can no longer give orders: after choosing Continue, clicks still work but nothing happens in the game.
-- When a player's connection stalls, the others see a "waiting for players" overlay with a Quit button that asks first; the host's Quit ends the match for everyone. Pause, waiting and victory never stack: only one overlay shows.
-- The waiting overlay counts down 15 seconds, and on the host it names the players being waited for.
-- Once the countdown ends, the host of a stalled match gets a Drop button on the waiting overlay, behind a confirmation: it removes the awaited players, who see "You were kicked by the host", and the match goes on. Their hands leave like a disconnected player's, without being defeated.
-- In multiplayer, if the players' game states diverge, the match freezes with "Desync detected at tick N." instead of going on in different worlds.
-- A desync also writes a diagnostic save of that moment into the Saves folder (`desync_<tick>_<time>.krsave`) and shows its path under the message, or says the save failed.
-- Two PCs can play one match over the network by IP address: the guest joins the host's room, the lobby is shared, Start loads every player from the host's world snapshot, and the match runs in lockstep.
-- Players can vote to save the match and return to the lobby, started from the in-game menu; it passes by majority of the connected players, and everyone stays in the same room with the hands they played.
-- Guests can save a multiplayer match too, not only the host.
-- A connection silent for 30 seconds counts as lost.
-- The game speeds are x1, x3, x6 and x10 as in Remake.
-- Players pick their lobby location from the markers on the map preview, coloured by who holds them; a random colour shows black until it is drawn.
+- Multiplayer: play a match together over the network, joining by IP address or from the list of LAN games.
+- A dedicated server, in its own ZIP, hosts lobbies and matches.
+- Multiplayer matches can be saved and resumed from the lobby; players can vote to save and return to it.
+- A guest who loses the connection can reconnect, and the host can drop a player the match is waiting for.
+- The host controls pause and game speed for everyone.
+- Lobby and match chat with notices and sounds; the match chat panel can be resized.
+- Start locations can be picked on the lobby's map preview.
 - Text fields support selecting text.
-- The application has its own icon.
-- Clicking a description next to a list greys the list's selection, as the focus has left it.
+- The game has its own icon.
+
+### Changed
+
+- Saves made by 0.3.0 no longer load; the Load list marks them as incompatible.
+- The game speeds are x1, x3, x6 and x10.
+
+### Fixed
+
+- The camera no longer starts outside the map near an edge or corner.
 - A loaded save no longer shows its notices twice.
-- The server list shows an unknown LAN ping as such instead of a number.
 
 ## [0.3.0] - 2026-12-14
 
-- Back to Multiplayer on the results of a lobby match returns to the same lobby: map, speed, slots, teams, colours and chosen locations stay, guests are not ready, and the next Start gets a new seed; Restart is hidden when the lobby had more than one human.
-- In a match with more than one human, the message log gets a line when any player wins or is defeated; a defeated player gets the Continue/Results popup and after Continue watches the map without giving orders.
-- The lobby's Setup panel shows the room's map and speed, not only the host's own clicks.
-- A headless server runs a mission through the host and logs the state hash every 10 ticks.
-- Every player has his slot colour in the match; unset colours are filled at Start without repeats, maps with fixed colours keep them.
-- With "Host configures player" the host sets other players' location and team and guests cannot; picking a taken location swaps the two players; "Random locations in teams" shuffles locations within each team at Start. Both boxes keep their state; "Allow spectating" is disabled.
-- Lobby fixes: server windows draw their backdrop at native size, a disabled free slot is grey, the map list header is as dark as the list and lights up under the pointer, the map box no longer draws the player count and size outside it, the speed bar no longer flashes Start, and with a slot list open other drop lists still open.
-- The lobby's Start launches the match with the lobby's map, the host's chosen location (Random gives a free one) and colour; Restart keeps the slots with a new seed.
-- The lobby has a chat (Arial font, recipient button, Up/Down history, colour tags shown while typing); unticking Spectators while one is present posts a system line.
-- The lobby's Setup panel lists multiplayer maps by map type (sorted A–Z, sortable by column), shows the chosen map's revealed preview and description, and has the game-speed bar; the peacetime bars stay disabled at 0. A guest sees the map name instead of the list. Start is enabled once a map is chosen and the host is ready.
-- In the lobby's Players panel the host can open or close a slot, use the "All" column, set his own location, team and colour, and toggle the three checkboxes; a colour another slot holds is greyed. Location lists show up to 16 rows and the map's location numbers.
-- Drop lists highlight only the selected item, not the one under the pointer; the scroll-bar thumb no longer looks pressed; the slot list draws in grey with Remake's hover colours per column.
-- Wrapped lines in description memos are indented.
-- The lobby's Players panel shows 14 rows (flag, name, slot type, start location, team, colour, ready sign, ping), the column titles, the host star and the password lock; a host alone sees himself in row 0 and one open slot.
-- The lobby's Room settings button opens the host's popup: description, password, "Remember this password", Reset all bans, Use last known password, Ask to press Ready (disabled until a network exists), OK and Cancel; Enter confirms and Esc cancels.
-- Create Server (local or internet) opens the multiplayer lobby page as host: title bar, empty Players and Setup panels, and the Back, Room settings and Start buttons. Back returns to the server list with "You have disconnected"; Esc does nothing in the lobby.
-- The server list's Create Server and Find Server buttons open their windows (name and port, address, port and room); Enter, Esc and F5 work as in Remake. Without a network, Create shows "not built yet" and Connect and Join show "Connection failed".
-- The server list checks the player's name (empty, padded, reserved, over 16 characters, illegal characters) before hosting or joining, and remembers the name and the Create and Find fields between runs.
-- The Multiplayer button opens the server list page; there is no network yet, so the list is empty. Its details panel lists a room's game and players, and a list cell cut short shows whole after the pointer rests on it.
-- Trees, saplings, fields, vines and stones under grey fog show their last seen state.
-- The camera stops at the explored area plus 8 tiles and is never moved or zoomed by exploring; zooming out at an edge grows the view toward the open side.
-- The minimap keeps the map's proportions and shows the camera's area, with wood bands at the sides.
+### New
+
+- Multiplayer menus: a server list and a lobby with map choice, player slots and chat (no network play yet).
+- A match set up in the lobby starts with the chosen map, speed, locations, teams and colours.
+- After a lobby match you can return to the same lobby.
+- With several human players in a match, the message log reports who wins or is defeated.
+
+### Changed
+
+- Trees, fields and stones under grey fog look as you last saw them.
+- The camera stops near the edge of the explored area, and exploring no longer moves or zooms it.
+- The minimap keeps the map's proportions and shows the area the camera sees.
 
 ## [0.2.1] - 2026-12-09
 
