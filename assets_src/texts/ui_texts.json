@@ -130,8 +130,6 @@
   "10201": { "eng": "AI", "pol": "SI" },
   "10202": { "eng": "Team", "pol": "Drużyna" },
   "10203": { "eng": "Colour", "pol": "Kolor" },
-  "10204": { "eng": "Set start", "pol": "Ustaw start" },
-  "10205": { "eng": "Start: (%d, %d)", "pol": "Start: (%d, %d)" },
   "10206": { "eng": "Remove player", "pol": "Usuń gracza" },
   "10207": { "eng": "Also removes %s", "pol": "Usuwa też: %s" },
   "10208": { "eng": "house;houses;houses", "pol": "dom;domy;domów" },
@@ -234,7 +232,5 @@
     "10370": { "eng": "start positions %s", "pol": "pozycje startowe %s" },
     "10371": { "eng": "Apply", "pol": "Zastosuj" },
     "10372": { "eng": "Tiles per side: above 0 adds, below 0 cuts", "pol": "Kafle na bok: powyżej 0 dodaje, poniżej 0 obcina" },
-    "10390": { "eng": "Revealed area", "pol": "Odsłonięty obszar" },
-    "10391": { "eng": "Radius: %d", "pol": "Promień: %d" },
-    "10392": { "eng": "Whole map", "pol": "Cała mapa" }
+    "10390": { "eng": "Revealed area", "pol": "Odsłonięty obszar" }
 }

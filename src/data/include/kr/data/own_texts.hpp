@@ -88,8 +88,6 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorComputer = kOwnTextBase + 201;
     inline constexpr std::uint32_t kTextEditorTeam = kOwnTextBase + 202;
     inline constexpr std::uint32_t kTextEditorColor = kOwnTextBase + 203;
-    inline constexpr std::uint32_t kTextEditorSetStart = kOwnTextBase + 204;
-    inline constexpr std::uint32_t kTextEditorStartAt = kOwnTextBase + 205;
     inline constexpr std::uint32_t kTextEditorRemovePlayer = kOwnTextBase + 206;
     inline constexpr std::uint32_t kTextEditorAlsoRemoved = kOwnTextBase + 207;
     inline constexpr std::uint32_t kTextEditorHouseForms = kOwnTextBase + 208;
@@ -162,11 +160,8 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorAllowed = kOwnTextBase + 256;
     inline constexpr std::uint32_t kTextEditorInBarracks = kOwnTextBase + 257;
     inline constexpr std::uint32_t kTextEditorInTownHall = kOwnTextBase + 258;
-    // The ground uncovered for a player from the start: the button's hint, the bar's caption (%d is the
-    // radius) and the checkbox for the whole map.
+    // The ground uncovered for a player from the start: the button's hint.
     inline constexpr std::uint32_t kTextEditorRevealedArea = kOwnTextBase + 390;
-    inline constexpr std::uint32_t kTextEditorRadius = kOwnTextBase + 391;
-    inline constexpr std::uint32_t kTextEditorRevealAll = kOwnTextBase + 392;
 
     // The list of the map's problems: its text when there are none, then the name of each kind of problem
     // at kTextEditorProblemBase + the kind's number.

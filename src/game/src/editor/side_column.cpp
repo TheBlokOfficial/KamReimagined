@@ -82,9 +82,9 @@ namespace kr::game {
     void SideColumn::preset(const EditorShow& show) noexcept {
         if (show.page) {
             // In EditorShow::Page's order.
-            constexpr std::array<int, 12> kTabOfPage{kTerrainTab, kTerrainTab, kTerrainTab,    kTownTab,
-                                                     kTownTab,    kPlayersTab, kEditorMenuTab, kPlayersTab,
-                                                     kPlayersTab, kPlayersTab, kTerrainTab, kEditorMenuTab};
+            constexpr std::array<int, 12> kTabOfPage{
+                kTerrainTab,    kTerrainTab, kTerrainTab, kTownTab,    kTownTab,    kPlayersTab,
+                kEditorMenuTab, kPlayersTab, kPlayersTab, kPlayersTab, kTerrainTab, kEditorMenuTab};
             m_pages.select(kTabOfPage[static_cast<std::size_t>(*show.page)]);
             if (*show.page == EditorShow::Page::Problems) {
                 m_checks.list().open();
@@ -188,7 +188,11 @@ namespace kr::game {
         if (EditorPage* page = m_pages.shown()) {
             page->handle(frame.update, input, frame.session);
         }
-        if (const std::optional<sim::TilePos> tile = m_selection.takeCentre()) {
+        std::optional<sim::TilePos> tile = m_selection.takeCentre();
+        if (!tile) {
+            tile = m_players.takeCentre();
+        }
+        if (tile) {
             const Camera before = frame.camera;
             const Camera target = cameraOnTile(*tile);
             frame.camera.centreX = target.centreX;

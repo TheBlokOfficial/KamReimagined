@@ -20,24 +20,30 @@ namespace kr::game {
         // Body coordinates, from the page's top left corner.
         constexpr int kCheckHeight = 20;
         constexpr int kComputerY = 22;
-        constexpr int kTeamLabelY = 46;
-        constexpr int kTeamY = 66;
-        constexpr int kColorLabelY = 95;
-        constexpr int kColorY = 115;
+        constexpr int kTeamLabelY = 44;
+        constexpr int kTeamY = 63;
+        constexpr int kColorLabelY = 89;
+        constexpr int kColorY = 108;
         constexpr int kColorRowStep = 23;
         constexpr int kColorSize = 21; // a team field's too
         constexpr int kColorColumns = 8;
-        constexpr int kStartY = 212;
-        constexpr int kRevealY = 244;
-        constexpr int kRevealAllY = 284;
+        // Two marker rows, each an icon button with what belongs to it beside it.
+        constexpr int kRevealY = 201;
+        constexpr int kRevealAllY = 236;
+        constexpr int kRevealAllHeight = 36; // two lines, which some languages need
+        constexpr int kStartY = 272;
         constexpr int kRemoveY = 306;
         constexpr int kButtonHeight = 30;
-        constexpr int kRevealSize = 33;
-        constexpr int kRadiusX = 37;
-        constexpr int kRadiusHeight = 40;       // the caption strip over the bar
+        constexpr int kMarkerSize = 33;
+        constexpr int kBesideX = 37;
+        constexpr int kRadiusHeight = 20;       // a bar without a caption
         constexpr int kRadiusThumb = 30;        // two digits
         constexpr std::size_t kHouseMark = 391; // GUI.rxx
         constexpr std::size_t kSunMark = 394;   // GUI.rxx
+        // KaM Remake's texts, so every language it has reads them.
+        constexpr std::uint32_t kJumpText = 420;      // "Jump to location"
+        constexpr std::uint32_t kStartHintText = 421; // "Center screen on mission start"
+        constexpr std::uint32_t kRevealAllText = 423; // "Reveal all"
 
         // Adds GUI picture `number` standing on the middle of `tile`, in `player`'s colour where the picture
         // has a part for it.
@@ -251,7 +257,6 @@ namespace kr::game {
             data::kTextEditorTitlePlayer, data::kTextEditorTitleHouseLocks, data::kTextEditorTitleUnitLocks,
             data::kTextEditorTitleTradeLocks};
 
-        m_startAt = texts.text(data::kTextEditorStartAt);
         m_also = texts.text(data::kTextEditorAlsoRemoved);
         m_houseForms = texts.text(data::kTextEditorHouseForms);
         m_peopleForms = texts.text(data::kTextEditorPeopleForms);
@@ -293,17 +298,21 @@ namespace kr::game {
             m_colors[index] = button;
         }
 
-        m_start = tree.addGameButton({0, kStartY, ui::kSidePageWidth, kButtonHeight},
-                                     texts.text(data::kTextEditorSetStart), m_body);
-        m_reveal = tree.addFlatButton({0, kRevealY, kRevealSize, kRevealSize}, tree.gui(kSunMark), m_body);
+        m_reveal = tree.addFlatButton({0, kRevealY, kMarkerSize, kMarkerSize}, tree.gui(kSunMark), m_body);
         tree.control(m_reveal).hint = texts.text(data::kTextEditorRevealedArea);
-        m_radiusText = texts.text(data::kTextEditorRadius);
-        m_radius = tree.addTrackBar({kRadiusX, kRevealY, ui::kSidePageWidth - kRadiusX, kRadiusHeight},
+        m_radius = tree.addTrackBar({kBesideX, kRevealY + (kMarkerSize - kRadiusHeight) / 2,
+                                     ui::kSidePageWidth - kBesideX, kRadiusHeight},
                                     mapdoc::kMaxRevealRadius - 1, m_body);
         tree.control(m_radius).thumbWidth = kRadiusThumb;
         showRadius(tree);
-        m_revealAll = tree.addCheckbox({0, kRevealAllY, ui::kSidePageWidth, kCheckHeight},
-                                       texts.text(data::kTextEditorRevealAll), m_body);
+        m_revealAll = tree.addCheckbox({0, kRevealAllY, ui::kSidePageWidth, kRevealAllHeight},
+                                       texts.text(kRevealAllText), m_body);
+        tree.control(m_revealAll).wrap = true;
+        m_start = tree.addFlatButton({0, kStartY, kMarkerSize, kMarkerSize}, tree.gui(kHouseMark), m_body);
+        tree.control(m_start).hint = texts.text(kStartHintText);
+        m_jump =
+            tree.addGameButton({kBesideX, kStartY, ui::kSidePageWidth - kBesideX, kMarkerSize}, {}, m_body);
+        tree.control(m_jump).hint = texts.text(kJumpText);
 
         m_remove = tree.addGameButton({0, kRemoveY, ui::kSidePageWidth, kButtonHeight},
                                       texts.text(data::kTextEditorRemovePlayer), m_body);
@@ -311,11 +320,9 @@ namespace kr::game {
 
     void PlayersPage::showRadius(ui::UiTree& tree) const {
         // The bar counts from 0, the radius from 1.
-        const std::string radius = std::to_string(m_revealTool.radius());
         ui::Control& bar = tree.control(m_radius);
         bar.value = m_revealTool.radius() - 1;
-        bar.thumbText = radius;
-        bar.text = filled(m_radiusText, "%d", radius);
+        bar.thumbText = std::to_string(m_revealTool.radius());
     }
 
     void PlayersPage::preset(const EditorShow& show) noexcept {
@@ -392,6 +399,8 @@ namespace kr::game {
             } else if (click.control == m_start) {
                 m_picking = !m_picking;
                 m_revealing = false;
+            } else if (click.control == m_jump) {
+                m_centre = session.document.player(session.player).start;
             } else if (click.control == m_reveal) {
                 m_revealing = !m_revealing;
                 m_picking = false;
@@ -432,11 +441,13 @@ namespace kr::game {
                 content::mpColor(static_cast<std::uint8_t>(i + 1)) == settings.color;
         }
 
-        ui::Control& start = tree.control(m_start);
-        start.down = m_picking;
-        start.hint = settings.start ? filled(filled(m_startAt, "%d", std::to_string(settings.start->x + 1)),
-                                             "%d", std::to_string(settings.start->y + 1))
-                                    : std::string{};
+        tree.control(m_start).down = m_picking;
+        // Counted from 1, as the mission scripts and the original editor count tiles.
+        ui::Control& jump = tree.control(m_jump);
+        jump.enabled = settings.start.has_value();
+        jump.text = settings.start ? "(" + std::to_string(settings.start->x + 1) + ";" +
+                                         std::to_string(settings.start->y + 1) + ")"
+                                   : std::string("-");
         ui::Control& remove = tree.control(m_remove);
         remove.enabled = count > 1;
 
@@ -478,9 +489,8 @@ namespace kr::game {
         }
         const content::OriginalMap& map = session.document.data().map;
         std::vector<render::SpriteInstance> marks;
-        // Every player's areas are marked, so their fog can be compared.
         for (const content::MissionClearUp& clearUp : map.clearUps) {
-            if (!clearUp.all && clearUp.hand < session.document.playerCount()) {
+            if (!clearUp.all && clearUp.hand == session.player) {
                 addMark(marks, terrain, sprites, kSunMark, clearUp.at, clearUp.hand);
             }
         }
@@ -494,9 +504,12 @@ namespace kr::game {
     }
 
     void PlayersPage::drawRevealAreas(const EditorSession& session, render::MapDrawList& overlay) const {
+        if (session.player >= session.document.playerCount()) {
+            return;
+        }
         const content::OriginalMap& map = session.document.data().map;
         for (const content::MissionClearUp& clearUp : map.clearUps) {
-            if (!clearUp.all && clearUp.hand < session.document.playerCount()) {
+            if (!clearUp.all && clearUp.hand == session.player) {
                 addCircle(overlay, map.terrain, clearUp.at, clearUp.radius, colourOf(session, clearUp.hand),
                           kAreaAlpha);
             }

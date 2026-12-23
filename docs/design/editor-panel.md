@@ -11,7 +11,7 @@ generator. So it shows no resource counts and no balance warnings, only [map pro
 ## Rules
 
 - **Two kinds of buttons** (decided by the owner, 2026-12-22):
-  - A raised stone button leads somewhere or does something: tabs, sub-tabs, the foot, "Ustaw start", "Usuń gracza".
+  - A raised stone button leads somewhere or does something: tabs, sub-tabs, the foot, a start's coordinates, "Usuń gracza".
   - A dark flat field with an outline is one item of a row or grid to pick from: houses and the rest of the match's build
     grid, ground swatches, brush shape, team buttons, player colours, player squares and the plus after the last player.
     These are one widget, differing in size and in what is inside (a picture, a number or a colour).
@@ -276,22 +276,28 @@ widget, a picture with an optional mark (`picture_field.hpp`), shared with the U
 ### Players: settings (ends 336)
 
 The first sub-tab of Players, so y0 is T+104. The start marker, the reveal markers and the minimap's circles show only
-here. On the map, the start marker (GUI 391) is that of the chosen player only; the reveal markers (GUI 394) and their
-areas are those of every player, in the owner's colour. An area is a circle of the marker's radius around the middle of
-its tile, 48 segments laid on the ground: a one-pixel line and a tint of alpha 32. While the reveal
-button is down, a left click places a marker of the bar's radius (replacing one on that tile), the right button, pressed
-or dragged, removes those under the pointer, Ctrl with the wheel steps the radius and a circle in the
-chosen player's colour, tinted half as strongly, shows the area under the pointer. Picking a start and placing markers end each other; Esc and changing the sub-tab end both.
+here. On the map, the start marker (GUI 391), the reveal markers (GUI 394) and their areas are those of the chosen player
+only, in their colour. An area is a circle of the marker's radius around the middle of its tile, 48 segments laid on the
+ground: a one-pixel line and a tint of alpha 32.
+
+The house button and the sun button work alike: a press takes the tool, the button stays down while it is held, and
+another press or Esc lets it go. With the house button down, a left click sets the start to that tile and a right click
+lets the tool go. With the sun button down, a left click places a marker of the bar's radius (replacing one on that
+tile), the right button, pressed or dragged, removes those under the pointer, Ctrl with the wheel steps the radius and a
+circle in the chosen player's colour, tinted half as strongly, shows the area under the pointer. Taking one tool lets the
+other go, and so does changing the sub-tab. A start cannot be removed, only moved.
 
 | Element | x | y | w x h | Notes |
 |---|---|---|---|---|
 | Checkboxes "Człowiek", "SI" | 9 | 0; 22 | | |
-| "Drużyna"; fields -, 1 to 7 | 9; the eight colour columns | 46; 66 | 21x21 | flat field, Grey caption |
-| "Kolor"; 26 colours (the lobby's list, `content::kMpColors`) | 9; spread over 9..189 | 95; 115 + 23r | 21x21 | 8 per row, four rows; the hint is the colour's name; a map's own colour outside the list marks none |
-| "Ustaw start"; "Usuń gracza" | 9 | 212; 306 | 180x30 | stone, Metal; the match's menu buttons. Hints: "Start: (x, y)"; "Usuwa też: 6 domów, 14 ludzi" |
-| Reveal markers | 9 | 244 | 33x33 | flat button, GUI 394, down while placing; hint "Odsłonięty obszar" |
-| "Promień: N" | 46 | 244 | 143x40 | track bar, radius 1..64 tiles, 8 at first; what the next click places |
-| "Cała mapa" | 9 | 284 | 180x20 | checkbox: the whole map is revealed for the player |
+| "Drużyna"; fields -, 1 to 7 | 9; the eight colour columns | 44; 63 | 21x21 | flat field, Grey caption |
+| "Kolor"; 26 colours (the lobby's list, `content::kMpColors`) | 9; spread over 9..189 | 89; 108 + 23r | 21x21 | 8 per row, four rows; the hint is the colour's name; a map's own colour outside the list marks none |
+| Reveal markers | 9 | 201 | 33x33 | flat button, GUI 394, down while placing; hint "Odsłonięty obszar" |
+| Radius | 46 | 207 | 143x20 | track bar without a caption, radius 1..64 tiles on its thumb, 8 at first; what the next click places |
+| "Pokaż całość" (Remake text 423) | 9 | 236 | 180x36 | checkbox: the whole map is revealed for the player; wraps to two lines in some languages |
+| Start | 9 | 272 | 33x33 | flat button, GUI 391, down while setting; hint Remake text 421 |
+| Start's coordinates | 46 | 272 | 143x33 | stone, "(x;y)" counted from 1; centres the camera on the start (hint Remake text 420); "-", disabled, without one |
+| "Usuń gracza" | 9 | 306 | 180x30 | stone, Metal. Hint: "Usuwa też: 6 domów, 14 ludzi" |
 
 TODO: the control for the default human has no place yet.
 
