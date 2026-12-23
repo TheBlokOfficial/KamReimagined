@@ -37,7 +37,8 @@ Maps/Twin Lakes/
   "layersHash": "9c41d0b7a2f3e815",
   "texts": { "title": "Twin Lakes", "description": "Two players, one ford.", "author": "" },
   "flags": { "playableAsSp": true, "special": false, "coop": false, "blockTeams": false,
-             "blockColors": false, "blockFullMapPreview": false, "fight": false },
+             "blockColors": false, "blockFullMapPreview": false, "fight": false,
+             "dynamicFog": true, "lockFog": false },
   "locations": [ { "human": true, "classicAi": false, "advancedAi": true, "color": "#d02020",
                    "camera": [10, 12] } ],
   "defaultHuman": 0,
@@ -68,7 +69,7 @@ Rejected: fields as strings per row (a second encoding).
 
 | JSON section | Fills | Notes |
 |---|---|---|
-| `texts`, `flags` | `MapMeta`; `fight` fills `OriginalMap::fightMode` | replaces `.txt`/`.libx` |
+| `texts`, `flags` | `MapMeta`; `fight` fills `OriginalMap::fightMode` | replaces `.txt`/`.libx`; `dynamicFog` and `lockFog` (`MapMeta::fog`) are optional and written together or not at all |
 | `locations`, `defaultHuman`, location `camera` | `MapMeta::locations`, `MapMeta::defaultHuman`, `playerColors`, `centerScreens` | array index = location |
 | `houses` | `houses` | array order is placement order |
 | `units` | `units`, `groups`, `groupOrders` | one ordered array; the index is `command`, so creation order survives; `walkTo` is the march order, one per group |

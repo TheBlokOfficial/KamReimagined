@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/content/map_meta.hpp>
 #include <kr/host/host.hpp>
 #include <kr/net/message.hpp>
 #include <kr/net/transport.hpp>
@@ -23,6 +24,8 @@ namespace kr::host {
         std::vector<std::uint8_t> humanLocations;
         bool blockTeams = false;  // the map fixes the teams: team requests are refused, teams reset to none
         bool blockColors = false; // the map fixes the colours: colour requests are refused
+        // The map's fog of war; a locked one refuses a change of the room's fog. Empty: the owner's choice.
+        std::optional<content::MapFog> fog{};
     };
 
     // Finds a map by the key a SetMap request names; none for an unknown key.
@@ -315,7 +318,7 @@ namespace kr::host {
         RejoinKeySource m_keySource;
         std::optional<LobbyMap> m_map;
         std::optional<LobbySave> m_save;
-        bool m_mapFog = true; // the owner's fog choice while a save's fog replaces it
+        bool m_ownerFog = true; // the owner's last fog choice, for a map that says nothing about it
         std::optional<std::string> m_saveRequest;
         net::LobbyState m_state;
         std::vector<Peer> m_peers;            // in registration order

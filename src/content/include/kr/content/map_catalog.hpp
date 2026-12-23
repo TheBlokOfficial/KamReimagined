@@ -1,6 +1,7 @@
 #pragma once
 
 #include <kr/content/map_locations.hpp>
+#include <kr/content/map_meta.hpp>
 
 #include <cstdint>
 #include <filesystem>
@@ -23,6 +24,7 @@ namespace kr::content {
         bool coop = false;                // the lobby lists it under Co-operative
         bool blockTeamSelection = false;
         bool blockFullMapPreview = false; // the lobby preview shows only what the human locations see
+        std::optional<MapFog> fog{};      // empty for a map that says nothing, a Remake map among them
     };
 
     // Reads `folder`/`name`.txt. A LIBX id of it takes the text of the first <name>.<code>.libx along

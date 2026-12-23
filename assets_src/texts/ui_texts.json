@@ -220,5 +220,7 @@
     "10337": { "eng": "Field on bad ground", "pol": "Pole na złym terenie" },
     "10338": { "eng": "Ore on bad ground", "pol": "Złoże na złym terenie" },
     "10339": { "eng": "Tree on bad ground", "pol": "Drzewo na złym terenie" },
-    "10340": { "eng": "Unit on bad ground", "pol": "Ludzie na złym terenie" }
+    "10340": { "eng": "Unit on bad ground", "pol": "Ludzie na złym terenie" },
+  "10410": { "eng": "Map settings", "pol": "Ustawienia mapy" },
+  "10411": { "eng": "Locked in the lobby", "pol": "Zablokowana w lobby" }
 }

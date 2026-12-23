@@ -114,7 +114,8 @@ namespace kr::content {
                            .blockColorSelection = meta.blockColors,
                            .coop = meta.coop,
                            .blockTeamSelection = meta.blockTeams,
-                           .blockFullMapPreview = meta.blockFullMapPreview};
+                           .blockFullMapPreview = meta.blockFullMapPreview,
+                           .fog = meta.fog};
             MapLocations& locations = entry.locations;
             locations.defaultHuman = meta.defaultHuman;
             locations.allied.assign(count, std::vector<bool>(count, false));

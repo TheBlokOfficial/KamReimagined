@@ -387,6 +387,7 @@ namespace kr::menu {
         }
         if (setupEvent == SetupEvent::MapChanged) {
             // A new map clears the locations the players had picked (they were numbers of the old map).
+            m_setupPanel->applyMapFog(tree);
             const content::MapEntry* map = m_setupPanel->selectedMap();
             m_playersModel.locationNames = m_setupPanel->setup().locationNames;
             m_playersModel.locationNumbers = m_setupPanel->setup().locationNumbers;

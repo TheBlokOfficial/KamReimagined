@@ -329,6 +329,7 @@ namespace kr::mapdoc {
                 .aiSetups = map.aiSetups,
                 .locations = m_data->meta.locations,
                 .defaultHuman = m_data->meta.defaultHuman,
+                .fog = m_data->meta.fog,
                 .teams = *m_teams};
     }
 
@@ -357,7 +358,15 @@ namespace kr::mapdoc {
         map.aiSetups = entities.aiSetups;
         m_data->meta.locations = entities.locations;
         m_data->meta.defaultHuman = entities.defaultHuman;
+        m_data->meta.fog = entities.fog;
         *m_teams = entities.teams;
+    }
+
+    void Stroke::setMapFog(content::MapFog fog) {
+        if (m_data->meta.fog != fog) {
+            recordEntities();
+            m_data->meta.fog = fog;
+        }
     }
 
     // An entity added and removed again before the change is handed out reaches no consumer, so the two

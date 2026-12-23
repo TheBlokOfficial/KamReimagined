@@ -143,6 +143,9 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d119"></a>
 - **#119 Przesuwając jednostkę w edytorze, wybiera się kierunek:** przytrzymany PPM pokazuje kursor kierunku z gry i ustawia, w którą stronę patrzy przesunięty oddział lub cywil (kliknięcie zachowuje kierunek). Remake w edytorze tylko przenosi. Faza 10. Decyzja właściciela.
 
+<a id="d122"></a>
+- **#122 Mapa ustawia mgłę wojny:** autor wybiera w edytorze ("Ustawienia mapy"), czy mgła dynamiczna jest domyślnie włączona i czy jest zablokowana. Wybór mapy zawsze ustawia checkbox na wartość mapy (także przy powrocie do niej), klik gracza obowiązuje do wyboru innej mapy, blokada wyłącza checkbox i serwer odrzuca zmianę. Mapa bez ustawienia zachowuje się jak dotąd. Remake nie ma takiego ustawienia mapy. Faza 10. Decyzja właściciela.
+
 ## Gospodarka
 
 <a id="d31"></a>

@@ -168,7 +168,8 @@ namespace kr::menu {
         speed.enabled = m_host && m_setup.mapIndex >= 0 && m_setup.saveName.empty();
         ui::Control& fog = tree.control(m_dynamicFog);
         fog.value = m_setup.dynamicFog ? 1 : 0;
-        fog.enabled = speed.enabled;
+        const content::MapEntry* map = selectedMap();
+        fog.enabled = speed.enabled && !(map != nullptr && map->texts.fog && map->texts.fog->locked);
     }
 
     bool LobbySetupPanel::updateOptions(ui::UiTree& tree, const ui::UiUpdate& update) {
@@ -182,6 +183,7 @@ namespace kr::menu {
         for (const ui::UiCheckChange& change : update.checkChanges) {
             if (change.control == m_dynamicFog) {
                 m_setup.dynamicFog = change.checked;
+                m_ownerFog = change.checked;
                 changed = true;
             }
         }
@@ -189,6 +191,12 @@ namespace kr::menu {
             refreshOptions(tree);
         }
         return changed;
+    }
+
+    void LobbySetupPanel::applyMapFog(ui::UiTree& tree) {
+        const content::MapEntry* map = selectedMap();
+        m_setup.dynamicFog = map != nullptr && map->texts.fog ? map->texts.fog->dynamic : m_ownerFog;
+        refreshOptions(tree);
     }
 
     const content::MapEntry* LobbySetupPanel::selectedMap() const noexcept {

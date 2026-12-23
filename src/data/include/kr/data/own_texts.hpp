@@ -168,6 +168,11 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorNoProblems = kOwnTextBase + 330;
     inline constexpr std::uint32_t kTextEditorProblemBase = kOwnTextBase + 331;
 
+    // The map editor's map settings page: its title, which the menu's button to it shows too, and the
+    // checkbox that locks the fog of war.
+    inline constexpr std::uint32_t kTextEditorMapSettings = kOwnTextBase + 410;
+    inline constexpr std::uint32_t kTextEditorFogLocked = kOwnTextBase + 411;
+
     // The box of the map's debug layers: group titles, layer names, then the words of their legends.
     inline constexpr std::uint32_t kTextGizmoMovement = kOwnTextBase + 100;
     inline constexpr std::uint32_t kTextGizmoTiles = kOwnTextBase + 101;

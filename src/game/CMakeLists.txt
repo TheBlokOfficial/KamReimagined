@@ -17,6 +17,7 @@ kr_add_module(game
         src/gizmo_drawing.cpp
         src/editor/layers.cpp
         src/editor/lock_pages.cpp
+        src/editor/map_settings_page.cpp
         src/editor/menu_page.cpp
         src/editor/minimap_view.cpp
         src/editor/name_entry.cpp

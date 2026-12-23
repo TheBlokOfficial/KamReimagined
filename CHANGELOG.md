@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- A map made in the editor says whether dynamic fog of war is on or off and may lock it, on the new "Map settings" page; single player, the lobby and the test match follow it.
 - The map editor checks the map: the button at the foot shows how many problems there are and lists them, a click or F3 goes to the place; only a map without a human player cannot be tested until that is put right.
 - In the map editor a left click with no tool chosen selects on every page, also with no ground chosen on the Painting page; a second click on the chosen terrain sub-tab puts its tool away.
 - The map editor's Objects page offers every placeable map object in ten categories, scattered with a density from 1 to 5 or placed one by one, with a choice of tree age and object replacing; ground painting can scatter fitting objects.

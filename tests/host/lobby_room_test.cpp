@@ -35,8 +35,10 @@ namespace {
     constexpr PeerId kGuest = 2;
     constexpr std::uint32_t kTwoHash = 7;
     constexpr std::uint32_t kFixedHash = 9;
+    constexpr std::uint32_t kLockedHash = 11;
 
     // "Maps/Two": humans may take locations 0 and 1. "Maps/Fixed": teams and colours fixed by the map.
+    // "Maps/Locked": classic fog, locked.
     std::optional<LobbyMap> lookup(std::string_view key) {
         if (key == "Maps/Two") {
             return LobbyMap{
@@ -45,6 +47,11 @@ namespace {
         if (key == "Maps/Fixed") {
             return LobbyMap{
                 .hash = kFixedHash, .humanLocations = {0, 1}, .blockTeams = true, .blockColors = true};
+        }
+        if (key == "Maps/Locked") {
+            return LobbyMap{.hash = kLockedHash,
+                            .humanLocations = {0, 1},
+                            .fog = kr::content::MapFog{.dynamic = false, .locked = true}};
         }
         return std::nullopt;
     }
@@ -332,6 +339,27 @@ TEST_CASE("a resumed save keeps its fog, and leaving it restores the owner's cho
         REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kTwoHash, "Maps/Two")));
         CHECK(fixture.room.state().fog != saved);
     }
+}
+
+TEST_CASE("a map sets the room's fog, a locked one refuses a change, and others keep the owner's choice",
+          "[host]") {
+    Room fixture;
+    const auto choose = [&](std::uint32_t hash, std::string key) {
+        REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, hash, std::move(key))));
+    };
+    choose(kLockedHash, "Maps/Locked");
+    CHECK_FALSE(fixture.room.state().fog);
+    CHECK_FALSE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetOptions, 0, 2)));
+    CHECK_FALSE(fixture.room.state().fog);
+    // The other options still pass with the fog as shown, which is not the owner's choice of fog.
+    CHECK(fixture.ask(fixture.owner, request(LobbyRequestKind::SetOptions, 0, 1U << 8U)));
+    choose(kTwoHash, "Maps/Two");
+    CHECK(fixture.room.state().fog);
+
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetOptions, 0, 0)));
+    choose(kLockedHash, "Maps/Locked");
+    choose(kTwoHash, "Maps/Two");
+    CHECK_FALSE(fixture.room.state().fog);
 }
 
 TEST_CASE("a lobby save of three hands starts with two players", "[host]") {

@@ -43,7 +43,7 @@ namespace {
     };
 
     // The menu's button that closes the editor.
-    constexpr std::size_t kClose = 3;
+    constexpr std::size_t kClose = 4;
 
 }
 

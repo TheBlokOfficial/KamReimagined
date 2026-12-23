@@ -289,13 +289,17 @@ TODO: the control for the default human has no place yet.
 ### Menu and pages without a tab
 
 **Menu:** the match's menu page cut to what belongs in the editor, with the same widgets, sizes, spacing and positions
-under the tabs, without a title: "Zapisz mapę", "Test mapy", "Ustawienia" and, after the larger gap, "Zamknij edytor". Opening and creating maps
+under the tabs, without a title: "Zapisz mapę", "Test mapy", "Ustawienia mapy", "Ustawienia" and, after the larger gap, "Zamknij edytor". Opening and creating maps
 belongs to the main menu's editor page. Music and the map's name do not belong here; the name already stands over the
 map. A save or test failure shows under the buttons. Settings opens the match's settings form.
 
 "Zapisz mapę" opens the name entry under its own title. For a map that may be written over, the field holds its name and
 confirming that name saves in place; another name writes a copy, which the editor goes on with. Closing with unsaved
 changes first asks on the match's page for leaving. Esc and the Menu tab lead back.
+
+"Ustawienia mapy" replaces the menu with a view under its own title: the checkboxes "Dynamiczna mgła" (checked for a
+map that says nothing) and "Zablokowana w lobby", and "Wróć"; Esc and the Menu tab lead back too. Each change is one
+undo step.
 
 **Pages without a tab.** The validation list and the selected house or group replace the content, keep the chosen tab,
 show no sub-tabs and use the title line for their title.
