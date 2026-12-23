@@ -20,7 +20,7 @@ namespace kr::mapgen::detail {
         constexpr std::int32_t kFootRoom = 4; // flat, free rows south of a mine foot
 
         std::uint8_t byte(std::int32_t value) {
-            return static_cast<std::uint8_t>(std::clamp(value, 0, 100));
+            return static_cast<std::uint8_t>(std::clamp(value, 0, 150));
         }
 
         std::uint8_t kindByte(TerrainKind kind) {
