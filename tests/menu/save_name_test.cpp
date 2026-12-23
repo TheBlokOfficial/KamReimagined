@@ -20,9 +20,12 @@ TEST_CASE("Empty names and names with edge spaces or a trailing dot are refused"
 }
 
 TEST_CASE("Forbidden, control and degree characters are refused", "[menu][save]") {
-    for (const char c : {'<', '>', '|', '"', '\\', '/', ':', '*', '?', '\t', '\x01', '\x7F', '\xB0'}) {
+    for (const char c : {'<', '>', '|', '"', '\\', '/', ':', '*', '?', '\t', '\x01', '\x7F'}) {
         CHECK_FALSE(isValidSaveName(std::string("a") + c + "b"));
     }
+    CHECK_FALSE(isValidSaveName("a\xC2\xB0"
+                                "b"));
+    CHECK(isValidSaveName("\xD0\xB0")); // Cyrillic a, which ends in the degree sign's second byte
 }
 
 TEST_CASE("Windows device names and autosave stems are reserved", "[menu][save]") {

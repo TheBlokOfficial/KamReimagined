@@ -15,7 +15,8 @@ namespace kr::content {
         namespace fs = std::filesystem;
 
         constexpr std::string_view kForbiddenChars = "\\/:*?\"<>|";
-        constexpr unsigned char kDegreeSign = 176;
+        // In UTF-8; its second byte alone is part of many other letters.
+        constexpr std::string_view kDegreeSign = "\xC2\xB0";
         constexpr std::string_view kAutosaveStem = "autosave";
         constexpr std::array<std::string_view, 4> kDeviceNames = {"con", "prn", "aux", "nul"};
 
@@ -112,10 +113,9 @@ namespace kr::content {
         }
         const bool badChar = std::ranges::any_of(name, [](char c) {
             const auto byte = static_cast<unsigned char>(c);
-            return byte < 0x20 || byte == 0x7F || byte == kDegreeSign ||
-                   kForbiddenChars.find(c) != std::string_view::npos;
+            return byte < 0x20 || byte == 0x7F || kForbiddenChars.find(c) != std::string_view::npos;
         });
-        if (badChar) {
+        if (badChar || name.find(kDegreeSign) != std::string_view::npos) {
             return false;
         }
         // Windows reserves the device name before the first dot too ("con.krsave" is the console).

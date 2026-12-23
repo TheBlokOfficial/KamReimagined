@@ -123,12 +123,13 @@ namespace {
         kr::content::MissionHouse store{.type = houseType("store"), .owner = 0, .x = 3, .y = 5};
         store.stock[0] = 65535;
         store.stock[27] = 1;
-        store.recruits = 2;
         store.repair = true;
         kr::content::MissionHouse mill{.type = houseType("mill"), .owner = 1, .x = 8, .y = 5};
         mill.input[9] = 4;
-        mill.output[10] = 5;
-        map.houses = {store, mill};
+        mill.output[11] = 5;
+        kr::content::MissionHouse barracks{.type = houseType("barracks"), .owner = 0, .x = 6, .y = 3};
+        barracks.recruits = 2;
+        map.houses = {store, mill, barracks};
 
         const std::int32_t full = rules().units.rules.maxCondition;
         map.units = {{.command = 0,
@@ -814,6 +815,13 @@ TEST_CASE("a document the files cannot hold is not written", "[content][kr_map]"
         [](MapDocument& d) { d.map.look.looks.pop_back(); },
         [](MapDocument& d) { d.map.look.looks[0].rotation = 4; },
         [](MapDocument& d) { d.map.look = {}; }, // leaves a Custom vertex
+        // What a match would drop: recruits outside a barracks, wares the house has no place for, and a
+        // unit inside a house.
+        [](MapDocument& d) { d.map.houses[0].recruits = 1; },
+        [](MapDocument& d) { d.map.houses[1].stock[0] = 1; },
+        [](MapDocument& d) { d.map.houses[1].input[0] = 1; },
+        [](MapDocument& d) { d.map.houses[1].output[0] = 1; },
+        [](MapDocument& d) { d.map.units[0].tile = {3, 5}; },
     };
     for (std::size_t i = 0; i < breakers.size(); ++i) {
         INFO("breaker " << i);
@@ -896,6 +904,71 @@ TEST_CASE("a damaged, closed house saves and loads with an equal hash", "[conten
 
 // Every mission of the installation, as imported, must come back unchanged. Events and default goals are not
 // stored and are dropped first.
+// The committed pair was written by version 1 of the format and is never written again: a change of the
+// format that stops an existing map from opening, or changes what it says, fails here.
+TEST_CASE("a map file of format version 1 still opens with what it holds", "[content][kr_map]") {
+    const fs::path dir = fs::path(KR_TEST_SCENARIOS_DIR).parent_path() / "maps";
+    const auto read = kr::content::readKrMap(dir / "format1.krmap", rules());
+    for (const auto& issue : read.issues) {
+        FAIL_CHECK(issue.where << ": " << issue.message);
+    }
+    REQUIRE(read.ok());
+    const auto& meta = read.document->meta;
+    const auto& map = read.document->map;
+
+    CHECK(meta.title == "Twin Lakes");
+    CHECK(meta.author == "us");
+    CHECK(meta.defaultHuman == 1);
+    REQUIRE(meta.locations.size() == 2);
+    CHECK(meta.locations[0].advancedAi);
+    CHECK(map.playerColors[0] == kr::data::Rgb8{1, 2, 3});
+    CHECK(map.centerScreens[1] == kr::sim::TilePos{12, 10});
+    CHECK(map.fightMode);
+
+    const kr::sim::Terrain& terrain = map.terrain;
+    REQUIRE(terrain.width() == 12);
+    REQUIRE(terrain.height() == 10);
+    CHECK(terrain.heightAt(3, 2) == 122);
+    CHECK(terrain.kindAt(2, 1) == static_cast<TerrainKind>(3));
+    CHECK(terrain.objectAt(1, 1) == 7);
+    CHECK(terrain.overlayAt(2, 1) == kr::sim::TileOverlay::Road);
+    CHECK(terrain.roadOwnerAt(2, 1) == 1);
+    CHECK(terrain.mineSites()[terrain.tileIndex(0, 2)] == kr::sim::kMineSiteGold);
+    CHECK(map.look.looks.at(1).baseTile == 299);
+    CHECK(map.look.styles.at(1) == kr::data::makeTileStyle(3, false));
+
+    REQUIRE(map.houses.size() == 3);
+    CHECK(map.houses[0].type == houseType("store"));
+    CHECK(map.houses[0].stock[0] == 65535);
+    CHECK(map.houses[0].repair);
+    CHECK(map.houses[1].input[9] == 4);
+    CHECK(map.houses[1].output[11] == 5);
+    CHECK(map.houses[2].recruits == 2);
+    REQUIRE(map.units.size() == 2);
+    CHECK(map.units[0].type == unitType("serf"));
+    CHECK(map.units[0].tile == kr::sim::TilePos{0, 7});
+    CHECK(map.units[1].fishCount == 9);
+    REQUIRE(map.groups.size() == 2);
+    CHECK(map.groups[0].unitsPerRow == 2);
+    CHECK(map.groups[0].members.size() == 2);
+    REQUIRE(map.groupOrders.size() == 2);
+    CHECK(map.groupOrders[0].tile == kr::sim::TilePos{12, 2});
+    REQUIRE(map.fields.size() == 2);
+    CHECK(map.fields[0].stage == 1);
+    CHECK(map.alliances.size() == 2);
+    CHECK(map.houseLocks.size() == 2);
+    CHECK(map.unitLocks.size() == 2);
+    REQUIRE(map.tradeLocks.size() == 1);
+    CHECK(map.tradeLocks[0].ware == 7);
+    CHECK(map.unlockRules.size() == 1);
+    CHECK(map.goals.size() == 2);
+    REQUIRE(map.clearUps.size() == 2);
+    CHECK(map.clearUps[1].radius == 12);
+    REQUIRE(map.aiSetups[1]);
+    CHECK(map.aiSetups[1]->startX == 4);
+    CHECK(map.aiSetups[1]->attacks.at(0).counter == 4'000'000'000U);
+}
+
 TEST_CASE("installed maps read back as imported", "[content][kr_map][kam][slow]") {
     const auto* data = kr::content::testing::scenarioData();
     const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");

@@ -52,6 +52,7 @@ namespace kr::content {
         data::UnitTypeTable unitTable;
         data::WareTable wares;
         data::FieldStages fieldStages;
+        std::vector<std::int32_t> houseMaxHealth; // by house type id: a map's house damage stays below it
         std::vector<data::Rgb8> playerColors;
         std::vector<data::TerrainBaseTile> kindTiles; // by terrain kind: draws a tile without a saved look
         std::vector<House> housesByType;              // by house type id
@@ -142,8 +143,8 @@ namespace kr::content {
                                               const MapPreviewRules& rules, std::optional<int> revealFor,
                                               std::span<const data::Rgb8> handColors, bool wholeMap = false);
 
-    // The same for a map readMapPreview() gave. A map of the project's own format does not say whose a road
-    // or field is, so those show as terrain.
+    // The same for a map readMapPreview() gave. A map of the project's own format does not say whose a field
+    // is, so its fields show as terrain; its roads take their owner's colour.
     [[nodiscard]] MapPreview renderMapPreview(const MapPreviewSource& source, const MapPreviewRules& rules,
                                               std::optional<int> revealFor,
                                               std::span<const data::Rgb8> handColors, bool wholeMap = false);

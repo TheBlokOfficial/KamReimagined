@@ -51,19 +51,12 @@ namespace kr::mapdoc {
         content::OriginalMap& map = document.map;
         content::MapMeta& meta = document.meta;
 
-        int declared = 0;
-        for (const data::MissionCommand& command : mission.script.commands) {
-            if (command.name == "SET_MAX_PLAYER") {
-                declared = command.param(0).value_or(0);
-                break;
-            }
-        }
         map.fightMode =
             map.fightMode || std::ranges::any_of(mission.script.commands, [](const data::MissionCommand& c) {
                 return c.name == "SET_TACTIC";
             });
         const content::MapLocations locations = content::readMapLocations(
-            mission.script.commands, std::clamp(declared, 0, static_cast<int>(content::kMaxPlayers)));
+            mission.script.commands, content::declaredPlayerCount(mission.script.commands));
 
         // Whatever the mission gave a player must have a location to belong to.
         std::size_t count = locations.locations.size();

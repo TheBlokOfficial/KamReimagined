@@ -61,6 +61,10 @@ namespace kr::content {
                                                            std::span<const data::Rgb8> defaults,
                                                            const std::optional<data::Palette>& palette);
 
+    // The number of locations a .dat declares: its first SET_MAX_PLAYER, clamped to 0..sim::kMaxPlayers;
+    // 0 without one. Maps are downloaded files, so the script's own number sizes nothing unclamped.
+    [[nodiscard]] int declaredPlayerCount(std::span<const data::MissionCommand> commands);
+
     // Commands naming a location outside 0..locCount-1 are ignored.
     [[nodiscard]] MapLocations readMapLocations(std::span<const data::MissionCommand> commands, int locCount);
 

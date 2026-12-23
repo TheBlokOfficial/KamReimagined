@@ -120,6 +120,8 @@ namespace kr::content::detail {
                     }
                 }
                 keepStandingFields();
+                dropUnfitHouses();
+                m_units.leaveHouses();
             }
 
             [[nodiscard]] MissionTerrainResult takeResult() {
@@ -708,8 +710,38 @@ namespace kr::content::detail {
                      .alliance = command.param(1) == 1 ? sim::Alliance::Ally : sim::Alliance::Enemy});
             }
 
-            // CLEAR_UP x y r: x = 255 explores the whole map whatever y and r are; otherwise a disc whose
-            // centre KaM Remake checks with PointInMap, dropping it off the map.
+            // SET_STOCK places without any check, so a storehouse may reach off the map or lie over an
+            // earlier house. A match cannot hold it: it would lose its tiles' locks when the other house is
+            // destroyed. It leaves the house list here, its marks on the ground stay, and `m_houseTiles`
+            // then holds the tiles of the houses that stand.
+            void dropUnfitHouses() {
+                std::ranges::fill(m_houseTiles, std::uint8_t{0});
+                const std::size_t dropped = std::erase_if(m_result.houses, [this](const MissionHouse& house) {
+                    const std::vector<PlanTile> tiles =
+                        planTiles(m_rules.houses.types[house.type].plan, {house.x, house.y});
+                    const bool fits = std::ranges::all_of(tiles, [this](const PlanTile& p) {
+                        return m_terrain.containsTile(p.tile.x, p.tile.y) &&
+                               m_houseTiles[m_terrain.tileIndex(p.tile.x, p.tile.y)] == 0;
+                    });
+                    if (fits) {
+                        for (const PlanTile& p : tiles) {
+                            m_houseTiles[m_terrain.tileIndex(p.tile.x, p.tile.y)] = 1;
+                        }
+                    }
+                    return !fits;
+                });
+                if (dropped != 0) {
+                    m_result.stats.houses -= dropped;
+                    m_result.stats.housesRejected += dropped;
+                    m_result.stats.warnings.push_back(
+                        std::to_string(dropped) +
+                        " storehouses of SET_STOCK reach off the map or over a house; they are left out");
+                }
+            }
+
+            // CLEAR_UP x y r: x = 255 explores the whole map whatever y and r are; otherwise a disc, dropped
+            // when its centre is off the map. A negative radius lights nothing in a match, so it adds
+            // nothing; one past twice the longest edge already covers any map.
             void addClearUp(const data::MissionCommand& command) {
                 const auto x = command.param(0);
                 const auto hand = static_cast<std::uint8_t>(*m_hand);
@@ -718,11 +750,14 @@ namespace kr::content::detail {
                     return;
                 }
                 const auto y = command.param(1);
-                if (!x || !y || !isPointInMap(*x, *y)) {
+                const std::int32_t radius = command.param(2).value_or(0);
+                if (!x || !y || !isPointInMap(*x, *y) || radius < 0) {
                     return;
                 }
-                m_result.clearUps.push_back(
-                    {.hand = hand, .all = false, .at = {*x, *y}, .radius = command.param(2).value_or(0)});
+                m_result.clearUps.push_back({.hand = hand,
+                                             .all = false,
+                                             .at = {*x, *y},
+                                             .radius = std::min(radius, 2 * sim::Terrain::kMaxEdge)});
             }
 
             // BLOCK_HOUSE / RELEASE_HOUSE take a house script id as SET_HOUSE does, RELEASE_ALL_HOUSES none;

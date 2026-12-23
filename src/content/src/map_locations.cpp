@@ -1,5 +1,7 @@
 #include <kr/content/map_locations.hpp>
+#include <kr/sim/house.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <string_view>
 
@@ -56,6 +58,15 @@ namespace kr::content {
             }
         }
         return colorsAwayFrom(choices, aiColors);
+    }
+
+    int declaredPlayerCount(std::span<const data::MissionCommand> commands) {
+        for (const data::MissionCommand& command : commands) {
+            if (command.name == "SET_MAX_PLAYER") {
+                return std::clamp(command.param(0).value_or(0), 0, static_cast<int>(sim::kMaxPlayers));
+            }
+        }
+        return 0;
     }
 
     MapLocations readMapLocations(std::span<const data::MissionCommand> commands, int locCount) {

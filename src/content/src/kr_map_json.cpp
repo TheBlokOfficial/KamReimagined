@@ -1,6 +1,7 @@
 #include "kr_map_json.hpp"
 
 #include <kr/data/goal_sets.hpp>
+#include <kr/data/house_dat.hpp>
 #include <kr/data/house_footprint.hpp>
 #include <kr/sim/direction.hpp>
 #include <kr/sim/group.hpp>
@@ -1180,6 +1181,32 @@ namespace kr::content::detail {
                                                member(where, "flag"), "only a barracks has a flag point")) {
                     onTile(*house.rallyPoint, member(where, "flag"));
                 }
+                expect(house.recruits == 0 || type.accepts == data::HouseAccepts::Arms,
+                       member(where, "recruits"), "only a barracks holds recruits");
+                checkWares(house, type, where);
+            }
+
+            // A match drops a ware the house has no place for, so the map may not name one.
+            void checkWares(const MissionHouse& house, const data::HouseTypeDefinition& type,
+                            const std::string& where) {
+                const auto hasSlot = [this](const std::vector<std::string>& keys, std::size_t ware) {
+                    const std::size_t slots = std::min(keys.size(), data::kHouseWareSlots);
+                    return std::ranges::any_of(std::span(keys).first(slots), [&](const std::string& key) {
+                        return m_rules.wares.idOfKey(key) == ware;
+                    });
+                };
+                for (std::size_t ware = 0; ware < house.stock.size(); ++ware) {
+                    const bool arms = ware < m_rules.wares.types.size() &&
+                                      m_rules.wares.types[ware].group == data::WareGroup::Arms;
+                    const bool stored = type.accepts == data::HouseAccepts::Any ||
+                                        (type.accepts == data::HouseAccepts::Arms && arms);
+                    expect(house.stock[ware] == 0 || stored, member(where, "stock"),
+                           "the house does not store the ware");
+                    expect(house.input[ware] == 0 || hasSlot(type.inputs, ware), member(where, "input"),
+                           "the house takes no such ware in");
+                    expect(house.output[ware] == 0 || hasSlot(type.outputs, ware), member(where, "output"),
+                           "the house makes no such ware");
+                }
             }
 
             void checkFootprint(const MissionHouse& house, const std::string& where) {
@@ -1216,7 +1243,11 @@ namespace kr::content::detail {
                 if (!onTile(tile, where)) {
                     return;
                 }
-                std::uint8_t& taken = m_unitTiles[m_map.terrain.tileIndex(tile.x, tile.y)];
+                const std::size_t index = m_map.terrain.tileIndex(tile.x, tile.y);
+                if (m_houseTiles[index] != 0) {
+                    add(MapError::Overlap, where, "a unit inside a house");
+                }
+                std::uint8_t& taken = m_unitTiles[index];
                 if (taken != 0) {
                     add(MapError::Overlap, where, "two units on one tile");
                 }

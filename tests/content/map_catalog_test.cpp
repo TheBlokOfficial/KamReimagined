@@ -86,6 +86,21 @@ TEST_CASE("MapCatalog fills location count, fight mode and size, and skips unrea
     fs::remove_all(root);
 }
 
+TEST_CASE("MapCatalog bounds a location count no map can have", "[content][maps]") {
+    const fs::path root = fs::temp_directory_path() / "kr_map_catalog_players_test";
+    fs::remove_all(root);
+    addMap(root, "huge", true, true, "!SET_MAX_PLAYER 2000000000\n");
+    addMap(root, "negative", true, true, "!SET_MAX_PLAYER -5\n");
+
+    const auto catalog = kr::content::MapCatalog::scan(root, {});
+
+    REQUIRE(catalog.maps().size() == 2);
+    CHECK(catalog.maps()[0].locCount == 27);
+    CHECK(catalog.maps()[0].locations.locations.size() == 27);
+    CHECK(catalog.maps()[1].locCount == 0);
+    fs::remove_all(root);
+}
+
 TEST_CASE("readMapSize matches the full readMap dimensions on a real map", "[content][maps]") {
     const char* kamDir = std::getenv("KR_KAM_REMAKE_DIR");
     if (kamDir == nullptr) {

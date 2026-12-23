@@ -379,7 +379,8 @@ namespace kr::content::detail {
         }
     }
 
-    // SEND_GROUP x y dir: a march order of the last group (unit-group-orders.md Q3, movement review §6.3).
+    // SEND_GROUP x y dir: a march order of the last group. A later one replaces it, as a second order does
+    // to a group that has not set out yet.
     void MissionUnits::sendGroup(const data::MissionCommand& command, std::int32_t hand) {
         if (m_rules.units == nullptr) {
             return;
@@ -387,7 +388,7 @@ namespace kr::content::detail {
         const auto x = command.param(0);
         const auto y = command.param(1);
         if (!x || !y || !m_state.terrain.containsVertex(*x, *y)) {
-            return; // KaM Remake: off the map, ignored without a word
+            return; // off the map: scripts in the wild carry such orders, so no warning
         }
         if (!m_lastGroup) {
             warn(command, hand, "no group before it; ignored");
@@ -395,13 +396,81 @@ namespace kr::content::detail {
         }
         const auto dir = command.param(2);
         if (!dir || *dir < -1 || *dir >= sim::kDirectionCount) {
-            warn(command, hand, "no direction in -1..7; ignored"); // KaM Remake does not check it (L12)
+            warn(command, hand, "no direction in -1..7; ignored");
             return;
         }
-        m_groupOrders.push_back(
-            {.group = *m_lastGroup,
-             .tile = {*x, *y},
-             .direction = *dir == -1 ? std::nullopt : std::optional(static_cast<sim::Direction>(*dir))});
+        const MissionGroupOrder order{
+            .group = *m_lastGroup,
+            .tile = {*x, *y},
+            .direction = *dir == -1 ? std::nullopt : std::optional(static_cast<sim::Direction>(*dir))};
+        // Groups are numbered as they appear and only the newest is ordered, so its order is the last one.
+        if (!m_groupOrders.empty() && m_groupOrders.back().group == order.group) {
+            m_groupOrders.back() = order;
+        } else {
+            m_groupOrders.push_back(order);
+        }
+    }
+
+    void MissionUnits::leaveHouses() {
+        bool current = false;
+        // False when no tile near the unit is free of houses and fit for it to stand on.
+        const auto moveOut = [&](sim::UnitType type, sim::TilePos& tile) {
+            if (m_state.houseTiles[tileIndex(tile)] == 0) {
+                return true;
+            }
+            if (!current) {
+                terrainChanged({0, 0, m_state.terrain.width(), m_state.terrain.height()});
+                refreshPassability();
+                current = true;
+            }
+            const auto free = findTile(tile, static_cast<std::size_t>(type), sim::kNoArea);
+            if (!free) {
+                return false;
+            }
+            m_occupied[tileIndex(tile)] = 0;
+            m_occupied[tileIndex(*free)] = 1;
+            tile = *free;
+            return true;
+        };
+        const auto leftOut = [&](std::size_t count) {
+            if (count != 0) {
+                m_stats.units -= count;
+                m_stats.unitsRejected += count;
+                m_stats.warnings.push_back(std::to_string(count) +
+                                           " units under a house have no free tile; they are left out");
+            }
+        };
+
+        leftOut(std::erase_if(m_units, [&](MissionUnit& unit) {
+            const bool stays = moveOut(unit.type, unit.tile);
+            if (!stays && m_rules.units->types.types[static_cast<std::size_t>(unit.type)].kind ==
+                              data::UnitKind::Animal) {
+                --m_stats.animals;
+            }
+            return !stays;
+        }));
+        // Orders name their group by index, so the indices follow the groups that stay.
+        std::size_t kept = 0;
+        std::vector<std::optional<std::size_t>> newIndex;
+        newIndex.reserve(m_groups.size());
+        for (MissionGroup& group : m_groups) {
+            leftOut(std::erase_if(group.members, [&](sim::World::MemberPlacement& member) {
+                return !moveOut(member.type, member.tile);
+            }));
+            if (group.members.empty()) {
+                newIndex.emplace_back();
+                --m_stats.groups;
+                continue;
+            }
+            group.unitsPerRow =
+                static_cast<std::uint8_t>(std::min<std::size_t>(group.unitsPerRow, group.members.size()));
+            newIndex.emplace_back(kept++);
+        }
+        std::erase_if(m_groupOrders, [&](const MissionGroupOrder& order) { return !newIndex[order.group]; });
+        for (MissionGroupOrder& order : m_groupOrders) {
+            order.group = *newIndex[order.group];
+        }
+        std::erase_if(m_groups, [](const MissionGroup& group) { return group.members.empty(); });
     }
 
 }
