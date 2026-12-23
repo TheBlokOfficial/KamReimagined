@@ -84,6 +84,7 @@ kr_add_tests(data
         data/mission_unlocks_test.cpp
         data/mission_events_test.cpp
         data/goal_sets_test.cpp
+        data/object_groups_test.cpp
         data/deflate_test.cpp)
 target_compile_definitions(kr_data_tests PRIVATE
     KR_TEXTS_ASSETS_DIR="${kr_source}/assets_src/texts"

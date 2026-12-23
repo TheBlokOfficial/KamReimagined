@@ -5,6 +5,7 @@
 #include <kr/mapdoc/map_file.hpp>
 #include <kr/sim/build_query.hpp>
 #include <kr/sim/ore_dig.hpp>
+#include <kr/sim/world_save.hpp>
 
 #include <string>
 #include <vector>
@@ -187,26 +188,53 @@ TEST_CASE("Coal lies flat on the ground it keeps", "[mapdoc]") {
     document.endStroke();
 }
 
-TEST_CASE("The kind brush leaves alone what a house, road or field stands on", "[mapdoc]") {
+TEST_CASE("A house, road and field over painted water are kept by a save and by a match", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
     }
+    const content::SimData& data = testing::gameData().sim;
     EditorDocument document(testing::furnishedMap(), testing::rules());
-    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    DisplayWorld display(document.data(), data, content::testing::testLogger());
     const sim::Terrain& terrain = document.data().map.terrain;
+    const std::string dry = fileBytes(document);
 
+    // Two brushes wide enough for the storehouse, the road row and the corn field.
     Stroke& stroke = document.beginStroke();
-    sample(document, display, stroke, Kind::Water, Shape::Square, kMaxBrushSize, {16, 16});
+    sample(document, display, stroke, Kind::Water, Shape::Square, kMaxBrushSize, {10, 8});
+    sample(document, display, stroke, Kind::Water, Shape::Square, kMaxBrushSize, {20, 20});
     document.endStroke();
-    CHECK(terrain.kindAt(10, 12) == Kind::Grass); // the storehouse
-    const sim::PassabilityRules& rules = display.world().passabilityRules();
-    const auto groundAt = [&](std::int32_t x, std::int32_t y) {
-        return sim::tileSurroundings(terrain, x, y, sim::HeightScale::Terrain);
-    };
-    // A corner of water still leaves soil or a road's footing, two do not.
-    CHECK(sim::tileIsSoil(groundAt(20, 20), rules)); // the corn field
-    CHECK(sim::tileRoadable(groundAt(5, 4), rules)); // the road
-    CHECK(terrain.kindAt(26, 26) == Kind::Water);
+    for (const sim::TilePos tile : {sim::TilePos{10, 12}, sim::TilePos{10, 4}, sim::TilePos{20, 20}}) {
+        INFO("tile " << tile.x << ", " << tile.y);
+        CHECK(terrain.kindAt(tile.x, tile.y) == Kind::Water);
+    }
+    const std::string wet = fileBytes(document);
+    REQUIRE(document.undo());
+    CHECK(fileBytes(document) == dry);
+    REQUIRE(document.redo());
+    CHECK(fileBytes(document) == wet);
+
+    const std::filesystem::path maps = std::filesystem::temp_directory_path() / "kr_mapdoc_wet_test";
+    std::filesystem::remove_all(maps);
+    REQUIRE(saveNewMap(document.data(), maps, "Wet", testing::rules()).empty());
+    content::KrMapReadResult read = content::readKrMap(
+        maps / "Wet" / "Wet.krmap", {.tiles = testing::gameData().import.tileDefinitions,
+                                     .houses = data.houseTypes,
+                                     .units = data.unitDefinitions.types,
+                                     .wares = data.wares,
+                                     .fieldStages = data.fieldStages,
+                                     .playerColors = testing::gameData().import.playerColors});
+    std::filesystem::remove_all(maps);
+    REQUIRE(read.ok());
+
+    sim::World match = content::buildWorld(read.document->map, data, 1, content::testing::testLogger());
+    for (int tick = 0; tick < 3000; ++tick) {
+        match.tick();
+    }
+    CHECK_FALSE(match.houseAt({10, 12}).empty());
+    CHECK(match.fieldAt({20, 20}));
+    CHECK(match.terrain().overlayAt(10, 4) == sim::TileOverlay::Road);
+    sim::World loaded = content::makeRulesWorld(data, 1);
+    CHECK(sim::loadWorld(sim::saveWorld(match), loaded) == core::ReadError::None);
 }
 
 TEST_CASE("Painted ore is mineable, survives a save and goes with an undo", "[mapdoc]") {
@@ -271,7 +299,80 @@ TEST_CASE("Painted ore is mineable, survives a save and goes with an undo", "[ma
     }
 }
 
-TEST_CASE("Painted ore replaces a spent deposit and keeps an amount of its own", "[mapdoc]") {
+TEST_CASE("Painted ore is richest in the middle of a round and of a square brush", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    for (const Shape shape : {Shape::Square, Shape::Circle}) {
+        INFO("shape " << static_cast<int>(shape));
+        EditorDocument document = EditorDocument::flat(32, 32, testing::rules());
+        DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+        Stroke& stroke = document.beginStroke();
+        sample(document, display, stroke, Kind::Coal, shape, 9, {16, 16});
+        document.endStroke();
+        const auto stageAt = [&](std::int32_t dx, std::int32_t dy) {
+            const auto deposit = sim::decodeDeposit(document.data().map.terrain.depositAt(16 + dx, 16 + dy));
+            return deposit ? static_cast<int>(deposit->stage) : 0;
+        };
+        for (std::int32_t ring = 0; ring <= 4; ++ring) {
+            INFO("ring " << ring);
+            CHECK(stageAt(ring, 0) == 5 - ring);
+            CHECK(stageAt(0, -ring) == 5 - ring);
+        }
+        // Off the axes a square counts the larger distance, a circle the straight one.
+        CHECK(stageAt(2, 2) == 3);
+        CHECK(stageAt(3, 3) == (shape == Shape::Square ? 2 : 1));
+        CHECK(stageAt(4, 4) == (shape == Shape::Square ? 1 : 0));
+    }
+}
+
+TEST_CASE("Only the middle of the ore brush thins a vein, and undo brings back the tile's picture",
+          "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    using Resource = data::DepositResource;
+    content::MapDocument map = convertedMap();
+    sim::Terrain& furnished = map.map.terrain;
+    // The middle tile is iron already, so that no kind write clears its picture: only the deposit does.
+    for (std::int32_t y = 16; y <= 17; ++y) {
+        for (std::int32_t x = 16; x <= 17; ++x) {
+            furnished.setVertexKind(x, y, Kind::Iron);
+        }
+    }
+    // Rich ore under the middle and the rim of the brush, and poor ore between them.
+    for (const std::int32_t x : {16, 18}) {
+        furnished.setDeposit(x, 16, sim::encodeDeposit({Resource::Iron, 5, false}));
+    }
+    furnished.setDeposit(15, 16, sim::encodeDeposit({Resource::Iron, 1, false}));
+    const auto middle = static_cast<std::size_t>(16 * kEdge + 16);
+    map.map.look.looks[middle] = {.baseTile = 7};
+    furnished.setTileBase(16, 16, sim::kTileBaseSet | 3);
+    EditorDocument document(std::move(map), testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    const sim::Terrain& terrain = document.data().map.terrain;
+    const std::string start = fileBytes(document);
+    const auto stageAt = [&](std::int32_t x) {
+        const auto deposit = sim::decodeDeposit(terrain.depositAt(x, 16));
+        return deposit ? static_cast<int>(deposit->stage) : 0;
+    };
+
+    Stroke& stroke = document.beginStroke();
+    paint(stroke, display.world(), KindBrush{Kind::Iron, 3}, {.shape = Shape::Square, .size = 5}, {16, 16},
+          16, false);
+    document.endStroke();
+
+    CHECK(stageAt(16) == 3); // the middle overwrites downwards
+    CHECK(stageAt(15) == 2); // the ring around it raises
+    CHECK(stageAt(18) == 5); // the rim leaves richer ore
+    CHECK(document.data().map.look.looks[middle].baseTile == data::kNoSavedLook);
+    CHECK(terrain.tileBaseAt(16, 16) == sim::kTileBaseNone);
+
+    REQUIRE(document.undo());
+    CHECK(fileBytes(document) == start);
+}
+
+TEST_CASE("Painted ore replaces a spent deposit and overwrites one in the middle", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
     }
@@ -302,7 +403,7 @@ TEST_CASE("Painted ore replaces a spent deposit and keeps an amount of its own",
     CHECK(terrain.objectAt(15, 15) == 0);
     const auto kept = depositAt(16, 16);
     REQUIRE(kept);
-    CHECK(kept->stage == 2);
+    CHECK(kept->stage == 5); // the brush's middle tile
 
     sample(document, display, stroke, Kind::IronMount, Shape::Square, 5, {16, 16});
     const auto bare = depositAt(16, 16);

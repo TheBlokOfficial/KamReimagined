@@ -7,6 +7,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-001** (2026-12-04) Woodcutter's cutting point: deferred by the owner on 2026-12-22, may never be added. [map](recon/gameplay-gaps-recon/map.md)
 - **B-002** (2026-11-03) Known bug left open at phase 2 close, March stalls: troops wait behind their mates and stand still before moving off when going round a mountain.
   - Tests `march_column_pass` and `march_mountain_detour` (`knownBug`) pin the current behaviour, but their deadlines are shorter than infantry can walk even on an empty map: re-base both from a metrics run first (tests only, ~200/30). A real excess remains at the one-wide pass, cause unknown. [diagnosis](recon/group-movement-recon/b002-diagnosis.md)
+- **B-119** (2026-12-23) A fighting unit that gets a move order it ignores still plays the order-accepted sound; in Remake it keeps fighting too, but silently.
 - **B-003** (2026-11-03) Known bug left open at phase 2 close, archers keep shooting on retreat.
   - Campaign map 20, archers on a bridge about 8-10 tiles from enemy crossbowmen; after a march order to the rear some members stay and keep shooting (in a group of ~30 a few front-row archers shoot long after the rest left), while Remake stops every archer at once.
   - Likely cause: one member still standing in range puts the enemy back on the group's list, and the group's help check pulls the marching members back to shoot. Scenario `archer_retreat` does not reproduce it in open field.
@@ -26,7 +27,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 
 ## Look and UI
 
-- **B-116** (2026-12-23) Editor: the amount of a deposit chosen with the brush (the mix of today, or 1 to 5). [editor-brush-options.md](research/kam-remake/editor-brush-options.md)
 - **B-117** (2026-12-23) Flowing water has a random direction per tile; look at a wide painted river and align it if it looks chaotic. [editor-brush-options.md](research/kam-remake/editor-brush-options.md)
 - **B-007** (2026-12-04) Minimap extras not in the ADR. [ADR-0032](decisions/0032-minimap.md)
   - Remake's alerts (fight pulses, a UI-side wall-clock wave), beacons (80 ticks, 5 per owner) and the own/ally/enemy colour mode.

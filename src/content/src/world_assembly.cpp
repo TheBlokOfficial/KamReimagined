@@ -452,6 +452,14 @@ namespace kr::content {
         }
         data.objectRules = std::move(objectRules.table);
 
+        auto objectGroups =
+            data::readObjectGroups(dataDir / "objects" / "object_groups.json", sim.terrainKinds.kinds.size());
+        if (!objectGroups.ok()) {
+            out.error = objectGroups.error.toString();
+            return out;
+        }
+        data.objectGroups = std::move(objectGroups.groups);
+
         auto playerColors = data::readPlayerColors(dataDir / "players" / "player_colors.json");
         if (!playerColors.ok()) {
             out.error = playerColors.error.toString();
