@@ -56,6 +56,8 @@ namespace kr::game {
         void preset(const EditorShow& show) noexcept;
 
         [[nodiscard]] MapTool* tool() const noexcept { return m_pages.tool(); }
+        // True while a map is being generated to replace the edited one; the map takes no edits then.
+        [[nodiscard]] bool generating() const noexcept { return m_terrain.generating(); }
         // Esc with no stroke running.
         void escape() {
             const EditorPage* before = m_pages.shown();

@@ -371,7 +371,7 @@ namespace kr::game {
                 }
             }
             // An Esc that left the error view must not also put the tool away.
-            if (escape && !back) {
+            if (escape && !back && !m_column->generating()) {
                 if (m_strokeTool != nullptr) {
                     cancelStroke();
                 } else {
@@ -380,7 +380,11 @@ namespace kr::game {
             }
             // Going back from the question, or away from it, keeps the program open.
             m_closePending = m_closePending && m_column->asking();
-            updatePointer(input, overUi, elapsedMs);
+            if (m_column->generating()) {
+                m_mapHovered = false; // no tool and no selection until the new map is in
+            } else {
+                updatePointer(input, overUi, elapsedMs);
+            }
             // A running stroke goes on under the box, but its outline would be drawn across it.
             m_mapHovered = m_mapHovered && !overBox;
             m_column->refresh(m_tree, *m_session);

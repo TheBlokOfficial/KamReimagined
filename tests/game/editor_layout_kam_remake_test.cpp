@@ -185,7 +185,11 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
         kr::ui::UiTree tree(std::move(assets));
 
         kr::game::TerrainPage terrain(tree, texts, import.data->objectGroups, sim.data->mapElements,
-                                      sim.data->treeRules);
+                                      sim.data->treeRules,
+                                      {.sim = *sim.data,
+                                       .import = *import.data,
+                                       .dataDir = KR_GAME_DATA_DIR,
+                                       .log = kr::content::testing::testLogger()});
         kr::game::TownPage town(tree, texts, *sim.data);
         kr::game::PlayersPage players(tree, texts,
                                       {.houses = sim.data->houseTypes,
@@ -357,7 +361,7 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
         for (const std::uint32_t title :
              {data::kTextEditorTitleGround, data::kTextEditorTitleHeight, data::kTextEditorTitleObjects,
               data::kTextEditorTitlePlayer, data::kTextEditorTitleHouseLocks, data::kTextEditorTitleUnitLocks,
-              data::kTextEditorTitleTradeLocks}) {
+              data::kTextEditorTitleTradeLocks, data::kTextEditorTitleGenerator}) {
             INFO("title " << texts.text(title));
             CHECK(fonts.size(FontId::Outline, texts.text(title), 0, false).width <= kr::ui::kSidePageWidth);
         }

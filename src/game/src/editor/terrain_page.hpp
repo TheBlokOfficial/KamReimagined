@@ -2,6 +2,7 @@
 
 #include "editor_context.hpp"
 #include "editor_page.hpp"
+#include "generator_view.hpp"
 
 #include <kr/data/localized_texts.hpp>
 #include <kr/data/object_groups.hpp>
@@ -236,9 +237,10 @@ namespace kr::game {
 
     class TerrainPage final : public EditorPage {
     public:
-        // `groups`, `elements` and `trees` must outlive the page.
+        // `texts`, `groups`, `elements`, `trees` and what `generator` refers to must outlive the page.
         TerrainPage(ui::UiTree& tree, const data::LocalizedTexts& texts, const data::ObjectGroups& groups,
-                    const data::MapElements& elements, const sim::TreeRules& trees);
+                    const data::MapElements& elements, const sim::TreeRules& trees,
+                    const GeneratorSources& generator);
 
         // Takes the sub-tab, ground kind, brush size and shape that `show` sets, with that tool in hand.
         void preset(const EditorShow& show) noexcept;
@@ -249,10 +251,23 @@ namespace kr::game {
         [[nodiscard]] int contentStep() const noexcept override { return kContentStep; }
         [[nodiscard]] MapTool* tool() noexcept override;
         bool escape() override;
+        [[nodiscard]] bool textFocus(const ui::UiTree& tree) const override {
+            return m_generator.textFocus(tree);
+        }
+        // Enter and Esc leave the Generator page's seed field.
+        void textKeys(ui::UiTree& tree, const platform::Input& keys) {
+            if (textFocus(tree) &&
+                (keys.wasPressed(platform::Key::Enter) || keys.wasPressed(platform::Key::Escape))) {
+                tree.clearFocus();
+            }
+        }
+        // As GeneratorView::generating and GeneratorView::finish.
+        [[nodiscard]] bool generating() const noexcept { return m_generator.generating(); }
+        void finishGeneration(EditorSession& session) { m_generator.finish(session); }
 
     private:
         // The sub-tabs, left to right.
-        enum class Tool : std::uint8_t { Kind, Height, Object };
+        enum class Tool : std::uint8_t { Kind, Height, Object, Generator };
 
         struct Swatch {
             sim::TerrainKind kind = sim::TerrainKind::Grass;
@@ -278,8 +293,8 @@ namespace kr::game {
         Tool m_chosen = Tool::Kind;
         bool m_inHand = true; // false once the player put the tool away, so a click on the map selects
         ui::ControlId m_title = ui::kNoControl;
-        std::array<ui::ControlId, 3> m_toolButtons{};
-        std::array<std::string, 3> m_toolTitles;
+        std::array<ui::ControlId, 4> m_toolButtons{};
+        std::array<std::string, 4> m_toolTitles;
         std::string m_noToolTitle;
         std::string m_amountNote; // what an ore button's hint adds after the name, before filling in
         ui::ControlId m_brushControls = ui::kNoControl; // size and shape, for every tool that has them
@@ -311,6 +326,8 @@ namespace kr::game {
         std::array<ui::ControlId, kAgeButtons> m_ages{};
         std::array<std::string, kObjectCategories> m_categoryNames;
         std::string m_densityNote; // what the chosen category's hint adds, before filling in
+        GeneratorView m_generator;
+        const ui::UiTree& m_tree;
     };
 
 }

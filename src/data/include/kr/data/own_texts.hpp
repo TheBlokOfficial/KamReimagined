@@ -161,6 +161,32 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorInBarracks = kOwnTextBase + 257;
     inline constexpr std::uint32_t kTextEditorInTownHall = kOwnTextBase + 258;
     // Shown by the editor for a map opened without its mission.
+    // The map editor's Generator page.
+    inline constexpr std::uint32_t kTextEditorTitleGenerator = kOwnTextBase + 450;
+    inline constexpr std::uint32_t kTextEditorGenPlayers = kOwnTextBase + 451;
+    inline constexpr std::uint32_t kTextEditorGenTeams = kOwnTextBase + 452;
+    inline constexpr std::uint32_t kTextEditorGenFreeForAll = kOwnTextBase + 453;
+    inline constexpr std::uint32_t kTextEditorGenSeed = kOwnTextBase + 454;
+    inline constexpr std::uint32_t kTextEditorGenPin = kOwnTextBase + 455;
+    inline constexpr std::uint32_t kTextEditorGenRun = kOwnTextBase + 456;
+    inline constexpr std::uint32_t kTextEditorGenRunning = kOwnTextBase + 457;
+    inline constexpr std::uint32_t kTextEditorGenAsk = kOwnTextBase + 458;
+    inline constexpr std::uint32_t kTextEditorGenDone = kOwnTextBase + 459;
+    inline constexpr std::uint32_t kTextEditorGenFlawed = kOwnTextBase + 460;
+    inline constexpr std::uint32_t kTextEditorGenNone = kOwnTextBase + 461;
+    inline constexpr std::uint32_t kTextEditorGenPlayer = kOwnTextBase + 462;
+    inline constexpr std::uint32_t kTextEditorGenLeak = kOwnTextBase + 463;
+    inline constexpr std::uint32_t kTextEditorGenCutOff = kOwnTextBase + 464;
+    inline constexpr std::uint32_t kTextEditorGenNoRoom = kOwnTextBase + 465;
+    inline constexpr std::uint32_t kTextEditorGenSoil = kOwnTextBase + 466;
+    inline constexpr std::uint32_t kTextEditorGenTimber = kOwnTextBase + 467;
+    inline constexpr std::uint32_t kTextEditorGenIronMines = kOwnTextBase + 468;
+    inline constexpr std::uint32_t kTextEditorGenGoldMines = kOwnTextBase + 469;
+    inline constexpr std::uint32_t kTextEditorGenStone = kOwnTextBase + 470;
+    inline constexpr std::uint32_t kTextEditorGenCoal = kOwnTextBase + 471;
+    inline constexpr std::uint32_t kTextEditorGenIron = kOwnTextBase + 472;
+    inline constexpr std::uint32_t kTextEditorGenGold = kOwnTextBase + 473;
+
     inline constexpr std::uint32_t kTextEditorMissionLost = kOwnTextBase + 420;
     // The ground uncovered for a player from the start: the button's hint.
     inline constexpr std::uint32_t kTextEditorRevealedArea = kOwnTextBase + 390;
