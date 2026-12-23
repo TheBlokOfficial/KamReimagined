@@ -424,7 +424,21 @@ namespace kr::mapgen::detail {
                     clearance(x, y) < 22 + (m_shape.sample(x, y).toInt() - 128) * 28 / 128) {
                     return false;
                 }
-                return !inCore(x, y);
+                return openSouth(x, y) && !inCore(x, y);
+            }
+
+            // Stonemasons dig a stone tile from the tile south of it, so a mountain or water just south of
+            // the vertex would shut the stone above for good.
+            [[nodiscard]] bool openSouth(std::int32_t x, std::int32_t y) const {
+                for (std::int32_t vy = y + 1; vy <= std::min(y + 3, m_side - 1); ++vy) {
+                    for (std::int32_t vx = x - 1; vx <= x + 1; ++vx) {
+                        if (m_masks.barrier.at(vx, vy) != kNoBarrier ||
+                            m_masks.stamped.at(vx, vy) == kBlocking) {
+                            return false;
+                        }
+                    }
+                }
+                return true;
             }
 
             // Walk in tenths of a tile from the player's fronts of one metal to the vertex.
@@ -760,17 +774,24 @@ namespace kr::mapgen::detail {
                 return patch;
             }
 
+            // Only the corners of tiles that hold stone turn to rock. Digging uncovers ground at the corners
+            // of spent tiles alone, so a rock vertex beside them would never clear and would keep the
+            // tiles round it closed to stonemasons.
             void layStone(const Patch& patch, std::int32_t tiles) {
-                for (const std::int32_t vertex : patch.vertices) {
-                    const std::size_t i = at(vertex);
-                    m_content.kind[i] = kindByte(TerrainKind::Stone);
-                    m_content.height[i] = byte(m_content.under[i] + 4);
-                    m_masks.stamped.values[i] = kBlocking;
-                }
                 const std::size_t count = std::min(patch.tiles.size(), at(tiles));
                 for (std::size_t i = 0; i < count; ++i) {
                     const std::int32_t stage = i * 3 < count ? 5 : (i * 3 < count * 2 ? 4 : 3);
                     setDeposit(patch.tiles[i], DepositResource::Stone, stage);
+                    const std::int32_t x = patch.tiles[i] % m_context.size;
+                    const std::int32_t y = patch.tiles[i] / m_context.size;
+                    for (std::int32_t vy = y; vy <= y + 1; ++vy) {
+                        for (std::int32_t vx = x; vx <= x + 1; ++vx) {
+                            const std::size_t v = cell(m_side, vx, vy);
+                            m_content.kind[v] = kindByte(TerrainKind::Stone);
+                            m_content.height[v] = byte(m_content.under[v] + 4);
+                            m_masks.stamped.values[v] = kBlocking;
+                        }
+                    }
                 }
             }
 

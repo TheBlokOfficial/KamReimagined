@@ -366,6 +366,8 @@ namespace kr::mapgen::detail {
             [](std::int32_t, std::int32_t) {});
         const core::ValueNoise strengths = context.noise(Pass::Relief, 12, 4);
         core::RandomStream jitter = context.random(Pass::Relief, 2);
+        std::vector<std::int32_t> lift(content.kind.size(), 0);
+        std::vector<std::uint8_t> raised(content.kind.size(), 0);
         for (std::int32_t y = 0; y < side; ++y) {
             for (std::int32_t x = 0; x < side; ++x) {
                 const std::size_t i = cell(side, x, y);
@@ -377,9 +379,36 @@ namespace kr::mapgen::detail {
                     continue;
                 }
                 const std::int32_t strength = 100 + signedSample(strengths, x, y) * 110 / 128;
-                const std::int32_t lift =
-                    numbers.stoneLift[at(std::min(depth[i], 4) - 2)] * strength / 100 + stray;
-                content.height[i] = static_cast<std::uint8_t>(std::clamp(content.under[i] + lift, 0, kTop));
+                raised[i] = 1;
+                lift[i] =
+                    std::max(numbers.stoneLift[at(std::min(depth[i], 4) - 2)] * strength / 100 + stray, 0);
+            }
+        }
+        // A tile dug out becomes the stand for the stone north of it while the corners it shares with
+        // that stone are still partly raised. The hill therefore climbs gently from the south and from
+        // its flanks, where a steeper face would be too steep to stand under; it may drop sharply north.
+        constexpr std::int32_t kStep = 16; // map height units from one vertex to the next
+        for (std::int32_t y = side - 2; y >= 0; --y) {
+            const auto limit = [&](std::int32_t x, std::int32_t from, std::int32_t row) {
+                if (from >= 0 && from < side) {
+                    lift[cell(side, x, y)] =
+                        std::min(lift[cell(side, x, y)], lift[cell(side, from, row)] + kStep);
+                }
+            };
+            for (std::int32_t x = 0; x < side; ++x) {
+                for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                    limit(x, x + dx, y + 1);
+                }
+                limit(x, x - 1, y);
+            }
+            for (std::int32_t x = side - 1; x >= 0; --x) {
+                limit(x, x + 1, y);
+            }
+        }
+        for (std::size_t i = 0; i < lift.size(); ++i) {
+            if (raised[i] != 0) {
+                content.height[i] =
+                    static_cast<std::uint8_t>(std::clamp(content.under[i] + lift[i], 0, kTop));
             }
         }
     }

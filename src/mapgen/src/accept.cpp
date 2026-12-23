@@ -4,7 +4,10 @@
 #include <kr/core/isqrt.hpp>
 #include <kr/data/house_footprint.hpp>
 #include <kr/sim/build_query.hpp>
+#include <kr/sim/ground_derive.hpp>
 #include <kr/sim/passability.hpp>
+#include <kr/sim/stone_dig.hpp>
+#include <kr/sim/terrain_state.hpp>
 #include <kr/sim/walk_connect.hpp>
 
 #include <algorithm>
@@ -91,6 +94,62 @@ namespace kr::mapgen::detail {
                 },
                 [](std::int32_t, std::int32_t) {});
             return cost;
+        }
+
+        // Per tile: 1 where stonemasons can spend the stone, digging on for as long as any stone opens up.
+        // Each tile is dug from the tile south of it, which must be walkable then and either lie in a
+        // start's walk area or have been shut until the digging opened it. Plays the digging itself, as
+        // every hit reshapes the ground and may close or open the tiles round it.
+        std::vector<std::uint8_t> quarriable(const Context& context, const Plan& plan,
+                                             const sim::Terrain& terrain, const sim::PassabilityRules& rules,
+                                             const sim::PassabilityCache& cache) {
+            const std::int32_t size = context.size;
+            const auto holdsStone = [](const sim::Terrain& of, std::int32_t x, std::int32_t y) {
+                const auto deposit = sim::decodeDeposit(of.depositAt(x, y));
+                return deposit && deposit->resource == data::DepositResource::Stone && !deposit->exhausted;
+            };
+            std::vector<sim::AreaId> areas;
+            for (const Point& home : plan.homes) {
+                areas.push_back(cache.walkConnectAt(home.x / kSub, home.y / kSub, sim::Passability::Walk));
+            }
+            std::vector<sim::TilePos> stones;
+            for (std::int32_t y = 0; y < size; ++y) {
+                for (std::int32_t x = 0; x < size; ++x) {
+                    if (holdsStone(terrain, x, y)) {
+                        stones.push_back({x, y});
+                    }
+                }
+            }
+
+            sim::Terrain start = terrain;
+            sim::deriveGround(start, rules);
+            sim::TerrainState state(start, rules);
+            std::vector<std::uint8_t> spent(at(size) * at(size), 0);
+            const auto standable = [&](std::int32_t x, std::int32_t y) {
+                if (y >= size) {
+                    return false;
+                }
+                const sim::AreaId before = cache.walkConnectAt(x, y, sim::Passability::Walk);
+                if (before != sim::kNoArea && std::ranges::find(areas, before) == areas.end()) {
+                    return false;
+                }
+                const sim::TileSurroundings ground =
+                    sim::tileSurroundings(state.terrain(), x, y, sim::HeightScale::Terrain);
+                return (sim::computePassability(ground, rules) &
+                        sim::passabilityBit(sim::Passability::Walk)) != 0;
+            };
+            for (bool dug = true; dug;) {
+                dug = false;
+                for (const sim::TilePos stone : stones) {
+                    const std::size_t i = cell(size, stone.x, stone.y);
+                    if (spent[i] == 0 && standable(stone.x, stone.y + 1)) {
+                        dug = sim::digStone(state, stone) || dug;
+                        spent[i] = holdsStone(state.terrain(), stone.x, stone.y) ? 0 : 1;
+                        state.clearJournals();
+                    }
+                }
+            }
+            return spent;
         }
 
         constexpr std::int32_t kFieldGap = 3;     // coal tiles no farther apart belong to one field
@@ -196,7 +255,8 @@ namespace kr::mapgen::detail {
             return holdings;
         }
 
-        void checkPlayer(Check& check, const Plan& plan, std::int32_t player, Entrances& entrances,
+        void checkPlayer(Check& check, const Plan& plan, std::int32_t player,
+                         const std::vector<std::uint8_t>& stone, Entrances& entrances,
                          std::vector<std::string>& failures) {
             const Context& context = check.context;
             const GeneratorNumbers& numbers = context.numbers;
@@ -248,7 +308,9 @@ namespace kr::mapgen::detail {
                     }
                     if (const auto deposit = sim::decodeDeposit(check.terrain.depositAt(x, y))) {
                         const auto resource = static_cast<std::size_t>(deposit->resource);
-                        ++deposits[resource];
+                        // Stone nobody can dig out is worth nothing to the player.
+                        deposits[resource] +=
+                            deposit->resource != data::DepositResource::Stone || stone[i] != 0 ? 1 : 0;
                         for (std::int32_t dy = -1; dy <= 1 && !reached[resource]; ++dy) {
                             for (std::int32_t dx = -1; dx <= 1; ++dx) {
                                 if (check.terrain.containsTile(x + dx, y + dy) &&
@@ -275,7 +337,11 @@ namespace kr::mapgen::detail {
                 if (r == static_cast<std::size_t>(data::DepositResource::Coal)) {
                     continue;
                 }
-                if (!reached[r] || deposits[r] < numbers.deposits[r].tiles * 3 / 4) {
+                // Stone is held close to its full amount, so that no start has visibly less to build with.
+                const std::int32_t least = r == static_cast<std::size_t>(data::DepositResource::Stone)
+                                               ? numbers.deposits[r].tiles * 9 / 10
+                                               : numbers.deposits[r].tiles * 3 / 4;
+                if (!reached[r] || deposits[r] < least) {
                     fail(std::string(kResources[r]) + " " + std::to_string(deposits[r]));
                 }
             }
@@ -403,8 +469,9 @@ namespace kr::mapgen::detail {
 
         Check check{.context = context, .terrain = terrain, .rules = rules, .cache = cache, .taken = {}};
         std::vector<Entrances> entrances(at(context.players));
+        const std::vector<std::uint8_t> stone = quarriable(context, plan, terrain, rules, cache);
         for (std::int32_t p = 0; p < context.players; ++p) {
-            checkPlayer(check, plan, p, entrances[at(p)], failures);
+            checkPlayer(check, plan, p, stone, entrances[at(p)], failures);
         }
         report.coalReach = coalTendency(context).reach;
         report.coal = coalHoldings(check, plan, entrances);

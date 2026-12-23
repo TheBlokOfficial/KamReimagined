@@ -82,6 +82,8 @@ namespace {
                                                                {.seed = 3, .players = 8, .teams = 2},
                                                                {.seed = 5, .players = 6}}};
 
+    constexpr std::int32_t kStoneReach = 45; // tiles from a start within which its stone counts
+
     // Walking distance in tenths of a tile from the nearest of `from` to every tile; -1 where none gets.
     std::vector<std::int32_t> walks(const sim::PassabilityCache& cache, std::int32_t width,
                                     std::int32_t height, const std::vector<sim::TilePos>& from) {
@@ -702,19 +704,27 @@ TEST_CASE("Nearly every seed gives an accepted map", "[mapgen][slow]") {
 
 namespace {
 
-    // The stone tiles still unspent once stonemasons of every home have dug all they can get at, each
-    // from the walkable tile south of the stone.
-    std::int32_t stoneOutOfReach(const GenerateResult& result) {
+    // Per start, the stone tiles within its reach that stonemasons can spend, digging on for as long as
+    // any stone opens up, each tile from the walkable tile south of it.
+    std::vector<std::int32_t> quarriedStone(const GenerateResult& result) {
         const sim::PassabilityRules rules(gameData().sim.terrainKinds, gameData().sim.mapElements,
                                           gameData().sim.deposits);
         sim::Terrain start = result.map->map.terrain;
         sim::deriveGround(start, rules);
         sim::TerrainState state(start, rules);
         const sim::Terrain& terrain = state.terrain();
-        const auto holdsStone = [&](std::int32_t x, std::int32_t y) {
-            const auto deposit = sim::decodeDeposit(terrain.depositAt(x, y));
+        const auto holdsStone = [&](sim::TilePos at) {
+            const auto deposit = sim::decodeDeposit(terrain.depositAt(at.x, at.y));
             return deposit && deposit->resource == data::DepositResource::Stone && !deposit->exhausted;
         };
+        std::vector<sim::TilePos> stones;
+        for (std::int32_t y = 0; y + 1 < terrain.height(); ++y) {
+            for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                if (holdsStone({x, y})) {
+                    stones.push_back({x, y});
+                }
+            }
+        }
 
         bool dug = true;
         while (dug) {
@@ -725,44 +735,46 @@ namespace {
             for (const Point& home : result.plan.homes) {
                 homes.push_back(cache.walkConnectAt(home.x / kSub, home.y / kSub, sim::Passability::Walk));
             }
-            for (std::int32_t y = 0; y + 1 < terrain.height(); ++y) {
-                for (std::int32_t x = 0; x < terrain.width(); ++x) {
-                    const auto stand = cache.walkConnectAt(x, y + 1, sim::Passability::Walk);
-                    if (holdsStone(x, y) && stand != sim::kNoArea &&
-                        std::ranges::find(homes, stand) != homes.end()) {
-                        dug = sim::digStone(state, {x, y}) || dug;
-                        state.clearJournals();
-                    }
+            for (const sim::TilePos at : stones) {
+                const auto stand = cache.walkConnectAt(at.x, at.y + 1, sim::Passability::Walk);
+                if (holdsStone(at) && stand != sim::kNoArea &&
+                    std::ranges::find(homes, stand) != homes.end()) {
+                    dug = sim::digStone(state, at) || dug;
+                    state.clearJournals();
                 }
             }
         }
 
-        std::int32_t left = 0;
-        for (std::int32_t y = 0; y < terrain.height(); ++y) {
-            for (std::int32_t x = 0; x < terrain.width(); ++x) {
-                left += holdsStone(x, y) ? 1 : 0;
-            }
+        std::vector<std::int32_t> quarried;
+        for (const Point& home : result.plan.homes) {
+            quarried.push_back(static_cast<std::int32_t>(std::ranges::count_if(stones, [&](sim::TilePos at) {
+                const std::int32_t dx = at.x - home.x / kSub;
+                const std::int32_t dy = at.y - home.y / kSub;
+                return dx * dx + dy * dy <= kStoneReach * kStoneReach && !holdsStone(at);
+            })));
         }
-        return left;
+        return quarried;
     }
 
 }
 
-// A stone outcrop stands as a hill, whose slopes must not cut off the tiles stonemasons work from, at the
-// start or as the digging reshapes it.
-TEST_CASE("The hill of a stone outcrop keeps no stone from the stonemasons", "[mapgen]") {
+// A start's stone is only worth what stonemasons can get at: an outcrop with a ragged south edge, a
+// mountain below it or a hill too steep to stand under would leave part of it in the ground for good.
+TEST_CASE("Every start can quarry its stone", "[mapgen]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
     }
-    const GeneratorSettings settings{.seed = 11, .players = 4, .teams = 2};
-    GeneratorNumbers level = gameData().numbers;
-    level.relief.stoneLift = {};
-    level.relief.stoneNoise = 0;
-    const GenerateResult hills = generate(settings, gameData().rules());
-    const GenerateResult flat = generate(settings, {gameData().sim, gameData().import, level});
-    REQUIRE(hills.map);
-    REQUIRE(flat.map);
-    CHECK(stoneOutOfReach(hills) <= stoneOutOfReach(flat));
+    const std::int32_t stone = gameData().numbers.deposits[0].tiles;
+    for (const GeneratorSettings& settings :
+         {GeneratorSettings{.seed = 11, .players = 4, .teams = 2}, kMixedSettings[1]}) {
+        const GenerateResult result = generate(settings, gameData().rules());
+        REQUIRE(result.map);
+        const std::vector<std::int32_t> quarried = quarriedStone(result);
+        for (std::size_t p = 0; p < quarried.size(); ++p) {
+            CAPTURE(settings.seed, p);
+            CHECK(quarried[p] >= stone * 9 / 10);
+        }
+    }
 }
 TEST_CASE("Generated maps meet the conditions of play and take mines on their feet", "[mapgen]") {
     if (content::testing::gamePackDir().empty()) {
