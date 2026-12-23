@@ -232,6 +232,10 @@ namespace kr::mapgen::detail {
     // the crossing into the barrier mask and moves the opening onto it, possibly to another border of the
     // same river. The water mask must be final but for this.
     void layCrossings(const Context& context, Plan& plan, Masks& masks);
+    // Gives every vertex of water one surface of soft swells over a calmed level, the same for rivers,
+    // lakes and seas. Moves no dry vertex. Goes before the crossings are paved, which level the water
+    // round a bridge.
+    void shapeWater(const Context& context, Content& content);
     // The ground and tiles of the river crossings: a bridge with its paved ends, or a level causeway,
     // each with a worn track.
     void paveCrossings(const Context& context, const Plan& plan, Content& content);

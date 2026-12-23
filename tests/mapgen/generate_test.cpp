@@ -155,6 +155,66 @@ TEST_CASE("The coal of a generated map smelts all its iron and gold", "[mapgen]"
           of(data::DepositResource::Gold) + 2 * of(data::DepositResource::Iron));
 }
 
+// The land's noise left under the water, or no heights at all, shows only in the picture: ridges and pits,
+// or one flat colour.
+TEST_CASE("Water has one surface of soft swells", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    constexpr std::int32_t kWindow = 9;
+    for (const std::uint64_t seed : {11, 19, 21}) {
+        CAPTURE(seed);
+        const GenerateResult result = generate({.seed = seed, .players = 8}, gameData().rules());
+        REQUIRE(result.map);
+        const sim::Terrain& terrain = result.map->map.terrain;
+        const auto wet = [&](std::int32_t x, std::int32_t y) {
+            return terrain.kindAt(x, y) == sim::TerrainKind::Water;
+        };
+        std::vector<std::int32_t> steps;
+        std::int32_t flat = 0;
+        for (std::int32_t y = 0; y < terrain.height(); ++y) {
+            for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                if (!wet(x, y)) {
+                    continue;
+                }
+                const std::int32_t own = terrain.heightAt(x, y);
+                if (wet(x + 1, y)) {
+                    steps.push_back(std::abs(terrain.heightAt(x + 1, y) - own));
+                }
+                if (wet(x, y + 1)) {
+                    steps.push_back(std::abs(terrain.heightAt(x, y + 1) - own));
+                }
+                if (x + kWindow > terrain.width() || y + kWindow > terrain.height()) {
+                    continue;
+                }
+                bool open = true;
+                std::int32_t low = own;
+                std::int32_t high = own;
+                for (std::int32_t dy = 0; dy < kWindow && open; ++dy) {
+                    for (std::int32_t dx = 0; dx < kWindow && open; ++dx) {
+                        open = wet(x + dx, y + dy);
+                        low = std::min<std::int32_t>(low, terrain.heightAt(x + dx, y + dy));
+                        high = std::max<std::int32_t>(high, terrain.heightAt(x + dx, y + dy));
+                    }
+                }
+                flat += open && high - low <= 2 ? 1 : 0;
+            }
+        }
+        REQUIRE(steps.size() > 500);
+        std::ranges::sort(steps);
+        std::int64_t sum = 0;
+        for (const std::int32_t step : steps) {
+            sum += step;
+        }
+        // In the map's heights, 1.7 to one of the unevenness a painter sees.
+        const auto mean10 = sum * 10 / static_cast<std::int64_t>(steps.size());
+        CHECK(mean10 >= 25);
+        CHECK(mean10 <= 94);
+        CHECK(steps[steps.size() * 99 / 100] <= 31);
+        CHECK(flat == 0);
+    }
+}
+
 // Later passes repaint the ground, so one of them could put grass or a mountain's edge back beside coal.
 TEST_CASE("Coal lies on earth with earth all round it", "[mapgen]") {
     if (content::testing::gamePackDir().empty()) {
