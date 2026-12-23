@@ -97,6 +97,10 @@ already has a built town. The generator does not touch buildings; it only knows 
 - **Equal means, not equal looks.** By default every player starts with about the same amount of each ore and about the
   same number of places where a mine really fits, iron above all, because not every shape of mountain takes one. The
   arrangement differs freely. Coal follows from what the gold and iron at a start need to be used up.
+- **Coal belongs near the mines**, because smelters and smithies rise beside them and serfs carry coal, gold and iron
+  there: what counts is its distance from the gold and iron, not only from the start. One large field and several small
+  ones both make sense. Small ones are the usual, more intimate choice and easier to compose; a large one suits a map
+  with wide town ground, where it becomes an industrial district. The total at a start is the same either way.
 - **A map without iron** is valid when no player has any: everybody then fights with leather and wood, without the
   highest tier. Iron missing for only some of the players is a fault, on an uneven map too.
 - **Balance** is judged between teams, not between players, and is one [setting](#players-settings) with three steps.
@@ -246,7 +250,7 @@ crossing, ornament), components offer to fill it, and a map must work with any o
 A wish about how a map is built (number of rivers, height of mountains, amount of forest) fails the first question.
 
 Three preferences, each with a few named steps and "random", as in the map setup of Civilization VI: **start** (modest,
-normal, rich), **balance** (symmetric, fair, varied, see [Play](#play)) and **climate** (cold, temperate, warm). Size
+normal, rich: how much iron, gold and stone there is, with coal following from the metals), **balance** (symmetric, fair, varied, see [Play](#play)) and **climate** (cold, temperate, warm). Size
 follows from the number of players. Proposed beside them: hiding the map before the match. What the map is like is never
 a setting but the generator's invention, and any of these is as good as another: mountains running down to the sea,
 clearings among woods with hills that form a shape, a map set wholly in mountains, earth and tundra, or a wooded one
