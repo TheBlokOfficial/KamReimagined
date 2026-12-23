@@ -1,5 +1,7 @@
 #include "brush_kind.hpp"
 
+#include "brush_objects.hpp"
+
 #include <kr/core/random.hpp>
 #include <kr/sim/passability.hpp>
 
@@ -200,6 +202,7 @@ namespace kr::mapdoc {
             for (const sim::TilePos tile : brushTiles(stroke.data().map.terrain.view(), area, centre)) {
                 settleDeposit(stroke, display, tile, brush.kind);
             }
+            scatterPainted(stroke, display, brush, area, centre);
             return;
         }
         // One vertex covers no tile; it may complete any of the four around it.

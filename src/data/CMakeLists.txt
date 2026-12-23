@@ -33,6 +33,7 @@ kr_add_module(data
         src/mission_script.cpp
         src/mission_unlocks.cpp
         src/movement_rules.cpp
+        src/object_groups.cpp
         src/own_texts.cpp
         src/pack_file.cpp
         src/palette.cpp

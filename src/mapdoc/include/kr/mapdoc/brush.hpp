@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/data/object_groups.hpp>
 #include <kr/mapdoc/editor_document.hpp>
 #include <kr/mapdoc/stroke.hpp>
 #include <kr/sim/direction.hpp>
@@ -8,6 +9,8 @@
 
 #include <cstdint>
 #include <functional>
+#include <optional>
+#include <span>
 #include <variant>
 #include <vector>
 
@@ -29,6 +32,23 @@ namespace kr::mapdoc {
         std::int32_t radius = 2;
     };
 
+    // The stage a painted tree stands at. Mixed draws one of the species' stages for each tree. A species
+    // with fewer stages gives its oldest one.
+    enum class TreeStage : std::uint8_t { Young, Medium, Big, Full, Mixed };
+
+    // What a KindBrush strews over the ground it paints. Each tile of the area (none with size 0) whose four
+    // corners are the painted kind and that has no object, overlay, house, field or deposit takes, with
+    // chance `densityPercent`, an object of the kind's mix (ObjectGroups::byKind, placeable ones), else with
+    // the same chance a tree as a TreeBrush places it. Nothing is replaced. A tile's choice follows from the
+    // tile and `seed` alone, so holding the brush with one seed adds nothing. A blocking object stays off
+    // units and roads.
+    struct KindScatter {
+        const data::ObjectGroups* groups = nullptr; // must outlive the call; null scatters nothing
+        std::uint8_t densityPercent = 10;           // 0..100
+        TreeStage stage = TreeStage::Mixed;
+        std::uint32_t seed = 0;
+    };
+
     // A terrain kind on the vertices of brushVertices(). A vertex is left alone when a house stands on a
     // tile around it, or when the kind would leave a road there unroadable or a field there without soil
     // under it. A deposit on a tile around a changed vertex is removed unless the new kind is its own:
@@ -41,25 +61,47 @@ namespace kr::mapdoc {
     // the tile alone. A map object stays on its tile, with the deposit under it.
     // IronMount and GoldMount turn any deposit on such a tile into an exhausted one of their resource;
     // they lay none on a tile without one.
+    // With `scatter` set, a sample then strews objects over the painted ground.
     // Erasing changes nothing.
     struct KindBrush {
         sim::TerrainKind kind = sim::TerrainKind::Grass;
+        std::optional<KindScatter> scatter = {};
     };
 
-    // Full-grown trees of the species that suit the ground. `densityPercent` of the tiles are chosen by
+    // Trees of the species that suit the ground, at `stage`. `densityPercent` of the tiles are chosen by
     // tile and `seed` alone, so holding the brush over a place with one seed adds nothing more. A tile
     // takes a tree only when it is walkable soil with no object, overlay, deposit, field, house or unit
     // on it, no house or road on it or to its west, north and north west, and no tree or stump next to
-    // it. Erasing removes trees and stumps.
+    // it. With `replace` a sample first removes every object of its area that is not a field's. Erasing
+    // removes trees and stumps.
     struct TreeBrush {
         std::uint8_t densityPercent = 50; // 0..100
         std::uint32_t seed = 0;
+        TreeStage stage = TreeStage::Full;
+        bool replace = false;
     };
 
     // One map object on every tile of the area without a field or house; a blocking one not on a unit or
     // road either. Erasing, or sim::Terrain::kNoObject, removes whatever object a tile without a field has.
     struct ObjectBrush {
         std::uint8_t object = sim::Terrain::kNoObject;
+    };
+
+    // Objects strewn over `densityPercent` of the tiles of the area, chosen by tile and `seed` alone. A
+    // chosen tile takes one of the placeable ids of `objects`, each entry equally likely, when its ground
+    // suits and it has no object, overlay, deposit, field or house; a blocking object stays off units and
+    // roads. `ground` is judged on the tile, and ObjectGround::Kinds by the kind of its top left vertex.
+    // With `mixed` set, the list is instead `mixed->byKind` for that kind, and `objects`, `ground` and
+    // `kinds` are not read. With `replace` a sample first removes every object of its area that is not a
+    // field's. Erasing removes whatever object a tile without a field has.
+    struct ScatterBrush {
+        std::span<const std::uint8_t> objects = {}; // must outlive the call
+        data::ObjectGround ground = data::ObjectGround::Walkable;
+        std::span<const std::uint8_t> kinds = {}; // must outlive the call
+        std::uint8_t densityPercent = 10;         // 0..100
+        std::uint32_t seed = 0;
+        bool replace = false;
+        const data::ObjectGroups* mixed = nullptr; // must outlive the call
     };
 
     enum class HeightMode : std::uint8_t { Raise, Lower, Flatten, Smooth, Constant };
@@ -109,7 +151,13 @@ namespace kr::mapdoc {
         std::int32_t weight = kFullHeightWeight;
     };
 
-    using Brush = std::variant<KindBrush, HeightBrush, TreeBrush, ObjectBrush>;
+    using Brush = std::variant<KindBrush, HeightBrush, TreeBrush, ObjectBrush, ScatterBrush>;
+
+    // The ids the "mixed" choice of the object page offers one by one, ascending: the placeable objects
+    // that are in no group and are neither a stage of a tree nor a stump.
+    [[nodiscard]] std::vector<std::uint8_t> mixedObjects(const data::ObjectGroups& groups,
+                                                         const data::MapElements& elements,
+                                                         const sim::TreeRules& trees);
 
     // The tiles of `area.size` around `centre` that lie on the map, row-major: what a sample paints. For an
     // odd size `centre` is the middle tile; for an even size above 0 it is the middle vertex, that of the

@@ -13,6 +13,7 @@
 #include <kr/data/map_object_rules.hpp>
 #include <kr/data/market_look.hpp>
 #include <kr/data/market_ratios.hpp>
+#include <kr/data/object_groups.hpp>
 #include <kr/data/palette.hpp>
 #include <kr/data/player_colors.hpp>
 #include <kr/data/terrain_kinds.hpp>
@@ -80,6 +81,7 @@ namespace kr::content {
         data::TerrainTransitions transitions;              // terrain_transitions.json
         std::vector<data::TileDefinition> tileDefinitions; // data/defines/tiles.json of the KaM Remake
         data::MapObjectRuleTable objectRules;              // map_objects.json
+        data::ObjectGroups objectGroups;                   // object_groups.json, for the map editor
         std::vector<data::Rgb8> playerColors;              // player_colors.json
         std::vector<data::Rgb8> mpPlayerColors;            // mp_player_colors.json: the menu's Color choices
         std::optional<data::Palette> palette; // packs/defines.krpk; none = SET_MAP_COLOR is ignored
