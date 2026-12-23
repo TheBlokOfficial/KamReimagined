@@ -10,10 +10,28 @@ namespace kr::mapgen::detail {
 
         using sim::TerrainKind;
 
-        constexpr std::int32_t kWoodReach = 3; // tiles between trees of one wood, at most
+        constexpr std::int32_t kWoodReach = 3;  // tiles between trees of one wood, at most
+        constexpr std::int32_t kWidestFoot = 9; // vertices of earth at the foot of ore rock, at most
 
         std::uint8_t kindByte(TerrainKind kind) {
             return static_cast<std::uint8_t>(kind);
+        }
+
+        // Tenths of a vertex from the nearest iron or gold rock, barren or ore.
+        std::vector<std::int32_t> fromOreRock(std::int32_t side, const Content& content) {
+            std::vector<std::int32_t> away(content.kind.size(), kUnreached);
+            for (std::size_t i = 0; i < away.size(); ++i) {
+                if (isMount(content.kind[i]) && content.kind[i] != kindByte(TerrainKind::Stone)) {
+                    away[i] = 0;
+                }
+            }
+            flood(
+                side, away,
+                [](std::int32_t, std::int32_t, std::int32_t dx, std::int32_t dy) {
+                    return dx == 0 || dy == 0 ? 10 : 14;
+                },
+                [](std::int32_t, std::int32_t) {});
+            return away;
         }
 
         bool near(const VertexMask& mask, std::int32_t x, std::int32_t y, std::int32_t reach,
@@ -35,6 +53,8 @@ namespace kr::mapgen::detail {
         const core::ValueNoise broad = context.noise(Pass::Ground, 0, 22);
         const core::ValueNoise fine = context.noise(Pass::Ground, 1, 5);
         const core::ValueNoise beach = context.noise(Pass::Ground, 2, 18);
+        const core::ValueNoise foot = context.noise(Pass::Ground, 3, 11);
+        const std::vector<std::int32_t> ore = fromOreRock(side, content);
         VertexMask worn(side);
         for (const Border& border : plan.borders) {
             for (const Opening& opening : border.openings) {
@@ -62,6 +82,23 @@ namespace kr::mapgen::detail {
                     kind = TerrainKind::CoastSand;
                 } else if (near(masks.barrier, x, y, 1, kRock) && speck > 120) {
                     kind = TerrainKind::GrassDirt;
+                }
+                // The width of the earth at an ore mountain's foot wanders along it and gives out in
+                // places: a ring of one width reads as drawn round the rock.
+                std::int32_t width =
+                    std::clamp((foot.sample(x, y).toInt() - 92) * kWidestFoot / 68, 0, kWidestFoot);
+                // Round a town the meadow stays green: the apron only widens out past its fields.
+                for (const Point& start : plan.homes) {
+                    width = std::min(width, std::max(length(x - start.x / kSub, y - start.y / kSub) - 12, 0));
+                }
+                const std::int32_t reach = width * 10 + (speck - 128) / 10;
+                if (width > 0 && ore[i] != kUnreached && ore[i] <= reach) {
+                    kind = TerrainKind::Dirt;
+                } else if (width > 0 && ore[i] != kUnreached && ore[i] <= reach + 20 &&
+                           kind == TerrainKind::GrassDirt) {
+                    // Worn grass between this earth and the grass would put three kinds on a tile, and
+                    // fitting those to the tile set eats the earth back.
+                    kind = TerrainKind::Grass;
                 }
                 content.kind[i] = content.ground[i] = kindByte(kind);
             }

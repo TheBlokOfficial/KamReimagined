@@ -336,6 +336,14 @@ namespace kr::mapgen::detail {
                     fits(TerrainKind::CoastSand)) {
                     return TerrainKind::CoastSand;
                 }
+                // Ore rock stands on brown ground: its grey tiles beside grass read as a collar drawn round
+                // the mountain. Earth has a transition to every hard kind.
+                const bool ore = std::ranges::any_of(touched, [](std::uint8_t hard) {
+                    return hard != kindByte(TerrainKind::Water) && hard != kindByte(TerrainKind::Stone);
+                });
+                if (ore) {
+                    return TerrainKind::Dirt;
+                }
                 std::size_t best = 0;
                 for (std::size_t k = 1; k < kGreen.size(); ++k) {
                     if (votes[k] > votes[best] && fits(kGreen[k])) {

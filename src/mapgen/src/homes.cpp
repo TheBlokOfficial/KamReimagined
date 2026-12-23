@@ -492,8 +492,8 @@ namespace kr::mapgen::detail {
             }
 
             // Lays a field holding what `tiles` tiles of coal hold, as a person paints it: a lobed body
-            // whose edge tiles show lumps only towards it, thin spots inside, stray lumps beside it, all on
-            // bare earth that reaches well past the coal.
+            // that fades out one stage at a time, its edge tiles showing lumps only towards it, thin spots
+            // inside, stray lumps beside it, all on bare earth that reaches well past the coal.
             void layCoal(const Patch& patch, std::int32_t tiles, core::RandomStream& random) {
                 const std::int32_t size = m_context.size;
                 std::int32_t target = 0;
@@ -536,6 +536,37 @@ namespace kr::mapgen::detail {
                 std::priority_queue<Entry, std::vector<Entry>, std::greater<>> open;
                 open.emplace(0, patch.vertices.front());
                 room[at(patch.vertices.front())] = 2; // queued
+                const auto around = [size](std::size_t t, const auto& visit) {
+                    const std::int32_t x = static_cast<std::int32_t>(t) % size;
+                    const std::int32_t y = static_cast<std::int32_t>(t) / size;
+                    for (std::int32_t ny = std::max(y - 1, 0); ny <= std::min(y + 1, size - 1); ++ny) {
+                        for (std::int32_t nx = std::max(x - 1, 0); nx <= std::min(x + 1, size - 1); ++nx) {
+                            if ((nx != x) != (ny != y)) {
+                                visit(cell(size, nx, ny));
+                            }
+                        }
+                    }
+                };
+                // A tile is at most one stage above its thinnest neighbour, bare ones included: a full
+                // tile beside a faint one shows the grid as a black square. Stages only rise as the body
+                // grows, so raising a tile may let its neighbours rise in turn.
+                std::vector<std::size_t> pending;
+                const auto settle = [&] {
+                    while (!pending.empty()) {
+                        const std::size_t t = pending.back();
+                        pending.pop_back();
+                        std::int32_t low = 4;
+                        around(t, [&](std::size_t n) { low = std::min<std::int32_t>(low, stage[n]); });
+                        const std::int32_t may =
+                            std::min({std::popcount(corners[t]), std::int32_t{most[t]}, low + 1});
+                        if (may <= stage[t]) {
+                            continue;
+                        }
+                        units += may - stage[t];
+                        stage[t] = static_cast<std::uint8_t>(may);
+                        around(t, [&](std::size_t n) { pending.push_back(n); });
+                    }
+                };
                 while (!open.empty() && units < target - strays) {
                     const std::int32_t vertex = open.top().second;
                     open.pop();
@@ -548,16 +579,14 @@ namespace kr::mapgen::detail {
                         const std::int32_t ty = y - (k >= 2 ? 1 : 0);
                         const std::size_t t = cell(size, tx, ty);
                         if (most[t] == 0) {
-                            const std::int32_t draw = thin.sample(tx, ty).toInt() + random.signedRange(50);
-                            most[t] = draw < 62 ? 1 : (draw < 82 ? 2 : (draw < 108 ? 3 : 4));
+                            const std::int32_t draw = thin.sample(tx, ty).toInt();
+                            most[t] = draw < 48 ? 1 : (draw < 66 ? 2 : (draw < 86 ? 3 : 4));
                             laid.push_back(static_cast<std::int32_t>(t));
                         }
                         corners[t] = static_cast<std::uint8_t>(corners[t] | (1U << k));
-                        const auto grown = static_cast<std::uint8_t>(
-                            std::min<std::int32_t>(std::popcount(corners[t]), most[t]));
-                        units += grown - stage[t];
-                        stage[t] = grown;
+                        pending.push_back(t);
                     }
+                    settle();
                     for (const auto& [dx, dy] :
                          {std::pair{1, 0}, std::pair{-1, 0}, std::pair{0, 1}, std::pair{0, -1}}) {
                         const std::size_t next = cell(m_side, x + dx, y + dy);
@@ -600,17 +629,31 @@ namespace kr::mapgen::detail {
                         const std::size_t pick =
                             at(random.below(static_cast<std::int32_t>(tilesLeft.size())));
                         const std::size_t t = at(tilesLeft[pick]);
-                        stage[t] = static_cast<std::uint8_t>(stage[t] + step);
-                        units += step;
+                        bool fades = true;
+                        around(t, [&](std::size_t n) {
+                            fades = fades && std::abs(stage[t] + step - stage[n]) <= 1;
+                        });
+                        if (fades) {
+                            stage[t] = static_cast<std::uint8_t>(stage[t] + step);
+                            units += step;
+                        }
                         tilesLeft[pick] = tilesLeft.back();
                         tilesLeft.pop_back();
                     }
                 };
+                // Each round may free more tiles for the next. The full stage is the last resort, where a
+                // field has no other room for its share.
+                const auto repeat = [&](std::int32_t step, const auto& may) {
+                    for (std::int32_t before = units - step; units != target && units != before;) {
+                        before = units;
+                        adjust(step, may);
+                    }
+                };
                 if (units > target) {
-                    adjust(-1, [&](std::size_t t) { return stage[t] >= 2; });
+                    repeat(-1, [&](std::size_t t) { return stage[t] >= 2; });
                 } else {
-                    adjust(1, [&](std::size_t t) { return corners[t] == 15 && stage[t] == 4; });
-                    adjust(1, [&](std::size_t t) { return stage[t] != 0 && stage[t] < 4; });
+                    repeat(1, [&](std::size_t t) { return stage[t] != 0 && stage[t] < 4; });
+                    repeat(1, [&](std::size_t t) { return corners[t] == 15 && stage[t] == 4; });
                 }
 
                 for (const std::int32_t tile : laid) {

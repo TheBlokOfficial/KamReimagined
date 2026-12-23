@@ -312,7 +312,9 @@ tune on picture sheets; **M** is measured on hand-made maps or fixed by the game
 | Home region; walking cost; core radius; field soil | 2000 tiles; 28; 8; 500 tiles |
 | Buildable in the home region; home spacing | 1300; at least 50 |
 | Deposit walk: stone, coal, gold, iron | 10, 15, 15, 20, each +/- 4 (measured 9, 13, 16, 20) |
-| Deposit tiles per player: stone, coal, iron, gold | 86, 370, 77, 82 (M; coal for one use per gold ore and two per iron ore, with a small reserve; a coal field holds what so many tiles hold in a mix of stages, and spreads over more where it thins out) |
+| Deposit tiles per player: stone, coal, iron, gold | 86, 370, 77, 82 (M; coal for one use per gold ore and two per iron ore, with a small reserve; a coal field holds what so many tiles hold in a mix of stages, fades out by at most one stage between tiles sharing a side, and spreads over more where it thins out) |
+| Relief: noise of 13 / 4 / 1 vertices; least strength on dry ground; rise at the rock's foot; step between neighbours | 30, 30, 18; 100; 0; at most 16 (open ground steps median/p90 3/11, hand-made 4/11) |
+| Earth at ore mountains | every outline touching iron or gold is dirt; apron 0..9 vertices wide, wandering and vanishing in places, none within 12 of a start |
 | Mine sites per metal standing together; foot iron, gold | 3; 11, 8 (M: footprints) |
 | River, ridge, barrier core | 3-6; 6+; at least 3 vertices |
 | Opening width, walkable tiles; minimum spacing; bend band | 4-8; 25; 8 |
