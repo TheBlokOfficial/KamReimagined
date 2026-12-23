@@ -35,7 +35,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 7/7 | ✓ |
 | Edytor: teren | | 4/4 | ✓ |
 | Edytor: baza i gracze | | 8/8 | ✓ |
-| Edytor: menu i sprawdzanie | | 4/8 | w toku |
+| Edytor: menu i sprawdzanie | | 8/8 | ✓ |
 
 ## Plasterki
 
@@ -47,10 +47,8 @@ Opis każdego plasterka jest w tabeli jego projektu: F w [map-format.md](design/
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| C2 | Edytor: menu i sprawdzanie | Sprawdzanie błędów mapy (co nie pozwala jej ruszyć lub straciło miejsce po malowaniu), lista i F3 | 250/200 | | | |
-| C5 | Edytor: menu i sprawdzanie | Zmiana rozmiaru mapy: ile kafli dodać lub uciąć z każdej strony, ramka na minimapie, zastosowanie przyciskiem, cofane jednym krokiem | 800/400 | | | |
-| C6 | Edytor: menu i sprawdzanie | Odsłanianie mgły: słoneczko z promieniem w ustawieniach gracza; domek i słoneczka widać tylko dla wybranego gracza | ? | | | |
-| C7 | Edytor: menu i sprawdzanie | Dynamiczna mgła jako ustawienie mapy: domyślnie włączona lub wyłączona, z opcją blokady w lobby; test mapy z niej korzysta | ? | | | |
+| Z1 | Zamknięcie fazy 10 | Audyt ryzyk od markera do `main` (zapis i hash stanu, determinizm, format mapy, protokół), brakujące krytyczne testy i poprawki | ? | | | |
+| Z2 | Zamknięcie fazy 10 | Testy wolne i na wszystkich mapach (`[slow]`, `[all-maps]`), odnowienie nagrań, jeśli zmiana formatu zapisu je zmieniła; potem wersja 0.5.0 i tag | ? | | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
 [ADR-0054](decisions/0054-scope-of-1-0.md).
