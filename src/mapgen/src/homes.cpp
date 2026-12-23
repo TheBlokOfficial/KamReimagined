@@ -23,6 +23,11 @@ namespace kr::mapgen::detail {
         // stage is left out: it is solid black and reads as a square cut out of the ground.
         constexpr std::array<std::size_t, 3> kCoalShares{21, 43, 70};
         constexpr std::int32_t kStrayPercent = 2; // of a field's coal, in lone tiles beside it
+        constexpr std::int32_t kMaxFields = 4;    // of coal per player
+        constexpr std::int32_t kSeedsTried = 8;   // per coal field, before the roomiest is taken
+        constexpr std::int32_t kFar = 100000;     // tenths of a tile, for ground that cannot be walked to
+        constexpr std::int32_t kEvenRounds = 6;   // of laying all coal again until the amounts agree
+        constexpr std::int32_t kBeltRock = 4;     // tiles of ore rock from coal that earth runs up to
 
         std::uint8_t byte(std::int32_t value) {
             return static_cast<std::uint8_t>(std::clamp(value, 0, 150));
@@ -130,12 +135,11 @@ namespace kr::mapgen::detail {
                 : m_context(context), m_plan(plan), m_masks(masks), m_content(content),
                   m_side(context.side()), m_shape(context.noise(Pass::Homes, 0, 4)) {}
 
-            // A patch of `tiles` deposit tiles of `resource` about `walk` tiles from the player's start. It
-            // grows into the free ground round a seed, stretched along a drawn direction, so it takes the
-            // shape the room left between ridges, rivers and mountains allows.
-            void patch(std::int32_t player, DepositResource resource, std::int32_t tiles, std::int32_t walk,
-                       std::int32_t subject) {
-                const bool coal = resource == DepositResource::Coal;
+            // An outcrop of `tiles` stone tiles about `walk` tiles from the player's start. It grows into the
+            // free ground round a seed, stretched along a drawn direction, so it takes the shape the room
+            // left between ridges, rivers, mountains and coal allows.
+            void stonePatch(std::int32_t player, std::int32_t tiles, std::int32_t walk,
+                            std::int32_t subject) {
                 const auto radius = static_cast<std::int32_t>(core::isqrt(at(tiles) / 3)) + 1;
                 const std::int32_t target = walk + radius;
                 const std::int32_t tolerance = m_context.numbers.walkTolerance;
@@ -156,7 +160,7 @@ namespace kr::mapgen::detail {
                     const std::int32_t x = hx + dx;
                     const std::int32_t y = hy + dy;
                     // Seeds near the edge of the start's reach would grow out of it.
-                    if (distance(dx, dy) > kNearby - 12 || !free(x, y, coal)) {
+                    if (distance(dx, dy) > kNearby - 12 || !free(x, y)) {
                         continue;
                     }
                     const bool abroad = m_plan.regionOf[cell(m_side, x, y)] != player;
@@ -166,28 +170,48 @@ namespace kr::mapgen::detail {
                 std::stable_sort(seeds.begin(), seeds.end(),
                                  [](const auto& a, const auto& b) { return a.first < b.first; });
 
-                // Coal takes its shape inside the room found for it, so it needs some to spare.
-                const std::int32_t wanted = coal ? tiles * 8 / 5 : tiles;
                 Patch best;
                 for (const auto& [penalty, seed] : seeds) {
-                    Patch grown = grow(player, seed, wanted, coal, random);
+                    Patch grown = growStone(player, seed, tiles, random);
                     if (grown.tiles.size() > best.tiles.size()) {
                         best = std::move(grown);
                     }
-                    if (best.tiles.size() >= at(wanted)) {
+                    if (best.tiles.size() >= at(tiles)) {
                         break;
                     }
                 }
-                if (best.tiles.empty()) {
-                    return;
-                }
-                if (coal) {
-                    layCoal(best, tiles, random);
-                } else {
+                if (!best.tiles.empty()) {
                     layStone(best, tiles);
                 }
             }
 
+            // Lays every player's coal in fields near their iron and gold mines, as far off and as split
+            // as the map draws for all alike. Every player gets `quota` tiles' worth of coal; where one
+            // of them has no room for it, the others get as little as that one.
+            void coalFloors(std::int32_t quota) {
+                measureGround();
+                const CoalTendency tendency = coalTendency(m_context);
+                const Content content = m_content;
+                const Masks masks = m_masks;
+                const std::int32_t least = m_context.numbers.coal.floor;
+                std::int32_t tiles = quota;
+                for (std::int32_t round = 0; round < kEvenRounds; ++round) {
+                    // A smaller field leaves different ground to the players after it, so all are laid again.
+                    if (round > 0) {
+                        m_content = content;
+                        m_masks = masks;
+                    }
+                    std::int32_t fewest = coalUnits(tiles);
+                    for (std::int32_t p = 0; p < m_context.players; ++p) {
+                        fewest = std::min(fewest, coalFloor(p, tiles, tendency));
+                    }
+                    const std::int32_t fits = std::max(tiles * fewest / coalUnits(tiles), least);
+                    if (fewest * 100 >= coalUnits(tiles) * 98 || fits >= tiles) {
+                        break;
+                    }
+                    tiles = fits;
+                }
+            }
             // A mountain with a straight south foot for mines, its ore above the foot.
             void massif(std::int32_t player, DepositResource resource, std::int32_t foot, std::int32_t tiles,
                         std::int32_t walk, std::int32_t subject) {
@@ -304,16 +328,19 @@ namespace kr::mapgen::detail {
                             continue;
                         }
                         if (y > spot->y || x < spot->x || x > spot->x + foot) {
-                            m_content.kind[i] = m_content.ground[i] = kindByte(TerrainKind::Grass);
+                            // Earth, so that the floor of coal runs unbroken from the foot of the mountain.
+                            m_content.kind[i] = m_content.ground[i] = kindByte(TerrainKind::Dirt);
                             m_content.under[i] = m_content.height[i] = byte(level);
                             m_content.pinned[i] = 1;
+                            m_masks.bare.values[i] = 1;
                         }
                         if (y > spot->y) {
-                            m_masks.stamped.values[i] = kWalked;
+                            m_masks.stamped.values[i] = kFront;
                         }
                         m_masks.keepOpen.values[i] = 1;
                     }
                 }
+                m_fronts.push_back({player, iron ? 0 : 1, *spot, foot});
                 fill(resource, ore, barren, spot->x - wider, spot->y - rows + 1, spot->x + foot + wider - 1,
                      spot->y - 1, spot->x + foot / 2, spot->y - 4, tiles, subject);
             }
@@ -338,9 +365,9 @@ namespace kr::mapgen::detail {
                 }
             }
 
-            // Holds the patches laid from here on away from what already stands: a patch that fills the
-            // ground up to a mine front takes on its straight edges.
-            void keepOffMassifs() {
+            // Holds the outcrops laid from here on away from what already stands: one that fills the ground
+            // up to a mine front takes on its straight edges, and one against coal crowds the floor.
+            void keepOffStamps() {
                 m_clearance.assign(m_content.kind.size(), kUnreached);
                 for (std::size_t i = 0; i < m_clearance.size(); ++i) {
                     if (m_masks.stamped.values[i] != 0) {
@@ -356,7 +383,7 @@ namespace kr::mapgen::detail {
             }
 
         private:
-            // Tenths of a tile from the nearest massif or mine front; far where there is none.
+            // Tenths of a tile from the nearest massif, mine front or coal; far where there is none.
             [[nodiscard]] std::int32_t clearance(std::int32_t x, std::int32_t y) const {
                 const std::int32_t away = m_clearance.empty() ? kUnreached : m_clearance[cell(m_side, x, y)];
                 return away == kUnreached ? 1000 : away;
@@ -367,10 +394,22 @@ namespace kr::mapgen::detail {
                 std::vector<std::int32_t> tiles;    // tiles whose four corners are taken, in that order
             };
 
-            // Whether a patch may take the vertex: paintable, a vertex clear of other stamps and outside
-            // every start core.
-            [[nodiscard]] bool free(std::int32_t x, std::int32_t y, bool walked) const {
-                if (x < 2 || y < 2 || x > m_side - 3 || y > m_side - 3 || !paintable(x, y, walked)) {
+            struct Laid {
+                std::int32_t units = 0;          // of coal
+                std::vector<std::int32_t> tiles; // that hold it
+            };
+
+            [[nodiscard]] bool inCore(std::int32_t x, std::int32_t y) const {
+                const std::int32_t core = m_context.numbers.coreRadius;
+                return std::ranges::any_of(m_plan.homes, [&](Point home) {
+                    return distance(x - home.x / kSub, y - home.y / kSub) <= core;
+                });
+            }
+
+            // Whether an outcrop may take the vertex: paintable, clear of other stamps and outside every
+            // start core.
+            [[nodiscard]] bool free(std::int32_t x, std::int32_t y) const {
+                if (x < 2 || y < 2 || x > m_side - 3 || y > m_side - 3 || !paintable(x, y, false)) {
                     return false;
                 }
                 for (std::int32_t dy = -1; dy <= 1; ++dy) {
@@ -380,29 +419,286 @@ namespace kr::mapgen::detail {
                         }
                     }
                 }
-                // Coal lies on earth with a ring of earth round it, which rock or water beside it leaves no
-                // room for.
-                for (std::int32_t ny = std::max(y - 2, 0); walked && ny <= std::min(y + 2, m_side - 1);
-                     ++ny) {
-                    for (std::int32_t nx = std::max(x - 2, 0); nx <= std::min(x + 2, m_side - 1); ++nx) {
-                        if (m_masks.barrier.at(nx, ny) != kNoBarrier ||
-                            isMount(m_content.kind[cell(m_side, nx, ny)])) {
+                // An outcrop on the coal's earth would stand between the coal and its mountain.
+                if (m_masks.bare.at(x, y) != 0 ||
+                    clearance(x, y) < 22 + (m_shape.sample(x, y).toInt() - 128) * 28 / 128) {
+                    return false;
+                }
+                return !inCore(x, y);
+            }
+
+            // Walk in tenths of a tile from the player's fronts of one metal to the vertex.
+            [[nodiscard]] std::int32_t mineWalk(std::int32_t player, std::int32_t metal,
+                                                std::size_t i) const {
+                const std::int32_t walk = m_fromMines[at(player)][at(metal)][i];
+                return walk == kUnreached ? kFar : walk;
+            }
+
+            // Whether the player's coal may take the vertex. A mine front is open to it, but every other
+            // stamp keeps a vertex off, and rock and water two, which leaves room for the ring of earth
+            // round coal. The ground must be nearer the player's start on foot than anyone's, so that the
+            // coal counts as theirs, and no nearer a mine than the map keeps its coal.
+            [[nodiscard]] bool coalFree(std::int32_t player, std::int32_t x, std::int32_t y,
+                                        const CoalTendency& tendency) const {
+                if (x < 2 || y < 2 || x > m_side - 3 || y > m_side - 3 || !paintable(x, y, true)) {
+                    return false;
+                }
+                const std::size_t i = cell(m_side, x, y);
+                const std::int32_t own = m_fromStart[at(player)][i];
+                if (m_gap[i] < 3 || own == kUnreached || own > kNearby * 10 ||
+                    std::min(mineWalk(player, 0, i), mineWalk(player, 1, i)) < tendency.nearest * 10) {
+                    return false;
+                }
+                for (std::int32_t dy = -1; dy <= 1; ++dy) {
+                    for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                        const std::uint8_t stamp = m_masks.stamped.at(x + dx, y + dy);
+                        if (stamp != 0 && stamp != kFront) {
                             return false;
                         }
                     }
                 }
-                if (clearance(x, y) < 22 + (m_shape.sample(x, y).toInt() - 128) * 28 / 128) {
-                    return false;
+                for (std::int32_t p = 0; p < m_context.players; ++p) {
+                    const std::int32_t other = m_fromStart[at(p)][i];
+                    if (p != player && other != kUnreached && own + 20 > other) {
+                        return false;
+                    }
                 }
-                const std::int32_t core = m_context.numbers.coreRadius;
-                return std::none_of(m_plan.homes.begin(), m_plan.homes.end(), [&](Point home) {
-                    return distance(x - home.x / kSub, y - home.y / kSub) <= core;
-                });
+                return !inCore(x, y);
             }
 
-            // Takes free vertices from `seed` outwards until they hold `tiles` whole tiles or none is left.
-            [[nodiscard]] Patch grow(std::int32_t player, std::int32_t seed, std::int32_t tiles, bool walked,
-                                     core::RandomStream& random) const {
+            // Walking cost in tenths of a tile from `seeds` over the vertices no barrier or mountain closes,
+            // up to `cap`; kUnreached beyond it.
+            [[nodiscard]] std::vector<std::int32_t> walkFrom(const std::vector<std::size_t>& seeds,
+                                                             std::int32_t cap) const {
+                std::vector<std::int32_t> cost(m_content.kind.size(), kUnreached);
+                for (const std::size_t seed : seeds) {
+                    cost[seed] = 0;
+                }
+                flood(
+                    m_side, cost,
+                    [&](std::int32_t from, std::int32_t to, std::int32_t dx, std::int32_t dy) {
+                        if (cost[at(from)] >= cap || m_masks.barrier.values[at(to)] != kNoBarrier ||
+                            m_masks.stamped.values[at(to)] == kBlocking) {
+                            return -1;
+                        }
+                        return dx == 0 || dy == 0 ? 10 : 14;
+                    },
+                    [](std::int32_t, std::int32_t) {});
+                return cost;
+            }
+
+            // What the coal reads of the ground, which the mountains have settled: walks from every start
+            // and from each player's mine fronts, and the distance to rock and water.
+            void measureGround() {
+                m_fromStart.clear();
+                m_fromMines.clear();
+                for (std::int32_t p = 0; p < m_context.players; ++p) {
+                    const Point home = m_plan.homes[at(p)];
+                    m_fromStart.push_back(
+                        walkFrom({cell(m_side, home.x / kSub, home.y / kSub)}, (kNearby + 4) * 10));
+                    std::array<std::vector<std::size_t>, 2> fronts;
+                    for (const Front& front : m_fronts) {
+                        if (front.player != p) {
+                            continue;
+                        }
+                        for (std::int32_t x = front.spot.x; x <= front.spot.x + front.foot; ++x) {
+                            fronts[at(front.metal)].push_back(cell(m_side, x, front.spot.y + 1));
+                        }
+                    }
+                    const std::int32_t cap = kNearby * 10;
+                    m_fromMines.push_back({walkFrom(fronts[0], cap), walkFrom(fronts[1], cap)});
+                }
+
+                m_gap.assign(m_content.kind.size(), kUnreached);
+                m_rock.assign(m_content.kind.size(), kUnreached);
+                for (std::size_t i = 0; i < m_gap.size(); ++i) {
+                    if (m_masks.barrier.values[i] != kNoBarrier || isMount(m_content.kind[i])) {
+                        m_gap[i] = m_rock[i] = 0;
+                    }
+                }
+                flood(
+                    m_side, m_gap, [](std::int32_t, std::int32_t, std::int32_t, std::int32_t) { return 1; },
+                    [](std::int32_t, std::int32_t) {});
+                flood(
+                    m_side, m_rock,
+                    [](std::int32_t, std::int32_t, std::int32_t dx, std::int32_t dy) {
+                        return dx == 0 || dy == 0 ? 10 : 14;
+                    },
+                    [](std::int32_t, std::int32_t) {});
+                // A map without rock or water has no ground near any.
+                std::ranges::replace(m_gap, kUnreached, kFar);
+                std::ranges::replace(m_rock, kUnreached, kFar);
+            }
+
+            // What `tiles` tiles of coal hold, as a field's stages add up.
+            [[nodiscard]] static std::int32_t coalUnits(std::int32_t tiles) {
+                std::int32_t units = 0;
+                for (std::size_t i = 0; i < at(tiles); ++i) {
+                    units += 1 + static_cast<std::int32_t>(
+                                     std::ranges::count_if(kCoalShares, [&](std::size_t share) {
+                                         return i * 100 >= at(tiles) * share;
+                                     }));
+                }
+                return units;
+            }
+
+            // Lays the player's coal, what `tiles` tiles of it hold, in as many fields as the map draws,
+            // more where the room is short. Returns what was laid, in units of coal.
+            std::int32_t coalFloor(std::int32_t player, std::int32_t tiles, const CoalTendency& tendency) {
+                const std::int32_t reach = tendency.reach * 10;
+                const std::int32_t least = m_context.numbers.coal.minField;
+                const std::int32_t quota = coalUnits(tiles);
+                const Content content = m_content;
+                const Masks masks = m_masks;
+                const auto lay = [&](std::int32_t parts) {
+                    std::array<bool, 2> served{};
+                    std::int32_t laid = 0;
+                    for (std::int32_t field = 0; field < kMaxFields; ++field) {
+                        const std::int32_t left = (quota - laid) * tiles / quota;
+                        if (left < least) {
+                            break;
+                        }
+                        const std::int32_t want =
+                            field < parts - 1 ? std::min(tiles * tendency.share[at(field)] / 100, left)
+                                              : left;
+                        const std::int32_t subject = player * 64 + 1 + field;
+                        core::RandomStream draw = m_context.random(Pass::Scenes, subject);
+                        const Patch room = fieldRoom(player, want, served, tendency, draw);
+                        if (room.tiles.size() < at(least)) {
+                            break;
+                        }
+                        const Laid coal = layCoal(player, room, want, tendency, draw);
+                        laid += coal.units;
+                        for (const std::int32_t tile : coal.tiles) {
+                            const std::size_t i = cell(m_side, tile % m_context.size, tile / m_context.size);
+                            for (std::int32_t metal = 0; metal < 2; ++metal) {
+                                served[at(metal)] = served[at(metal)] || mineWalk(player, metal, i) <= reach;
+                            }
+                        }
+                    }
+                    return laid;
+                };
+                std::int32_t laid = lay(tendency.parts);
+                // Where a further field found no room, the first takes it all.
+                if (tendency.parts > 1 && laid * 100 < quota * 98) {
+                    m_content = content;
+                    m_masks = masks;
+                    laid = lay(1);
+                }
+                return laid;
+            }
+
+            // Whether the vertex lies on the far side of the start from the player's nearer mine, from 0
+            // for the same side to a penalty in tenths of a tile: coal there is hauled through the town.
+            [[nodiscard]] std::int32_t acrossTown(std::int32_t player, std::int32_t x, std::int32_t y) const {
+                const std::int32_t hx = m_plan.homes[at(player)].x / kSub;
+                const std::int32_t hy = m_plan.homes[at(player)].y / kSub;
+                const std::size_t i = cell(m_side, x, y);
+                const std::int32_t metal = mineWalk(player, 0, i) <= mineWalk(player, 1, i) ? 0 : 1;
+                const std::int32_t length = distance(x - hx, y - hy);
+                for (const Front& front : m_fronts) {
+                    if (front.player != player || front.metal != metal) {
+                        continue;
+                    }
+                    const std::int32_t mx = front.spot.x + front.foot / 2 - hx;
+                    const std::int32_t my = front.spot.y - hy;
+                    const std::int32_t scale = std::max(length * distance(mx, my), 1);
+                    const std::int32_t cosine = ((x - hx) * mx + (y - hy) * my) * 100 / scale;
+                    return std::clamp(30 - cosine, 0, 130);
+                }
+                return 0;
+            }
+
+            // The room for one field of coal of `tiles` tiles, grown from the best seed within the map's
+            // reach of a mine: about as far off as the map draws, first of a metal that has no coal yet,
+            // on the mines' side of the town, along rock. Empty where no seed is left.
+            [[nodiscard]] Patch fieldRoom(std::int32_t player, std::int32_t tiles,
+                                          const std::array<bool, 2>& served, const CoalTendency& tendency,
+                                          core::RandomStream& random) const {
+                const std::int32_t reach = tendency.reach * 10;
+                const std::int32_t hx = m_plan.homes[at(player)].x / kSub;
+                const std::int32_t hy = m_plan.homes[at(player)].y / kSub;
+                std::vector<std::pair<std::int32_t, std::int32_t>> seeds; // penalty, vertex
+                for (std::int32_t y = std::max(hy - kNearby, 0); y <= std::min(hy + kNearby, m_side - 1);
+                     ++y) {
+                    for (std::int32_t x = std::max(hx - kNearby, 0); x <= std::min(hx + kNearby, m_side - 1);
+                         ++x) {
+                        const std::size_t i = cell(m_side, x, y);
+                        const std::int32_t iron = mineWalk(player, 0, i);
+                        const std::int32_t gold = mineWalk(player, 1, i);
+                        const std::int32_t near = std::min(iron, gold);
+                        // A mine is built a step or two off its front, so a seed keeps inside the reach.
+                        if (near > reach - 20 || !coalFree(player, x, y, tendency)) {
+                            continue;
+                        }
+                        std::int32_t wanted = kFar; // walk to a metal that has no coal yet
+                        for (std::int32_t metal = 0; metal < 2; ++metal) {
+                            if (!served[at(metal)]) {
+                                wanted = std::min(wanted, metal == 0 ? iron : gold);
+                            }
+                        }
+                        const bool abroad = m_plan.regionOf[i] != player;
+                        const std::int32_t penalty =
+                            (wanted <= reach ? 0 : 10000) + std::abs(near - tendency.target * 10) +
+                            std::min(std::max(iron, gold), 2 * reach) / 4 +
+                            std::clamp(m_rock[i] - 50, 0, 100) + acrossTown(player, x, y) +
+                            (abroad ? 100 : 0) + distance(x - hx, y - hy) + random.below(40);
+                        seeds.emplace_back(penalty, static_cast<std::int32_t>(i));
+                    }
+                }
+                std::ranges::sort(seeds);
+
+                // Coal takes its shape inside the room found for it, so it needs some to spare.
+                const std::int32_t spare = tiles * 4 / 3;
+                const std::int32_t belt = random.between(1, 3);
+                const std::int32_t width = random.between(8, 11);
+                std::vector<std::int32_t> tried;
+                Patch best;
+                for (const auto& [penalty, seed] : seeds) {
+                    if (std::ssize(tried) >= kSeedsTried || best.tiles.size() >= at(spare)) {
+                        break;
+                    }
+                    const bool close = std::ranges::any_of(tried, [&](std::int32_t other) {
+                        return std::abs(other % m_side - seed % m_side) < 6 &&
+                               std::abs(other / m_side - seed / m_side) < 6;
+                    });
+                    if (close) {
+                        continue;
+                    }
+                    tried.push_back(seed);
+                    Patch grown = growCoal(player, seed, spare, belt, width, tendency);
+                    if (grown.tiles.size() > best.tiles.size()) {
+                        best = std::move(grown);
+                    }
+                }
+                return best;
+            }
+            // A ribbon along the outline of the rock near the seed, `belt` vertices of earth off it and
+            // `width` broad, spreading wider only where the ribbon has no more room. It frays with the
+            // distance from the seed.
+            [[nodiscard]] Patch growCoal(std::int32_t player, std::int32_t seed, std::int32_t tiles,
+                                         std::int32_t belt, std::int32_t width,
+                                         const CoalTendency& tendency) const {
+                const std::int32_t sx = seed % m_side;
+                const std::int32_t sy = seed / m_side;
+                const core::ValueNoise fray = m_context.noise(Pass::Scenes, 0, 6);
+                const auto price = [&](std::int32_t x, std::int32_t y) {
+                    const std::size_t i = cell(m_side, x, y);
+                    const std::int32_t low = 20 + belt * 10 + (m_shape.sample(x, y).toInt() - 128) * 12 / 128;
+                    const std::int32_t off = std::max({low - m_rock[i], m_rock[i] - low - width * 10, 0});
+                    const std::int32_t from = distance((x - sx) * 16, (y - sy) * 16);
+                    const bool abroad = m_plan.regionOf[i] != player;
+                    return from + std::min(off, 80) * 3 +
+                           (fray.sample(x, y).toInt() - 128) * (32 + std::min(from / 8, 48)) / 128 +
+                           (abroad ? 24 : 0);
+                };
+                return grow(
+                    seed, tiles,
+                    [&](std::int32_t x, std::int32_t y) { return coalFree(player, x, y, tendency); }, price);
+            }
+
+            [[nodiscard]] Patch growStone(std::int32_t player, std::int32_t seed, std::int32_t tiles,
+                                          core::RandomStream& random) const {
                 constexpr std::array<std::array<std::int32_t, 2>, 8> kAxes{
                     {{10, 0}, {9, 4}, {7, 7}, {4, 9}, {0, 10}, {-4, 9}, {-7, 7}, {-9, 4}}};
                 const auto [ax, ay] = kAxes[at(random.below(8))];
@@ -416,7 +712,20 @@ namespace kr::mapgen::detail {
                     return distance(along, across) + (m_shape.sample(x, y).toInt() - 128) * 56 / 128 +
                            (abroad ? 24 : 0) + std::max(0, 90 - clearance(x, y)) / 2;
                 };
+                return grow(
+                    seed, tiles,
+                    [&](std::int32_t x, std::int32_t y) {
+                        return free(x, y) && distance(x - m_plan.homes[at(player)].x / kSub,
+                                                      y - m_plan.homes[at(player)].y / kSub) < kNearby - 1;
+                    },
+                    price);
+            }
 
+            // Takes the vertices `admits` allows from `seed` outwards, the lowest `price` first, until they
+            // hold `tiles` whole tiles or none is left.
+            template <typename Admits, typename Price>
+            [[nodiscard]] Patch grow(std::int32_t seed, std::int32_t tiles, const Admits& admits,
+                                     const Price& price) const {
                 using Entry = std::pair<std::int32_t, std::int32_t>;
                 std::priority_queue<Entry, std::vector<Entry>, std::greater<>> open;
                 std::vector<std::uint8_t> state(m_content.kind.size(), 0); // 1 queued, 2 taken
@@ -442,9 +751,7 @@ namespace kr::mapgen::detail {
                     for (const auto& [dx, dy] :
                          {std::pair{1, 0}, std::pair{-1, 0}, std::pair{0, 1}, std::pair{0, -1}}) {
                         const std::size_t next = cell(m_side, x + dx, y + dy);
-                        if (state[next] == 0 && free(x + dx, y + dy, walked) &&
-                            distance(x + dx - m_plan.homes[at(player)].x / kSub,
-                                     y + dy - m_plan.homes[at(player)].y / kSub) < kNearby - 1) {
+                        if (state[next] == 0 && admits(x + dx, y + dy)) {
                             state[next] = 1;
                             open.emplace(price(x + dx, y + dy), static_cast<std::int32_t>(next));
                         }
@@ -493,16 +800,12 @@ namespace kr::mapgen::detail {
 
             // Lays a field holding what `tiles` tiles of coal hold, as a person paints it: a lobed body
             // that fades out one stage at a time, its edge tiles showing lumps only towards it, thin spots
-            // inside, stray lumps beside it, all on bare earth that reaches well past the coal.
-            void layCoal(const Patch& patch, std::int32_t tiles, core::RandomStream& random) {
+            // inside, stray lumps beside it, all on bare earth that reaches well past the coal. Returns the
+            // tiles that hold coal and their sum, short of the field's share where the room is.
+            Laid layCoal(std::int32_t player, const Patch& patch, std::int32_t tiles,
+                         const CoalTendency& tendency, core::RandomStream& random) {
                 const std::int32_t size = m_context.size;
-                std::int32_t target = 0;
-                for (std::size_t i = 0; i < at(tiles); ++i) {
-                    target += 1 + static_cast<std::int32_t>(
-                                      std::ranges::count_if(kCoalShares, [&](std::size_t share) {
-                                          return i * 100 >= at(tiles) * share;
-                                      }));
-                }
+                const std::int32_t target = coalUnits(tiles);
                 const std::int32_t strays = target * kStrayPercent / 100;
 
                 std::vector<std::uint8_t> room(m_content.kind.size(), 0);
@@ -521,9 +824,9 @@ namespace kr::mapgen::detail {
                     const std::int32_t vertex = patch.vertices[at(i)];
                     const std::int32_t x = vertex % m_side;
                     const std::int32_t y = vertex / m_side;
-                    price[at(vertex)] = i * 500 / count + (lobes.sample(x, y).toInt() - 128) * 4 +
+                    price[at(vertex)] = i * 500 / count + (lobes.sample(x, y).toInt() - 128) * 2 +
                                         (m_shape.sample(x, y).toInt() - 128) +
-                                        std::max(0, 4 - depth[at(vertex)]) * 90;
+                                        std::max(0, 3 - depth[at(vertex)]) * 60;
                 }
 
                 std::vector<std::uint8_t> corners(at(size) * at(size), 0); // of coal, per tile
@@ -604,8 +907,9 @@ namespace kr::mapgen::detail {
                     const std::int32_t from = body[at(random.below(static_cast<std::int32_t>(body.size())))];
                     const std::int32_t x = from % m_side + random.signedRange(6);
                     const std::int32_t y = from / m_side + random.signedRange(6);
-                    bool fits = free(x, y, true) && free(x + 1, y, true) && free(x, y + 1, true) &&
-                                free(x + 1, y + 1, true);
+                    bool fits = coalFree(player, x, y, tendency) && coalFree(player, x + 1, y, tendency) &&
+                                coalFree(player, x, y + 1, tendency) &&
+                                coalFree(player, x + 1, y + 1, tendency);
                     for (std::int32_t dy = -1; fits && dy <= 1; ++dy) {
                         for (std::int32_t dx = -1; dx <= 1; ++dx) {
                             fits = fits && stage[cell(size, x + dx, y + dy)] == 0;
@@ -664,6 +968,7 @@ namespace kr::mapgen::detail {
                     }
                 }
                 bareEarth(laid);
+                return {units, std::move(laid)};
             }
 
             // The earth a field lies on. Every tile round a coal tile is earth at all its corners, so that
@@ -684,8 +989,9 @@ namespace kr::mapgen::detail {
                 }
                 flood(
                     m_side, away,
-                    [](std::int32_t, std::int32_t, std::int32_t dx, std::int32_t dy) {
-                        return dx == 0 || dy == 0 ? 10 : 14;
+                    [&](std::int32_t from, std::int32_t, std::int32_t dx, std::int32_t dy) {
+                        // The earth never reaches this far from coal.
+                        return away[at(from)] >= 60 ? -1 : (dx == 0 || dy == 0 ? 10 : 14);
                     },
                     [](std::int32_t, std::int32_t) {});
 
@@ -719,8 +1025,39 @@ namespace kr::mapgen::detail {
                         const bool town = std::ranges::any_of(m_plan.homes, [&](Point home) {
                             return distance(x - home.x / kSub, y - home.y / kSub) <= core;
                         });
-                        if (!town && away[cell(m_side, x, y)] <= reach) {
+                        const std::int32_t off = away[cell(m_side, x, y)];
+                        if (!town && off != kUnreached && off <= reach) {
                             earth(x, y);
+                        }
+                    }
+                }
+
+                // Ore rock close by stands on the same floor: a strip of grass between the two would cut the
+                // coal off from its mountain.
+                for (std::int32_t y = 0; y < m_side; ++y) {
+                    for (std::int32_t x = 0; x < m_side; ++x) {
+                        if (away[cell(m_side, x, y)] != 0) {
+                            continue;
+                        }
+                        for (std::int32_t dy = -kBeltRock; dy <= kBeltRock; ++dy) {
+                            for (std::int32_t dx = -kBeltRock; dx <= kBeltRock; ++dx) {
+                                const std::int32_t rx = x + dx;
+                                const std::int32_t ry = y + dy;
+                                if (dx * dx + dy * dy > kBeltRock * kBeltRock || rx < 0 || ry < 0 ||
+                                    rx >= m_side || ry >= m_side) {
+                                    continue;
+                                }
+                                const std::uint8_t kind = m_content.kind[cell(m_side, rx, ry)];
+                                if (!isMount(kind) || kind == kindByte(TerrainKind::Stone)) {
+                                    continue;
+                                }
+                                const std::int32_t steps = std::max(std::abs(dx), std::abs(dy));
+                                for (std::int32_t k = 1; k < steps; ++k) {
+                                    // Rounded to the nearest vertex of the straight line.
+                                    earth(x + (2 * dx * k + (dx < 0 ? -steps : steps)) / (2 * steps),
+                                          y + (2 * dy * k + (dy < 0 ? -steps : steps)) / (2 * steps));
+                                }
+                            }
                         }
                     }
                 }
@@ -924,15 +1261,52 @@ namespace kr::mapgen::detail {
                 return stages;
             }
 
+            struct Front {
+                std::int32_t player;
+                std::int32_t metal; // 0 iron, 1 gold
+                Spot spot;
+                std::int32_t foot;
+            };
+
             const Context& m_context;
             const Plan& m_plan;
             Masks& m_masks;
             Content& m_content;
             std::int32_t m_side;
             core::ValueNoise m_shape;
-            std::vector<std::int32_t> m_clearance; // per vertex, from keepOffMassifs()
+            std::vector<std::int32_t> m_clearance; // per vertex, from keepOffStamps()
+            std::vector<Front> m_fronts;           // of the mountains that found a place
+            // Per vertex, from measureGround(): walks by player, and by player and metal, in tenths of a
+            // tile; the steps and the distance in tenths to the nearest rock or water.
+            std::vector<std::vector<std::int32_t>> m_fromStart;
+            std::vector<std::array<std::vector<std::int32_t>, 2>> m_fromMines;
+            std::vector<std::int32_t> m_gap;
+            std::vector<std::int32_t> m_rock;
         };
 
+    }
+
+    CoalTendency coalTendency(const Context& context) {
+        const CoalNumbers& numbers = context.numbers.coal;
+        // Without the attempt: a map that is built again keeps its character, or the retries would sift
+        // for whichever is accepted most easily.
+        core::RandomStream random({.seed = context.seed,
+                                   .domain = static_cast<std::uint16_t>(sim::RngDomain::MapGen),
+                                   .salt = static_cast<std::uint16_t>(Pass::Scenes),
+                                   .subject = 0x10000,
+                                   .nonce = 0});
+        CoalTendency tendency{.reach = numbers.reach};
+        if (random.below(100) >= numbers.nearPercent) {
+            tendency.target = random.between(5, numbers.maxWalk - 6);
+            tendency.nearest = tendency.target - 3;
+            tendency.reach = std::min(tendency.target + 6, numbers.maxWalk);
+        }
+        const auto& [one, two, three] = numbers.fieldWeights;
+        const std::int32_t draw = random.below(one + two + three);
+        tendency.parts = draw < one ? 1 : (draw < one + two ? 2 : 3);
+        const std::int32_t first = tendency.parts == 2 ? random.between(55, 70) : random.between(40, 50);
+        tendency.share = {first, (100 - first) * random.between(50, 65) / 100};
+        return tendency;
     }
 
     void buildHomes(const Context& context, const Plan& plan, Masks& masks, Content& content) {
@@ -953,16 +1327,11 @@ namespace kr::mapgen::detail {
         for (std::int32_t p = 0; p < context.players; ++p) {
             depositor.massif(p, DepositResource::Gold, numbers.goldFoot, gold.tiles, gold.walk, p * 8 + 1);
         }
-        depositor.keepOffMassifs();
+        // Coal before stone: its place is bound to the mountains, stone's is not.
+        depositor.coalFloors(coal.tiles);
+        depositor.keepOffStamps();
         for (std::int32_t p = 0; p < context.players; ++p) {
-            depositor.patch(p, DepositResource::Stone, stone.tiles, stone.walk, p * 8 + 2);
-        }
-        // Coal last: it needs the most ground and takes whatever shape is left.
-        for (std::int32_t p = 0; p < context.players; ++p) {
-            const std::int32_t first =
-                coal.tiles * context.random(Pass::Homes, p * 8 + 5).between(40, 70) / 100;
-            depositor.patch(p, DepositResource::Coal, first, coal.walk, p * 8 + 3);
-            depositor.patch(p, DepositResource::Coal, coal.tiles - first, coal.walk + 4, p * 8 + 4);
+            depositor.stonePatch(p, stone.tiles, stone.walk, p * 8 + 2);
         }
         // The level mine fronts and mountain bases cut into the slopes round them.
         limitSlopes(context, content);

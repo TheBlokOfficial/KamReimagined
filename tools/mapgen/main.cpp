@@ -402,6 +402,16 @@ namespace {
         for (const mapgen::Point& home : result.plan.homes) {
             text += " " + number(home.x / mapgen::kSub) + "," + number(home.y / mapgen::kSub);
         }
+        // Per player: the tiles, then each field's tiles with its walk to an iron and a gold mine.
+        text += "\ncoal (reach " + number(report.coalReach) + "):";
+        for (const mapgen::CoalHolding& holding : report.coal) {
+            text += " " + number(holding.tiles) + "/" + number(holding.units) + " [";
+            for (const mapgen::CoalField& field : holding.fields) {
+                text += " " + number(field.tiles) + " (" + number(field.ironWalk) + "," +
+                        number(field.goldWalk) + ")";
+            }
+            text += " ]";
+        }
         text += "\n";
         for (const std::string& failure : report.failures) {
             text += "failed: " + failure + "\n";

@@ -20,6 +20,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <queue>
 #include <string>
 #include <string_view>
 
@@ -70,6 +71,51 @@ namespace {
         }
         std::filesystem::remove_all(folder);
         return result;
+    }
+
+    // Two, four and eight players, and a free for all of six.
+    constexpr std::array<GeneratorSettings, 4> kMixedSettings{{{.seed = 1, .players = 2},
+                                                               {.seed = 2, .players = 4, .teams = 2},
+                                                               {.seed = 3, .players = 8, .teams = 2},
+                                                               {.seed = 5, .players = 6}}};
+
+    // Walking distance in tenths of a tile from the nearest of `from` to every tile; -1 where none gets.
+    std::vector<std::int32_t> walks(const sim::PassabilityCache& cache, std::int32_t width,
+                                    std::int32_t height, const std::vector<sim::TilePos>& from) {
+        std::vector<std::int32_t> cost(static_cast<std::size_t>(width) * static_cast<std::size_t>(height),
+                                       -1);
+        std::priority_queue<std::pair<std::int32_t, std::int32_t>,
+                            std::vector<std::pair<std::int32_t, std::int32_t>>, std::greater<>>
+            open;
+        for (const sim::TilePos at : from) {
+            cost[static_cast<std::size_t>(at.y * width + at.x)] = 0;
+            open.emplace(0, at.y * width + at.x);
+        }
+        while (!open.empty()) {
+            const auto [reached, tile] = open.top();
+            open.pop();
+            if (reached != cost[static_cast<std::size_t>(tile)]) {
+                continue;
+            }
+            const sim::TilePos at{tile % width, tile / width};
+            for (std::int32_t dy = -1; dy <= 1; ++dy) {
+                for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                    const sim::TilePos to{at.x + dx, at.y + dy};
+                    if ((dx == 0 && dy == 0) || to.x < 0 || to.y < 0 || to.x >= width || to.y >= height ||
+                        !cache.passable(to.x, to.y, sim::Passability::Walk) ||
+                        !cache.canStepDiagonal(at, to)) {
+                        continue;
+                    }
+                    const auto i = static_cast<std::size_t>(to.y * width + to.x);
+                    const std::int32_t next = reached + (dx == 0 || dy == 0 ? 10 : 14);
+                    if (cost[i] < 0 || next < cost[i]) {
+                        cost[i] = next;
+                        open.emplace(next, to.y * width + to.x);
+                    }
+                }
+            }
+        }
+        return cost;
     }
 
     // A barrier along `path` on a 64 tile map of grass leaves its two sides apart.
@@ -157,9 +203,7 @@ TEST_CASE("Coal lies on earth with earth all round it", "[mapgen]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
     }
-    for (const GeneratorSettings& settings :
-         {GeneratorSettings{.seed = 1, .players = 2}, GeneratorSettings{.seed = 2, .players = 4, .teams = 2},
-          GeneratorSettings{.seed = 3, .players = 8, .teams = 2}}) {
+    for (const GeneratorSettings& settings : kMixedSettings) {
         CAPTURE(settings.players);
         const GenerateResult result = generate(settings, gameData().rules());
         REQUIRE(result.map);
@@ -180,6 +224,214 @@ TEST_CASE("Coal lies on earth with earth all round it", "[mapgen]") {
             }
         }
         CHECK(bare == 0);
+    }
+}
+
+TEST_CASE("Only earth and coal lie between coal and an iron or gold mountain close by", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    constexpr std::int32_t kClose = 4; // tiles
+    const auto isOre = [](sim::TerrainKind kind) {
+        using enum sim::TerrainKind;
+        return kind == IronMount || kind == GoldMount || kind == Iron || kind == Gold;
+    };
+    for (const GeneratorSettings& settings : kMixedSettings) {
+        CAPTURE(settings.players);
+        const GenerateResult result = generate(settings, gameData().rules());
+        REQUIRE(result.map);
+        const sim::Terrain& terrain = result.map->map.terrain;
+        std::int32_t broken = 0;
+        std::int32_t lines = 0;
+        const auto quarried = [&](std::int32_t x, std::int32_t y) {
+            bool stone = false;
+            for (std::int32_t ty = std::max(y - 1, 0); ty <= std::min(y, terrain.height() - 1); ++ty) {
+                for (std::int32_t tx = std::max(x - 1, 0); tx <= std::min(x, terrain.width() - 1); ++tx) {
+                    const auto deposit = sim::decodeDeposit(terrain.depositAt(tx, ty));
+                    stone = stone || (deposit && deposit->resource == data::DepositResource::Stone);
+                }
+            }
+            return stone;
+        };
+        for (std::int32_t y = 0; y <= terrain.height(); ++y) {
+            for (std::int32_t x = 0; x <= terrain.width(); ++x) {
+                bool coal = false; // a corner of a coal tile
+                for (std::int32_t ty = std::max(y - 1, 0); ty <= std::min(y, terrain.height() - 1); ++ty) {
+                    for (std::int32_t tx = std::max(x - 1, 0); tx <= std::min(x, terrain.width() - 1); ++tx) {
+                        const auto deposit = sim::decodeDeposit(terrain.depositAt(tx, ty));
+                        coal = coal || (deposit && deposit->resource == data::DepositResource::Coal);
+                    }
+                }
+                if (!coal) {
+                    continue;
+                }
+                for (std::int32_t dy = -kClose; dy <= kClose; ++dy) {
+                    for (std::int32_t dx = -kClose; dx <= kClose; ++dx) {
+                        if (dx * dx + dy * dy > kClose * kClose || x + dx < 0 || y + dy < 0 ||
+                            x + dx > terrain.width() || y + dy > terrain.height() ||
+                            !isOre(terrain.kindAt(x + dx, y + dy))) {
+                            continue;
+                        }
+                        ++lines;
+                        const std::int32_t steps = std::max(std::abs(dx), std::abs(dy));
+                        for (std::int32_t k = 1; k < steps; ++k) {
+                            const std::int32_t vx =
+                                x + (2 * dx * k + (dx < 0 ? -steps : steps)) / (2 * steps);
+                            const std::int32_t vy =
+                                y + (2 * dy * k + (dy < 0 ? -steps : steps)) / (2 * steps);
+                            const sim::TerrainKind kind = terrain.kindAt(vx, vy);
+                            // Plain rock is the mountain's own where no stone can be cut from it, which tells
+                            // it from an outcrop.
+                            broken += kind != sim::TerrainKind::Dirt && kind != sim::TerrainKind::Coal &&
+                                              !isOre(kind) &&
+                                              !(kind == sim::TerrainKind::Stone && !quarried(vx, vy))
+                                          ? 1
+                                          : 0;
+                        }
+                    }
+                }
+            }
+        }
+        CHECK(lines > 0);
+        CHECK(broken == 0);
+    }
+}
+
+TEST_CASE("Every player has the same amount of coal, enough for their ore, near their mines", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const auto& types = gameData().sim.houseTypes.types;
+    const sim::PassabilityRules rules(gameData().sim.terrainKinds, gameData().sim.mapElements,
+                                      gameData().sim.deposits);
+    const CoalNumbers& numbers = gameData().numbers.coal;
+    for (const GeneratorSettings& settings : kMixedSettings) {
+        CAPTURE(settings.players);
+        const GenerateResult result = generate(settings, gameData().rules());
+        REQUIRE(result.map);
+        const sim::Terrain& terrain = result.map->map.terrain;
+        sim::PassabilityCache cache;
+        cache.rebuild(terrain, rules);
+        const std::int32_t width = terrain.width();
+        const std::size_t tiles =
+            static_cast<std::size_t>(width) * static_cast<std::size_t>(terrain.height());
+        const std::size_t players = result.plan.homes.size();
+
+        std::vector<std::vector<std::int32_t>> fromStart;
+        for (const Point& home : result.plan.homes) {
+            fromStart.push_back(walks(cache, width, terrain.height(), {{home.x / kSub, home.y / kSub}}));
+        }
+        // The player nearest on foot to the tile or one beside it; -1 where nobody gets there.
+        const auto ownerOf = [&](std::int32_t x, std::int32_t y) {
+            std::int32_t owner = -1;
+            std::int32_t best = 0;
+            for (std::size_t p = 0; p < players; ++p) {
+                for (std::int32_t ny = std::max(y - 1, 0); ny <= std::min(y + 1, terrain.height() - 1);
+                     ++ny) {
+                    for (std::int32_t nx = std::max(x - 1, 0); nx <= std::min(x + 1, width - 1); ++nx) {
+                        const std::int32_t walk = fromStart[p][static_cast<std::size_t>(ny * width + nx)];
+                        if (walk >= 0 && (owner < 0 || walk < best)) {
+                            owner = static_cast<std::int32_t>(p);
+                            best = walk;
+                        }
+                    }
+                }
+            }
+            return owner;
+        };
+        std::vector<std::int32_t> coalTiles(players, 0);
+        std::vector<std::int32_t> coalUnits(players, 0);
+        std::vector<std::int32_t> need(players, 0);
+        std::vector<std::int32_t> owner(tiles, -1); // of coal tiles
+        for (std::int32_t y = 0; y < terrain.height(); ++y) {
+            for (std::int32_t x = 0; x < width; ++x) {
+                const auto deposit = sim::decodeDeposit(terrain.depositAt(x, y));
+                if (!deposit || deposit->resource == data::DepositResource::Stone) {
+                    continue;
+                }
+                const std::int32_t of = ownerOf(x, y);
+                if (of < 0) {
+                    continue;
+                }
+                const auto p = static_cast<std::size_t>(of);
+                if (deposit->resource == data::DepositResource::Coal) {
+                    owner[static_cast<std::size_t>(y * width + x)] = of;
+                    ++coalTiles[p];
+                    coalUnits[p] += deposit->stage;
+                } else {
+                    // One coal for a gold ore, two for an iron ore.
+                    need[p] += deposit->resource == data::DepositResource::Iron ? 2 * deposit->stage
+                                                                                : deposit->stage;
+                }
+            }
+        }
+        const std::int32_t least = std::ranges::min(coalUnits);
+        for (std::size_t p = 0; p < players; ++p) {
+            CAPTURE(p);
+            CHECK(coalTiles[p] >= numbers.floor);
+            CHECK(coalUnits[p] * 100 <= least * (100 + numbers.spread));
+            CHECK(coalUnits[p] >= need[p]);
+        }
+
+        // Every field begins within the walk from a mine that the map keeps to.
+        core::Logger& log = content::testing::testLogger();
+        const mapdoc::DisplayWorld display(*result.map, gameData().sim, log);
+        const sim::BuildQueryInputs inputs;
+        std::vector<std::vector<std::int32_t>> fromMines;
+        for (std::size_t p = 0; p < players; ++p) {
+            std::vector<sim::TilePos> doors;
+            const std::int32_t hx = result.plan.homes[p].x / kSub;
+            const std::int32_t hy = result.plan.homes[p].y / kSub;
+            for (const std::string_view key : {"iron_mine", "gold_mine"}) {
+                const auto type = std::ranges::find(types, key, &data::HouseTypeDefinition::key);
+                REQUIRE(type != types.end());
+                for (std::int32_t y = hy - 45; y <= hy + 45; ++y) {
+                    for (std::int32_t x = hx - 45; x <= hx + 45; ++x) {
+                        if (sim::checkHousePlan(display.world(), inputs, static_cast<std::uint8_t>(p),
+                                                type->id, x, y)
+                                .valid) {
+                            const data::FootprintTile below = data::tileBelowEntrance(*type, x, y);
+                            doors.push_back({below.x, below.y});
+                        }
+                    }
+                }
+            }
+            fromMines.push_back(walks(cache, width, terrain.height(), doors));
+        }
+        std::vector<std::uint8_t> seen(tiles, 0);
+        for (std::size_t first = 0; first < tiles; ++first) {
+            if (owner[first] < 0 || seen[first] != 0) {
+                continue;
+            }
+            std::vector<std::size_t> field{first};
+            seen[first] = 1;
+            for (std::size_t next = 0; next < field.size(); ++next) {
+                const std::int32_t x = static_cast<std::int32_t>(field[next]) % width;
+                const std::int32_t y = static_cast<std::int32_t>(field[next]) / width;
+                for (std::int32_t ny = std::max(y - 3, 0); ny <= std::min(y + 3, terrain.height() - 1);
+                     ++ny) {
+                    for (std::int32_t nx = std::max(x - 3, 0); nx <= std::min(x + 3, width - 1); ++nx) {
+                        const auto i = static_cast<std::size_t>(ny * width + nx);
+                        if (owner[i] == owner[first] && seen[i] == 0) {
+                            seen[i] = 1;
+                            field.push_back(i);
+                        }
+                    }
+                }
+            }
+            if (field.size() < 10) {
+                continue; // stray lumps
+            }
+            std::int32_t nearest = -1; // tenths of a tile
+            for (const std::size_t i : field) {
+                const std::int32_t walk = fromMines[static_cast<std::size_t>(owner[first])][i];
+                nearest = walk >= 0 && (nearest < 0 || walk < nearest) ? walk : nearest;
+            }
+            CAPTURE(owner[first], field.size(), first % static_cast<std::size_t>(width),
+                    first / static_cast<std::size_t>(width));
+            CHECK(nearest >= 0);
+            CHECK(nearest <= result.report.coalReach * 10);
+        }
     }
 }
 
@@ -450,9 +702,7 @@ TEST_CASE("Generated maps meet the conditions of play and take mines on their fe
         SKIP("game data packs are not built");
     }
     const auto& types = gameData().sim.houseTypes.types;
-    for (const GeneratorSettings& settings :
-         {GeneratorSettings{.seed = 1, .players = 2}, GeneratorSettings{.seed = 2, .players = 4, .teams = 2},
-          GeneratorSettings{.seed = 3, .players = 8, .teams = 2}}) {
+    for (const GeneratorSettings& settings : kMixedSettings) {
         CAPTURE(settings.players);
         const GenerateResult result = generate(settings, gameData().rules());
         for (const std::string& failure : result.report.failures) {

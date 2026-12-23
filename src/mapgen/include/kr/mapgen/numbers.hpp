@@ -15,8 +15,21 @@ namespace kr::mapgen {
 
     // Stone, coal, iron, gold: the order of data::DepositResource.
     struct DepositNumbers {
-        std::int32_t walk = 0;  // tiles from the start location to the nearest of it
+        std::int32_t walk = 0;  // tiles from the start location to the nearest of it; unused for coal
         std::int32_t tiles = 0; // deposit tiles per player
+    };
+
+    // Where a player's coal lies and how much of it is enough.
+    struct CoalNumbers {
+        // Walks from an iron or gold mine to a field, tiles: the farthest a field begins on a map that
+        // keeps its coal at the mines, and on any map.
+        std::int32_t reach = 0;
+        std::int32_t maxWalk = 0;                   // at least 11
+        std::int32_t nearPercent = 0;               // of maps, keeping their coal at the mines
+        std::array<std::int32_t, 3> fieldWeights{}; // of maps with 1, 2 and 3 fields a player; sum above 0
+        std::int32_t minField = 0;                  // tiles; no field is started for fewer
+        std::int32_t floor = 0;                     // the fewest tiles a player may have
+        std::int32_t spread = 0; // how much more than the least of the players one may have, percent
     };
 
     // The shape of the base ground. Heights in map units (0..150), lengths in vertices.
@@ -77,6 +90,7 @@ namespace kr::mapgen {
         Range openingWidth;   // walkable tiles
         std::int32_t openingSpacing = 0;
         std::array<DepositNumbers, 4> deposits{};
+        CoalNumbers coal;
         std::int32_t walkTolerance = 0;
         std::int32_t mineSites = 0; // mines per metal that must stand together
         std::int32_t ironFoot = 0;

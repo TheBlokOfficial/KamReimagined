@@ -106,7 +106,9 @@ namespace kr::mapgen {
         constexpr std::array<std::string_view, 4> kResources{"stone", "coal", "iron", "gold"};
         for (std::size_t i = 0; i < kResources.size(); ++i) {
             const data::JsonValue entry = deposits.find(kResources[i]);
-            n.deposits[i] = {read.member(entry, "walk"), read.member(entry, "tiles")};
+            // Coal is placed by the mines, not by a walk from the start.
+            n.deposits[i] = {kResources[i] == "coal" ? 0 : read.member(entry, "walk"),
+                             read.member(entry, "tiles")};
         }
         n.walkTolerance = read.member(deposits, "walkTolerance");
         n.mineSites = read.member(deposits, "mineSites");
@@ -125,6 +127,17 @@ namespace kr::mapgen {
             }
             return values;
         };
+        const data::JsonValue coal = deposits.find("coal");
+        n.coal = {.reach = read.member(coal, "reach"),
+                  .maxWalk = read.member(coal, "maxWalk"),
+                  .nearPercent = read.member(coal, "nearPercent"),
+                  .fieldWeights = triple(coal, "fieldWeights"),
+                  .minField = read.member(coal, "minField"),
+                  .floor = read.member(coal, "floor"),
+                  .spread = read.member(coal, "spreadPercent")};
+        if (n.coal.maxWalk < 11 || n.coal.fieldWeights == std::array<std::int32_t, 3>{}) {
+            read.fail("coal");
+        }
         const data::JsonValue folds = root.find("folds");
         n.folds = {read.member(folds, "noise"), triple(folds, "lift"), read.member(folds, "hollow")};
         const data::JsonValue ore = root.find("ore");
