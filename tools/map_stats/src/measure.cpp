@@ -1,5 +1,6 @@
 #include <kr/data/deposit_table.hpp>
 #include <kr/map_stats/measure.hpp>
+#include <kr/sim/build_query.hpp>
 #include <kr/sim/placement.hpp>
 
 #include <algorithm>
@@ -13,8 +14,6 @@ namespace kr::map_stats {
 
     namespace {
 
-        // Houses need gentler ground than walking does (KaM Remake's limits are 18 and 25 height units).
-        constexpr std::int32_t kHouseSlopeLimit = 18;
         constexpr std::int32_t kDiagonalStep = 14;
         constexpr std::int32_t kStartSearch = 441; // spiral candidates of radius 10
 
@@ -210,13 +209,9 @@ namespace kr::map_stats {
                 const std::size_t tile = cellIndex(x, y, width);
                 const sim::TileSurroundings ground =
                     sim::tileSurroundings(terrain, x, y, sim::HeightScale::Terrain);
-                const bool clear =
-                    ground.object == sim::Terrain::kNoObject || input.rules.canBeRemoved(ground.object);
-                buildable[tile] =
-                    clear && sim::tileRoadable(ground, input.rules) &&
-                            sim::slopeBelow(ground.cornerHeights, ground.heightScale, kHouseSlopeLimit)
-                        ? 1
-                        : 0;
+                // A house keeps one free tile inside the map edge.
+                const bool inset = x >= 1 && y >= 1 && x <= width - 2 && y <= height - 2;
+                buildable[tile] = inset && sim::groundAllowsHouse(ground, input.rules) ? 1 : 0;
                 water[tile] = cache.passable(x, y, sim::Passability::Fish) ? 1 : 0;
                 trees[tile] = input.trees.startAge(ground.object) != 0 ? 1 : 0;
                 if (const std::optional<data::Deposit> deposit = sim::decodeDeposit(ground.deposit);

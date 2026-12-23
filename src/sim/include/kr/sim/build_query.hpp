@@ -84,6 +84,12 @@ namespace kr::sim {
     [[nodiscard]] bool heightAllowsHouse(const std::array<std::int32_t, 4>& cornerHeights,
                                          HeightScale scale) noexcept;
 
+    // True when the ground of a tile can carry a house: no object or one a build removes, level enough
+    // (heightAllowsHouse) and roadable. Only the tile's ground: fields, locks and the free tile at the map
+    // edge are checkHousePlan's.
+    [[nodiscard]] bool groundAllowsHouse(const TileSurroundings& ground,
+                                         const PassabilityRules& rules) noexcept;
+
     // House plan of type id `type` anchored at (x, y) as House is (P5-P7, P13). An iron or gold mine's
     // footprint tiles need the terrain's ore bit instead of house ground (P8); a failing one is BlockMine. An
     // unknown type: invalid, no marks.

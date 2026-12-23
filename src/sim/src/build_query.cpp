@@ -7,8 +7,8 @@ namespace kr::sim {
 
     namespace {
 
-        // KaM Remake's CheckHeightPass limits in Remake units: hpBuilding for houses, hpWalking for roads
-        // and fields, hpBuildingMines for iron and gold mines (P6, P8, P9, P10).
+        // Slope limits in Remake height units: a house needs gentler ground than a road, a field or an iron
+        // or gold mine.
         constexpr std::int32_t kHouseSlope = 18;
         constexpr std::int32_t kFieldSlope = 25;
         constexpr std::int32_t kMineSlope = 25;
@@ -80,15 +80,12 @@ namespace kr::sim {
             return true;
         }
 
-        // P6 for a tile inside inset 1.
+        // For a tile inside inset 1.
         [[nodiscard]] bool houseGroundAt(const Ground& view, TilePos tile) noexcept {
             if (view.fieldAt(tile) || !unlockedAround(view, tile)) {
                 return false;
             }
-            const TileSurroundings ground = view.at(tile);
-            const PassabilityRules& rules = view.world.passabilityRules();
-            return (ground.object == Terrain::kNoObject || rules.canBeRemoved(ground.object)) &&
-                   heightAllowsHouse(ground.cornerHeights, ground.heightScale) && tileRoadable(ground, rules);
+            return groundAllowsHouse(view.at(tile), view.world.passabilityRules());
         }
 
         // P8 for a tile inside inset 1: the mine's ore instead of the house ground, and a mine's slope. The
@@ -142,6 +139,11 @@ namespace kr::sim {
 
     bool heightAllowsHouse(const std::array<std::int32_t, 4>& cornerHeights, HeightScale scale) noexcept {
         return slopeBelow(cornerHeights, scale, kHouseSlope);
+    }
+
+    bool groundAllowsHouse(const TileSurroundings& ground, const PassabilityRules& rules) noexcept {
+        return (ground.object == Terrain::kNoObject || rules.canBeRemoved(ground.object)) &&
+               heightAllowsHouse(ground.cornerHeights, ground.heightScale) && tileRoadable(ground, rules);
     }
 
     std::span<const PlanOnTile> BuildQueryInputs::plansAt(TilePos) const noexcept {
