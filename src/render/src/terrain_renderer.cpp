@@ -595,7 +595,7 @@ namespace kr::render {
 
     void TerrainRenderer::drawTileOutlines(const TerrainCamera& camera, Viewport viewport,
                                            std::span<const sim::TilePos> tiles,
-                                           const std::array<float, 4>& colour) const {
+                                           const std::array<float, 4>& colour, bool innerEdges) const {
         const Impl& impl = *m_impl;
         if (tiles.empty() || !(camera.pixelsPerTile > 0.0F) || viewport.width <= 0 || viewport.height <= 0) {
             return;
@@ -626,7 +626,7 @@ namespace kr::render {
         };
         // KaM Remake draws these frames with glLineWidth(Zoom * 2); its Zoom is screen pixels per tile texel.
         const float lineWidth = 2.0F * scale;
-        const std::vector<OutlineVertex> mesh = buildTileOutline(onMap, corner, lineWidth * 0.5F, true);
+        const std::vector<OutlineVertex> mesh = buildTileOutline(onMap, corner, lineWidth * 0.5F, innerEdges);
         if (mesh.empty()) {
             return;
         }

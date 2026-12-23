@@ -273,16 +273,24 @@ widget, a picture with an optional mark (`picture_field.hpp`), shared with the U
 | Houses | normal, locked, granted from the start (only the required house is skipped) | next in that order | previous |
 | Units, trade | allowed, locked | the other one | the other one |
 
-### Players: settings (ends 278)
+### Players: settings (ends 336)
 
-The first sub-tab of Players, so y0 is T+104. The start marker and the minimap's circles show only here.
+The first sub-tab of Players, so y0 is T+104. The start marker, the reveal markers and the minimap's circles show only
+here. On the map, the start marker (GUI 391) and the reveal markers (GUI 394) are those of the chosen player only, as
+neither picture tells players apart, and each reveal marker's area is outlined in the player's colour. While the reveal
+button is down, a left click places a marker of the bar's radius (replacing one on that tile), the right button, pressed
+or dragged, removes those under the pointer, Ctrl with the wheel steps the radius and a white outline shows the area
+under the pointer. Picking a start and placing markers end each other; Esc and changing the sub-tab end both.
 
 | Element | x | y | w x h | Notes |
 |---|---|---|---|---|
 | Checkboxes "Człowiek", "SI" | 9 | 0; 22 | | |
 | "Drużyna"; fields -, 1 to 7 | 9; the eight colour columns | 46; 66 | 21x21 | flat field, Grey caption |
 | "Kolor"; 26 colours (the lobby's list, `content::kMpColors`) | 9; spread over 9..189 | 95; 115 + 23r | 21x21 | 8 per row, four rows; the hint is the colour's name; a map's own colour outside the list marks none |
-| "Ustaw start"; "Usuń gracza" | 9 | 212; 248 | 180x30 | stone, Metal; the match's menu buttons. Hints: "Start: (x, y)"; "Usuwa też: 6 domów, 14 ludzi" |
+| "Ustaw start"; "Usuń gracza" | 9 | 212; 306 | 180x30 | stone, Metal; the match's menu buttons. Hints: "Start: (x, y)"; "Usuwa też: 6 domów, 14 ludzi" |
+| Reveal markers | 9 | 244 | 33x33 | flat button, GUI 394, down while placing; hint "Odsłonięty obszar" |
+| "Promień: N" | 46 | 244 | 143x40 | track bar, radius 1..64 tiles, 8 at first; what the next click places |
+| "Cała mapa" | 9 | 284 | 180x20 | checkbox: the whole map is revealed for the player |
 
 TODO: the control for the default human has no place yet.
 

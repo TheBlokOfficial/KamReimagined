@@ -154,10 +154,12 @@ namespace kr::render {
         void draw(const TerrainCamera& camera, Viewport viewport, std::uint32_t tick) const;
 
         // Draws the outline of the shape formed by `tiles` in one colour over what is drawn
-        // (buildTileOutline: corners close on sloped terrain, an edge shared by two tiles is drawn once);
-        // tiles off the uploaded map are skipped. Same viewport contract as draw().
+        // (buildTileOutline: corners close on sloped terrain). With `innerEdges` an edge shared by two tiles
+        // is drawn once, without them only the shape's rim; tiles off the uploaded map are skipped. Same
+        // viewport contract as draw().
         void drawTileOutlines(const TerrainCamera& camera, Viewport viewport,
-                              std::span<const sim::TilePos> tiles, const std::array<float, 4>& colour) const;
+                              std::span<const sim::TilePos> tiles, const std::array<float, 4>& colour,
+                              bool innerEdges = true) const;
 
         // Draws a dashed line between two points given in tileset texels from map vertex (0, 0) at height 0,
         // y down and already lifted, so the caller sets the terrain height at each end. The dashes are 8

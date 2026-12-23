@@ -323,6 +323,59 @@ namespace kr::mapdoc {
         return true;
     }
 
+    bool Stroke::setReveal(std::uint8_t player, sim::TilePos tile, std::int32_t radius) {
+        content::OriginalMap& map = m_data->map;
+        if (player >= m_data->meta.locations.size() || radius < 1 || radius > kMaxRevealRadius ||
+            !map.terrain.containsTile(tile.x, tile.y)) {
+            return false;
+        }
+        const auto here = [&](const content::MissionClearUp& clearUp) {
+            return !clearUp.all && clearUp.hand == player && clearUp.at == tile;
+        };
+        const auto found = std::ranges::find_if(map.clearUps, here);
+        if (found != map.clearUps.end() && found->radius == radius &&
+            std::ranges::count_if(map.clearUps, here) == 1) {
+            return true;
+        }
+        recordEntities();
+        std::erase_if(map.clearUps, here);
+        map.clearUps.push_back({.hand = player, .all = false, .at = tile, .radius = radius});
+        return true;
+    }
+
+    bool Stroke::removeReveal(std::uint8_t player, sim::TilePos tile) {
+        content::OriginalMap& map = m_data->map;
+        const auto here = [&](const content::MissionClearUp& clearUp) {
+            return !clearUp.all && clearUp.hand == player && clearUp.at == tile;
+        };
+        if (std::ranges::none_of(map.clearUps, here)) {
+            return false;
+        }
+        recordEntities();
+        std::erase_if(map.clearUps, here);
+        return true;
+    }
+
+    bool Stroke::setRevealAll(std::uint8_t player, bool all) {
+        content::OriginalMap& map = m_data->map;
+        if (player >= m_data->meta.locations.size()) {
+            return false;
+        }
+        const auto whole = [player](const content::MissionClearUp& clearUp) {
+            return clearUp.all && clearUp.hand == player;
+        };
+        if (std::ranges::any_of(map.clearUps, whole) == all) {
+            return true;
+        }
+        recordEntities();
+        if (all) {
+            map.clearUps.push_back({.hand = player, .all = true, .at = {}, .radius = 0});
+        } else {
+            std::erase_if(map.clearUps, whole);
+        }
+        return true;
+    }
+
     bool Stroke::setDefaultHuman(std::uint8_t player) {
         content::MapMeta& meta = m_data->meta;
         if (player >= meta.locations.size() || !meta.locations[player].human) {

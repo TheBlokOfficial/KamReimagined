@@ -74,13 +74,16 @@ namespace kr::game {
                           const render::TerrainCamera& camera, render::Viewport view,
                           std::uint64_t mapChanges) {
             m_layers.drawGround(session, terrain, camera, view, mapChanges);
+            if (showsStarts()) {
+                m_players.drawRevealAreas(session, terrain, camera, view);
+            }
         }
         // Adds the shown page's marks to the sprites of the frame. `pointed` is the tile a press on the map
         // would act on; none when the pointer is off the map or a stroke is running.
         void addMapSprites(const EditorSession& session, const sim::TerrainView& terrain,
                            std::optional<sim::TilePos> pointed, render::WorldSpriteLayer& sprites) const {
             if (showsStarts()) {
-                m_players.addStartMarks(session, terrain, pointed, sprites);
+                m_players.addMarks(session, terrain, pointed, sprites);
             }
         }
         void drawOnTop(const render::TerrainRenderer& terrain, const render::TerrainCamera& camera,
@@ -89,8 +92,8 @@ namespace kr::game {
         }
 
     private:
-        // Whether the players' starts are marked, on the map and on the minimap: only while the player
-        // settings are up.
+        // Whether what the player settings place is marked, on the map and the starts on the minimap: only
+        // while those settings are up.
         [[nodiscard]] bool showsStarts() const noexcept {
             return m_pages.shown() == &m_players && m_players.showsSettings();
         }

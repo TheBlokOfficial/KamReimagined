@@ -90,6 +90,11 @@ namespace kr::mapdoc {
     inline constexpr std::size_t kMaxMapPlayers = 24;
     static_assert(kMaxMapPlayers <= content::kMaxPlayers);
 
+    // The radius of a disc uncovered from the start, in tiles: the most one can be given here, though an
+    // opened map may hold a wider one, and what is offered first.
+    inline constexpr std::int32_t kMaxRevealRadius = 64;
+    inline constexpr std::int32_t kDefaultRevealRadius = 8;
+
     // Per player, the team number; 0 is no team.
     using TeamNumbers = std::array<std::uint8_t, content::kMaxPlayers>;
 
@@ -229,6 +234,15 @@ namespace kr::mapdoc {
         bool setPlayer(std::uint8_t player, const PlayerSettings& settings);
         // False, changing nothing, unless a person may take the place of `player`.
         bool setDefaultHuman(std::uint8_t player);
+        // Gives `player` a disc of `radius` tiles (1..kMaxRevealRadius) around `tile`, uncovered for them
+        // from the start of a match, in place of any disc of theirs on that tile. False, changing nothing,
+        // when there is no such player or tile or the radius is out of range.
+        bool setReveal(std::uint8_t player, sim::TilePos tile, std::int32_t radius);
+        // Removes the player's discs centred on `tile`; false when there is none.
+        bool removeReveal(std::uint8_t player, sim::TilePos tile);
+        // Whether the whole map is uncovered for `player` from the start; their discs stay. False,
+        // changing nothing, when there is no such player.
+        bool setRevealAll(std::uint8_t player, bool all);
         // Sets the start lock of house type `type` for `player`. The player's entries are rewritten as one
         // per type that is not Default, so a release of all houses becomes a grant of each type. False,
         // changing nothing, when there is no such player, type or mode.
