@@ -36,15 +36,18 @@ namespace kr::game {
     using host::lobbyMap;
     using host::lobbyMatchRequest;
     using host::MapHashLookup;
+    using host::takenColors;
 
     // The room's state as the Players panel of `self` shows it: the rows in the room's order, the owner's row
     // as the host row, `self`'s row as the viewer's own. `map` is the state's map (null without one): its
     // human locations named by `locationFormat` ("%d" = the 1-based number), as the Setup panel names them.
     // A human holds the map when one is chosen and he downloads nothing. Spectator seats and the panel's
-    // checkboxes are not in the room, so they stay off.
+    // checkboxes are not in the room, so they stay off. The colours the map's computer places take are
+    // derived from `map` and `importData`; without either none is marked, and the room still refuses them.
     [[nodiscard]] menu::LobbyPlayers lobbyPlayers(const net::LobbyState& state, net::PeerId self,
                                                   const content::MapEntry* map,
-                                                  std::string_view locationFormat);
+                                                  std::string_view locationFormat,
+                                                  const content::ImportData* importData = nullptr);
 
     // A request of the lobby page as the messages that ask the room for it, given the room's last `state`
     // and the maps the keys name. Asks the wire has no kind for (computer slots, spectating, the panel's
@@ -81,10 +84,12 @@ namespace kr::game {
         static constexpr net::PeerId kOwnerPeer = 1;
 
         // `maps` are the maps the owner can pick; they must outlive the session. `name` and `flag` are the
-        // owner's row (flag = the guiMain sprite of his language flag). `keySource` supplies room secrets.
+        // owner's row (flag = the guiMain sprite of their language flag). `keySource` supplies room secrets.
+        // `importData` resolves the flag colours of the maps' computer places, which no player gets; it must
+        // outlive the session, and without it no colour counts as taken.
         LobbySession(std::span<const content::MapEntry> maps, std::string locationFormat,
                      std::uint64_t entropy, std::string name, std::uint32_t flag,
-                     host::RejoinKeySource keySource);
+                     host::RejoinKeySource keySource, const content::ImportData* importData = nullptr);
         LobbySession(const LobbySession&) = delete;
         LobbySession& operator=(const LobbySession&) = delete;
 
@@ -128,6 +133,7 @@ namespace kr::game {
 
         std::span<const content::MapEntry> m_maps;
         std::string m_locationFormat;
+        const content::ImportData* m_importData;
         net::LoopbackPair m_link; // first: the room's end, second: the owner's
         host::LobbyRoom m_room;
         net::LobbyState m_state; // the last state the owner received

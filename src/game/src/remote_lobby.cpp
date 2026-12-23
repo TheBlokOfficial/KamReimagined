@@ -19,9 +19,10 @@ namespace kr::game {
     }
 
     RemoteLobby::RemoteLobby(JoinedLink link, std::span<const content::MapEntry> maps,
-                             std::string locationFormat, MapHashLookup mapHash)
+                             std::string locationFormat, MapHashLookup mapHash,
+                             const content::ImportData* importData)
         : m_maps(maps), m_locationFormat(std::move(locationFormat)), m_mapHash(std::move(mapHash)),
-          m_link(std::move(link)), m_state(m_link.state) {
+          m_importData(importData), m_link(std::move(link)), m_state(m_link.state) {
     }
 
     void RemoteLobby::send(const menu::LobbyRequest& request) {
@@ -43,7 +44,8 @@ namespace kr::game {
     }
 
     menu::LobbyPlayers RemoteLobby::players() const {
-        return lobbyPlayers(m_state, m_link.self, findLobbyMap(m_maps, m_state.mapKey), m_locationFormat);
+        return lobbyPlayers(m_state, m_link.self, findLobbyMap(m_maps, m_state.mapKey), m_locationFormat,
+                            m_importData);
     }
 
     std::vector<LobbyEvent> RemoteLobby::poll() {

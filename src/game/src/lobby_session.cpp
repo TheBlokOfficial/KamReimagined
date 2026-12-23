@@ -132,7 +132,8 @@ namespace kr::game {
     }
 
     menu::LobbyPlayers lobbyPlayers(const net::LobbyState& state, net::PeerId self,
-                                    const content::MapEntry* map, std::string_view locationFormat) {
+                                    const content::MapEntry* map, std::string_view locationFormat,
+                                    const content::ImportData* importData) {
         menu::LobbyPlayers players;
         players.mapName = state.mapKey;
         players.saveName = state.saveName;
@@ -175,6 +176,12 @@ namespace kr::game {
         players.hostDoesSetup = state.hostDoesSetup;
         players.randomizeTeamLocations = state.randomizeTeamLocations;
         players.mapSelected = map != nullptr && !map->texts.blockTeamSelection;
+        players.colorsBlocked = map != nullptr && map->texts.blockColorSelection;
+        if (map != nullptr && importData != nullptr) {
+            for (const std::uint8_t color : takenColors(*map, *importData)) {
+                players.takenColors.push_back(menuColor(color));
+            }
+        }
         if (!players.saveName.empty()) {
             for (const net::LobbySavedHand& hand : state.savedHands) {
                 players.locationNumbers.push_back(menuLocation(hand.hand));
@@ -248,8 +255,8 @@ namespace kr::game {
 
     LobbySession::LobbySession(std::span<const content::MapEntry> maps, std::string locationFormat,
                                std::uint64_t entropy, std::string name, std::uint32_t flag,
-                               host::RejoinKeySource keySource)
-        : m_maps(maps), m_locationFormat(std::move(locationFormat)),
+                               host::RejoinKeySource keySource, const content::ImportData* importData)
+        : m_maps(maps), m_locationFormat(std::move(locationFormat)), m_importData(importData),
           m_link(net::makeLoopbackPair(kRoomPeer, kOwnerPeer)),
           m_room(
               kOwnerPeer,
@@ -257,7 +264,7 @@ namespace kr::game {
                   if (const content::MapEntry* map = findLobbyMap(maps, key)) {
                       // Read at every call: a map's files can be changed in place while the lobby is open.
                       if (const std::optional<std::uint32_t> hash = content::mapContentHash(*map)) {
-                          return lobbyMap(*map, *hash);
+                          return lobbyMap(*map, *hash, m_importData);
                       }
                   }
                   return std::nullopt;
@@ -309,7 +316,8 @@ namespace kr::game {
     }
 
     menu::LobbyPlayers LobbySession::players() const {
-        return lobbyPlayers(m_state, kOwnerPeer, findLobbyMap(m_maps, m_state.mapKey), m_locationFormat);
+        return lobbyPlayers(m_state, kOwnerPeer, findLobbyMap(m_maps, m_state.mapKey), m_locationFormat,
+                            m_importData);
     }
 
     std::vector<LobbyEvent> LobbySession::poll() {
@@ -334,8 +342,7 @@ namespace kr::game {
                     continue;
                 }
                 m_state = state->state;
-                events.emplace_back(lobbyPlayers(m_state, kOwnerPeer, findLobbyMap(m_maps, m_state.mapKey),
-                                                 m_locationFormat));
+                events.emplace_back(players());
             } else if (const auto* line = std::get_if<net::LobbyChatLine>(&*message)) {
                 events.emplace_back(LobbyChat{.senderRow = line->senderRow,
                                               .mode = static_cast<menu::ChatMode>(line->mode),

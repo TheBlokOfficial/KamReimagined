@@ -121,7 +121,7 @@ namespace kr::menu {
     }
 
     bool colorDropEnabled(const LobbyPlayers& players, bool host, int row) noexcept {
-        if (!players.saveName.empty() || !validRow(row) ||
+        if (!players.saveName.empty() || players.colorsBlocked || !validRow(row) ||
             players.slots[static_cast<std::size_t>(row)].kind == LobbySlotKind::Open) {
             return false;
         }

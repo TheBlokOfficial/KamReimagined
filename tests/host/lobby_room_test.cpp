@@ -36,9 +36,10 @@ namespace {
     constexpr std::uint32_t kTwoHash = 7;
     constexpr std::uint32_t kFixedHash = 9;
     constexpr std::uint32_t kLockedHash = 11;
+    constexpr std::uint32_t kComputerHash = 13;
 
     // "Maps/Two": humans may take locations 0 and 1. "Maps/Fixed": teams and colours fixed by the map.
-    // "Maps/Locked": classic fog, locked.
+    // "Maps/Locked": classic fog, locked. "Maps/Computer": computer places have every colour but 1 and 2.
     std::optional<LobbyMap> lookup(std::string_view key) {
         if (key == "Maps/Two") {
             return LobbyMap{
@@ -52,6 +53,13 @@ namespace {
             return LobbyMap{.hash = kLockedHash,
                             .humanLocations = {0, 1},
                             .fog = kr::content::MapFog{.dynamic = false, .locked = true}};
+        }
+        if (key == "Maps/Computer") {
+            LobbyMap map{.hash = kComputerHash, .humanLocations = {0, 1}};
+            for (std::uint8_t color = 3; color <= kMaxLobbyColor; ++color) {
+                map.takenColors.push_back(color);
+            }
+            return map;
         }
         return std::nullopt;
     }
@@ -842,6 +850,34 @@ TEST_CASE("lobby room fills unset colours at Start with distinct free palette en
         // A map that fixes the colours keeps them unset: each player shows the map's own colour.
         CHECK(colorsOf(entropy, 0, "Maps/Fixed") == std::vector<std::uint32_t>{0, 0});
     }
+}
+
+TEST_CASE("lobby room drops an earlier colour choice on a map that blocks colours", "[host]") {
+    Room fixture;
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kTwoHash, "Maps/Two")));
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetColor, 1, 5)));
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kFixedHash, "Maps/Fixed")));
+    CHECK(fixture.room.state().slots[1].color == 0);
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetReady, 1, 1)));
+    fixture.owner.send(request(LobbyRequestKind::Start));
+    fixture.room.poll();
+    REQUIRE(fixture.room.started());
+    CHECK(fixture.room.matchStart()->slots[1].color == 0);
+}
+
+TEST_CASE("lobby room neither accepts nor draws a colour of a computer place", "[host]") {
+    Room fixture;
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kTwoHash, "Maps/Two")));
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetColor, 1, 5)));
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::SetMap, 0, kComputerHash, "Maps/Computer")));
+    CHECK(fixture.room.state().slots[1].color == 0);
+    CHECK_FALSE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetColor, 1, 5)));
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetReady, 1, 1)));
+    fixture.owner.send(request(LobbyRequestKind::Start));
+    fixture.room.poll();
+    REQUIRE(fixture.room.started());
+    const MatchStart& start = *fixture.room.matchStart();
+    CHECK(start.slots[0].color + start.slots[1].color == 3); // the two left, 1 and 2
 }
 
 TEST_CASE("lobby room without an owner gives it to the first joiner and hands it on in join order",

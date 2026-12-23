@@ -26,6 +26,8 @@ namespace kr::host {
         bool blockColors = false; // the map fixes the colours: colour requests are refused
         // The map's fog of war; a locked one refuses a change of the room's fog. Empty: the owner's choice.
         std::optional<content::MapFog> fog{};
+        // Colour numbers (1..net::kMaxLobbyColor) the map's computer-only places have: no human gets one.
+        std::vector<std::uint8_t> takenColors{};
     };
 
     // Finds a map by the key a SetMap request names; none for an unknown key. The room asks again at Start,
@@ -85,24 +87,24 @@ namespace kr::host {
     // The match's Host then takes the remote peers over (handOver). The room is outside the sim and is
     // deterministic for the same `entropy`, lookup answers, delay answers and messages in the same order.
     //
-    // Rules (Remake's observable lobby): the owner's slot is always ready; a guest edits only his own row and
-    // only while not ready; a guest is ready only with a map chosen and held; a location is Random or one of
-    // the map's human locations that no other slot holds; a colour is 0 (random) or one no other slot holds;
-    // teams need a map. With "host configures players" (SetFlags) the owner sets any human's location and
-    // team, a held location is swapped with its holder, every human so changed has to ready again (the owner
-    // stays ready), and a guest may no longer set his own location or team (his colour stays his). With
-    // "random locations in teams" Start shuffles the locations among each team's members (not team 0), seeded
-    // from the entropy. Start also gives every human who chose no colour a distinct palette index nobody
-    // holds (none on a map that blocks colours: each shows the map's own). Owner only: map, options, slot
-    // kinds (Open or Closed, never Human: the room has no computer slots), kick, ban, promote, start. A new
-    // map or new options take back every guest's ready, a new map puts every location back to Random.
-    // A Start on a map whose hash changed since it was chosen starts nothing: the room takes the changed
-    // map as a new one and broadcasts it.
-    // In save mode the save fixes the setup and the room seats humans on saved hands; Start needs every
-    // seated human on a saved hand and ready, but no saved hand has to be taken. Chat:
-    // All to every joined peer, Team to the sender's team (team 0: the sender only), Whisper to the target
-    // and the sender, Spectators to the sender only (the room has no spectator seats). A refused request
-    // changes and sends nothing.
+    // Rules: the owner's slot is always ready; a guest edits only his own row and only while not ready; a
+    // guest is ready only with a map chosen and held; a location is Random or one of the map's human
+    // locations that no other slot holds; a colour is 0 (random) or one that no other slot holds and the map
+    // has not taken (LobbyMap::takenColors); teams need a map. With "host configures players" (SetFlags) the
+    // owner sets any human's location and team, a held location is swapped with its holder, every human so
+    // changed has to ready again (the owner stays ready), and a guest may no longer set his own location or
+    // team (his colour stays his). With "random locations in teams" Start shuffles the locations among each
+    // team's members (not team 0), seeded from the entropy. Start also gives every human who chose no colour
+    // a distinct palette index that nobody holds and the map has not taken (none on a map that blocks
+    // colours: each shows the map's own). Owner only: map, options, slot kinds (Open or Closed, never Human:
+    // the room has no computer slots), kick, ban, promote, start. A new map or new options take back every
+    // guest's ready, a new map puts every location back to Random and drops the colour choices it does not
+    // allow. A Start on a map whose hash changed since it was chosen starts nothing: the room takes the
+    // changed map as a new one and broadcasts it. In save mode the save fixes the setup and the room seats
+    // humans on saved hands; Start needs every seated human on a saved hand and ready, but no saved hand has
+    // to be taken. Chat: All to every joined peer, Team to the sender's team (team 0: the sender only),
+    // Whisper to the target and the sender, Spectators to the sender only (the room has no spectator seats).
+    // A refused request changes and sends nothing.
     //
     // Join check, in Remake's order, for a peer that is not the owner's (the owner is exempt from the
     // password, and from the build check unless setRemoteOwner()): a locked room (SetPassword) answers
@@ -300,8 +302,11 @@ namespace kr::host {
         [[nodiscard]] bool startSaved();
         [[nodiscard]] bool sendStart(net::MatchStart matchStart);
         void seatOnNamedHand(std::size_t row);
-        // Takes `map` (none: no map) as the room's: its hash and fog, every location Random, no guest ready.
+        // Takes `map` (none: no map) as the room's: its hash and fog, every location Random, no guest ready,
+        // no colour or team choice it does not allow.
         void adoptMap(std::optional<LobbyMap> map);
+        // False when the current map fixes the colours or has taken `color` for a computer place.
+        [[nodiscard]] bool mapAllowsColor(std::uint32_t color) const noexcept;
         [[nodiscard]] bool relay(net::PeerId peer, const net::LobbyChatPost& post);
         // The delivery shared by both phases; a null `reachable` means every seated human.
         [[nodiscard]] bool deliver(net::PeerId peer, const net::LobbyChatPost& post,

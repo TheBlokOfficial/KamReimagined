@@ -2,6 +2,7 @@
 
 #include <kr/content/map_catalog.hpp>
 #include <kr/content/match_request.hpp>
+#include <kr/content/world_assembly.hpp>
 #include <kr/host/lobby_room.hpp>
 #include <kr/net/message.hpp>
 
@@ -23,9 +24,17 @@ namespace kr::host {
     // The map's human locations, 0-based, in location order.
     [[nodiscard]] std::vector<std::uint8_t> humanLocations(const content::MapEntry& map);
 
+    // The lobby colour numbers (1..content::kMpColorCount, ascending) that the flag colours of the map's
+    // computer-only places take (content::selectableColors). `importData` gives the colours the map's .dat
+    // leaves to the default or names by palette index.
+    [[nodiscard]] std::vector<std::uint8_t> takenColors(const content::MapEntry& map,
+                                                        const content::ImportData& importData);
+
     // What the room checks a SetMap against: `contentHash` (content::mapContentHash, the hash of the map's
-    // .map, .dat and .txt bytes), the human locations (0-based) and the team and colour blocks.
-    [[nodiscard]] LobbyMap lobbyMap(const content::MapEntry& map, std::uint32_t contentHash);
+    // .map, .dat and .txt bytes), the human locations (0-based), the team and colour blocks and the taken
+    // colours (none without `importData`).
+    [[nodiscard]] LobbyMap lobbyMap(const content::MapEntry& map, std::uint32_t contentHash,
+                                    const content::ImportData* importData = nullptr);
 
     // The content hash of a map, None when its files cannot be read.
     using MapHashLookup = std::function<std::optional<std::uint32_t>(const content::MapEntry&)>;

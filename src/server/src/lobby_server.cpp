@@ -176,7 +176,7 @@ namespace kr::server {
         if (!hash) {
             return std::nullopt;
         }
-        return host::lobbyMap(*map, *hash);
+        return host::lobbyMap(*map, *hash, m_data.importData);
     }
 
     void LobbyServer::step(std::uint64_t nowMs) {

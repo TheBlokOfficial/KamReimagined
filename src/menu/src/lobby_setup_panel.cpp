@@ -327,12 +327,12 @@ namespace kr::menu {
             return;
         }
         const std::vector<content::LocationInfo>& locations = entry->locations.locations;
-        std::vector<data::Rgb8> colors;
+        m_locationColors.clear();
         for (std::size_t loc = 0; loc < locations.size(); ++loc) {
-            colors.push_back(locationColor(locations[loc].color, loc, m_defaultColors, m_palette));
+            m_locationColors.push_back(locationColor(locations[loc].color, loc, m_defaultColors, m_palette));
         }
         content::MapPreview preview =
-            content::renderMapPreview(*source, m_previewRules, std::nullopt, colors);
+            content::renderMapPreview(*source, m_previewRules, std::nullopt, m_locationColors);
         if (preview.image.rgba.empty()) {
             return;
         }
@@ -372,6 +372,11 @@ namespace kr::menu {
                                             static_cast<std::uint8_t>((holder->colorAbgr >> 8) & 0xFFU),
                                             static_cast<std::uint8_t>((holder->colorAbgr >> 16) & 0xFFU)}
                                : data::Rgb8{0, 0, 0};
+            // With the colours fixed by the map the player gets the location's own.
+            const auto location = static_cast<std::size_t>(marker.location);
+            if (players.colorsBlocked && location < m_locationColors.size()) {
+                marker.color = m_locationColors[location];
+            }
             marker.alpha = 255;
             marker.team = holder->team;
         }
