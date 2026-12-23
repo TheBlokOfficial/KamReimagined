@@ -590,6 +590,10 @@ namespace kr::platform {
         glfwSetWindowShouldClose(m_impl->handle, GLFW_TRUE);
     }
 
+    void Window::cancelClose() noexcept {
+        glfwSetWindowShouldClose(m_impl->handle, GLFW_FALSE);
+    }
+
     FramebufferSize Window::framebufferSize() const noexcept {
         FramebufferSize size;
         glfwGetFramebufferSize(m_impl->handle, &size.width, &size.height);

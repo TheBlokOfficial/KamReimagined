@@ -47,6 +47,13 @@ namespace kr::game {
 
         // Back to the menu itself, from the question or a view in its place.
         void home();
+        // Asks whether the unsaved changes may be lost, as the button that closes the editor does.
+        void askClose() {
+            home();
+            m_asked = true;
+        }
+        // Whether that question or the name to save under is up.
+        [[nodiscard]] bool asking() const noexcept { return m_asked || m_entry.isOpen(); }
 
         // As the page's own button or the shortcut: save where the map came from, or try it.
         void requestSave() { m_request = EditorRequest{.kind = EditorRequest::Kind::Save}; }
@@ -64,7 +71,7 @@ namespace kr::game {
             m_asked = false;
             m_status.clear();
         }
-        // Shows why the last save or test failed, until the next success.
+        // Shows what went wrong in opening, saving or testing the map, until the next success.
         void showFailure(std::string message) { m_status = std::move(message); }
 
         // What the player asked for since the last call, once.

@@ -160,6 +160,8 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorAllowed = kOwnTextBase + 256;
     inline constexpr std::uint32_t kTextEditorInBarracks = kOwnTextBase + 257;
     inline constexpr std::uint32_t kTextEditorInTownHall = kOwnTextBase + 258;
+    // Shown by the editor for a map opened without its mission.
+    inline constexpr std::uint32_t kTextEditorMissionLost = kOwnTextBase + 420;
     // The ground uncovered for a player from the start: the button's hint.
     inline constexpr std::uint32_t kTextEditorRevealedArea = kOwnTextBase + 390;
 

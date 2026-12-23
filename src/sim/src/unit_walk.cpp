@@ -410,8 +410,8 @@ namespace kr::sim {
             ++unit.animStep;
         }
         if (finishEntry(id, unit)) {
-            // KaM Remake runs the task in the update its go-in ends (KM_Units.pas UpdateState), so the phase
-            // inside starts in the tick the unit hides (handoff-timing-recon M1, M2; field work 1, 2).
+            // The task runs in the tick its go-in ends, so the phase inside starts in the tick the unit
+            // hides, with no idle tick between.
             updateHungryWalk(id, unit);
             updateEat(id, unit);
             updateGoHome(id, unit);

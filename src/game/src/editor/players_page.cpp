@@ -234,10 +234,22 @@ namespace kr::game {
     void RevealTool::drawCursor(const EditorSession& session, render::TerrainRenderer&,
                                 const render::TerrainCamera&, render::Viewport, sim::TilePos tile,
                                 render::MapDrawList& overlay) const {
-        if (session.player < session.document.playerCount()) {
-            addCircle(overlay, session.document.data().map.terrain, tile, m_radius,
-                      colourOf(session, session.player), kPointedAlpha);
+        if (session.player >= session.document.playerCount()) {
+            return;
         }
+        const sim::Terrain& map = session.document.data().map.terrain;
+        RevealCircles wanted{.width = map.width(),
+                             .height = map.height(),
+                             .colour = colourOf(session, session.player),
+                             .discs = {{tile, m_radius}}};
+        if (wanted != m_cut) {
+            m_circle.clear();
+            addCircle(m_circle, map, tile, m_radius, wanted.colour, kPointedAlpha);
+            m_cut = std::move(wanted);
+        }
+        overlay.triangles.insert(overlay.triangles.end(), m_circle.triangles.begin(),
+                                 m_circle.triangles.end());
+        overlay.lines.insert(overlay.lines.end(), m_circle.lines.begin(), m_circle.lines.end());
     }
 
     void RevealTool::cursorSprites(const EditorSession& session, sim::TilePos tile, bool,
@@ -503,17 +515,31 @@ namespace kr::game {
         sprites.addSprites(marks);
     }
 
-    void PlayersPage::drawRevealAreas(const EditorSession& session, render::MapDrawList& overlay) const {
-        if (session.player >= session.document.playerCount()) {
-            return;
-        }
+    bool PlayersPage::updateRevealAreas(const EditorSession& session, bool shown,
+                                        render::MapDrawList& overlay) {
         const content::OriginalMap& map = session.document.data().map;
-        for (const content::MissionClearUp& clearUp : map.clearUps) {
-            if (!clearUp.all && clearUp.hand == session.player) {
-                addCircle(overlay, map.terrain, clearUp.at, clearUp.radius, colourOf(session, clearUp.hand),
-                          kAreaAlpha);
+        RevealCircles wanted;
+        if (shown && session.player < session.document.playerCount()) {
+            for (const content::MissionClearUp& clearUp : map.clearUps) {
+                if (!clearUp.all && clearUp.hand == session.player) {
+                    wanted.discs.emplace_back(clearUp.at, clearUp.radius);
+                }
+            }
+            if (!wanted.discs.empty()) {
+                wanted.width = map.terrain.width();
+                wanted.height = map.terrain.height();
+                wanted.colour = colourOf(session, session.player);
             }
         }
+        if (wanted == m_drawnAreas) {
+            return false;
+        }
+        overlay.clear();
+        for (const auto& [at, radius] : wanted.discs) {
+            addCircle(overlay, map.terrain, at, radius, wanted.colour, kAreaAlpha);
+        }
+        m_drawnAreas = std::move(wanted);
+        return true;
     }
 
 }

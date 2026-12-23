@@ -534,14 +534,13 @@ namespace kr::render {
                 return hasSaved ? saved.looks[tileIndex(view, x, y)] : data::TileLook{};
             }
             // Comparing with the snapshot instead of invalidating on change events cannot miss a change,
-            // and a corner painted back to its original kind gets the original look back (ADR-0004,
-            // point 8).
+            // and a corner painted back to its original kind gets the original look back.
             if (hasSaved && corners == snapshotKinds(view, saved, x, y)) {
                 return saved.looks[tileIndex(view, x, y)];
             }
             // A tile the map draws as one plain ground stays as the map has it while all its corners are
-            // still that ground, even when only the snapshot differs (a neighbour of a spent stone tile;
-            // ADR-0004, point 8).
+            // still that ground, even when only the snapshot differs (a neighbour of a spent stone tile): a
+            // change next door must not swap the variant the map's author chose.
             if (hasSaved && style.isPlainLookOf(saved.looks[tileIndex(view, x, y)], corners[0]) &&
                 std::all_of(corners.begin(), corners.end(),
                             [&](std::uint8_t kind) { return kind == corners[0]; })) {

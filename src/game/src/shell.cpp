@@ -492,7 +492,13 @@ namespace kr::game {
         }
         std::int64_t frames = 0;
         bool screenshotWritten = false;
-        while (!m_window.shouldClose()) {
+        for (;;) {
+            if (m_window.shouldClose()) {
+                if (!m_stack.top().holdClose()) {
+                    break;
+                }
+                m_window.cancelClose();
+            }
             if (!m_options.screenshotPath.empty() && m_options.maxFrames &&
                 frames + 1 == *m_options.maxFrames) {
                 m_window.setPresentHandler([this, &screenshotWritten] {

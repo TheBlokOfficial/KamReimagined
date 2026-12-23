@@ -50,11 +50,13 @@ namespace kr::game {
         m_tree.control(m_background).tileY = true;
         m_page = menu::addFramedPage(m_tree);
         m_column.emplace(m_tree, m_context);
-        render::MapDrawRendererCreateResult cursor = render::MapDrawRenderer::create();
-        if (cursor.ok()) {
-            m_cursorRenderer = std::move(cursor.renderer);
-        } else {
-            context.log.log(core::LogLevel::Warning, "no brush outline or dots: {}", cursor.error);
+        for (std::optional<render::MapDrawRenderer>* renderer : {&m_cursorRenderer, &m_areaRenderer}) {
+            render::MapDrawRendererCreateResult created = render::MapDrawRenderer::create();
+            if (created.ok()) {
+                *renderer = std::move(created.renderer);
+            } else {
+                context.log.log(core::LogLevel::Warning, "no brush outline or dots: {}", created.error);
+            }
         }
         m_mapName = m_tree.addLabel({kReadoutX, kNameY, 500, 20}, {}, ui::FontId::Grey);
         m_readout = m_tree.addLabel({kReadoutX, kCoordinatesY, 320, 20}, {}, ui::FontId::Grey);
@@ -119,6 +121,7 @@ namespace kr::game {
     void EditorScreen::open(const menu::EditorSource& source) {
         const content::ImportData& importData = m_context.assets.importData;
         const mapdoc::EditRules rules = editRules();
+        bool missionLost = false;
         if (source.mapPath.empty()) {
             const auto seed =
                 static_cast<std::uint64_t>(m_context.clock.nowNs()); // different ground each time
@@ -138,8 +141,9 @@ namespace kr::game {
                 return;
             }
             if (!missionNote.empty()) {
-                m_context.log.log(core::LogLevel::Info, "warning: {}; the map opens without its mission",
+                m_context.log.log(core::LogLevel::Warning, "{}; the map opens without its mission",
                                   missionNote);
+                missionLost = true;
                 loaded.map->playerColors = content::defaultPlayerColors(importData);
             }
             for (const std::string& warning : loaded.mission.warnings) {
@@ -183,6 +187,31 @@ namespace kr::game {
                                   m_display->settle(); // large maps do not settle in applyChange
                               },
                           .unitDat = &m_context.assets.sim.unitDat});
+        // What the player would save over is missing, so this is up before they touch anything.
+        if (missionLost) {
+            m_column->openMenu();
+            m_column->menu().showFailure(m_context.ui.texts().text(data::kTextEditorMissionLost));
+        }
+    }
+
+    bool EditorScreen::holdClose() {
+        if (!m_document) {
+            return false;
+        }
+        // A running stroke counts as a change only once it has ended.
+        endStroke();
+        if (!m_document->unsaved()) {
+            return false;
+        }
+        if (m_settings->close()) {
+            m_settingsClosed = true;
+        }
+        if (m_view == View::Error) {
+            show(View::Editing);
+        }
+        m_column->askClose();
+        m_closePending = true;
+        return true;
     }
 
     // The renderers are shared with matches, which leave their own map in them.
@@ -320,14 +349,16 @@ namespace kr::game {
             if (const std::optional<EditorRequest> request = m_column->takeRequest()) {
                 switch (request->kind) {
                 case EditorRequest::Kind::Quit:
-                    return Transition::closeEditor(m_savedMaps);
+                    return m_closePending ? Transition::quit() : Transition::closeEditor(m_savedMaps);
                 case EditorRequest::Kind::Try:
                     if (Transition transition = tryMap(); transition.kind != Transition::Kind::None) {
                         return transition;
                     }
                     break;
                 case EditorRequest::Kind::Save:
-                    save(request->name);
+                    if (save(request->name) && m_closePending) {
+                        return Transition::quit();
+                    }
                     break;
                 case EditorRequest::Kind::AskName:
                     endStroke();
@@ -347,6 +378,8 @@ namespace kr::game {
                     m_column->escape();
                 }
             }
+            // Going back from the question, or away from it, keeps the program open.
+            m_closePending = m_closePending && m_column->asking();
             updatePointer(input, overUi, elapsedMs);
             // A running stroke goes on under the box, but its outline would be drawn across it.
             m_mapHovered = m_mapHovered && !overBox;
@@ -387,7 +420,7 @@ namespace kr::game {
         return Transition::none();
     }
 
-    void EditorScreen::save(const std::string& name) {
+    bool EditorScreen::save(const std::string& name) {
         endStroke();
         const std::array dirs{m_context.paths.mapsDir, m_context.paths.mapsMpDir};
         mapdoc::SaveResult result =
@@ -395,14 +428,14 @@ namespace kr::game {
         switch (result.status) {
         case mapdoc::SaveResult::Status::NeedsName:
             askName();
-            return;
+            return false;
         case mapdoc::SaveResult::Status::NameTaken:
             m_column->menu().refuseName(m_context.ui.texts().text(data::kTextEditorNameTaken));
-            return;
+            return false;
         case mapdoc::SaveResult::Status::Failed:
             m_column->menu().saved(); // the entry gives way to the reason
             showFailure(data::kTextEditorSaveFailed, result.issues);
-            return;
+            return false;
         case mapdoc::SaveResult::Status::Written:
             break;
         }
@@ -412,6 +445,7 @@ namespace kr::game {
         m_savedMaps = true;
         m_column->menu().saved();
         m_noticeUntilNs = m_context.clock.nowNs() + kNoticeNs;
+        return true;
     }
 
     void EditorScreen::askName() {
@@ -754,12 +788,13 @@ namespace kr::game {
         scene.filter.redTiles = redTiles;
         WorldLayers layers;
         layers.onGround = [&] {
-            m_groundOverlay.clear();
-            m_column->drawOnGround(*m_session, m_context.terrain, camera, view, m_mapChanges,
-                                   m_groundOverlay);
-            if (m_cursorRenderer) {
-                m_cursorRenderer->upload(m_groundOverlay);
-                m_cursorRenderer->drawTop(camera, view, m_context.terrain.heightsTexture());
+            const bool rebuilt = m_column->drawOnGround(*m_session, m_context.terrain, camera, view,
+                                                        m_mapChanges, m_areaOverlay);
+            if (m_areaRenderer) {
+                if (rebuilt) {
+                    m_areaRenderer->upload(m_areaOverlay);
+                }
+                m_areaRenderer->drawTop(camera, view, m_context.terrain.heightsTexture());
             }
             if (const sim::House* house = m_column->flaggedHouse(world);
                 house != nullptr && house->owner < m_teamColors.size()) {

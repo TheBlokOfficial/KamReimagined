@@ -82,6 +82,9 @@ namespace kr::platform {
 
         [[nodiscard]] bool shouldClose() const noexcept;
         void requestClose() noexcept;
+        // Takes back a close that the player or requestClose() asked for: shouldClose() is false until the
+        // next one.
+        void cancelClose() noexcept;
 
         [[nodiscard]] FramebufferSize framebufferSize() const noexcept;
         // The client area in screen coordinates (the size to remember and to create a window with); it

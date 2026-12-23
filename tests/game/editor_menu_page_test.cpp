@@ -65,3 +65,14 @@ TEST_CASE("The editor's menu asks before unsaved changes are lost", "[game][edit
     REQUIRE(agreed);
     CHECK(agreed->kind == EditorRequest::Kind::Quit);
 }
+
+TEST_CASE("Closing the window puts the unsaved-changes question up from any view", "[game][editor]") {
+    Menu menu;
+    menu.page.askName("map", {}); // closing while a name is being asked for
+    menu.page.askClose();
+    CHECK(menu.page.asking());
+    CHECK_FALSE(menu.page.atHome());
+    CHECK_FALSE(menu.page.takeRequest());
+    menu.press(1, true); // Go back
+    CHECK_FALSE(menu.page.asking());
+}

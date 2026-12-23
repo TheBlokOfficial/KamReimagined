@@ -33,6 +33,17 @@ namespace kr::game {
         bool* m_picking;
     };
 
+    // What circles cut into the ground are made of: equal values give the same triangles and lines, as the
+    // heights are applied when they are drawn.
+    struct RevealCircles {
+        std::int32_t width = 0; // of the map, in tiles
+        std::int32_t height = 0;
+        render::Rgba8 colour;
+        std::vector<std::pair<sim::TilePos, std::int32_t>> discs; // centre and radius in tiles
+
+        friend bool operator==(const RevealCircles&, const RevealCircles&) = default;
+    };
+
     // While chosen, a left press gives the active player a disc uncovered from the start on the tile, and
     // the right button, pressed or dragged, removes their discs under the pointer.
     class RevealTool final : public MapTool {
@@ -54,6 +65,9 @@ namespace kr::game {
     private:
         std::int32_t m_radius = mapdoc::kDefaultRevealRadius;
         platform::MouseButton m_button = platform::MouseButton::Left; // of the running stroke
+        // The circle under the pointer as last cut, with what it was cut from.
+        mutable RevealCircles m_cut;
+        mutable render::MapDrawList m_circle;
     };
 
     // The Players tab, for the active player: the sub-tabs of their settings (who may take them, team,
@@ -95,9 +109,11 @@ namespace kr::game {
         // being picked, the house is drawn on `pointed` too, the tile under the pointer.
         void addMarks(const EditorSession& session, const sim::TerrainView& terrain,
                       std::optional<sim::TilePos> pointed, render::WorldSpriteLayer& sprites) const;
-        // Appends to `overlay`, to be drawn on the ground, a circle of its radius for each of the active
-        // player's discs, tinted and outlined in their colour.
-        void drawRevealAreas(const EditorSession& session, render::MapDrawList& overlay) const;
+        // Keeps `overlay`, to be drawn on the ground, holding a circle of its radius for each of the active
+        // player's discs, tinted and outlined in their colour; empty unless `shown`. `overlay` must be the
+        // same list on every call and changed by nothing else. True when it was rebuilt by this call.
+        [[nodiscard]] bool updateRevealAreas(const EditorSession& session, bool shown,
+                                             render::MapDrawList& overlay);
 
     private:
         // The sub-tabs, left to right: the settings, then the locks in LockKind's order.
@@ -129,9 +145,10 @@ namespace kr::game {
         RevealTool m_revealTool;
         float m_wheel = 0.0F; // wheel travel short of a whole step
 
-        std::string m_also;        // with %s for what goes too
-        std::string m_houseForms;  // "one;few;many"
-        std::string m_peopleForms; // as m_houseForms
+        RevealCircles m_drawnAreas; // what the ground overlay holds
+        std::string m_also;         // with %s for what goes too
+        std::string m_houseForms;   // "one;few;many"
+        std::string m_peopleForms;  // as m_houseForms
     };
 
 }

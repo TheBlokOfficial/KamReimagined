@@ -193,11 +193,7 @@ namespace kr::game {
             tile = m_players.takeCentre();
         }
         if (tile) {
-            const Camera before = frame.camera;
-            const Camera target = cameraOnTile(*tile);
-            frame.camera.centreX = target.centreX;
-            frame.camera.centreY = target.centreY;
-            clampCamera(frame.camera, before, frame.cameraMap, frame.map.size);
+            centreOnTile(frame, *tile);
         }
 
         // Taking back the step that added a player leaves the active one past the last.
