@@ -1,0 +1,86 @@
+{
+    "formatVersion": 1,
+    "size": [
+        12,
+        10
+    ],
+    "layersHash": "3f5c3e41e42f276a",
+    "texts": {
+        "title": "Twin Lakes",
+        "description": "Two players,\none ford ł",
+        "author": "us"
+    },
+    "flags": {
+        "playableAsSp": true,
+        "special": true,
+        "coop": true,
+        "blockTeams": true,
+        "blockColors": true,
+        "blockFullMapPreview": true,
+        "fight": true
+    },
+    "locations": [
+        {"human":true,"classicAi":false,"advancedAi":true,"color":"#010203"},
+        {"human":false,"classicAi":true,"advancedAi":false,"color":"#00c800","camera":[12,10]}
+    ],
+    "defaultHuman": 1,
+    "houses": [
+        {"type":"store","owner":0,"tile":[3,5],"stock":{"trunk":65535,"fish":1},"repair":true},
+        {"type":"mill","owner":1,"tile":[8,5],"input":{"corn":4},"output":{"flour":5}},
+        {"type":"barracks","owner":0,"tile":[6,3],"recruits":2}
+    ],
+    "units": [
+        {"type":"serf","owner":0,"tile":[0,7],"dir":"NW","condition":2700},
+        {"group":"militia","owner":1,"dir":"E","perRow":2,"condition":50,"members":[[5,7],[6,7]],"walkTo":[12,2],"walkDir":"W"},
+        {"type":"fish","owner":"nature","tile":[11,9],"dir":"S","condition":1,"fish":9},
+        {"group":"militia","owner":0,"dir":"S","perRow":1,"condition":0,"members":[[1,8]],"walkTo":[2,2]}
+    ],
+    "fields": [
+        {"tile":[10,0],"kind":"corn","stage":1},
+        {"tile":[0,9],"kind":"wine","stage":0}
+    ],
+    "alliances": [
+        {"player":0,"other":1,"relation":"ally"},
+        {"player":1,"other":26,"relation":"enemy"}
+    ],
+    "houseLocks": [
+        {"player":0,"type":"mill","mode":"blocked"},
+        {"player":1,"releaseAll":true}
+    ],
+    "unitLocks": [
+        {"player":0,"type":"militia"},
+        {"player":0,"type":"militia","townHall":true}
+    ],
+    "tradeLocks": [
+        {"player":1,"ware":"gold"}
+    ],
+    "unlockRules": [
+        {"player":0,"when":"mill","type":"store","mode":"default"}
+    ],
+    "goals": [
+        {"player":0,"kind":"victory","condition":3,"target":1},
+        {"player":1,"kind":"survive","condition":4,"target":1}
+    ],
+    "clearUps": [
+        {"player":0,"all":true},
+        {"player":1,"at":[2,3],"radius":12}
+    ],
+    "ai": [
+        {
+            "player": 1,
+            "start": [4,6],
+            "troops": [[9,3],[9,3],[12,4],[9,3]],
+            "defence": [
+                {"tile":[7,8],"dir":"W","groupType":"ranged","radius":20,"backLine":true}
+            ],
+            "attacks": [
+                {"type":"repeating","counter":4000000000,"total":30,"groups":[1,2,3,4],"takeAll":true,"target":"position","at":[3,4]}
+            ],
+            "armyType": "iron",
+            "equipRateIron": 1,
+            "equipRateLeather": 2,
+            "maxSoldiers": -1,
+            "noBuild": true
+        }
+    ]
+}

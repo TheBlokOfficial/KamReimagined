@@ -366,9 +366,9 @@ TEST_CASE("SET_STOCK places a storehouse at (x, y) without checks, roads below t
     record(map, 2, 3).terrain = kWaterTile; // SET_HOUSE would refuse this place
     const auto result = load(map, "!SET_CURR_PLAYER 1 !SET_STOCK 4 5 !SET_CURR_PLAYER 3 !SET_STOCK 1 1");
     const std::uint8_t store = typeOf(11);
-    CHECK(result.map->houses == std::vector<MissionHouse>{{.type = store, .owner = 1, .x = 4, .y = 5},
-                                                          {.type = store, .owner = 3, .x = 1, .y = 1}});
-    CHECK(result.mission.houses == 2);
+    // The second reaches off the map: its ground is prepared, but no match can hold the house.
+    CHECK(result.map->houses == std::vector<MissionHouse>{{.type = store, .owner = 1, .x = 4, .y = 5}});
+    CHECK(result.mission.houses == 1);
     const kr::sim::Terrain& terrain = result.map->terrain;
     CHECK(terrain.objectAt(3, 4) == kr::sim::Terrain::kNoObject);
     CHECK(terrain.overlayAt(3, 5) == TileOverlay::Road); // entrance (x - 1, y)
@@ -396,15 +396,28 @@ TEST_CASE("SET_HOUSE_REPAIR_MODE turns repair on for the player's last house onl
     CHECK_FALSE(world.houses().get(ids.houses[1])->repair);
 }
 
-TEST_CASE("populateWorld skips a house off the map or on another house's tiles", "[game][mission][house]") {
+TEST_CASE("A SET_STOCK house off the map or on another house's tiles is left out, and populateWorld "
+          "skips such a house",
+          "[game][mission][house]") {
     // SET_STOCK is unchecked; an overlap would leave the living house without locks once the other is
     // destroyed, and every later save would fail to load.
     const auto result = load(flatMap(), "!SET_CURR_PLAYER 0 !SET_STOCK 4 5 !SET_CURR_PLAYER 1 !SET_STOCK 5 5 "
                                         "!SET_STOCK 1 1 !SET_STOCK 8 5");
-    REQUIRE(result.map->houses.size() == 4);
+    REQUIRE(result.map->houses.size() == 2);
+    CHECK(result.map->houses[0].x == 4);
+    CHECK(result.map->houses[1].x == 8);
+    CHECK(result.mission.houses == 2);
+
+    kr::content::OriginalMap unfit = *result.map;
+    MissionHouse overlapping = unfit.houses[0];
+    overlapping.x = 5;
+    MissionHouse outside = unfit.houses[0];
+    outside.x = 1;
+    outside.y = 1;
+    unfit.houses.insert(unfit.houses.begin() + 1, {overlapping, outside});
     kr::sim::World world(result.map->terrain, kSeed, houseTypes());
     kr::content::PopulatedIds ids;
-    CHECK(kr::content::populateWorld(world, *result.map, &ids) == kr::content::PopulateFailures{.houses = 2});
+    CHECK(kr::content::populateWorld(world, unfit, &ids) == kr::content::PopulateFailures{.houses = 2});
     REQUIRE(ids.houses.size() == 4);
     CHECK_FALSE(ids.houses[0].empty());
     CHECK(ids.houses[1].empty()); // x 3..5 overlaps x 2..4

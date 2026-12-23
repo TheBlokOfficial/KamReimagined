@@ -722,17 +722,31 @@ TEST_CASE("SEND_GROUP orders the last group to its tile", "[game][mission][units
     const auto result = load(flatMap(), "!SET_CURR_PLAYER 0 !SET_GROUP 14 2 2 0 3 3 !SEND_GROUP 7 7 4"
                                         " !SET_GROUP 14 2 6 0 1 1 !SEND_GROUP 8 3 -1 !SEND_GROUP 9 9 7");
     using kr::content::MissionGroupOrder;
+    // A map holds one order per group, so the later one takes the earlier one's place.
     CHECK(result.map->groupOrders ==
           std::vector<MissionGroupOrder>{{.group = 0, .tile = {7, 7}, .direction = Direction::S},
-                                         {.group = 1, .tile = {8, 3}, .direction = std::nullopt},
                                          {.group = 1, .tile = {9, 9}, .direction = Direction::NW}});
     CHECK(result.mission.warnings.empty());
     const kr::sim::World world = populate(result);
     const kr::sim::Group& second = *world.groups().get(world.groups().idAt(1));
     CHECK(second.order == kr::sim::GroupOrder::WalkTo);
     CHECK(second.orderKind == kr::sim::GroupOrderKind::Mission);
-    CHECK(second.orderTile == TilePos{9, 9}); // the later order replaces the earlier one
+    CHECK(second.orderTile == TilePos{9, 9});
     CHECK(second.direction == Direction::NW);
+}
+
+TEST_CASE("Units a SET_STOCK storehouse is laid over are moved out of it", "[game][mission][units]") {
+    const auto result =
+        load(flatMap(), "!SET_CURR_PLAYER 0 !SET_UNIT 0 3 4 !SET_GROUP 14 4 5 0 1 1 !SET_STOCK 4 5");
+    REQUIRE(result.map->units.size() == 1);
+    REQUIRE(result.map->groups.size() == 1);
+    const kr::sim::World world = populate(result);
+    CHECK(world.units().size() == 2);
+    const TilePos unit = result.map->units[0].tile;
+    const TilePos member = result.map->groups[0].members.at(0).tile;
+    CHECK(world.terrain().lockAt(unit.x, unit.y) == kr::sim::TileLock::None);
+    CHECK(world.terrain().lockAt(member.x, member.y) == kr::sim::TileLock::None);
+    CHECK(unit != member);
 }
 
 TEST_CASE("Broken SEND_GROUP commands warn and are skipped", "[game][mission][units][group]") {

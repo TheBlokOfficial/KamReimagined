@@ -72,14 +72,7 @@ namespace kr::content {
         }
 
         std::vector<LocationInfo> scriptLocations(std::span<const data::MissionCommand> commands) {
-            int locCount = 0;
-            const auto maxPlayer = std::ranges::find_if(commands, [](const data::MissionCommand& command) {
-                return command.name == "SET_MAX_PLAYER";
-            });
-            if (maxPlayer != commands.end()) {
-                locCount = std::clamp(maxPlayer->param(0).value_or(0), 0, static_cast<int>(kMaxPlayers));
-            }
-            return readMapLocations(commands, locCount).locations;
+            return readMapLocations(commands, declaredPlayerCount(commands)).locations;
         }
 
         std::vector<LocationInfo> metaLocations(const MapMeta& meta) {
@@ -95,8 +88,9 @@ namespace kr::content {
 
         // Takes out of a stored map everything it holds for a player who does not play, so that the player
         // leaves no trace in the match: houses, units, groups with their march orders, alliances and goals
-        // from or about them, house locks and unlock rules, map reveals and the camera tile. Their roads stay
-        // without an owner, fields are stored without one; the computer player settings go with applyLobby.
+        // from or about them, roads, house locks and unlock rules, map reveals and the camera tile. Fields
+        // are stored without an owner, so theirs stay, as does the ground levelled under their houses; the
+        // computer player settings go with applyLobby.
         void dropDisabledHands(const std::array<bool, kMaxPlayers>& enabled, OriginalMap& map) {
             const auto disabled = [&enabled](std::uint8_t hand) {
                 return hand < kMaxPlayers && !enabled[hand]; // nature is no player: its animals stay
@@ -104,6 +98,7 @@ namespace kr::content {
             for (std::int32_t y = 0; y < map.terrain.height(); ++y) {
                 for (std::int32_t x = 0; x < map.terrain.width(); ++x) {
                     if (disabled(map.terrain.roadOwnerAt(x, y))) {
+                        map.terrain.setTileOverlay(x, y, sim::TileOverlay::None);
                         map.terrain.setRoadOwner(x, y, sim::kRoadOwnerNone);
                     }
                 }

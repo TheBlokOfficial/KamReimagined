@@ -52,6 +52,7 @@ namespace kr::content {
         data::UnitTypeTable unitTable;
         data::WareTable wares;
         data::FieldStages fieldStages;
+        std::vector<std::int32_t> houseMaxHealth; // by house type id: a map's house damage stays below it
         std::vector<data::Rgb8> playerColors;
         std::vector<data::TerrainBaseTile> kindTiles; // by terrain kind: draws a tile without a saved look
         std::vector<House> housesByType;              // by house type id

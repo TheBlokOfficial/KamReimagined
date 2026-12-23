@@ -5,6 +5,10 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- A downloaded map that declares an absurd number of players, or lies in a folder with a broken name, no longer stops the game or the server from starting.
+- A downloaded map with a huge unit group no longer freezes the map preview.
+- Names with letters such as the Cyrillic "а" are accepted for saved games.
+- On Remake maps, units that stood where the script lays a storehouse over them start beside it.
 - Closing the window (or Alt+F4) while the map editor holds unsaved changes asks about them first.
 - In the map editor a failed save or test is shown also when another page, view or question was open, a map opened without its mission says so, and the number keys do not switch the player while the mouse is painting.
 - A map made in the editor says whether dynamic fog of war is on or off and may lock it, on the new "Map settings" page; single player, the lobby and the test match follow it.

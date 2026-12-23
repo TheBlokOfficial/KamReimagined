@@ -72,6 +72,11 @@ namespace kr::content::detail {
         void setGroupFood(const data::MissionCommand& command, std::int32_t hand);
         void sendGroup(const data::MissionCommand& command, std::int32_t hand);
 
+        // Once, after the last command: moves every unit on a tile that `houseTiles` marks to the nearest
+        // free tile it can stand on, and leaves out one that has none. A storehouse of SET_STOCK may be
+        // laid over units placed before it, which no map may hold.
+        void leaveHouses();
+
         [[nodiscard]] std::vector<MissionUnit> takeUnits() { return std::move(m_units); }
         [[nodiscard]] std::vector<MissionGroup> takeGroups() { return std::move(m_groups); }
         [[nodiscard]] std::vector<MissionGroupOrder> takeGroupOrders() { return std::move(m_groupOrders); }

@@ -185,7 +185,12 @@ namespace kr::content {
             if (!it->is_directory(entryError)) {
                 continue;
             }
-            const std::string name = it->path().filename().string();
+            std::string name;
+            try {
+                name = it->path().filename().string();
+            } catch (const std::filesystem::filesystem_error&) {
+                continue; // a name with half a UTF-16 surrogate pair has no UTF-8 form to list it under
+            }
             const std::filesystem::path krmapPath = it->path() / (name + ".krmap");
             if (ownMapColors && std::filesystem::is_regular_file(krmapPath, entryError)) {
                 if (std::optional<MapEntry> own = readOwnEntry(krmapPath, name, *ownMapColors)) {
@@ -210,12 +215,9 @@ namespace kr::content {
             entry.sizeX = header.file.verticesX;
             entry.sizeY = header.file.verticesY;
             entry.texts = readMapTextInfo(it->path(), name, languageChain);
-            bool hasLocCount = false;
+            entry.locCount = declaredPlayerCount(mission.script.commands);
             for (const data::MissionCommand& command : mission.script.commands) {
-                if (command.name == "SET_MAX_PLAYER" && !hasLocCount) {
-                    entry.locCount = command.param(0).value_or(0);
-                    hasLocCount = true;
-                } else if (command.name == "SET_TACTIC") {
+                if (command.name == "SET_TACTIC") {
                     entry.fightMode = true;
                 }
             }

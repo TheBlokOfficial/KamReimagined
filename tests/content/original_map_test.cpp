@@ -634,29 +634,14 @@ TEST_CASE("CLEAR_UP explores a disc or the whole map for the current player", "[
     }
 }
 
-// A malformed CLEAR_UP never reaches the fog: a centre off the map is dropped, a negative radius explores
-// nothing.
-TEST_CASE("CLEAR_UP with a centre off the map or a negative radius explores nothing",
+// A map holds only what writeKrMap accepts: a centre off the map and a negative radius, which lights
+// nothing, add no entry, and a radius past any map's size is cut to the largest one.
+TEST_CASE("CLEAR_UP with a centre off the map or a negative radius is left out, a huge radius is cut",
           "[game][mission][fog]") {
     const auto result = loadMission(flatMap(), "!SET_CURR_PLAYER 0 !CLEAR_UP 4000 1 3 !CLEAR_UP 1 4000 3 "
-                                               "!CLEAR_UP -1 1 3 !CLEAR_UP 2 2 -1");
-    for (const kr::content::MissionClearUp& clearUp : result.map->clearUps) {
-        CHECK_FALSE(clearUp.all);
-        CHECK(clearUp.radius < 0); // only the centre-on-the-map command with the negative radius is kept
-    }
-
-    kr::sim::World world(result.map->terrain, 1);
-    CHECK(kr::content::populateWorld(world, *result.map) == kr::content::PopulateFailures{});
-    world.startFog(kr::sim::FogMode::Dynamic);
-    for (const kr::content::MissionClearUp& clearUp : result.map->clearUps) {
-        world.exploreFog(clearUp.hand, {clearUp.at.x, clearUp.at.y}, clearUp.radius);
-    }
-    const kr::sim::Terrain& terrain = world.terrain();
-    for (std::int32_t y = 0; y < terrain.height(); ++y) {
-        for (std::int32_t x = 0; x < terrain.width(); ++x) {
-            CHECK_FALSE(world.fog().isExplored(0, {x, y}));
-        }
-    }
+                                               "!CLEAR_UP -1 1 3 !CLEAR_UP 2 2 -1 !CLEAR_UP 2 2 70000");
+    CHECK(result.map->clearUps ==
+          std::vector<kr::content::MissionClearUp>{{.hand = 0, .all = false, .at = {2, 2}, .radius = 2048}});
 }
 // mission-goals.md P0..P3: ADD_GOAL is a victory goal and ADD_LOST_GOAL a survive goal; the status is
 // ignored; a message id drops an ADD_GOAL but keeps an ADD_LOST_GOAL; conditions outside 3, 4, 6, 7, 8 and

@@ -41,9 +41,9 @@ namespace kr::content {
     struct MapEntry {
         std::string name;              // the folder name, as Remake lists it
         std::filesystem::path mapPath; // <mapsDir>/<name>/<name>.map or .krmap
-        int locCount = 0;       // first SET_MAX_PLAYER of the .dat (all locations, not only human ones)
-        bool fightMode = false; // the .dat has SET_TACTIC
-        int sizeX = 0;          // map vertices
+        int locCount = 0;              // declaredPlayerCount of the .dat (all locations, not only human ones)
+        bool fightMode = false;        // the .dat has SET_TACTIC
+        int sizeX = 0;                 // map vertices
         int sizeY = 0;
         MapTextInfo texts;
         MapLocations locations; // per location; colours of Kind::Palette stay unresolved

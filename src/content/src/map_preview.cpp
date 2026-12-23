@@ -294,9 +294,10 @@ namespace kr::content {
                 }
             }
 
-            // Members on their formation tiles; every member on the map reveals around the origin with the
-            // sight of the SET_UNIT type of the same id, as Remake reads it (the group's own type past that
-            // table).
+            // Members on their formation tiles; a group with a member on the map reveals around its origin
+            // with the sight of the SET_UNIT type of the same id (the group's own type past that table), as
+            // the original's preview does. One disc per group: a script may name tens of thousands of
+            // members.
             void setGroup(const data::MissionCommand& command) {
                 const auto p = [&command](std::size_t index) { return command.param(index).value_or(-1); };
                 const std::int32_t scriptId = p(0);
@@ -309,7 +310,7 @@ namespace kr::content {
                     return;
                 }
                 const auto& group = m_rules.groups[static_cast<std::size_t>(scriptId)];
-                // Remake asserts on a bad direction or row width; the preview skips the group instead.
+                // A group with a bad direction or row width has no formation to draw.
                 if (!group || direction < 0 || direction >= sim::kDirectionCount || unitsPerRow <= 0) {
                     return;
                 }
@@ -318,14 +319,18 @@ namespace kr::content {
                 }
                 const MapPreviewRules::Unit* sightUnit = unitOf(scriptId);
                 const std::int16_t sight = sightUnit != nullptr ? sightUnit->sight : group->sight;
+                bool anyFits = false;
                 for (std::int32_t i = 0; i < count; ++i) {
                     const sim::GroupPosition position =
                         sim::positionInGroup({x, y}, static_cast<sim::Direction>(direction), i, unitsPerRow,
                                              m_map.verticesX - 1, m_map.verticesY - 1);
                     if (position.fits) {
                         setOwner(position.tile.x, position.tile.y);
-                        revealCircle(x, y, sight);
+                        anyFits = true;
                     }
+                }
+                if (anyFits) {
+                    revealCircle(x, y, sight);
                 }
             }
 
@@ -485,6 +490,7 @@ namespace kr::content {
         rules.unitTable = units.types;
         rules.wares = data.wares;
         rules.fieldStages = data.fieldStages;
+        rules.houseMaxHealth = units.houseMaxHealth;
         rules.playerColors = importData.playerColors;
         rules.kindTiles = data.terrainKinds.baseTiles();
         for (std::size_t type = 0; type < data.houseTypes.types.size(); ++type) {
@@ -515,7 +521,8 @@ namespace kr::content {
                                                        .units = rules.unitTable,
                                                        .wares = rules.wares,
                                                        .fieldStages = rules.fieldStages,
-                                                       .playerColors = rules.playerColors});
+                                                       .playerColors = rules.playerColors,
+                                                       .houseMaxHealth = rules.houseMaxHealth});
             if (!read.ok()) {
                 return std::nullopt;
             }
