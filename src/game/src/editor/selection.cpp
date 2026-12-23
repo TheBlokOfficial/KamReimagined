@@ -1,5 +1,6 @@
 #include "selection.hpp"
 
+#include "player_name.hpp"
 #include "unit_tool.hpp"
 
 #include <kr/data/house_footprint.hpp>
@@ -20,7 +21,6 @@ namespace kr::game {
 
     namespace {
 
-        constexpr std::uint32_t kPlayerText = 273; // "Player %d"
         // The house panel's name line starts this far down its page; the army panel's is 2 px lower.
         constexpr int kNameLineTop = 14;
         // What one slot of a house that works takes, and all its outputs together where the house stops
@@ -34,14 +34,6 @@ namespace kr::game {
         int stepped(int value, int delta, int limit) {
             return delta > 0 ? std::max(value, std::min(value + delta, limit)) : std::max(value + delta, 0);
         }
-        std::string playerName(const data::LocalizedTexts& texts, std::uint8_t player) {
-            std::string name = texts.text(kPlayerText);
-            if (const std::size_t at = name.find("%d"); at != std::string::npos) {
-                name.replace(at, 2, std::to_string(player + 1));
-            }
-            return name;
-        }
-
         // Leaves of the match's page what a map keeps: nothing of production orders, training, the market,
         // the woodcutter's mode or why a house stands idle. A house that can be closed to its worker shows it
         // as working while open, though no worker stands in the edited map. An order house's output rows take

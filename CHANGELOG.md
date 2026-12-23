@@ -5,6 +5,8 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- Closing the window (or Alt+F4) while the map editor holds unsaved changes asks about them first.
+- In the map editor a failed save or test is shown also when another page, view or question was open, a map opened without its mission says so, and the number keys do not switch the player while the mouse is painting.
 - A map made in the editor says whether dynamic fog of war is on or off and may lock it, on the new "Map settings" page; single player, the lobby and the test match follow it.
 - The map editor changes the size of a map: tiles are added or cut on each of the four sides, the minimap shows the new bounds, the page names what a cut removes, and one undo takes the change back.
 - The map editor checks the map: the button at the foot shows how many problems there are and lists them, a click or F3 goes to the place; only a map without a human player cannot be tested until that is put right.

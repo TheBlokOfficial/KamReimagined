@@ -60,6 +60,9 @@ namespace kr::game {
         [[nodiscard]] bool takeSettingsClosed() override { return std::exchange(m_settingsClosed, false); }
         void showLoading(const std::string& title) override;
         void showLaunchError(const std::string& text) override;
+        // With unsaved changes, asks about them as the button that closes the editor does; agreeing or saving
+        // then ends the program.
+        [[nodiscard]] bool holdClose() override;
 
     private:
         enum class View : std::uint8_t { Editing, Loading, Error };
@@ -88,8 +91,8 @@ namespace kr::game {
         void cancelStroke();
         [[nodiscard]] mapdoc::EditRules editRules() const noexcept;
         // Saves under `name`, or with an empty one where the map came from, as mapdoc::saveUnder does; asks
-        // for a name or shows why not.
-        void save(const std::string& name);
+        // for a name or shows why not. True when the map was written.
+        bool save(const std::string& name);
         // Opens the name entry with the name of a map that may be written over, else with a free name.
         void askName();
         // Shows a failure on the Menu page and logs it.
@@ -130,14 +133,16 @@ namespace kr::game {
         std::optional<VeinLabels> m_veinLabels;                  // made with the document
         std::optional<render::MapDrawRenderer> m_cursorRenderer; // none: brushes show nothing on the map
         render::MapDrawList m_cursorOverlay;                     // reused every frame
-        render::MapDrawList m_groundOverlay;                     // likewise
-        std::vector<CursorMark> m_cursorMarks;                   // the tool's, of the frame being drawn
-        std::vector<render::SpriteInstance> m_markSprites;       // reused every frame
-        std::vector<sim::TilePos> m_quadTiles;                   // reused every frame
+        std::optional<render::MapDrawRenderer> m_areaRenderer;   // none: reveal areas are not shown
+        render::MapDrawList m_areaOverlay;                 // the reveal areas, as m_areaRenderer holds them
+        std::vector<CursorMark> m_cursorMarks;             // the tool's, of the frame being drawn
+        std::vector<render::SpriteInstance> m_markSprites; // reused every frame
+        std::vector<sim::TilePos> m_quadTiles;             // reused every frame
         // What the renderer's preview shows, with m_mapChanges as it was computed; none: no preview.
         std::optional<std::pair<PaintAim, std::uint64_t>> m_previewed;
         std::filesystem::path m_tryCopy; // of the test match under way or just ended
         bool m_savedMaps = false;        // the menu's map lists are out of date
+        bool m_closePending = false;     // the program closes once the unsaved changes are saved or let go
         std::int64_t m_noticeUntilNs = 0;
         ui::ControlId m_notice = ui::kNoControl;
         std::int64_t m_previousNs = 0;

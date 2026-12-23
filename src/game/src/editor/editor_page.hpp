@@ -32,6 +32,15 @@ namespace kr::game {
         std::uint64_t mapChanges;    // rises whenever the shown map changes
     };
 
+    // Moves the camera over the middle of `tile`, as far as the map's bounds allow; the zoom stays.
+    inline void centreOnTile(const EditorFrame& frame, sim::TilePos tile) noexcept {
+        const Camera before = frame.camera;
+        const Camera target = cameraOnTile(tile);
+        frame.camera.centreX = target.centreX;
+        frame.camera.centreY = target.centreY;
+        clampCamera(frame.camera, before, frame.cameraMap, frame.map.size);
+    }
+
     // What a page asks of the editor's screen.
     struct EditorRequest {
         enum class Kind : std::uint8_t {

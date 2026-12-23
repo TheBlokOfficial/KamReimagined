@@ -1,6 +1,7 @@
 #include "player_selector.hpp"
 
 #include "editor_icons.hpp"
+#include "player_name.hpp"
 
 #include <kr/data/own_texts.hpp>
 #include <kr/mapdoc/editor_document.hpp>
@@ -12,7 +13,6 @@ namespace kr::game {
 
     namespace {
 
-        constexpr std::uint32_t kPlayerText = 273; // "Player %d"
         constexpr int kColumns = 8;
         constexpr int kX = 8;
         constexpr int kY = 192;
@@ -39,15 +39,12 @@ namespace kr::game {
     }
 
     PlayerSelector::PlayerSelector(ui::UiTree& tree, ui::ControlId parent, const EditorContext& context) {
-        std::string name = context.ui.texts().text(kPlayerText);
-        const std::size_t at = name.find("%d");
         for (std::size_t i = 0; i < m_squares.size(); ++i) {
             m_squares[i] = tree.addFlatButton(squareBox(i), render::kNoUiSprite, parent);
             ui::Control& square = tree.control(m_squares[i]);
             square.text = std::to_string(i + 1);
             square.font = ui::FontId::Grey;
-            square.hint =
-                at == std::string::npos ? name : std::string(name).replace(at, 2, std::to_string(i + 1));
+            square.hint = playerName(context.ui.texts(), static_cast<std::uint8_t>(i));
         }
         m_plus = tree.addFlatButton(squareBox(0), editorIcon(tree, EditorIcon::Plus), parent);
         tree.control(m_plus).hint = context.ui.texts().text(data::kTextEditorAddPlayer);
@@ -74,7 +71,10 @@ namespace kr::game {
         constexpr std::array kKeys{platform::Key::Num1, platform::Key::Num2, platform::Key::Num3,
                                    platform::Key::Num4, platform::Key::Num5, platform::Key::Num6,
                                    platform::Key::Num7, platform::Key::Num8};
-        for (std::size_t i = 0; i < kKeys.size() && i < session.document.playerCount(); ++i) {
+        // The tools read the active player on every drag, so a change under an open stroke would split one
+        // undo step between two players.
+        for (std::size_t i = 0;
+             !session.document.strokeOpen() && i < kKeys.size() && i < session.document.playerCount(); ++i) {
             if (frame.input.wasPressed(kKeys[i]) && !frame.input.modifiersAtPress(kKeys[i]).ctrl) {
                 session.player = static_cast<std::uint8_t>(i);
                 chose = true;

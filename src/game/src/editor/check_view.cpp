@@ -1,5 +1,7 @@
 #include "check_view.hpp"
 
+#include "player_name.hpp"
+
 #include <kr/data/own_texts.hpp>
 #include <kr/game/camera.hpp>
 #include <kr/mapdoc/display_world.hpp>
@@ -13,7 +15,6 @@ namespace kr::game {
 
     namespace {
 
-        constexpr std::uint32_t kPlayerText = 273; // "Player %d"
         constexpr std::uint32_t kErrorColor = 0xFF4040FFU;
         constexpr std::uint32_t kCurrentColor = 0xFF00FFFFU;
         constexpr int kRowHeight = 36;
@@ -27,10 +28,7 @@ namespace kr::game {
         std::string placeOf(const data::LocalizedTexts& texts, const mapdoc::Problem& problem) {
             std::string place;
             if (problem.player) {
-                place = texts.text(kPlayerText);
-                if (const std::size_t at = place.find("%d"); at != std::string::npos) {
-                    place.replace(at, 2, std::to_string(*problem.player + 1));
-                }
+                place = playerName(texts, static_cast<std::uint8_t>(*problem.player));
             }
             if (problem.tile) {
                 place += std::string(place.empty() ? "" : ", ") + "(" + std::to_string(problem.tile->x + 1) +
@@ -153,11 +151,7 @@ namespace kr::game {
             place = m_list.next();
         }
         if (place) {
-            const Camera before = frame.camera;
-            const Camera target = cameraOnTile(*place);
-            frame.camera.centreX = target.centreX;
-            frame.camera.centreY = target.centreY;
-            clampCamera(frame.camera, before, frame.cameraMap, frame.map.size);
+            centreOnTile(frame, *place);
         }
     }
 

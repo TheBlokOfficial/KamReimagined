@@ -36,7 +36,18 @@ namespace kr::game {
         void refresh(ui::UiTree& tree, const EditorSession& session);
         [[nodiscard]] std::optional<EditorRequest> takeRequest() noexcept { return m_menu.takeRequest(); }
         [[nodiscard]] EditorMenuPage& menu() noexcept { return m_menu; }
-        void openMenu() noexcept { m_pages.select(kEditorMenuTab); }
+        // Shows the Menu page itself, out of whatever question or view was left on it.
+        void openMenu() {
+            m_pages.select(kEditorMenuTab);
+            m_menu.home();
+        }
+        // Puts the question about losing the unsaved changes on the screen.
+        void askClose() {
+            openMenu();
+            m_menu.askClose();
+        }
+        // Whether that question, or the name to save under, is on the screen.
+        [[nodiscard]] bool asking() const noexcept { return m_pages.shown() == &m_menu && m_menu.asking(); }
         void showProblems() noexcept {
             m_selection.close();
             m_checks.list().open();
@@ -46,7 +57,13 @@ namespace kr::game {
 
         [[nodiscard]] MapTool* tool() const noexcept { return m_pages.tool(); }
         // Esc with no stroke running.
-        void escape() { m_pages.escape(); }
+        void escape() {
+            const EditorPage* before = m_pages.shown();
+            m_pages.escape();
+            if (before != &m_menu && m_pages.shown() == &m_menu) {
+                m_menu.home(); // as a click on its tab does
+            }
+        }
         // The map changed its size.
         void resized() noexcept;
         // A left click on `tile` while no tool works.
@@ -71,14 +88,13 @@ namespace kr::game {
         // The wheel over the minimap still zooms the map.
         [[nodiscard]] bool overMinimap(const ui::UiTree& tree) const { return m_minimap.hovered(tree); }
         // What is drawn on the map for the column: tile tints over the ground just drawn, lines and marks
-        // after the world. `mapChanges` differs whenever the shown map does.
-        void drawOnGround(const EditorSession& session, render::TerrainRenderer& terrain,
-                          const render::TerrainCamera& camera, render::Viewport view,
-                          std::uint64_t mapChanges, render::MapDrawList& overlay) {
+        // after the world. `mapChanges` differs whenever the shown map does. `overlay` is kept between calls,
+        // as PlayersPage::updateRevealAreas wants it; true when it was rebuilt.
+        [[nodiscard]] bool drawOnGround(const EditorSession& session, render::TerrainRenderer& terrain,
+                                        const render::TerrainCamera& camera, render::Viewport view,
+                                        std::uint64_t mapChanges, render::MapDrawList& overlay) {
             m_layers.drawGround(session, terrain, camera, view, mapChanges);
-            if (showsStarts()) {
-                m_players.drawRevealAreas(session, overlay);
-            }
+            return m_players.updateRevealAreas(session, showsStarts(), overlay);
         }
         // Adds the shown page's marks to the sprites of the frame. `pointed` is the tile a press on the map
         // would act on; none when the pointer is off the map or a stroke is running.
