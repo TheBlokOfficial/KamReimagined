@@ -118,6 +118,7 @@ namespace kr::mapgen {
             detail::buildHomes(context, plan, masks, content);
             detail::routeWays(context, plan, masks);
             detail::buildGround(context, plan, masks, content);
+            detail::paveCrossings(context, plan, content);
             detail::separateKinds(context, masks, content);
             detail::buildGroves(context, plan, masks, content);
             Report report{.size = size, .teams = context.teams, .attempt = attempt};

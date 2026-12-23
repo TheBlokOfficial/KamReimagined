@@ -55,6 +55,9 @@ namespace kr::mapgen {
         std::size_t index = 0;  // the path point at the centre
         std::int32_t width = 0; // walkable tiles
         std::int32_t gap = 0;   // half the length of the path left without barrier, in sub-units
+        // The rest describe a crossing of a river and stay zero elsewhere.
+        std::int32_t water = 0; // half the width of the water on both sides, in sub-units
+        Point flow{};           // one step downstream along an axis or a diagonal, components -1..1
     };
 
     enum class Relation : std::uint8_t { Enemy, Ally, Neutral };
