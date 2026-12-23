@@ -1,6 +1,6 @@
 # Map generator: the first, basic version
 
-Design of queue row 11.6, input to a review and an ADR. Direction: [editor-generator.md,
+Design of queue row 11.6, decided in [ADR-0061](../decisions/0061-map-generator.md). Direction: [editor-generator.md,
 "Generator"](editor-generator.md#generator). Code facts: [recon](../recon/generator-recon/foundations.md). The layer
 stack and hand work: [editor-layers.md](editor-layers.md).
 
