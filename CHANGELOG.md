@@ -3,7 +3,7 @@
 Player-visible changes per release, newest first. Versions follow [Semantic Versioning](https://semver.org/): `0.x`
 until the first complete public release; the version lives in the top-level `project()` of `CMakeLists.txt`.
 
-## [Unreleased]
+## [0.5.0] - 2026-12-23
 
 ### New
 
@@ -21,6 +21,7 @@ until the first complete public release; the version lives in the top-level `pro
 ### Fixed
 
 - Remake missions now set up their houses and their training and trade blocks as their scripts say.
+- A broken map file no longer stops the game or the server from starting.
 - The lobby respects maps that block colour choice, and keeps the colours of a map's computer players for them.
 - The dedicated server now enforces its player limit.
 - A match with differing maps is called off with a message instead of leaving everyone waiting.
