@@ -344,7 +344,7 @@ TEST_CASE("Bridges of both directions are walked from bank to bank and survive s
                     if (terrain.kindAt(along, crossing.firstLine - 2) == sim::TerrainKind::Water) {
                         CHECK(std::abs(level(along, crossing.firstLine - 2) - foot) <= 3);
                     }
-                    CHECK(level(along, crossing.firstLine) - foot >= 20);
+                    CHECK(level(along, crossing.firstLine) - foot >= 15);
                     const auto face =
                         static_cast<std::size_t>((crossing.firstLine - 1) * terrain.width() + along);
                     CHECK(result.map->map.look.looks[face].baseTile == 206);

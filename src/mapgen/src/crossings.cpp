@@ -605,11 +605,7 @@ namespace kr::mapgen::detail {
                                // A step in the water's surface shows as a dark or a bright line.
                                const std::int32_t weight =
                                    std::max(kEaseWater - std::max(aside - shoulder, pastEnd(along)), 0);
-                               // The far face of a west-east bridge is turned away from the viewer: the
-                               // deeper its water lies, the less of it shows behind the parapet.
-                               const bool behind = !crossing.northSouth && line < crossing.firstLine;
-                               const std::int32_t below = behind ? kDrop : drop;
-                               lift(i, own + (level - below - own) * weight / kEaseWater);
+                               lift(i, own + (level - drop - own) * weight / kEaseWater);
                            }
                        });
 
