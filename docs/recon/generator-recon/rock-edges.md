@@ -61,7 +61,7 @@ at 0 or 5 over large areas; `keepEarth`'s square 7x7 neighbourhood; `bareEarth`'
   edge. `separateSoft` already settles worn/earth/grass triples.
 - Apron: add fine noise to `reach` and let `width` reach 0 along real stretches.
 - `rimKind`/`unifyRims`: choose per stretch (noise along the outline), grass on roughly a third to a half of ore rock
-  and most of stone, earth where apron or coal reaches. **Owner decides** (reverses the no-grey-collar choice).
+  and most of stone, earth where apron or coal reaches. Adopted, although it brings part of the collar back.
 - Traps: a grass/earth switch on the rim makes a three-kind tile (layers, or step it where a transition exists);
   tests expecting earth between coal and rock must hold; `rimKind` collides with coal work.
 - Size: strip 80 / 5; ring 300 / 80.
@@ -139,3 +139,10 @@ and buildable floor; collides with coal work (`homes.cpp`). Read 150 / write 25.
 ## Order
 
 1 and 5 together (one function, most visible), the strip line of 2, then 4, rim grass of 2, 3, abyss.
+
+## Decided by the owner (2026-12-23)
+
+- Between a third and a half of an ore mountain's rim meets grass directly.
+- The main feature takes 5 to 14 % of the map.
+- Abyss deep inside big mountains, as a slice of its own.
+- Three level mine sites per metal; the rest of the foot is free to bend and rise.

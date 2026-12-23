@@ -137,10 +137,8 @@ green. No pixel tests.
 **Size**: read about 1800 lines, write about 350 (scarps.cpp 130, barriers 60, homes and others 40, numbers 30, tests
 80). One agent.
 
-## For the owner
+## Decided by the owner (2026-12-23)
 
-1. Scarps only where the plan parts regions (A, recommended), or also free-standing ones from the start.
-2. Lava now or later: recommended later, as a rare ornament after scarps hold up on a sheet.
-3. Rock colour: as hand-made, iron or gold mount (recommended: the ridge's rule, iron mostly, gold here and there).
-
-Scripts: `%TEMP%\claude\s\794113380260\scratchpad\scarps\` (`measure.py`, `more.py`, `shoot.py`, `contact.ps1`).
+- Scarps first only on the borders the plan draws between regions; free-standing ones later.
+- Lava streams after scarps, as a rare ornament inside rock.
+- Rock kind by the ridge's rule.
