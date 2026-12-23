@@ -113,6 +113,27 @@ namespace kr::mapgen {
         n.ironFoot = read.member(deposits, "ironFoot");
         n.goldFoot = read.member(deposits, "goldFoot");
 
+        const auto triple = [&](const data::JsonValue& object, std::string_view key) {
+            std::array<std::int32_t, 3> values{};
+            const auto elements = object.find(key).elements();
+            if (elements.size() != values.size()) {
+                read.fail(key);
+                return values;
+            }
+            for (std::size_t i = 0; i < values.size(); ++i) {
+                values[i] = read.number(elements[i], key);
+            }
+            return values;
+        };
+        const data::JsonValue folds = root.find("folds");
+        n.folds = {read.member(folds, "noise"), triple(folds, "lift"), read.member(folds, "hollow")};
+        const data::JsonValue ore = root.find("ore");
+        n.ore = {read.member(ore, "richPercent"), read.member(ore, "poorPercent"), triple(ore, "poorWeights"),
+                 read.range(ore, "patch")};
+        if (n.ore.patch.low < 1 || n.ore.poorWeights == std::array<std::int32_t, 3>{}) {
+            read.fail("ore");
+        }
+
         const data::JsonValue trees = root.find("trees");
         n.woodThreshold = read.member(trees, "woodThreshold");
         n.woodPercent = read.member(trees, "woodPercent");

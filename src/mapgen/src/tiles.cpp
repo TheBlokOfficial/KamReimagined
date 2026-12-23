@@ -154,6 +154,9 @@ namespace kr::mapgen::detail {
                     }
                     return true;
                 }
+                if (!soft && !wet && count >= 2 && turnBarren(at, best, rank)) {
+                    return true;
+                }
                 if (count < 2 || (!soft && !wet && count == 2 && paired(mounts[0], mounts[1]))) {
                     return false;
                 }
@@ -164,6 +167,31 @@ namespace kr::mapgen::detail {
                     }
                 }
                 return true;
+            }
+
+            // On a tile of rock alone, turns the other metal's barren rock beside ore into the ore's own,
+            // which has a transition to it. Spreading the ore itself would carry it through a whole ridge
+            // that holds none. False when there is nothing to turn.
+            bool turnBarren(const std::array<std::size_t, 4>& at, std::size_t best,
+                            std::vector<std::int32_t>& rank) {
+                const auto ore = static_cast<TerrainKind>(m_content.kind[best]);
+                if (ore != TerrainKind::Iron && ore != TerrainKind::Gold) {
+                    return false;
+                }
+                const bool iron = ore == TerrainKind::Iron;
+                const std::uint8_t own = kindByte(iron ? TerrainKind::IronMount : TerrainKind::GoldMount);
+                const std::uint8_t other = kindByte(iron ? TerrainKind::GoldMount : TerrainKind::IronMount);
+                // Above any barren rock, so that the change is never undone by it.
+                const std::int32_t raised = 2 * 256 + 128 + own;
+                bool turned = false;
+                for (const std::size_t i : at) {
+                    if (m_content.kind[i] == other && rank[i] < raised) {
+                        m_content.kind[i] = own;
+                        rank[i] = raised;
+                        turned = true;
+                    }
+                }
+                return turned;
             }
 
             void raiseCliffs() {
@@ -181,7 +209,7 @@ namespace kr::mapgen::detail {
                         for (const std::size_t i : corners(x, y)) {
                             if (isMount(m_content.kind[i])) {
                                 m_content.height[i] = static_cast<std::uint8_t>(std::clamp(
-                                    std::max(std::int32_t{m_content.height[i]}, bank + kCliff), 0, 100));
+                                    std::max(std::int32_t{m_content.height[i]}, bank + kCliff), 0, 150));
                             }
                         }
                     }

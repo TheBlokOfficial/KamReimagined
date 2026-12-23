@@ -34,6 +34,22 @@ namespace kr::mapgen {
         std::int32_t maxStep = 0;   // the most that neighbouring vertices of the base ground differ
     };
 
+    // The broken surface of ridges and mine massifs. Heights in map units, over the ground under the
+    // mountain; the ring of vertices beside other ground always lies on it.
+    struct FoldNumbers {
+        std::int32_t noise = 0;             // each vertex draws up to this much either way, then blends it
+        std::array<std::int32_t, 3> lift{}; // mean rise 2, 3, and 4 or more steps from the edge
+        std::int32_t hollow = 0;            // the most a hollow sinks below the ground
+    };
+
+    // How the stages of an iron or gold deposit are spread; the rest of it is stage 4.
+    struct OreNumbers {
+        std::int32_t richPercent = 0;              // of the tiles: stage 5
+        std::int32_t poorPercent = 0;              // of the tiles: stages 1 to 3
+        std::array<std::int32_t, 3> poorWeights{}; // of stages 1, 2, 3; their sum above 0
+        Range patch;                               // tiles of one patch of another stage, at least 1
+    };
+
     // The tunable numbers of the generator, as mapgen/generator.json holds them. Lengths are in tiles.
     struct GeneratorNumbers {
         std::int32_t recommendedEdgeAt8 = 200;
@@ -65,6 +81,8 @@ namespace kr::mapgen {
         std::int32_t mineSites = 0; // mines per metal that must stand together
         std::int32_t ironFoot = 0;
         std::int32_t goldFoot = 0;
+        FoldNumbers folds;
+        OreNumbers ore;
         std::int32_t woodThreshold = 0; // of 0..255 forest noise
         std::int32_t woodPercent = 0;
         std::int32_t strayPerMille = 0;
