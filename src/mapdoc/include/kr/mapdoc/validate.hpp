@@ -13,15 +13,14 @@ namespace kr::mapdoc {
     // which the map cannot be played; the rest are warnings.
     enum class ProblemKind : std::uint8_t {
         NoHumanPlayer, // no location a human may take
-        NoStart,       // a location that a human or the computer may take has no start
+        NoStart,       // a location a human may take has no start
         NothingOwned,  // such a location owns no house, unit or group
         CutOff,        // no house or man of the player can walk to those of any other player
-        House,         // ground under a house on which it could not be built
-        Road,
-        Field,   // a corn or wine field
-        Deposit, // ore with no corner of its ground
-        Tree,
-        Unit // a unit or group member where its kind cannot go
+        House, // a house on ground nobody can walk over or with water, lava or abyss, a mine off its ore
+        Road,  // a road where nobody can walk
+        Field, // a corn or wine field off soil
+        Tree,  // a tree on water, lava or abyss
+        Unit   // a unit or group member where its kind cannot go
     };
 
     [[nodiscard]] constexpr bool isError(ProblemKind kind) noexcept {
@@ -32,7 +31,7 @@ namespace kr::mapdoc {
         ProblemKind kind = ProblemKind::NoHumanPlayer;
         std::optional<std::uint8_t> player{}; // whom it is about, where it is about one
         std::optional<sim::TilePos> tile{};   // where to look, where it has a place
-        // Road, Field, Deposit, Tree and Unit: the tiles of one connected patch (8 neighbours); else 1.
+        // Road, Field, Tree and Unit: the tiles of one connected patch (8 neighbours); else 1.
         std::int32_t count = 1;
 
         friend bool operator==(const Problem&, const Problem&) = default;

@@ -579,13 +579,15 @@ nothing when `validateMap` fails (values, footprints, overlaps); painting rules 
 | Check | Level |
 |---|---|
 | no location a human may take | error |
-| a location of a human or the computer without a start, or without a house, unit or group (a test match of such a player starts all the same) | warning |
+| a location of a human without a start (a test match starts all the same); a location of a human or the computer without a house, unit or group | warning |
 | a player none of whose houses and men can walk to any other player's (walk areas; needs two players on the map) | warning |
-| a house on ground where it could not be built (roadable and level; a mine: its ore's site) | warning |
-| a road not on roadable ground; a field not on soil; ore with no corner of its ground; a tree on ground neither soil nor walkable; a unit where its kind cannot go | warning, one per connected patch with its tile count |
+| a house on ground nobody can walk over or with a water, lava or abyss corner; a mine off its ore's site | warning |
+| a road where nobody can walk; a field not on soil; a tree on water, lava or abyss; a unit where its kind cannot go, a crab on a road apart | warning, one per connected patch with its tile count |
 
-The ground rules leave out what many maps do on purpose: slopes under roads, fields and trees, and the edge tiles of a
-deposit.
+The ground checks leave out slopes and what stands or lies on the tile, and do not ask for ground one could build or
+plant on: maps made for play put houses, roads and trees on slopes, beside rock and on beaches. An imported tile without
+transitions is judged by its picture alone, whatever lies on its corners. Ore is not checked: a match takes it from the
+tile, and painting other ground removes it.
 ## Critical tests
 
 In `tests/mapdoc/`, without a window.
