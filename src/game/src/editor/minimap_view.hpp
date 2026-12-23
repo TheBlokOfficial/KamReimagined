@@ -14,9 +14,9 @@
 
 namespace kr::game {
 
-    // The minimap of the edited map, without fog, with the outline of the camera's view and, when asked for,
-    // every player's number in their colour at their start, a team's joined by lines. A left press on it and
-    // the drag that follows centre the camera.
+    // The minimap of the edited map, without fog, with the outline of the camera's view and the number in
+    // their colour at the start of every player who owns nothing, or, when asked for, of every player, a
+    // team's joined by lines. A left press on it and the drag that follows centre the camera.
     class MinimapView {
     public:
         // `minimap` is the panel's minimap control. `context`'s assets, renderer and UI are borrowed.
@@ -26,7 +26,7 @@ namespace kr::game {
         void show(ui::UiTree& tree, bool columnShown);
         // Once a frame: aims the camera, redraws the image when due and places the outline. `tint`, unless
         // empty, goes over the image; `tintRevision` rises whenever what it gives changes without the map.
-        // `showStarts` draws the players' starts; a change of it redraws at once. A `resize` other than all
+        // `showStarts` draws every player's start; a change of it redraws at once. A `resize` other than all
         // zeros draws the bounds the map would get, shrinking the picture when they reach past the map.
         void handle(const EditorFrame& frame, const MinimapTint& tint, std::uint32_t tintRevision,
                     bool showStarts, const mapdoc::MapResize& resize);

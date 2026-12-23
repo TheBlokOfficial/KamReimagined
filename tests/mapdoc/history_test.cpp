@@ -108,6 +108,53 @@ TEST_CASE("Undo to the start and redo to the end give the document back exactly"
     CHECK_FALSE(document.redo());
 }
 
+TEST_CASE("Replacing the map undoes and redoes to the same files and teams", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const auto setTeam = [](Stroke& stroke, const EditorDocument& document, std::uint8_t player,
+                            std::uint8_t team) {
+        PlayerSettings settings = document.player(player);
+        settings.team = team;
+        stroke.setPlayer(player, settings);
+    };
+
+    // A team of one, which the alliances of the map do not hold.
+    EditorDocument document = EditorDocument::flat(16, 16, testing::rules());
+    Stroke& own = document.beginStroke();
+    setTeam(own, document, 0, 2);
+    document.endStroke();
+    const std::string before = fileBytes(document);
+
+    EditorDocument other = EditorDocument::flat(16, 16, testing::rules());
+    Stroke& allies = other.beginStroke();
+    REQUIRE(allies.addPlayer());
+    setTeam(allies, other, 0, 3);
+    setTeam(allies, other, 1, 3);
+    allies.setHeight(5, 5, 30);
+    other.endStroke();
+    content::MapDocument replacement = other.data();
+    replacement.meta.title = "Not kept";
+
+    const std::optional<Change> change = document.replaceMap(std::move(replacement));
+    REQUIRE(change);
+    CHECK(change->replaced);
+    CHECK_FALSE(change->resized);
+    CHECK(document.data().meta.title.empty());
+    REQUIRE(document.playerCount() == 2);
+    CHECK(document.player(0).team == 1);
+    CHECK(document.player(1).team == 1);
+    const std::string after = fileBytes(document);
+
+    REQUIRE(document.undo());
+    CHECK(fileBytes(document) == before);
+    CHECK(document.playerCount() == 1);
+    CHECK(document.player(0).team == 2);
+    REQUIRE(document.redo());
+    CHECK(fileBytes(document) == after);
+    CHECK(document.player(1).team == 1);
+}
+
 TEST_CASE("The map's fog setting undoes and redoes to the same file", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");

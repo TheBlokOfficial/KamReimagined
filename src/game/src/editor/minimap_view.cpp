@@ -15,16 +15,19 @@ namespace kr::game {
     namespace {
 
         // Every player, computer-only ones too: the author places them all. One without a start is marked
-        // where what they own stands, so that their team shows; one who owns nothing has no marker.
+        // where what they own stands, so that their team shows. Without `all`, only the starts of players
+        // who own nothing: nothing else in the picture shows where those are.
         std::vector<content::MapPreviewMarker> startMarkers(const mapdoc::EditorDocument& document,
-                                                            const data::HouseTypeTable& houses) {
+                                                            const data::HouseTypeTable& houses, bool all) {
             std::vector<content::MapPreviewMarker> markers;
             for (std::size_t player = 0; player < document.playerCount(); ++player) {
                 const mapdoc::PlayerSettings settings = document.player(static_cast<std::uint8_t>(player));
-                const std::optional<sim::TilePos> at =
-                    settings.start ? settings.start
-                                   : content::playerStandIn(document.data().map, houses,
-                                                            static_cast<std::uint8_t>(player));
+                const std::optional<sim::TilePos> owned =
+                    content::playerStandIn(document.data().map, houses, static_cast<std::uint8_t>(player));
+                if (owned && !all) {
+                    continue;
+                }
+                const std::optional<sim::TilePos> at = settings.start ? settings.start : owned;
                 if (at) {
                     markers.push_back({.tile = {at->x, at->y},
                                        .color = settings.color,
@@ -129,10 +132,8 @@ namespace kr::game {
         }
 
         // A start, a team or a colour of a player without houses or units does not count as a map change.
-        std::vector<content::MapPreviewMarker> markers;
-        if (showStarts) {
-            markers = startMarkers(frame.session.document, world.houseTypes());
-        }
+        std::vector<content::MapPreviewMarker> markers =
+            startMarkers(frame.session.document, world.houseTypes(), showStarts);
         if (!std::ranges::equal(markers, m_markers, sameMarker)) {
             m_markers = std::move(markers);
             ++m_markerRevision;
