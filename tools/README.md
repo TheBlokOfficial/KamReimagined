@@ -16,9 +16,9 @@ ccache (opcjonalny): `env.ps1` szuka go jak innych narzędzi, więc używany jes
 
 Pułapki: procesy gry uruchomione z tej samej instalacji dzielą katalog `SavesMP`, więc zapisy multiplayer sprawdza się na osobnych instalacjach lub maszynach. Gdy ccache się zawiesi, `CCACHE_DISABLE=1` wyłącza go dla danego przebiegu. `build/debug/src/app` trzyma zapisy gry i ustawienia, więc po zmianie kompilatora odświeża się konfigurację (`cmake --fresh`), a nie kasuje katalogu.
 
-Konwersja i zapis kopii wszystkich map z instalacji Remake (ukryte testy, poza ctest; ctest sprawdza tylko kilka różnych map; około 16 minut w buildzie debug): zbudować `tools/check.ps1 -Target kr_mapdoc_tests -NoTests`, potem po `. tools/env.ps1` uruchomić `build/debug/tests/kr_mapdoc_tests.exe "[all-maps]"`.
+`all_maps.ps1`: konwersja i zapis kopii wszystkich map z instalacji Remake (ukryte testy `[all-maps]`, poza ctest; ctest sprawdza tylko kilka różnych map). Buduje testy i dzieli mapy między równoległe procesy, domyślnie połowę rdzeni logicznych (`-Parts`); jeden proces potrzebuje około 16 minut w buildzie debug.
 
-Pomiar czasu odbudowy mapy w edytorze i próbek pędzli (ukryte testy, poza ctest; około 15 minut w buildzie debug, bez progów, wynik czyta się z wydruku): zbudować jak wyżej, uruchomić `build/debug/tests/kr_mapdoc_tests.exe "[.measure]"`.
+Pomiar czasu odbudowy mapy w edytorze i próbek pędzli (ukryte testy, poza ctest; około 15 minut w buildzie debug, bez progów, wynik czyta się z wydruku): zbudować `tools/check.ps1 -Target kr_mapdoc_tests -NoTests`, po `. tools/env.ps1` uruchomić `build/debug/tests/kr_mapdoc_tests.exe "[.measure]"`.
 
 Zrzut metryk ruchu ze scenariuszy (ukryty test, poza ctest): zbudować `tools/check.ps1 -BuildDir build/<nazwa> -Target kr_content_tests -NoTests`, ustawić `$env:KR_METRICS='squad_corner,squad_gap1'` (nazwy plików scenariuszy), opcjonalnie `KR_METRICS_TICKS` (długość biegu; dla pliku bez oczekiwań ok. 800) i `KR_METRICS_OUT` (plik wyjściowy; każdy exe testów przechodzi do własnego katalogu `build/<nazwa>/tests`, więc ścieżka względna liczy się od niego), potem `build/<nazwa>/tests/kr_content_tests.exe "[.metrics]"`. Dla każdej grupy: tick ułożenia na miejscach, pierwszy krok, najdłuższy postój, liczba postojów ≥10 i ≥30, odesłania na miejsce, szczyt startów, kroki i zawrócenia.
 

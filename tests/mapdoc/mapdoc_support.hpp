@@ -15,10 +15,13 @@
 #include <catch2/interfaces/catch_interfaces_capture.hpp>
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iterator>
+#include <sstream>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -50,7 +53,8 @@ namespace kr::mapdoc::testing {
         return {.sim = gameData().sim, .import = gameData().import};
     }
 
-    // Every map with a mission script under the Remake installation at `kamDir`.
+    // Every map with a mission script under the Remake installation at `kamDir`. With KR_MAPS_PART="i/n"
+    // only the i-th of n parts, i from 0, so that n processes can share the maps.
     inline std::vector<std::filesystem::path> allRemakeMaps(const std::filesystem::path& kamDir) {
         std::vector<std::filesystem::path> maps;
         for (const char* root : {"Campaigns", "Maps", "MapsMP"}) {
@@ -62,6 +66,20 @@ namespace kr::mapdoc::testing {
                     maps.push_back(entry.path());
                 }
             }
+        }
+        if (const char* part = std::getenv("KR_MAPS_PART"); part != nullptr) {
+            std::size_t index = 0;
+            std::size_t count = 0;
+            char slash = 0;
+            std::istringstream(part) >> index >> slash >> count;
+            INFO("KR_MAPS_PART=" << part);
+            REQUIRE((slash == '/' && index < count));
+            std::ranges::sort(maps);
+            std::vector<std::filesystem::path> own;
+            for (std::size_t i = index; i < maps.size(); i += count) {
+                own.push_back(maps[i]);
+            }
+            return own;
         }
         return maps;
     }
