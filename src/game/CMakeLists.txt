@@ -23,6 +23,7 @@ kr_add_module(game
         src/editor/name_entry.cpp
         src/editor/player_selector.cpp
         src/editor/players_page.cpp
+        src/editor/vein_labels.cpp
         src/editor/selection.cpp
         src/editor/side_column.cpp
         src/editor/terrain_page.cpp

@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numbers>
 #include <string_view>
 
 namespace kr::game {
@@ -37,7 +38,6 @@ namespace kr::game {
         constexpr int kRadiusThumb = 30;        // two digits
         constexpr std::size_t kHouseMark = 391; // GUI.rxx
         constexpr std::size_t kSunMark = 394;   // GUI.rxx
-        constexpr std::array<float, 4> kWhite{1.0F, 1.0F, 1.0F, 1.0F};
 
         // Adds GUI picture `number` standing on the middle of `tile`, in `player`'s colour where the picture
         // has a part for it.
@@ -62,36 +62,97 @@ namespace kr::game {
                              .sortKey = std::numeric_limits<std::int32_t>::max()});
         }
 
-        // Outlines the tiles a disc around `at` uncovers: those of the map with any corner within `radius`
-        // of the vertex at the lower right of `at`, as the start of a match counts them.
-        void drawDisc(render::TerrainRenderer& terrain, const render::TerrainCamera& camera,
-                      render::Viewport view, const sim::Terrain& map, sim::TilePos at, std::int32_t radius,
-                      const std::array<float, 4>& colour) {
-            const sim::TilePos centre{at.x + 1, at.y + 1};
-            const auto gap = [](std::int32_t tile, std::int32_t vertex) {
-                return std::int64_t{tile > vertex       ? tile - vertex
-                                    : tile + 1 < vertex ? vertex - tile - 1
-                                                        : 0};
+        constexpr std::int32_t kPoint = render::kMapPointsPerTile;
+        // The original editor's circle: its segments, and how strongly the colour tints the ground inside a
+        // placed area and inside the one under the pointer.
+        constexpr int kSegments = 48;
+        constexpr std::uint8_t kAreaAlpha = 32;
+        constexpr std::uint8_t kPointedAlpha = 16;
+
+        render::Rgba8 colourOf(const EditorSession& session, std::uint8_t player) {
+            const data::Rgb8 colour = session.document.player(player).color;
+            return {colour.r, colour.g, colour.b, 255};
+        }
+
+        // Keeps the part of `polygon` left of the line from `a` to `b`.
+        void clip(std::vector<render::MapPoint>& polygon, render::MapPoint a, render::MapPoint b,
+                  std::vector<render::MapPoint>& kept) {
+            const auto side = [a, b](render::MapPoint p) {
+                return std::int64_t{b.x - a.x} * (p.y - a.y) - std::int64_t{b.y - a.y} * (p.x - a.x);
             };
-            std::vector<sim::TilePos> tiles;
-            for (std::int32_t y = std::max(centre.y - radius - 1, 0);
-                 y <= std::min(centre.y + radius, map.height() - 1); ++y) {
-                for (std::int32_t x = std::max(centre.x - radius - 1, 0);
-                     x <= std::min(centre.x + radius, map.width() - 1); ++x) {
-                    const std::int64_t gx = gap(x, centre.x);
-                    const std::int64_t gy = gap(y, centre.y);
-                    if (gx * gx + gy * gy <= std::int64_t{radius} * radius) {
-                        tiles.push_back({x, y});
+            kept.clear();
+            for (std::size_t i = 0; i < polygon.size(); ++i) {
+                const render::MapPoint from = polygon[i];
+                const render::MapPoint to = polygon[(i + 1) % polygon.size()];
+                const std::int64_t here = side(from);
+                const std::int64_t there = side(to);
+                if (here >= 0) {
+                    kept.push_back(from);
+                }
+                if ((here >= 0) != (there >= 0)) {
+                    const double share = static_cast<double>(here) / static_cast<double>(here - there);
+                    kept.push_back(
+                        {from.x + static_cast<std::int32_t>(std::lround(share * (to.x - from.x))),
+                         from.y + static_cast<std::int32_t>(std::lround(share * (to.y - from.y)))});
+                }
+            }
+            polygon.swap(kept);
+        }
+
+        // Appends the circle of `radius` tiles around the middle of tile `at`: tinted inside, with a line
+        // round it, both on the map only. The tint is cut into the ground's triangles, so it lies on the
+        // hills.
+        void addCircle(render::MapDrawList& out, const sim::Terrain& map, sim::TilePos at,
+                       std::int32_t radius, render::Rgba8 colour, std::uint8_t alpha) {
+            const render::MapPoint centre{at.x * kPoint + kPoint / 2, at.y * kPoint + kPoint / 2};
+            const std::int32_t reach = radius * kPoint;
+            std::array<render::MapPoint, kSegments> corners{};
+            for (int i = 0; i < kSegments; ++i) {
+                const double angle = 2.0 * std::numbers::pi * i / kSegments;
+                corners[static_cast<std::size_t>(i)] = {
+                    centre.x + static_cast<std::int32_t>(std::lround(reach * std::cos(angle))),
+                    centre.y + static_cast<std::int32_t>(std::lround(reach * std::sin(angle)))};
+            }
+            const render::Rgba8 tint{colour.r, colour.g, colour.b, alpha};
+            // A triangle with all corners this near lies wholly inside the polygon.
+            const double inner = reach * std::cos(std::numbers::pi / kSegments);
+            const auto near = [&](render::MapPoint p) {
+                const double dx = p.x - centre.x;
+                const double dy = p.y - centre.y;
+                return dx * dx + dy * dy <= inner * inner;
+            };
+            std::vector<render::MapPoint> polygon;
+            std::vector<render::MapPoint> kept;
+            for (std::int32_t y = std::max(at.y - radius, 0); y <= std::min(at.y + radius, map.height() - 1);
+                 ++y) {
+                for (std::int32_t x = std::max(at.x - radius, 0);
+                     x <= std::min(at.x + radius, map.width() - 1); ++x) {
+                    const render::MapPoint nw{x * kPoint, y * kPoint};
+                    const render::MapPoint se{nw.x + kPoint, nw.y + kPoint};
+                    for (const render::MapPoint third : {render::MapPoint{se.x, nw.y}, {nw.x, se.y}}) {
+                        // Both halves wound like the circle.
+                        const bool upper = third.y == nw.y;
+                        polygon = {nw, upper ? third : se, upper ? se : third};
+                        if (!(near(nw) && near(se) && near(third))) {
+                            for (std::size_t i = 0; i < corners.size() && !polygon.empty(); ++i) {
+                                clip(polygon, corners[i], corners[(i + 1) % corners.size()], kept);
+                            }
+                        }
+                        for (std::size_t i = 2; i < polygon.size(); ++i) {
+                            out.triangles.push_back({{polygon[0], polygon[i - 1], polygon[i]}, tint});
+                        }
                     }
                 }
             }
-            terrain.drawTileOutlines(camera, view, tiles, colour, false);
-        }
-
-        std::array<float, 4> playerColour(const EditorSession& session) {
-            const data::Rgb8 colour = session.document.player(session.player).color;
-            return {static_cast<float>(colour.r) / 255.0F, static_cast<float>(colour.g) / 255.0F,
-                    static_cast<float>(colour.b) / 255.0F, 1.0F};
+            const auto onMap = [&map](render::MapPoint p) {
+                return render::MapPoint{std::clamp(p.x, 0, map.width() * kPoint),
+                                        std::clamp(p.y, 0, map.height() * kPoint)};
+            };
+            render::MapPoint from = onMap(corners.back());
+            for (const render::MapPoint corner : corners) {
+                out.lines.push_back({from, onMap(corner), colour});
+                from = onMap(corner);
+            }
         }
 
         ui::Box fieldBox(int column, int y) {
@@ -164,11 +225,12 @@ namespace kr::game {
         }
     }
 
-    void RevealTool::drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
-                                const render::TerrainCamera& camera, render::Viewport view, sim::TilePos tile,
-                                render::MapDrawList&) const {
+    void RevealTool::drawCursor(const EditorSession& session, render::TerrainRenderer&,
+                                const render::TerrainCamera&, render::Viewport, sim::TilePos tile,
+                                render::MapDrawList& overlay) const {
         if (session.player < session.document.playerCount()) {
-            drawDisc(terrain, camera, view, session.document.data().map.terrain, tile, m_radius, kWhite);
+            addCircle(overlay, session.document.data().map.terrain, tile, m_radius,
+                      colourOf(session, session.player), kPointedAlpha);
         }
     }
 
@@ -416,9 +478,10 @@ namespace kr::game {
         }
         const content::OriginalMap& map = session.document.data().map;
         std::vector<render::SpriteInstance> marks;
+        // Every player's areas are marked, so their fog can be compared.
         for (const content::MissionClearUp& clearUp : map.clearUps) {
-            if (!clearUp.all && clearUp.hand == session.player) {
-                addMark(marks, terrain, sprites, kSunMark, clearUp.at, session.player);
+            if (!clearUp.all && clearUp.hand < session.document.playerCount()) {
+                addMark(marks, terrain, sprites, kSunMark, clearUp.at, clearUp.hand);
             }
         }
         if (const auto& start = map.centerScreens[session.player]) {
@@ -430,16 +493,12 @@ namespace kr::game {
         sprites.addSprites(marks);
     }
 
-    void PlayersPage::drawRevealAreas(const EditorSession& session, render::TerrainRenderer& terrain,
-                                      const render::TerrainCamera& camera, render::Viewport view) const {
-        if (session.player >= session.document.playerCount()) {
-            return;
-        }
+    void PlayersPage::drawRevealAreas(const EditorSession& session, render::MapDrawList& overlay) const {
         const content::OriginalMap& map = session.document.data().map;
-        const std::array<float, 4> colour = playerColour(session);
         for (const content::MissionClearUp& clearUp : map.clearUps) {
-            if (!clearUp.all && clearUp.hand == session.player) {
-                drawDisc(terrain, camera, view, map.terrain, clearUp.at, clearUp.radius, colour);
+            if (!clearUp.all && clearUp.hand < session.document.playerCount()) {
+                addCircle(overlay, map.terrain, clearUp.at, clearUp.radius, colourOf(session, clearUp.hand),
+                          kAreaAlpha);
             }
         }
     }

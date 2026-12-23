@@ -476,6 +476,13 @@ passability and world, as one list without groups under a title row. It lists th
 place in the editor when the map cannot show the thing; height, the kind of ground and deposits are seen in the terrain
 picture itself.
 
+**Deposit amounts** are not a layer: the editor always writes over each vein the wares it yields
+(`mapdoc::depositVeins`), and over each water body its fish, as the original editor does. A vein is one resource's
+tiles touching by an edge or a corner; a tile yields its stage times the wares of one dig (three for stone), an
+exhausted one nothing; a single tile gets no label. The label is a half-dark box with white Metal digits and a 2 px rim
+in the resource's colour, at the mean of the tiles; one that would cover another moves below it. Counted again only
+after a history step. Not shown in a match or a test match.
+
 - **Place.** Top right of the map, 170 px wide, 8 px margin, as the match's gizmo panel. Closed by default.
 - **Pointer.** A press owns the pointer until release: one that starts on the box never reaches the map, and a stroke
   that starts on the map goes on across the box. While the pointer is over the box there is no brush outline and the

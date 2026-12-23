@@ -2,6 +2,7 @@
 
 #include "editor/map_pointer.hpp"
 #include "editor/side_column.hpp"
+#include "editor/vein_labels.hpp"
 #include "map_view.hpp"
 #include "screen.hpp"
 #include "world_view.hpp"
@@ -126,8 +127,10 @@ namespace kr::game {
         bool m_selectPinned = false;              // what stands at m_pinnedTile is still to be selected
         bool m_tileOffMap = false;
         WorldBuffers m_buffers;
+        std::optional<VeinLabels> m_veinLabels;                  // made with the document
         std::optional<render::MapDrawRenderer> m_cursorRenderer; // none: brushes show nothing on the map
         render::MapDrawList m_cursorOverlay;                     // reused every frame
+        render::MapDrawList m_groundOverlay;                     // likewise
         std::vector<CursorMark> m_cursorMarks;                   // the tool's, of the frame being drawn
         std::vector<render::SpriteInstance> m_markSprites;       // reused every frame
         std::vector<sim::TilePos> m_quadTiles;                   // reused every frame

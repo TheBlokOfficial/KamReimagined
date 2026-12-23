@@ -74,10 +74,10 @@ namespace kr::game {
         // after the world. `mapChanges` differs whenever the shown map does.
         void drawOnGround(const EditorSession& session, render::TerrainRenderer& terrain,
                           const render::TerrainCamera& camera, render::Viewport view,
-                          std::uint64_t mapChanges) {
+                          std::uint64_t mapChanges, render::MapDrawList& overlay) {
             m_layers.drawGround(session, terrain, camera, view, mapChanges);
             if (showsStarts()) {
-                m_players.drawRevealAreas(session, terrain, camera, view);
+                m_players.drawRevealAreas(session, overlay);
             }
         }
         // Adds the shown page's marks to the sprites of the frame. `pointed` is the tile a press on the map

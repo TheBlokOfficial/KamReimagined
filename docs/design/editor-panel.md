@@ -276,11 +276,12 @@ widget, a picture with an optional mark (`picture_field.hpp`), shared with the U
 ### Players: settings (ends 336)
 
 The first sub-tab of Players, so y0 is T+104. The start marker, the reveal markers and the minimap's circles show only
-here. On the map, the start marker (GUI 391) and the reveal markers (GUI 394) are those of the chosen player only, as
-neither picture tells players apart, and each reveal marker's area is outlined in the player's colour. While the reveal
+here. On the map, the start marker (GUI 391) is that of the chosen player only; the reveal markers (GUI 394) and their
+areas are those of every player, in the owner's colour. An area is a circle of the marker's radius around the middle of
+its tile, 48 segments laid on the ground: a one-pixel line and a tint of alpha 32. While the reveal
 button is down, a left click places a marker of the bar's radius (replacing one on that tile), the right button, pressed
-or dragged, removes those under the pointer, Ctrl with the wheel steps the radius and a white outline shows the area
-under the pointer. Picking a start and placing markers end each other; Esc and changing the sub-tab end both.
+or dragged, removes those under the pointer, Ctrl with the wheel steps the radius and a circle in the
+chosen player's colour, tinted half as strongly, shows the area under the pointer. Picking a start and placing markers end each other; Esc and changing the sub-tab end both.
 
 | Element | x | y | w x h | Notes |
 |---|---|---|---|---|
