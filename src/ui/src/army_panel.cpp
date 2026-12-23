@@ -173,6 +173,7 @@ namespace kr::ui {
         scroll.sprite = scroll.visible ? tree.gui(model->scrollSprite) : render::kNoUiSprite;
         scroll.teamColor = model->teamColor;
         tree.control(m_bar).percent = model->condition;
+        tree.control(m_bar).text = model->conditionCaption;
         tree.control(m_activity).text = texts.text(model->activityText);
 
         for (const ArmyButtonSpec& spec : kArmyButtons) {
