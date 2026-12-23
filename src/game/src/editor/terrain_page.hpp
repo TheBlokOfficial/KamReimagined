@@ -134,6 +134,12 @@ namespace kr::game {
         // Whether painting also scatters objects over the painted ground.
         [[nodiscard]] bool scatter() const noexcept { return m_scatter; }
         void setScatter(bool scatter) noexcept { m_scatter = scatter; }
+        // How steeply the ore falls towards the rim of the brush, 0..mapdoc::kMaxDepositSlope.
+        [[nodiscard]] std::uint8_t slope() const noexcept { return m_slope; }
+        void setSlope(std::int32_t slope) noexcept;
+        // Whether a stroke paints only over the kind under the pointer at its press.
+        [[nodiscard]] bool masked() const noexcept { return m_masked; }
+        void setMasked(bool masked) noexcept { m_masked = masked; }
         // Whether a left press picks the kind under the pointer; read at the press.
         void setPicking(bool picking) noexcept { m_picking = picking; }
 
@@ -141,6 +147,8 @@ namespace kr::game {
         // Whether the brush is centred on a vertex, which an even size is; else on a tile.
         [[nodiscard]] bool onVertex() const noexcept { return m_area.size % 2 == 0; }
         [[nodiscard]] sim::TilePos centreOf(const EditorSession& session, sim::TilePos tile) const noexcept;
+        // The mask a stroke pressed now would have.
+        [[nodiscard]] std::optional<sim::TerrainKind> maskHere(const EditorSession& session) const;
 
         std::optional<sim::TerrainKind> m_kind = sim::TerrainKind::Grass;
         const mapdoc::BrushArea& m_area; // size 0 paints single vertices
@@ -148,7 +156,10 @@ namespace kr::game {
         bool m_scatter = false;
         std::uint32_t m_scatterSeed = 0; // new for every stroke
         bool m_picking = false;
-        bool m_painting = false;                  // the running stroke paints; not the one that picks
+        bool m_painting = false; // the running stroke paints; not the one that picks
+        bool m_masked = false;
+        std::optional<sim::TerrainKind> m_mask; // of the running stroke
+        std::uint8_t m_slope = mapdoc::kMaxDepositSlope;
         std::optional<sim::TilePos> m_lastSample; // the centre the drag painted last
         bool m_lastOnVertex = false;              // whether m_lastSample is a vertex
         // In the order of kOreKinds.
@@ -256,6 +267,8 @@ namespace kr::game {
         ui::ControlId m_circle = ui::kNoControl;
         ui::ControlId m_square = ui::kNoControl;
         ui::ControlId m_kindControls = ui::kNoControl; // the panel of the kind tool's own controls
+        ui::ControlId m_kindSlope = ui::kNoControl;
+        ui::ControlId m_mask = ui::kNoControl;
         std::vector<Swatch> m_swatches;
         ui::ControlId m_heightControls = ui::kNoControl; // the panel of the height tool's own controls
         ui::ControlId m_slope = ui::kNoControl;

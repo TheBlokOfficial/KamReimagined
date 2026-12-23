@@ -299,20 +299,22 @@ namespace kr::game {
         m_panel.draw(m_list, height);
         m_renderer.draw(m_list, framebuffer, m_scale);
         if (march) {
-            // A second pass at the cursor factor, so the image is sized like the OS cursors, not like the UI.
-            const auto& pivot = m_marchPivots[static_cast<std::size_t>(march->sprite - kMarchFirstSprite)];
-            const int factor = cursorScale();
-            render::UiSprite image;
-            image.sprite = m_renderer.atlas().gui(march->sprite);
-            // `at` is a framebuffer position; the sprite and its pivot are in pixels of this pass.
-            image.x =
-                static_cast<std::int32_t>(std::lround(march->at.x / static_cast<float>(factor))) + pivot[0];
-            image.y =
-                static_cast<std::int32_t>(std::lround(march->at.y / static_cast<float>(factor))) + pivot[1];
-            m_cursorList.clear();
-            m_cursorList.sprite(image);
-            m_renderer.draw(m_cursorList, framebuffer, factor * 100);
+            drawDirectionImage(framebuffer, *march);
         }
+    }
+
+    // A pass of its own at the cursor factor, so the image is sized like the OS cursors, not like the UI.
+    void GameUi::drawDirectionImage(render::Viewport framebuffer, const MarchImage& march) {
+        const auto& pivot = m_marchPivots[static_cast<std::size_t>(march.sprite - kMarchFirstSprite)];
+        const int factor = cursorScale();
+        render::UiSprite image;
+        image.sprite = m_renderer.atlas().gui(march.sprite);
+        // `at` is a framebuffer position; the sprite and its pivot are in pixels of this pass.
+        image.x = static_cast<std::int32_t>(std::lround(march.at.x / static_cast<float>(factor))) + pivot[0];
+        image.y = static_cast<std::int32_t>(std::lround(march.at.y / static_cast<float>(factor))) + pivot[1];
+        m_cursorList.clear();
+        m_cursorList.sprite(image);
+        m_renderer.draw(m_cursorList, framebuffer, factor * 100);
     }
 
     void GameUi::setMinimapView(const MinimapViewEdges& edges) {

@@ -76,32 +76,26 @@ namespace kr::game {
                                                           const sim::World& world, std::uint8_t hand,
                                                           const std::optional<GroupSelection>& selection,
                                                           const std::optional<MarchPress>& press) {
-        if (!m_active && press && input.wasPressed(platform::MouseButton::Right)) {
+        if (!active() && press && input.wasPressed(platform::MouseButton::Right)) {
             start(input.pointer(), world, hand, selection, *press);
         }
-        if (!m_active) {
+        if (!active()) {
             return std::nullopt;
         }
-        const bool selected = selection && selection->group == m_group && selectionHolds(world, *selection);
-        if (input.focusLost() || input.wasPressed(platform::MouseButton::Left) ||
-            input.wasPressed(platform::MouseButton::Middle) || !selected) {
-            release();
+        if (!(selection && selection->group == m_group && selectionHolds(world, *selection))) {
+            cancel();
             return std::nullopt;
         }
-        const platform::PointerPosition pointer = input.pointer();
-        m_direction = marchDirection(pointer.x - m_origin.x, pointer.y - m_origin.y);
-        if (input.wasReleased(platform::MouseButton::Right) || !input.isDown(platform::MouseButton::Right)) {
-            std::optional<sim::OrderGroupWalk> order;
-            if (world.canOrderWalk(m_group, m_target)) {
-                order = sim::OrderGroupWalk{m_group, m_target, m_direction};
-            }
-            release();
-            return order;
+        const DirectionChoice::State state = m_choice.update(input);
+        if (state == DirectionChoice::State::Choosing) {
+            return std::nullopt;
         }
-        m_warp = marchClampedPointer(m_origin, pointer);
+        m_pick.reset();
+        if (state == DirectionChoice::State::Chosen && world.canOrderWalk(m_group, m_target)) {
+            return sim::OrderGroupWalk{m_group, m_target, m_choice.direction()};
+        }
         return std::nullopt;
     }
-
     std::optional<sim::OrderGroupWalk> GroupMarch::walkOrder(const sim::World& world, std::uint8_t hand,
                                                              const std::optional<GroupSelection>& selection,
                                                              sim::TilePos target) {
@@ -145,22 +139,44 @@ namespace kr::game {
         if (isPickableUnit(world, press.unit) && world.units().get(press.unit)->owner != hand) {
             return; // an enemy: the attack of the combat ADR
         }
-        m_active = true;
+        m_choice.start(origin);
         m_group = selection->group;
         m_target = press.target;
         m_pick = press.pick;
+    }
+
+    void DirectionChoice::start(platform::PointerPosition origin) noexcept {
+        m_active = true;
         m_direction.reset();
         m_origin = origin;
         m_warp.reset();
     }
 
-    void GroupMarch::release() noexcept {
+    DirectionChoice::State DirectionChoice::update(const platform::Input& input) {
+        if (!m_active) {
+            return State::Idle;
+        }
+        if (input.focusLost() || input.wasPressed(platform::MouseButton::Left) ||
+            input.wasPressed(platform::MouseButton::Middle)) {
+            release();
+            return State::Cancelled;
+        }
+        const platform::PointerPosition pointer = input.pointer();
+        m_direction = marchDirection(pointer.x - m_origin.x, pointer.y - m_origin.y);
+        if (input.wasReleased(platform::MouseButton::Right) || !input.isDown(platform::MouseButton::Right)) {
+            release();
+            return State::Chosen;
+        }
+        m_warp = marchClampedPointer(m_origin, pointer);
+        return State::Choosing;
+    }
+
+    void DirectionChoice::release() noexcept {
         m_active = false;
-        m_pick.reset();
         m_warp = m_origin;
     }
 
-    void GroupMarch::syncCursor(platform::Window& window, bool hideCursor) {
+    void DirectionChoice::syncCursor(platform::Window& window, bool hideCursor) {
         if (m_warp) {
             window.setCursorPosition(*m_warp);
             m_warp.reset();
@@ -172,11 +188,10 @@ namespace kr::game {
         }
     }
 
-    std::optional<MarchImage> GroupMarch::image() const noexcept {
+    std::optional<MarchImage> DirectionChoice::image() const noexcept {
         if (!m_active) {
             return std::nullopt;
         }
         return MarchImage{marchSprite(m_direction), m_origin};
     }
-
 }

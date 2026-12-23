@@ -26,7 +26,6 @@ using kr::sim::EntityId;
 using kr::sim::Group;
 using kr::sim::Passability;
 using kr::sim::PassabilityCache;
-using kr::sim::SetVertexHeight;
 using kr::sim::Terrain;
 using kr::sim::TilePos;
 using kr::sim::Unit;
@@ -358,7 +357,7 @@ TEST_CASE("The passability cache follows houses and terrain edits", "[sim][world
     CHECK(world.passability().passable(6, 6, Passability::Walk));
     CHECK(matchesRebuild());
 
-    world.enqueue(SetVertexHeight{.x = 8, .y = 8, .height = 255});
+    world.terrainState().setHeight(8, 8, 255);
     world.tick();
     CHECK_FALSE(world.passability().passable(7, 7, Passability::Walk));
     CHECK(matchesRebuild());

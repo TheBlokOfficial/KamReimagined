@@ -266,35 +266,4 @@ namespace kr::sim {
         }
     }
 
-    void World::apply(const SetVertexHeight& command) noexcept {
-        // Any uint8 height is in range (Terrain::kMaxHeight = 255), so only the position is checked.
-        if (!terrain().containsVertex(command.x, command.y)) {
-            return;
-        }
-        writeHeight(command.x, command.y, command.height);
-    }
-
-    void World::apply(const AdjustVertexHeight& command) noexcept {
-        if (!terrain().containsVertex(command.x, command.y)) {
-            return;
-        }
-        // int64 so that extreme deltas cannot overflow before the clamp.
-        const std::int64_t target = std::int64_t{terrain().heightAt(command.x, command.y)} + command.delta;
-        const auto clamped =
-            static_cast<std::uint8_t>(std::clamp<std::int64_t>(target, 0, Terrain::kMaxHeight));
-        writeHeight(command.x, command.y, clamped);
-    }
-
-    void World::apply(const SetVertexKind& command) noexcept {
-        if (!terrain().containsVertex(command.x, command.y) ||
-            !isValidTerrainKind(static_cast<std::uint8_t>(command.kind))) {
-            return;
-        }
-        m_terrainState.setKind(command.x, command.y, command.kind);
-    }
-
-    void World::writeHeight(std::int32_t x, std::int32_t y, std::uint8_t height) noexcept {
-        m_terrainState.setHeight(x, y, height);
-    }
-
 }

@@ -8,7 +8,6 @@
 #include <kr/game/goal_text.hpp>
 #include <kr/game/hand_name.hpp>
 #include <kr/game/panel_layout.hpp>
-#include <kr/game/terrain_editor.hpp>
 #include <kr/menu/lobby_chat.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/render/terrain_picking.hpp>
@@ -27,23 +26,10 @@ namespace kr::game {
         constexpr std::int64_t kTitleRefreshNs = 1'000'000'000;
         constexpr std::uint32_t kGameStartedText = 568;
 
-        // The editor's mode only shows with --terrain-editor; the hovered tile always does.
-        std::string editStatus(const GameInput& input, const sim::TerrainView& terrain) {
+        std::string hoverStatus(const GameInput& input) {
             const std::optional<render::TerrainPick>& hover = input.hover();
-            if (!input.terrainEditorEnabled()) {
-                return hover ? "tile " + std::to_string(hover->tileX) + "," + std::to_string(hover->tileY)
-                             : std::string("no tile");
-            }
-            const TerrainEditor& editor = input.editor();
-            std::string status = "mode " + std::string(toString(editor.mode())) + " [H/K] | kind " +
-                                 std::string(paintKindName(editor.paintKind())) + " [Q/E]";
-            if (!hover) {
-                return status;
-            }
-            const std::uint8_t height = terrain.heights[terrain.vertexIndex(hover->vertexX, hover->vertexY)];
-            return status + " | tile " + std::to_string(hover->tileX) + "," + std::to_string(hover->tileY) +
-                   " | vertex " + std::to_string(hover->vertexX) + "," + std::to_string(hover->vertexY) +
-                   " height " + std::to_string(height);
+            return hover ? "tile " + std::to_string(hover->tileX) + "," + std::to_string(hover->tileY)
+                         : std::string("no tile");
         }
 
         // The local hand's script messages; none for a hand outside the world's players.
@@ -147,8 +133,7 @@ namespace kr::game {
           m_mapName(host.mapName), m_scenarioDescription(scenarioDescription),
           m_saveDirectory(host.saveDirectory), m_rulesFingerprint(host.rulesFingerprint),
           m_lastSaveName(host.lastSaveName), m_settings(host.settings), m_missionTexts(host.missionTexts),
-          m_options(host.options), m_session(std::move(session)),
-          m_minimap(host.minimapSettings, host.minimapColours, host.kindWater),
+          m_session(std::move(session)), m_minimap(host.minimapSettings, host.minimapColours, host.kindWater),
           m_uiScale(m_ui != nullptr ? m_ui->frameScale(m_window.framebufferSize()) : 100),
           m_map(makeMapRect(m_window.framebufferSize(), m_ui != nullptr, m_uiScale)),
           m_input(m_session.world().terrainView(), m_map, inputOptions), m_saver(std::move(saver)),
@@ -227,10 +212,9 @@ namespace kr::game {
         phaseRender();
 
         m_title.onFrame(m_window, context.nowNs, m_session.world().tickCount(),
-                        editStatus(m_input, m_session.world().terrainView()) +
-                            (m_session.fogAnimation().panelOpen()
-                                 ? " | " + m_session.fogAnimation().panelText()
-                                 : std::string()));
+                        hoverStatus(m_input) + (m_session.fogAnimation().panelOpen()
+                                                    ? " | " + m_session.fogAnimation().panelText()
+                                                    : std::string()));
         if (m_restarting && m_restart) {
             finish(*m_restart);
         } else if (!m_loadPath.empty()) {
@@ -745,11 +729,6 @@ namespace kr::game {
             m_session.holdFrame(); // phaseEvents would deliver the last frame's events again
             return;
         }
-        const auto queueEdit = [this](sim::World& world) {
-            if (const auto command = m_input.commandForTick()) {
-                world.enqueue(*command);
-            }
-        };
         GameSession::AfterTick autosaveDue;
         if (m_saver->canSave()) {
             autosaveDue = [this](std::uint32_t tick) {
@@ -758,7 +737,7 @@ namespace kr::game {
                 }
             };
         }
-        if (m_session.advance(frame.elapsedNs, queueEdit, autosaveDue)) {
+        if (m_session.advance(frame.elapsedNs, autosaveDue)) {
             m_input.onTerrainHeightChanged(m_session.world().terrainView());
         }
         if (m_session.outcomeHeld()) {
@@ -1004,7 +983,6 @@ namespace kr::game {
         glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
         glClear(GL_COLOR_BUFFER_BIT);
         if (size.width > 0 && size.height > 0) {
-            // The hover highlight is an editor aid; the original has none.
             // The build cursor under the mouse, from the tile the build click uses.
             const PendingPlans pending(m_session.world(), m_session.pendingQueue());
             std::vector<CursorMark> marks;
@@ -1014,7 +992,6 @@ namespace kr::game {
                                       m_input.buildHouse(), tile, m_input.dragErase());
             }
             m_session.draw(m_map, m_input.camera().terrainCamera(),
-                           m_options.terrainEditor ? m_input.hover() : std::nullopt,
                            m_input.selection() ? m_input.selection()->group : sim::EntityId<sim::Group>{},
                            m_input.houseSelection(), marks, viewHand(), pending);
             // After the world, with its own whole-window viewport.

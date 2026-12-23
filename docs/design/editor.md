@@ -113,13 +113,14 @@ snapshot shared between neighbouring steps, so a step costs one copy of a small 
 Rejected: per-entity differences (they lose the place in the list); inverse commands (clamps and the cleared tile base and mine bits make them lossy); full snapshots (about
 8 bytes a tile, hundreds of MB over 100 steps at 1024); chunk copy-on-write (more bookkeeping, entities still apart).
 
-**Painting obeys the game's placement rules**; what would be invalid is not written. A later terrain stroke that
-invalidates something already there leaves it in place and validation reports it. Rejected: silent deletion, except
-that a kind stroke removes a deposit whose ground it replaces.
+**Placing obeys the game's placement rules; terrain painting is forgiving.** What a tool would place where the game
+could not is not written. The kind and height brushes write any vertex: a terrain stroke that invalidates something
+already there leaves it in place and validation warns about it, because a nonsensical map is its author's matter.
+Rejected: silent deletion, except that a kind stroke removes a deposit whose ground it replaces; refusing the vertex.
 
 | Target | Valid when |
 |---|---|
-| Kind | not a vertex or tile under a house footprint, and never one that takes a road's footing or a field's soil |
+| Kind | every vertex, those under a house, road or field included; what stands there stays |
 | Height | every vertex, those under a house included; the house stays and is drawn on the new ground, as in the original's editor |
 | Deposit | painted with its ground kind (Stone, Coal, Iron, Gold): a tile whose four corners are that kind, with no house; a map object stays on it |
 | Tree | walkable soil, no overlay, lock, deposit, object or neighbouring tree |
@@ -128,11 +129,19 @@ that a kind stroke removes a deposit whose ground it replaces.
 | Unit, group | walkable and free (`insertUnit` checks only that the tile is free) |
 
 **The amount of a painted deposit** is the author's digit, 1 to 5, one for each of the four ores, so that ore can be
-balanced between players. A tile gets `digit - ring * digit / max(rings, digit)` (integer division): `ring` counts the
-rings of tiles from the middle of the brush, round or square as the brush is, and `rings` is how many the brush has,
-`(size - 1) / 2 + 1`. So the rim of a large brush gets 1, a small one steps by 1, and sizes 0 to 2 lay the digit
-everywhere. A tile given the full digit overwrites its ore; a tile given less only raises it, so dragging beside a
-rich vein does not cut into it. Rejected: a random mix, which the author cannot control.
+balanced between players. A tile gets `digit - round(fall * slope / 4)`, where `fall = ring * digit / max(rings,
+digit)` (integer division): `ring` counts the rings of tiles from the middle of the brush, round or square as the brush
+is, `rings` is how many the brush has, `(size - 1) / 2 + 1`, and `slope` is the page's slider, 0 to 4, halves rounding
+up (decided by the owner: a slope slider as on the height brush, 0 for no fall). At 4, the default, the rim of a large
+brush gets 1 and a small one steps by 1; digit 5 on a brush of size 9 lays 5 4 4 3 3 from the middle out at slope 2 and
+5 everywhere at 0; sizes 0 to 2 lay the digit everywhere. A tile given the full digit overwrites its ore; a tile given
+less only raises it, so dragging beside a rich vein does not cut into it, and at slope 0 every tile overwrites.
+Rejected: a random mix, which the author cannot control.
+
+**The mask** (decided by the owner) keeps a stroke on the ground it started on: the kind of the vertex under the pointer
+at the press. A vertex is painted only when it was of that kind before the stroke, and a tile loses, gets or changes a
+deposit, or takes a scattered object, only when all four of its corners were. What the stroke itself has painted does
+not count, and kinds are compared strictly (iron and iron mount differ). Off by default.
 
 **A mountain stands on ground of its own** ([ADR-0058](../decisions/0058-ground-under-every-mountain.md)). Painting a
 mountain kind (stone, iron, gold) keeps the ground kind and height under it; painting a ground kind over a mountain
@@ -263,7 +272,8 @@ namespace kr::mapdoc {
     // vertex for the kind brush, one tile for trees and objects. `radius`: the height brush, 0..16.
     struct BrushArea { Shape shape = Shape::Circle; std::int32_t size = 5, radius = 2; };
     enum class HeightMode : std::uint8_t { Raise, Lower, Flatten, Smooth, Constant };
-    struct KindBrush { sim::TerrainKind kind; };
+    struct KindBrush { sim::TerrainKind kind; std::uint8_t amount; std::optional<KindScatter> scatter;
+                       std::uint8_t slope; std::optional<sim::TerrainKind> mask; };
     // Speed 1..255 (the largest height) units a second at the centre (default 40), slope 1..15 (default 5, a cone); the
     // weight at distance d is (1 - d / (radius + 1)) ^ ((slope + 1) / 6). `level` is the Constant height.
     struct HeightBrush { HeightMode mode; std::int32_t unitsPerSecond, slope; std::uint8_t level; };
@@ -424,7 +434,8 @@ ground and the highlighted tool button show that a tool is active.
 
 The painting tool draws no outline: the tiles under the brush are shown as a left press would leave them, transitions
 included. They are computed with the brush code itself on the document, taken back at once, and drawn by the terrain
-renderer as overriding tile looks, so the map, history and minimap stay as they are. The height brush shows its circle or
+renderer as overriding tile looks, so the map, history and minimap stay as they are. With the mask on, the preview is
+masked to the kind under the pointer, as a press there would be. The height brush shows its circle or
 square with a red dot on each vertex, fainter where it changes less; the tree brush shows its outline.
 
 Over the map's top left corner stand the map's name and under it `X: 12, Y: 7, Z: 40`, both in the grey font, as in
@@ -440,6 +451,12 @@ lines that join a team, computer-only players too, and on the map by the game's 
 also follows the pointer while a start is being set. On the minimap a player without a start has their number where
 their storehouse, else their first house, else their first unit or group stands, as on the lobby's preview; one who
 owns nothing has none.
+
+**Moving units.** With a citizen, warrior group or animal selected, the right button moves it to the pressed tile on
+release, one undo step a move, and the selection stays on it. Held and dragged, the game's direction cursor chooses the
+facing of a citizen or group; a click keeps it, and animals only move. A press on any man of the selected group
+with a drag only turns the group. A move on which any man would find no place is refused whole, and the preview marks it
+as a placement that cannot be made. Esc, a left or middle press and focus loss cancel. Houses do not move.
 
 ### The floating box
 
@@ -465,7 +482,7 @@ The terrain swatches are the base tiles of the tileset, held in the UI atlas as 
 | Input | Action |
 |---|---|
 | Left press and drag on the map | paint or place; one stroke, one undo step. Without a tool: select |
-| Right press and drag | Painting and placing tools: nothing is drawn (a right click lets go of the ground, house, tool, unit or start pick; with a warrior it turns the group); trees and objects: erase; Height: the opposite of raise or lower, flatten (left roughens) |
+| Right press and drag | Painting and placing tools: nothing is drawn (a right click lets go of the ground, house, tool, unit or start pick; with a warrior it turns the group); trees and objects: erase; Height: the opposite of raise or lower, flatten (left roughens). With a unit or group selected: move it there (see Moving units) |
 | Arrows, screen edge, wheel | camera, as in a match |
 | Ctrl + wheel, Shift + wheel | brush size; strength |
 | Alt + left click | pick the kind, object or height under the pointer |

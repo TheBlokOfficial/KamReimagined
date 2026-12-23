@@ -178,9 +178,9 @@ TEST_CASE("Controller commands through the host give the direct run's log, save 
     }
 }
 
-TEST_CASE("The host drops a terrain edit from a controller", "[content][host][ai]") {
+TEST_CASE("The host drops a host command from a controller", "[content][host][ai]") {
     kr::host::Host host;
-    host.submitController({.hand = 1, .command = kr::sim::SetVertexHeight{}});
+    host.submitController({.hand = 1, .command = kr::sim::HandLeft{}});
     CHECK(host.dropped() == 1);
     CHECK(host.scheduler().waiting() == 0);
     host.submitController({.hand = 1, .command = kr::sim::SetDeliveryMode{}});

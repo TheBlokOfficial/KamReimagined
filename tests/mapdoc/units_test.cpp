@@ -242,3 +242,62 @@ TEST_CASE("A saved map starts with its units where the document has them", "[map
     match.units().forEachAlive([&](sim::EntityId<sim::Unit>, const sim::Unit&) { ++alive; });
     CHECK(alive == expected);
 }
+
+TEST_CASE("A group moves with all its men or not at all, and one undo puts it back", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    EditorDocument document(peopledMap(), testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    const std::string start = testing::fileBytes(document);
+    const content::MissionGroup before = document.data().map.groups[0];
+    const content::MissionGroup other = document.data().map.groups[1];
+    const sim::TilePos leader = before.members.front().tile;
+
+    Stroke& refused = document.beginStroke();
+    // Water, a man of the other group, and the place and facing it has.
+    CHECK_FALSE(moveGroup(refused, display.world(), 0, {6, 26}, sim::Direction::S));
+    CHECK_FALSE(moveGroup(refused, display.world(), 0, other.members.front().tile, sim::Direction::S));
+    CHECK_FALSE(moveGroup(refused, display.world(), 0, leader, before.direction));
+    document.endStroke();
+    CHECK(testing::fileBytes(document) == start);
+
+    // One tile over, onto its own tiles.
+    apply(document, display, [&](Stroke& stroke) {
+        return moveGroup(stroke, display.world(), 0, {leader.x + 1, leader.y}, before.direction);
+    });
+    const content::MissionGroup& moved = document.data().map.groups[0];
+    REQUIRE(moved.members.size() == before.members.size());
+    CHECK(moved.members.front().tile == sim::TilePos{leader.x + 1, leader.y});
+    CHECK(moved.members.back().condition == 1000);
+    CHECK(moved.command == before.command);
+    CHECK(moved.owner == before.owner);
+    CHECK(moved.unitsPerRow == before.unitsPerRow);
+    CHECK(document.data().map.groupOrders.size() == 2);
+    CHECK(document.data().map.groups[1].members.front().tile == other.members.front().tile);
+    CHECK(people(display.world()) == people(rebuild(document).world()));
+
+    show(document, display, document.undo());
+    CHECK(testing::fileBytes(document) == start);
+}
+
+TEST_CASE("A citizen moves and turns, but not onto a taken tile", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    EditorDocument document(peopledMap(), testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    apply(document, display,
+          [&](Stroke& stroke) { return placeCitizen(stroke, display.world(), 0, unitType("serf"), {3, 8}); });
+    const std::size_t index = document.data().map.units.size() - 1;
+
+    Stroke& refused = document.beginStroke();
+    CHECK_FALSE(moveUnit(refused, display.world(), index, {20, 8}, sim::Direction::N));
+    document.endStroke();
+    apply(document, display, [&](Stroke& stroke) {
+        return moveUnit(stroke, display.world(), index, {3, 9}, sim::Direction::N);
+    });
+    CHECK(document.data().map.units[index].tile == sim::TilePos{3, 9});
+    CHECK(document.data().map.units[index].direction == sim::Direction::N);
+    CHECK(people(display.world()) == people(rebuild(document).world()));
+}

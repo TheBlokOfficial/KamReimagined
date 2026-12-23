@@ -167,6 +167,19 @@ namespace {
 
 }
 
+TEST_CASE("no tab is lit while a page without a tab covers its page", "[game][editor]") {
+    kr::ui::UiTree tree{kr::ui::UiAssets{}};
+    FakePage page(tree, nullptr);
+    FakePage selection(tree, nullptr);
+    FakePage problems(tree, nullptr);
+    kr::game::PageSwitch pages({&page, &page, &page, &page}, selection, problems);
+    pages.select(kr::game::kTownTab);
+    selection.open = true;
+    CHECK(pages.litTab() == kr::game::kNoEditorTab);
+    selection.open = false;
+    CHECK(pages.litTab() == kr::game::kTownTab);
+}
+
 TEST_CASE("a tool works only while its page is shown", "[game][editor]") {
     kr::ui::UiTree tree{kr::ui::UiAssets{}};
     IdleTool tool;

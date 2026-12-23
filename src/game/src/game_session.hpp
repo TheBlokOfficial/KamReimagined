@@ -59,13 +59,9 @@ namespace kr::game {
     };
 
     // One running match: the simulated world, its fixed-step tick loop and the renderers that draw it. It
-    // knows nothing of the window or of how input arrives; commands come in through advance().
+    // knows nothing of the window or of how input arrives; commands come in through enqueue().
     class GameSession {
     public:
-        // Called before every tick, after the scenario's due orders: where the player's input queues what it
-        // yields for that tick (a held terrain edit). One seam for the scenario script and the player, so the
-        // player can give orders next to the script.
-        using BeforeTick = std::function<void(sim::World&)>;
         // Called after every tick with the world's new tickCount(): the autosave's per-tick check, since one
         // advance() can run several ticks.
         using AfterTick = std::function<void(std::uint32_t tick)>;
@@ -110,13 +106,12 @@ namespace kr::game {
         // decided and for a match without a driver.
         [[nodiscard]] const std::string& expectVerdict() const noexcept;
 
-        // Runs the ticks that `elapsedNs` of real time adds up to, calling `beforeTick` before each and
+        // Runs the ticks that `elapsedNs` of real time adds up to, calling
         // `afterTick` (if set) after each, at the host's speed(). True when one of them changed the terrain's
         // heights. While paused() it runs no tick and drops the time (holdFrame()); a pause requested by a
         // tick (the hold after the result) stops the ticks still due in this frame, and so does a tick whose
         // turn has not arrived from the host. A guest runs each tick as its turn arrives.
-        [[nodiscard]] bool advance(std::int64_t elapsedNs, const BeforeTick& beforeTick,
-                                   const AfterTick& afterTick = {});
+        [[nodiscard]] bool advance(std::int64_t elapsedNs, const AfterTick& afterTick = {});
         // Guest only: keeps a turn bundle read from the host's endpoint until its tick; also before the
         // match has begun. False when refused (the turn was already taken or kept) and in a match with a
         // host of its own. The endpoint has one reader, which calls this; the session never reads it.
@@ -227,16 +222,15 @@ namespace kr::game {
                                                 : std::nullopt;
         }
 
-        // Draws the world into `map` of the framebuffer, with `hover` highlighted and the flag of
+        // Draws the world into `map` of the framebuffer, with the flag of
         // `selectedGroup` (empty: none) in its selection colour. Sets the GL viewport to the map rect, so
         // whatever is drawn after it (the UI) must set its own. `marks` is the build cursor: GUI sprites on
         // top of the world sprites, wire quads on top of those. The road, corn and wine plans of `hand` lie
         // on the terrain, under the sprites.
         // A selected barracks with a rally point (`selectedHouse`) shows its flag and the line to it.
         void draw(const MapRect& map, const render::TerrainCamera& camera,
-                  const std::optional<render::TerrainPick>& hover, sim::EntityId<sim::Group> selectedGroup,
-                  sim::EntityId<sim::House> selectedHouse, std::span<const CursorMark> marks,
-                  std::uint8_t hand, const PendingPlans& pending);
+                  sim::EntityId<sim::Group> selectedGroup, sim::EntityId<sim::House> selectedHouse,
+                  std::span<const CursorMark> marks, std::uint8_t hand, const PendingPlans& pending);
 
         // The unit nearest to the viewer at `point` in the last drawn frame (dying units and animals
         // skipped), or the empty id: the hit-test of the player's clicks.
@@ -328,7 +322,7 @@ namespace kr::game {
         [[nodiscard]] core::Fixed frameAlpha() const;
 
         // True when the tick changed the terrain's heights.
-        [[nodiscard]] bool simulateTick(const BeforeTick& beforeTick, const AfterTick& afterTick);
+        [[nodiscard]] bool simulateTick(const AfterTick& afterTick);
         // The turn flow over this session's host, inbox and loopback ends, or a guest's link to its host.
         [[nodiscard]] MatchPacer pacer();
         // Drops the in-flight intent the host's turn acknowledged with `clientSeq`.

@@ -64,16 +64,6 @@ orders. Keyboard and camera:
 | F5, F6, F7, F8 | Game speed x1, x3, x6, x10 (the current one again returns to x1) |
 | Esc | Close a message, build mode or menu page |
 
-The terrain editor works only with the `--terrain-editor` option, which turns off selection and the build keys and adds:
-
-| Key / button | Action |
-|---|---|
-| H | Height mode |
-| K | Terrain kind mode |
-| Q, E | Previous / next kind: Grass, Dirt, Sand, Stone, Snow, Water, Coal |
-| LMB | Height mode: raises the vertex under the cursor; kind mode: paints the selected kind |
-| RMB | Height mode: lowers the vertex |
-
 ## Command-line options
 Options of `kam_reimagined.exe`. Without `--map`, `--scenario`, `--map-seed`, `--map-size` or `--editor` the game opens
 the main menu; any of the first four skips the menu and starts that match, and `--editor` opens the map editor.
@@ -86,7 +76,7 @@ the main menu; any of the first four skips the menu and starts that match, and `
   directory; with several `.map` files, the file is given explicitly
 - `--scenario <file.json>`: start on a test scenario (a small world described in text, with orders at given ticks, see
   [scenario-tests.md](docs/design/scenario-tests.md)); the seed and the player's hand come from the scenario, `--seed`
-  and `--hand` override them; excludes `--map`, `--map-seed`, `--map-size` and `--terrain-editor`
+  and `--hand` override them; excludes `--map`, `--map-seed` and `--map-size`
 - `--editor <file.map | directory | new>`: opens the map editor on that map (a directory is resolved as for `--map`), or
   with `new` on a new grass map of the `--map-size`; closing the editor leaves the main menu. A missing map file ends
   the game with exit code 1; a file that cannot be read shows the editor's error page. Excludes `--map`, `--map-seed`
@@ -98,7 +88,6 @@ the main menu; any of the first four skips the menu and starts that match, and `
 - `--smooth-units`: draws units with position interpolation between ticks (off by default)
 - `--dynamic-fog`: fog of war that closes again when units leave (the default is the original's classic fog)
 - `--unlock-campaigns`: counts every campaign mission as unlocked
-- `--terrain-editor`: enables the terrain editor (see Controls)
 - `--gizmo[=id,...]`: debug layers over the match map, those listed switched on: `passability.walk`,
   `passability.wolf`, `passability.fish`, `passability.crab`, `passability.walk_road`. Developer builds only, never with
   another player in the match; an unknown id is an error, and without ids nothing is shown

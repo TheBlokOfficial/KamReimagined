@@ -116,7 +116,7 @@ namespace kr::game {
         updateCameraStep(panel != nullptr && panel->listFocus() ? noKeys : input, seconds, map, mouseCaptured,
                          screen, m_wheelOnMinimap);
         // The world step picked with the camera of the previous frame, which is what the player clicked on;
-        // the highlight is drawn with the camera as it is now, so it needs the pick under that one.
+        // the build cursor is drawn with the camera as it is now, so it needs the pick under that one.
         if (!mouseCaptured) {
             m_hover = pickUnderPointer(input.pointer(), terrain, map);
         }
@@ -300,9 +300,13 @@ namespace kr::game {
         std::int32_t& last = m_statsCycle[type];
         last = (last + 1) % static_cast<std::int32_t>(entries.size());
         const Entry& entry = entries[static_cast<std::size_t>(last)];
+        // Not through selectHouse: the statistics page the click came from stays open.
         if (!entry.house.empty()) {
-            selectHouse(entry.house);
-            m_statsHouse = entry.house;
+            m_house = entry.house;
+            m_unit = {};
+            m_joining = false;
+            m_selection.reset();
+            m_confirmDemolish = false;
         }
         // A tile i spans [i, i + 1), so its centre is i + 0.5.
         const int entranceX = entry.pos.x + world.houseTypes().types[type].entranceOffsetX();
@@ -324,13 +328,6 @@ namespace kr::game {
         }
         // The page shows the selection as it is this frame, and its buttons are enabled before the mouse is
         // tested against them. With the editor there is no selection.
-        if (m_statsOpen &&
-            (m_selection || !m_unit.empty() || (!m_house.empty() && m_house != m_statsHouse))) {
-            m_statsOpen = false; // selecting something in the map gives the page to the selection
-        }
-        if (m_ratiosOpen && (m_selection || !m_unit.empty() || !m_house.empty())) {
-            m_ratiosOpen = false;
-        }
         showSelection(*panel, session, seconds);
         showBuild(*panel, session);
         showStats(*panel, session);
@@ -389,7 +386,6 @@ namespace kr::game {
             m_joining = false;
             m_house = {};
             m_unit = {};
-            m_statsHouse = {};
             m_statsOpen = update.statsTabClicked;
             m_ratiosOpen = update.ratiosTabClicked;
             showSelection(*panel, session, 0.0F);
@@ -904,16 +900,14 @@ namespace kr::game {
         } else if (update.buildTabClicked) {
             openBuild(ui::BuildMode::Road);
         }
-        if (!m_options.terrainEditor) {
-            constexpr std::pair<platform::Key, ui::BuildMode> kHotkeys[] = {
-                {platform::Key::Q, ui::BuildMode::Road},
-                {platform::Key::W, ui::BuildMode::Field},
-                {platform::Key::E, ui::BuildMode::Wine},
-                {platform::Key::R, ui::BuildMode::Erase}};
-            for (const auto& [key, mode] : kHotkeys) {
-                if (input.wasPressed(key)) {
-                    openBuild(mode);
-                }
+        constexpr std::pair<platform::Key, ui::BuildMode> kHotkeys[] = {
+            {platform::Key::Q, ui::BuildMode::Road},
+            {platform::Key::W, ui::BuildMode::Field},
+            {platform::Key::E, ui::BuildMode::Wine},
+            {platform::Key::R, ui::BuildMode::Erase}};
+        for (const auto& [key, mode] : kHotkeys) {
+            if (input.wasPressed(key)) {
+                openBuild(mode);
             }
         }
         if (m_buildOpen) {
@@ -943,10 +937,6 @@ namespace kr::game {
         m_overOwnHouse = false;
         m_overEnemy = false;
         m_joinCursor.reset();
-        if (m_options.terrainEditor) {
-            m_editor.onFrame(input, m_hover);
-            return; // selection is off with the editor (ADR-0010 pkt 5)
-        }
         validateSelection(session.world());
         // The join mode ends with Esc, the right button (which orders nothing) and a fight of the group.
         const bool joining = m_joining; // no march order in the frame the mode ends, and none while it lasts

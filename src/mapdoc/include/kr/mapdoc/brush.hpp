@@ -23,6 +23,8 @@ namespace kr::mapdoc {
     // The units of ore a painted deposit can hold.
     inline constexpr std::uint8_t kMinDepositAmount = 1;
     inline constexpr std::uint8_t kMaxDepositAmount = 5;
+    // The steepest fall of a painted deposit's amount towards the rim of a KindBrush.
+    inline constexpr std::uint8_t kMaxDepositSlope = 4;
 
     // The reach of a brush. `size` belongs to the brushes that work on tiles and `radius` to the height
     // brush, which works on vertices; each brush ignores the other.
@@ -57,28 +59,35 @@ namespace kr::mapdoc {
         std::uint32_t seed = 0;
     };
 
-    // A terrain kind on the vertices of brushVertices(). A vertex is left alone when a house stands on a
-    // tile around it, or when the kind would leave a road there unroadable or a field there without soil
-    // under it. A deposit on a tile around a changed vertex is removed unless the new kind is its own:
-    // Stone, Coal, Iron or IronMount, Gold or GoldMount.
+    // A terrain kind on the vertices of brushVertices(). Every vertex is written, whatever stands on the
+    // tiles around it: a house, road or field stays, also on ground where the game could not have placed
+    // it. A deposit on a tile around a changed vertex is removed unless the new kind is its own: Stone,
+    // Coal, Iron or IronMount, Gold or GoldMount.
     // Painting a mountain kind or Coal keeps the ground kind underneath; any other kind replaces it. Only a
     // mountain has a height above its ground, kept when one mountain kind is painted over another.
     // Stone, Coal, Iron and Gold also lay a deposit on each tile of the area (with size 0: around the
-    // vertex) whose four corners are that kind and that has no house. The middle tiles get `amount`; the
-    // amount falls in whole steps over the rings of tiles around them, round or square as the brush is,
-    // down to 1 at the rim of a brush of `amount` rings or more, and by at most 1 a ring in a smaller one.
-    // Size 0, 1 and 2 give every tile `amount`. A tile given `amount` takes it whatever its ore of that
+    // vertex) whose four corners are that kind and that has no house. The middle tiles get `amount`; with
+    // `slope` at kMaxDepositSlope the amount falls in whole steps over the rings of tiles around them,
+    // round or square as the brush is, down to 1 at the rim of a brush of `amount` rings or more, and by
+    // at most 1 a ring in a smaller one. A lower slope takes slope / kMaxDepositSlope of that fall,
+    // rounded to the nearest unit; 0 gives every tile `amount`. Size 0, 1 and 2 give every tile `amount`
+    // at any slope. A tile given `amount` takes it whatever its ore of that
     // resource held; a tile given less is only raised, never lowered. An exhausted deposit and one of
     // another resource are replaced. A map object stays on its tile, with the deposit under it.
     // IronMount and GoldMount turn any deposit on such a tile into an exhausted one of their resource;
     // they lay none on a tile without one.
     // A tile whose deposit is laid, changed or removed loses its saved picture and base override.
     // With `scatter` set, a sample then strews objects over the painted ground.
+    // With `mask` set, only vertices whose kind was `mask` before the stroke are painted, and only tiles
+    // whose four corners were all of it before the stroke lose, get or change a deposit or take a
+    // scattered object. What the stroke itself has painted does not count.
     // Erasing changes nothing.
     struct KindBrush {
         sim::TerrainKind kind = sim::TerrainKind::Grass;
         std::uint8_t amount = kMaxDepositAmount; // clamped to the limits; only the four ore kinds use it
         std::optional<KindScatter> scatter = {};
+        std::uint8_t slope = kMaxDepositSlope; // clamped to kMaxDepositSlope
+        std::optional<sim::TerrainKind> mask = {};
     };
 
     // Trees of the species that suit the ground, at `stage`. `densityPercent` of the tiles are chosen by

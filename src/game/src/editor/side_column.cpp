@@ -122,8 +122,7 @@ namespace kr::game {
                 if (click.control == m_tabs[static_cast<std::size_t>(i)]) {
                     // As in a match: the open tab closes, except that the menu's leads from the question or
                     // the name entry back to the menu itself.
-                    const bool closes =
-                        i == m_pages.tab() && m_pages.showsTab() && (i != kEditorMenuTab || m_menu.atHome());
+                    const bool closes = i == m_pages.litTab() && (i != kEditorMenuTab || m_menu.atHome());
                     m_pages.select(closes ? kNoEditorTab : i);
                     if (i == kEditorMenuTab) {
                         m_menu.home();
@@ -208,7 +207,7 @@ namespace kr::game {
         m_selection.follow(session.document.data());
         show(tree, m_shown);
         for (int i = 0; i < kEditorTabCount; ++i) {
-            tree.control(m_tabs[static_cast<std::size_t>(i)]).down = i == m_pages.tab();
+            tree.control(m_tabs[static_cast<std::size_t>(i)]).down = i == m_pages.litTab();
         }
         tree.control(m_undo).enabled = session.document.canUndo();
         tree.control(m_redo).enabled = session.document.canRedo();

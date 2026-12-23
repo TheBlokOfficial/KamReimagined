@@ -32,16 +32,23 @@ namespace kr::mapdoc {
         }
 
         // The tiles of the map that a unit or a house of the document holds. A recruit inside a barracks
-        // holds none.
+        // holds none. The ignored unit or group, one being moved, holds none either.
         class TakenTiles {
         public:
-            TakenTiles(const content::MapDocument& document, const sim::World& display)
+            TakenTiles(const content::MapDocument& document, const sim::World& display,
+                       const content::MissionUnit* ignoredUnit = nullptr,
+                       const content::MissionGroup* ignoredGroup = nullptr)
                 : m_width(document.map.terrain.width()), m_height(document.map.terrain.height()),
                   m_taken(static_cast<std::size_t>(m_width) * static_cast<std::size_t>(m_height), false) {
                 for (const content::MissionUnit& unit : document.map.units) {
-                    take(unit.tile);
+                    if (&unit != ignoredUnit) {
+                        take(unit.tile);
+                    }
                 }
                 for (const content::MissionGroup& group : document.map.groups) {
+                    if (&group == ignoredGroup) {
+                        continue;
+                    }
                     for (const auto& member : group.members) {
                         take(member.tile);
                     }
@@ -85,6 +92,41 @@ namespace kr::mapdoc {
                       const data::UnitTypeDefinition& type, sim::TilePos tile) {
             return taken.free(tile) &&
                    display.passability().passable(tile.x, tile.y, passabilityOf(type.passability));
+        }
+
+        // The places of `count` men around a leader who can stand on `origin`, the leader first.
+        // `definitionOf(i)` is the type of man i. The tiles given out are taken.
+        template <typename DefinitionOf>
+        std::vector<GroupSlot> formation(TakenTiles& taken, const content::MapDocument& document,
+                                         const sim::World& display, sim::TilePos origin,
+                                         sim::Direction direction, std::int32_t count, std::int32_t columns,
+                                         const DefinitionOf& definitionOf) {
+            const std::int32_t width = document.map.terrain.width();
+            const std::int32_t height = document.map.terrain.height();
+            const sim::PassabilityCache& passability = display.passability();
+            // Members stay where the leader can walk, not across a river or a wall of trees from it.
+            const sim::AreaId area = passability.walkConnectAt(origin.x, origin.y, sim::Passability::Walk);
+            std::vector<GroupSlot> slots;
+            for (std::int32_t i = 0; i < count; ++i) {
+                const sim::GroupPosition position =
+                    sim::positionInGroup(origin, direction, i, columns, width, height);
+                if (!position.fits) {
+                    continue;
+                }
+                const data::UnitTypeDefinition& definition = definitionOf(i);
+                const auto fits = [&](sim::TilePos tile) {
+                    return canStand(taken, display, definition, tile) &&
+                           (area == sim::kNoArea ||
+                            passability.walkConnectAt(tile.x, tile.y, sim::Passability::Walk) == area);
+                };
+                const std::optional<sim::TilePos> stands = sim::findPlace(position.tile, width, height, fits);
+                if (stands) {
+                    taken.take(*stands);
+                }
+                slots.push_back(
+                    {.tile = position.tile, .stands = stands, .member = static_cast<std::size_t>(i)});
+            }
+            return slots;
         }
 
         // Units and groups share one creation order, which each list ascends by.
@@ -207,30 +249,9 @@ namespace kr::mapdoc {
         if (!canStand(taken, display, *definition, origin)) {
             return {};
         }
-        const std::int32_t width = document.map.terrain.width();
-        const std::int32_t height = document.map.terrain.height();
-        const sim::PassabilityCache& passability = display.passability();
-        // Members stay where the leader can walk, not across a river or a wall of trees from it.
-        const sim::AreaId area = passability.walkConnectAt(origin.x, origin.y, sim::Passability::Walk);
-        const auto fits = [&](sim::TilePos tile) {
-            return canStand(taken, display, *definition, tile) &&
-                   (area == sim::kNoArea ||
-                    passability.walkConnectAt(tile.x, tile.y, sim::Passability::Walk) == area);
-        };
-        std::vector<GroupSlot> slots;
-        for (std::int32_t i = 0; i < count; ++i) {
-            const sim::GroupPosition position =
-                sim::positionInGroup(origin, direction, i, columns, width, height);
-            if (!position.fits) {
-                continue;
-            }
-            const std::optional<sim::TilePos> stands = sim::findPlace(position.tile, width, height, fits);
-            if (stands) {
-                taken.take(*stands);
-            }
-            slots.push_back({.tile = position.tile, .stands = stands});
-        }
-        return slots;
+        return formation(
+            taken, document, display, origin, direction, count, columns,
+            [definition](std::int32_t) -> const data::UnitTypeDefinition& { return *definition; });
     }
 
     bool placeGroup(Stroke& stroke, const sim::World& display, std::uint8_t player, sim::UnitType type,
@@ -258,6 +279,78 @@ namespace kr::mapdoc {
         group.unitsPerRow =
             static_cast<std::uint8_t>(std::min(columns, static_cast<std::int32_t>(group.members.size())));
         stroke.add(std::move(group));
+        return true;
+    }
+
+    std::vector<GroupSlot> planGroupMove(const content::MapDocument& document, const sim::World& display,
+                                         std::size_t index, sim::TilePos leader, sim::Direction direction) {
+        if (index >= document.map.groups.size() || document.map.groups[index].members.empty() ||
+            static_cast<std::int32_t>(direction) >= sim::kDirectionCount) {
+            return {};
+        }
+        const content::MissionGroup& group = document.map.groups[index];
+        for (const auto& member : group.members) {
+            if (unitType(display, member.type) == nullptr) {
+                return {};
+            }
+        }
+        TakenTiles taken(document, display, nullptr, &group);
+        const auto definitionOf = [&](std::int32_t i) -> const data::UnitTypeDefinition& {
+            return *unitType(display, group.members[static_cast<std::size_t>(i)].type);
+        };
+        if (!canStand(taken, display, definitionOf(0), leader)) {
+            return {};
+        }
+        // A loaded group may be larger than one that can be placed, so no size limit applies.
+        return formation(taken, document, display, leader, direction,
+                         static_cast<std::int32_t>(group.members.size()),
+                         std::max<std::int32_t>(group.unitsPerRow, 1), definitionOf);
+    }
+
+    bool moveGroup(Stroke& stroke, const sim::World& display, std::size_t index, sim::TilePos leader,
+                   sim::Direction direction) {
+        const std::vector<GroupSlot> slots = planGroupMove(stroke.data(), display, index, leader, direction);
+        if (slots.empty()) {
+            return false;
+        }
+        content::MissionGroup group = stroke.data().map.groups[index];
+        if (slots.size() != group.members.size() ||
+            !std::ranges::all_of(slots, [](const GroupSlot& slot) { return slot.stands.has_value(); }) ||
+            (group.members.front().tile == leader && group.direction == direction)) {
+            return false;
+        }
+        for (const GroupSlot& slot : slots) {
+            group.members[slot.member].tile = *slot.stands;
+        }
+        group.direction = direction;
+        // Replaced in place: removing the group would drop its march order.
+        stroke.replace(EntityKind::Group, index, std::move(group));
+        return true;
+    }
+
+    bool canMoveUnit(const content::MapDocument& document, const sim::World& display, std::size_t index,
+                     sim::TilePos tile) {
+        if (index >= document.map.units.size()) {
+            return false;
+        }
+        const content::MissionUnit& unit = document.map.units[index];
+        const data::UnitTypeDefinition* definition = unitType(display, unit.type);
+        return definition != nullptr &&
+               canStand(TakenTiles(document, display, &unit), display, *definition, tile);
+    }
+
+    bool moveUnit(Stroke& stroke, const sim::World& display, std::size_t index, sim::TilePos tile,
+                  sim::Direction direction) {
+        if (!canMoveUnit(stroke.data(), display, index, tile)) {
+            return false;
+        }
+        content::MissionUnit unit = stroke.data().map.units[index];
+        if (unit.tile == tile && unit.direction == direction) {
+            return false;
+        }
+        unit.tile = tile;
+        unit.direction = direction;
+        stroke.replace(EntityKind::Unit, index, std::move(unit));
         return true;
     }
 

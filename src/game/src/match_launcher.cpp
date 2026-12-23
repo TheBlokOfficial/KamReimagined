@@ -452,14 +452,12 @@ namespace kr::game {
         if (build.driver) {
             session.setScenarioDriver(std::move(build.driver));
         }
-        GameInput::Options inputOptions{
-            .viewpoint = Viewpoint::of(build.localHand),
-            .terrainEditor =
-                terrainEditorAllowed(context.options.terrainEditor, guest, startSlots, build.inputDelay),
-            .scrollSpeed = scrollSpeedOfPosition(context.settings.input.scrollSpeed),
-            .wares = context.assets.sim.wares,
-            .buildMenu = buildMenuHouses(context.assets.sim),
-            .startCamera = std::nullopt};
+        GameInput::Options inputOptions{.viewpoint = Viewpoint::of(build.localHand),
+                                        .scrollSpeed =
+                                            scrollSpeedOfPosition(context.settings.input.scrollSpeed),
+                                        .wares = context.assets.sim.wares,
+                                        .buildMenu = buildMenuHouses(context.assets.sim),
+                                        .startCamera = std::nullopt};
         if (build.startTile) {
             inputOptions.startCamera = cameraOnTile(*build.startTile); // the tile the script names
         }
@@ -489,23 +487,12 @@ namespace kr::game {
         // Read before the session and the saver move.
         const std::filesystem::path saveDirectory = saver->directory(session);
         const std::string lastSaveName = saver->lastSaveName();
-        return std::make_unique<MatchScreen>(MatchHost{context.window,
-                                                       context.clock,
-                                                       context.title,
-                                                       context.ui,
-                                                       {.terrainEditor = context.options.terrainEditor},
-                                                       context.assets.minimapSettings,
-                                                       context.assets.minimapColours,
-                                                       context.assets.kindWater,
-                                                       context.sound,
-                                                       mapName,
-                                                       missionTexts(build.missionPath),
-                                                       saveDirectory,
-                                                       context.rulesFingerprint,
-                                                       lastSaveName,
-                                                       &context.settings},
-                                             std::move(session), inputOptions, build.description,
-                                             std::move(saver));
+        return std::make_unique<MatchScreen>(
+            MatchHost{context.window, context.clock, context.title, context.ui,
+                      context.assets.minimapSettings, context.assets.minimapColours, context.assets.kindWater,
+                      context.sound, mapName, missionTexts(build.missionPath), saveDirectory,
+                      context.rulesFingerprint, lastSaveName, &context.settings},
+            std::move(session), inputOptions, build.description, std::move(saver));
     }
 
     data::LocalizedTexts MatchLauncher::missionTexts(const std::string& mapPath) const {
@@ -565,12 +552,6 @@ namespace kr::game {
         }
         choices.request = std::move(request);
         return choices;
-    }
-
-    bool terrainEditorAllowed(bool flag, bool guest, std::size_t startSlots, std::uint32_t inputDelay) {
-        // An edit goes straight into the local world, past the host's turns, so with other machines in the
-        // match it would desync them.
-        return flag && !guest && startSlots <= 1 && inputDelay == 1;
     }
 
     bool gizmoAllowed(bool flag, bool playerBuild, bool guest, std::size_t startSlots) {

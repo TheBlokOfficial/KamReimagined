@@ -3,53 +3,13 @@
 #include "brush_objects.hpp"
 
 #include <kr/core/isqrt.hpp>
-#include <kr/sim/passability.hpp>
 
 #include <algorithm>
-#include <cstddef>
 #include <cstdlib>
 
 namespace kr::mapdoc {
 
     namespace {
-
-        // Whether writing `kind` at `vertex` takes from the road or field on `tile` the ground it needs.
-        // Something that already stands on wrong ground does not hold the brush back.
-        bool spoils(const sim::Terrain& terrain, const sim::World& display, sim::TilePos tile,
-                    sim::TilePos vertex, sim::TerrainKind kind) {
-            const sim::TileOverlay overlay = terrain.overlayAt(tile.x, tile.y);
-            const bool road = overlay == sim::TileOverlay::Dig4 || overlay == sim::TileOverlay::Road;
-            if (!road && !display.fieldAt(tile)) {
-                return false;
-            }
-            const auto fits = road ? sim::tileRoadable : sim::tileIsSoil;
-            const sim::PassabilityRules& rules = display.passabilityRules();
-            sim::TileSurroundings ground =
-                sim::tileSurroundings(terrain, tile.x, tile.y, sim::HeightScale::Terrain);
-            if (!fits(ground, rules)) {
-                return false;
-            }
-            // Corners go clockwise from the top left.
-            const std::int32_t dx = vertex.x - tile.x;
-            const std::int32_t dy = vertex.y - tile.y;
-            ground.cornerKinds[static_cast<std::size_t>(dy == 0 ? dx : 3 - dx)] =
-                static_cast<std::uint8_t>(kind);
-            ground.base.reset(); // a kind write clears the base override
-            return !fits(ground, rules);
-        }
-
-        bool mayWrite(const sim::Terrain& terrain, const sim::World& display, sim::TilePos vertex,
-                      sim::TerrainKind kind) {
-            for (std::int32_t y = vertex.y - 1; y <= vertex.y; ++y) {
-                for (std::int32_t x = vertex.x - 1; x <= vertex.x; ++x) {
-                    if (terrain.containsTile(x, y) && (!display.houseAt({x, y}).empty() ||
-                                                       spoils(terrain, display, {x, y}, vertex, kind))) {
-                        return false;
-                    }
-                }
-            }
-            return true;
-        }
 
         bool isGroundOf(sim::TerrainKind kind, data::DepositResource resource) {
             switch (resource) {
@@ -65,16 +25,16 @@ namespace kr::mapdoc {
             return false;
         }
 
-        void removeDeposits(Stroke& stroke, sim::TilePos vertex, sim::TerrainKind kind) {
+        void removeDeposits(Stroke& stroke, const KindBrush& brush, sim::TilePos vertex) {
             const sim::Terrain& terrain = stroke.data().map.terrain;
             for (std::int32_t y = vertex.y - 1; y <= vertex.y; ++y) {
                 for (std::int32_t x = vertex.x - 1; x <= vertex.x; ++x) {
-                    if (!terrain.containsTile(x, y)) {
+                    if (!terrain.containsTile(x, y) || !maskAllowsTile(stroke, brush, {x, y})) {
                         continue;
                     }
                     TileState state = stroke.tile(x, y);
                     const auto deposit = sim::decodeDeposit(state.deposit);
-                    if (deposit && !isGroundOf(kind, deposit->resource)) {
+                    if (deposit && !isGroundOf(brush.kind, deposit->resource)) {
                         state.deposit = sim::kDepositNone;
                         forgetLook(state);
                         stroke.setTile(x, y, state);
@@ -83,16 +43,15 @@ namespace kr::mapdoc {
             }
         }
 
-        void paintVertex(Stroke& stroke, const sim::World& display, sim::TilePos vertex,
-                         sim::TerrainKind kind) {
-            const sim::Terrain& terrain = stroke.data().map.terrain;
-            if (!mayWrite(terrain, display, vertex, kind)) {
+        void paintVertex(Stroke& stroke, const KindBrush& brush, sim::TilePos vertex) {
+            if (brush.mask && stroke.kindBefore(vertex.x, vertex.y) != *brush.mask) {
                 return;
             }
+            const sim::Terrain& terrain = stroke.data().map.terrain;
             const sim::TerrainKind before = terrain.kindAt(vertex.x, vertex.y);
-            stroke.setKind(vertex.x, vertex.y, kind);
+            stroke.setKind(vertex.x, vertex.y, brush.kind);
             if (terrain.kindAt(vertex.x, vertex.y) != before) {
-                removeDeposits(stroke, vertex, kind);
+                removeDeposits(stroke, brush, vertex);
             }
         }
 
@@ -103,9 +62,10 @@ namespace kr::mapdoc {
         }
 
         // The amount for a tile of a brush of size above 0: `amount` in the middle, less on the rings
-        // further out. Rings are counted over the whole brush, so the map's edge does not move them.
-        std::uint8_t gradedAmount(BrushArea area, sim::TilePos centre, sim::TilePos tile,
-                                  std::int32_t amount) {
+        // further out the steeper the slope. Rings are counted over the whole brush, so the map's edge
+        // does not move them.
+        std::uint8_t gradedAmount(BrushArea area, sim::TilePos centre, sim::TilePos tile, std::int32_t amount,
+                                  std::int32_t slope) {
             const std::int32_t side = std::clamp(area.size, 1, kMaxBrushSize);
             const std::int32_t offset = side % 2 == 0 ? 1 : 0;
             // From the middle of the area to the tile's, in half tiles, as brushTiles() measures it.
@@ -118,7 +78,10 @@ namespace kr::mapdoc {
             const std::int32_t ring = (distance - offset) / 2;
             const std::int32_t rings = (side - 1) / 2 + 1;
             // Bands of equal width from `amount` to 1; a brush with fewer rings than that steps by 1.
-            return static_cast<std::uint8_t>(amount - ring * amount / std::max(rings, amount));
+            const std::int32_t steepest = ring * amount / std::max(rings, amount);
+            const std::int32_t most = kMaxDepositSlope;
+            const std::int32_t fall = (2 * steepest * std::clamp(slope, 0, most) + most) / (2 * most);
+            return static_cast<std::uint8_t>(amount - fall);
         }
 
         data::DepositResource resourceOf(sim::TerrainKind kind) {
@@ -140,12 +103,14 @@ namespace kr::mapdoc {
         // there. A map object stays, with the ore under it. `amount` is what the tile gets and `full` what
         // the brush lays in its middle: only that overwrites ore downwards, so that the rim of a brush
         // dragged beside a rich vein does not cut into it.
-        void settleDeposit(Stroke& stroke, const sim::World& display, sim::TilePos pos, sim::TerrainKind kind,
-                           std::uint8_t amount, std::uint8_t full) {
+        void settleDeposit(Stroke& stroke, const sim::World& display, const KindBrush& brush,
+                           sim::TilePos pos, std::uint8_t amount, std::uint8_t full) {
             const sim::Terrain& terrain = stroke.data().map.terrain;
-            if (!terrain.containsTile(pos.x, pos.y) || !display.houseAt(pos).empty() ||
-                terrain.kindAt(pos.x, pos.y) != kind || terrain.kindAt(pos.x + 1, pos.y) != kind ||
-                terrain.kindAt(pos.x, pos.y + 1) != kind || terrain.kindAt(pos.x + 1, pos.y + 1) != kind) {
+            const sim::TerrainKind kind = brush.kind;
+            if (!terrain.containsTile(pos.x, pos.y) || !maskAllowsTile(stroke, brush, pos) ||
+                !display.houseAt(pos).empty() || terrain.kindAt(pos.x, pos.y) != kind ||
+                terrain.kindAt(pos.x + 1, pos.y) != kind || terrain.kindAt(pos.x, pos.y + 1) != kind ||
+                terrain.kindAt(pos.x + 1, pos.y + 1) != kind) {
                 return;
             }
             TileState state = stroke.tile(pos.x, pos.y);
@@ -170,6 +135,20 @@ namespace kr::mapdoc {
             stroke.setTile(pos.x, pos.y, state);
         }
 
+    }
+
+    bool maskAllowsTile(const Stroke& stroke, const KindBrush& brush, sim::TilePos tile) {
+        if (!brush.mask) {
+            return true;
+        }
+        for (std::int32_t dy = 0; dy <= 1; ++dy) {
+            for (std::int32_t dx = 0; dx <= 1; ++dx) {
+                if (stroke.kindBefore(tile.x + dx, tile.y + dy) != *brush.mask) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
     std::vector<sim::TilePos> brushVertices(const sim::TerrainView& terrain, BrushArea area,
@@ -200,13 +179,13 @@ namespace kr::mapdoc {
     void paintKind(Stroke& stroke, const sim::World& display, const KindBrush& brush, BrushArea area,
                    sim::TilePos centre) {
         for (const sim::TilePos vertex : brushVertices(stroke.data().map.terrain.view(), area, centre)) {
-            paintVertex(stroke, display, vertex, brush.kind);
+            paintVertex(stroke, brush, vertex);
         }
         const std::uint8_t full = std::clamp(brush.amount, kMinDepositAmount, kMaxDepositAmount);
         if (area.size > 0) {
             for (const sim::TilePos tile : brushTiles(stroke.data().map.terrain.view(), area, centre)) {
-                settleDeposit(stroke, display, tile, brush.kind, gradedAmount(area, centre, tile, full),
-                              full);
+                settleDeposit(stroke, display, brush, tile,
+                              gradedAmount(area, centre, tile, full, brush.slope), full);
             }
             scatterPainted(stroke, display, brush, area, centre);
             return;
@@ -214,7 +193,7 @@ namespace kr::mapdoc {
         // One vertex covers no tile; it may complete any of the four around it.
         for (std::int32_t y = centre.y - 1; y <= centre.y; ++y) {
             for (std::int32_t x = centre.x - 1; x <= centre.x; ++x) {
-                settleDeposit(stroke, display, {x, y}, brush.kind, full, full);
+                settleDeposit(stroke, display, brush, {x, y}, full, full);
             }
         }
     }

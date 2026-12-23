@@ -671,8 +671,11 @@ namespace kr::game {
         m_tree.control(m_saveRoot).box = page;
     }
 
-    // The one tab whose page is open, -1 with none (a selection's page or an empty panel).
+    // The one tab whose page is what the panel shows, -1 with none (a selection's page or an empty panel).
     std::int32_t PanelUi::activeTab() const {
+        if (m_group || m_houseShown) {
+            return -1;
+        }
         if (m_buildShown) {
             return kBuildTab;
         }
@@ -808,6 +811,11 @@ namespace kr::game {
             m_tree.control(m_menuMap).text = m_mapName;
         }
         m_menuPage = page;
+        // The menu takes the whole panel, also while nothing redraws the selection under it.
+        m_group.reset();
+        m_houseShown = false;
+        m_army.apply(m_tree, m_texts, nullptr, m_flagFrame);
+        m_house.apply(m_tree, m_texts, nullptr, m_flagFrame);
         applyChrome();
     }
 
@@ -855,6 +863,7 @@ namespace kr::game {
         const bool open = model != nullptr;
         if (open) {
             m_group.reset();
+            m_houseShown = false;
             m_menuPage = MenuPage::None; // the build hotkeys open the build page over the menu
             m_army.apply(m_tree, m_texts, nullptr, m_flagFrame);
             m_house.apply(m_tree, m_texts, nullptr, m_flagFrame);
@@ -867,6 +876,7 @@ namespace kr::game {
     void PanelUi::showStats(const ui::StatsPanelModel* model) {
         if (model != nullptr) {
             m_group.reset();
+            m_houseShown = false;
             m_army.apply(m_tree, m_texts, nullptr, m_flagFrame);
             m_house.apply(m_tree, m_texts, nullptr, m_flagFrame);
         }
@@ -878,6 +888,7 @@ namespace kr::game {
     void PanelUi::showRatios(const ui::RatiosPanelModel* model) {
         if (model != nullptr) {
             m_group.reset();
+            m_houseShown = false;
             m_army.apply(m_tree, m_texts, nullptr, m_flagFrame);
             m_house.apply(m_tree, m_texts, nullptr, m_flagFrame);
         }
@@ -900,7 +911,9 @@ namespace kr::game {
         m_army.apply(m_tree, m_texts, m_group ? &*m_group : nullptr, m_flagFrame);
         if (m_group) {
             m_house.apply(m_tree, m_texts, nullptr, m_flagFrame);
+            m_houseShown = false;
         }
+        applyChrome();
     }
 
     void PanelUi::showHouse(const ui::HousePanelModel* model) {
@@ -910,6 +923,8 @@ namespace kr::game {
             m_army.apply(m_tree, m_texts, nullptr, m_flagFrame);
         }
         m_house.apply(m_tree, m_texts, model, m_flagFrame);
+        m_houseShown = model != nullptr;
+        applyChrome();
     }
 
     void PanelUi::showSpeed(int speed, int quietSpeed, std::int64_t tickCount, std::int64_t realNs) {

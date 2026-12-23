@@ -116,6 +116,8 @@ namespace kr::game {
         // drawn first, so the panel's windows and overlays cover it.
         void draw(render::Viewport framebuffer, const std::optional<MarchImage>& march = std::nullopt,
                   const ui::UiTree* underPanel = nullptr);
+        // The direction image alone, over what is already drawn; for a screen without the match's panel.
+        void drawDirectionImage(render::Viewport framebuffer, const MarchImage& march);
 
         // The minimap image's side in pixels at the current UI scale: 176 logical pixels times the renderer's
         // raster factor (the whole factor at 100, 200, ..., 1 at other scales), so it maps 1:1 onto the

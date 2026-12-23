@@ -10,7 +10,6 @@
 #include <kr/game/camera.hpp>
 #include <kr/game/group_march.hpp>
 #include <kr/game/group_panel.hpp>
-#include <kr/game/terrain_editor.hpp>
 #include <kr/game/unit_pick.hpp>
 #include <kr/platform/input.hpp>
 #include <kr/render/terrain_picking.hpp>
@@ -41,8 +40,6 @@ namespace kr::game {
         struct Options {
             // Whose hand the player commands and watches (ADR-0010 point 5); ordering needs a hand.
             Viewpoint viewpoint = Viewpoint::of(0);
-            // --terrain-editor: the only way the TerrainEditor reacts to input.
-            bool terrainEditor = false;
             // Camera speed from the options (kScrollSpeedPerPosition x the slider position); read once per
             // match.
             float scrollSpeed = kScrollSpeed;
@@ -94,12 +91,14 @@ namespace kr::game {
 
         // Selects `selection` as a click would; for a selection that does not come from the map.
         void select(const GroupSelection& selection) noexcept {
+            closePages();
             m_selection = selection; // the join mode, if on, stays: it ends where the selection is lost
             m_house = {};
             m_unit = {};
         }
         // Selects one citizen; exactly one of group, house and unit is selected at a time.
         void selectUnit(sim::EntityId<sim::Unit> unit) noexcept {
+            closePages();
             m_unit = unit;
             m_joining = false;
             m_selection.reset();
@@ -107,6 +106,7 @@ namespace kr::game {
         }
         // Selects a house.
         void selectHouse(sim::EntityId<sim::House> house) noexcept {
+            closePages();
             m_house = house;
             m_unit = {};
             m_joining = false;
@@ -114,20 +114,13 @@ namespace kr::game {
             m_confirmDemolish = false;
         }
 
-        // Once per simulated tick, before World::tick(): the command the world's input yields, if any.
-        [[nodiscard]] std::optional<sim::Command> commandForTick() noexcept {
-            return m_options.terrainEditor ? m_editor.commandForTick() : std::nullopt;
-        }
-
         [[nodiscard]] const Viewpoint& viewpoint() const noexcept { return m_options.viewpoint; }
-        [[nodiscard]] bool terrainEditorEnabled() const noexcept { return m_options.terrainEditor; }
         [[nodiscard]] const Camera& camera() const noexcept { return m_camera; }
         // Centres the camera on a point in tile units, clamped as everywhere else.
         void centreCamera(float tileX, float tileY, const MapRect& map) noexcept;
         // The minimap's fit, as of its last rebuild, for turning a press on the image into a tile; it must
         // outlive the input. Null: the image does not act.
         void setMinimapFit(const MinimapFit* fit) noexcept { m_minimapFit = fit; }
-        [[nodiscard]] const TerrainEditor& editor() const noexcept { return m_editor; }
         [[nodiscard]] const std::optional<render::TerrainPick>& hover() const noexcept { return m_hover; }
         // The group the player selected (a left click on one of its warriors) and the warrior clicked; empty
         // when none, and again once the group dies. Presentation state outside World, read by the panel and
@@ -198,6 +191,12 @@ namespace kr::game {
         // Opens the tab with `mode` selected; the selection pages give way to it.
         void openBuild(ui::BuildMode mode) noexcept;
         void leaveBuild() noexcept;
+        // A selection takes the panel: the build, statistics and ratios pages close.
+        void closePages() noexcept {
+            leaveBuild();
+            m_statsOpen = false;
+            m_ratiosOpen = false;
+        }
         // Hotkeys, the Back button, Esc, right click and page clicks; true when the state changed.
         [[nodiscard]] bool updateBuild(const platform::Input& input, const PanelUpdate& update);
         // Forgets the drag in progress and its sent tiles (M4, M6).
@@ -237,7 +236,6 @@ namespace kr::game {
         Options m_options;
         Camera m_camera;
         CameraMap m_cameraMap;
-        TerrainEditor m_editor;
         std::optional<render::TerrainPick> m_hover;
         std::optional<GroupSelection> m_selection;
         sim::EntityId<sim::House> m_house;
@@ -254,8 +252,6 @@ namespace kr::game {
         bool m_ratiosOpen = false;   // the ratios tab is open; closes like the statistics tab
         std::size_t m_ratiosTab = 0; // the ware tab shown last, kept while the page is closed
         ui::RatiosPanelModel m_ratiosModel;
-        // The house a statistics click selected: it keeps the page open, unlike a selection made in the map.
-        sim::EntityId<sim::House> m_statsHouse;
         std::vector<std::int32_t> m_statsCycle; // by house type: position of the last one shown, -1 before
         // The left button went down in the map with the tab open; its tile, whether the drag erases, whether
         // it removed anything, and the tiles it already handled.

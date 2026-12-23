@@ -93,8 +93,7 @@ namespace kr::game {
         return hands;
     }
 
-    bool GameSession::advance(std::int64_t elapsedNs, const BeforeTick& beforeTick,
-                              const AfterTick& afterTick) {
+    bool GameSession::advance(std::int64_t elapsedNs, const AfterTick& afterTick) {
         if (m_desync) {
             m_missedTicks = 0;
             holdFrame();
@@ -123,7 +122,7 @@ namespace kr::game {
                 break;
             }
             m_missedTicks = 0;
-            heightChanged = simulateTick(beforeTick, afterTick) || heightChanged;
+            heightChanged = simulateTick(afterTick) || heightChanged;
             // Between two ticks, so the next seal already uses the new D.
             if (m_host && m_world.tickCount() % host::Host::kDelayAdjustTicks == 0) {
                 static_cast<void>(m_host->adjustDelay(m_peerRttMs));
@@ -176,15 +175,14 @@ namespace kr::game {
         return m_host ? m_host->savedControllers() : std::vector<content::SavedController>{};
     }
 
-    bool GameSession::simulateTick(const BeforeTick& beforeTick, const AfterTick& afterTick) {
-        // Every route a command takes (scenario script, player, terrain editor, controllers) ends in the
+    bool GameSession::simulateTick(const AfterTick& afterTick) {
+        // Every route a command takes (scenario script, player, controllers) ends in the
         // world's queue, and the shared loop logs it before the tick that applies it.
         pacer().runTick(m_world, {.beforeTick =
                                       [&](sim::World& world) {
                                           if (m_driver) {
                                               m_driver->beforeTick(world);
                                           }
-                                          beforeTick(world);
                                       },
                                   .observe =
                                       [this](const sim::World& world) {
@@ -343,7 +341,6 @@ namespace kr::game {
     }
 
     void GameSession::draw(const MapRect& map, const render::TerrainCamera& camera,
-                           const std::optional<render::TerrainPick>& hover,
                            sim::EntityId<sim::Group> selectedGroup, sim::EntityId<sim::House> selectedHouse,
                            std::span<const CursorMark> marks, std::uint8_t hand,
                            const PendingPlans& pending) {
@@ -395,9 +392,6 @@ namespace kr::game {
             drawCursorQuads(m_terrainRenderer, camera, map.size, marks, m_quadTiles);
             if (m_gizmo && !multiplayer()) {
                 m_gizmo->drawTop(camera, map.size, m_terrainRenderer.heightsTexture());
-            }
-            if (hover) {
-                m_terrainRenderer.drawHighlight(camera, map.size, *hover);
             }
         };
         drawWorld(m_terrainRenderer, m_sprites, map, camera, scene, layers, m_buffers);

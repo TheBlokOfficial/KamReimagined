@@ -72,6 +72,14 @@ namespace kr::mapdoc {
                 .target = terrain.targetAt(x, y)};
     }
 
+    sim::TerrainKind Stroke::kindBefore(std::int32_t x, std::int32_t y) const noexcept {
+        const sim::Terrain& terrain = m_data->map.terrain;
+        const auto written = m_vertexIndex.find(static_cast<std::uint32_t>(terrain.vertexIndex(x, y)));
+        return written == m_vertexIndex.end()
+                   ? terrain.kindAt(x, y)
+                   : static_cast<sim::TerrainKind>(m_edit.vertices[written->second].before.kind);
+    }
+
     void Stroke::recordTile(std::int32_t x, std::int32_t y) {
         const auto index = static_cast<std::uint32_t>(m_data->map.terrain.tileIndex(x, y));
         if (m_tileIndex.try_emplace(index, m_edit.tiles.size()).second) {

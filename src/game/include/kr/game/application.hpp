@@ -99,7 +99,7 @@ namespace kr::game {
         std::filesystem::path mapPath;
         // --scenario <file.json>: scenario test file (docs/design/scenario-tests.md) to start on instead of a
         // map; its seed and local hand are the defaults for --seed and --hand. Empty = none. Excludes --map,
-        // --map-seed, --map-size and --terrain-editor, which belong to a map or to editing it.
+        // --map-seed and --map-size, which belong to a map.
         std::filesystem::path scenarioPath;
         // --smooth-units: draw units between their positions of the last two ticks. Off by default: KaM
         // Remake moves a unit together with its animation frame once per tick, so its feet do not slide.
@@ -126,9 +126,6 @@ namespace kr::game {
         // --hand N: the hand the player commands. Taken only for a hand a human controls; otherwise the first
         // such hand (0 if none) with a warning.
         std::optional<std::uint8_t> hand;
-        // --terrain-editor: the terrain editor reacts to the mouse and keys (H / K, Q / E, buttons). Off, the
-        // mouse and keys are free for the player's own UI.
-        bool terrainEditor = false;
         // --gizmo[=id,...]: debug layers over the match map, those of the listed ids on. A developer build
         // only, and never with another machine in the match. The parser accepts only known ids.
         bool gizmo = false;
@@ -159,7 +156,7 @@ namespace kr::game {
         "[--window-size WxH] [--seed N] "
         "[[--map-seed N] [--map-size N|WxH] | --map <file.map | map dir> | --scenario <file.json> | "
         "--editor <file.map | map dir | new [--map-size N|WxH]> [--editor-show <key=value,...>]] "
-        "[--smooth-units] [--lang <code>] [--hand N] [--terrain-editor] [--gizmo[=id,...]] "
+        "[--smooth-units] [--lang <code>] [--hand N] [--gizmo[=id,...]] "
         "[--unlock-campaigns (dev/testing: all campaign missions selectable)] "
         "[--dev | --player (force developer or player mode of the menus)]";
 

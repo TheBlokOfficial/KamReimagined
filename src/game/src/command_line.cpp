@@ -464,10 +464,6 @@ namespace kr::game {
                 result.options.playerMode = arg == "--player";
                 continue;
             }
-            if (arg == "--terrain-editor") {
-                result.options.terrainEditor = true;
-                continue;
-            }
             if (arg == "--gizmo") {
                 result.options.gizmo = true;
                 continue;
@@ -528,7 +524,6 @@ namespace kr::game {
             const char* excluded = !result.options.mapPath.empty() ? "--map"
                                    : mapSeedGiven                  ? "--map-seed"
                                    : mapSizeGiven                  ? "--map-size"
-                                   : result.options.terrainEditor  ? "--terrain-editor"
                                                                    : nullptr;
             if (excluded != nullptr) {
                 result.error = std::string("--scenario and ") + excluded +

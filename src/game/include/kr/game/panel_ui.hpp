@@ -818,7 +818,8 @@ namespace kr::game {
         std::array<std::vector<bool>, kChartTabCount> m_chartHidden;
         std::int32_t m_chartHiddenTab = 0; // the tab whose toggles the chart's state holds
         std::optional<ui::GroupPanelModel> m_group;
-        float m_flagClock = 0.0F; // seconds since the last flag frame
+        bool m_houseShown = false; // the house page is up
+        float m_flagClock = 0.0F;  // seconds since the last flag frame
         std::int32_t m_flagFrame = 0;
         ui::ControlId m_swords = ui::kNoControl;
         ui::ControlId m_bottom = ui::kNoControl;

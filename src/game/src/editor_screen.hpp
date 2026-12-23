@@ -8,6 +8,7 @@
 
 #include <kr/content/kr_map.hpp>
 #include <kr/game/camera.hpp>
+#include <kr/game/group_march.hpp>
 #include <kr/game/panel_ui.hpp>
 #include <kr/game/unit_sprites.hpp>
 #include <kr/mapdoc/display_world.hpp>
@@ -110,6 +111,7 @@ namespace kr::game {
         bool m_settingsClosed = false;
         MapPointer m_pointer;
         MapTool* m_strokeTool = nullptr; // set while its stroke is open
+        DirectionChoice m_choice;        // of the running stroke, for a tool that chooses a facing
         bool m_mapHovered = false;       // the map has the pointer
         std::array<data::Rgb8, content::kMaxPlayers> m_teamColors{};
         std::uint64_t m_mapChanges = 0; // of what is shown, live during a stroke

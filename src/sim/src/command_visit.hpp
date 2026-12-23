@@ -23,19 +23,7 @@ namespace kr::sim {
     // a save or replay unloadable.
     template <class Ar, class C> void visitCommand(Ar& ar, C& command) {
         using T = std::remove_const_t<C>;
-        if constexpr (std::is_same_v<T, SetVertexHeight>) {
-            ar.value(command.x);
-            ar.value(command.y);
-            ar.value(command.height);
-        } else if constexpr (std::is_same_v<T, AdjustVertexHeight>) {
-            ar.value(command.x);
-            ar.value(command.y);
-            ar.value(command.delta);
-        } else if constexpr (std::is_same_v<T, SetVertexKind>) {
-            ar.value(command.x);
-            ar.value(command.y);
-            ar.value(command.kind);
-        } else if constexpr (std::is_same_v<T, OrderGroupWalk>) {
+        if constexpr (std::is_same_v<T, OrderGroupWalk>) {
             EntityId<Group>::visit(ar, command.group);
             ar.value(command.tile.x);
             ar.value(command.tile.y);

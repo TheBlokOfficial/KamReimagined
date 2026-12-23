@@ -405,6 +405,7 @@ namespace {
         SaveVersion{95, 0x7990'0D30'B2EA'E504ULL}, // Terrain ground and target per vertex
         SaveVersion{96, 0x26CA'6784'739A'4008ULL}, // World unit and trade locks per hand
         SaveVersion{97, 0xA497'2E2D'353B'ACCDULL}, // Terrain road owner per tile
+        SaveVersion{98, 0x1270'997B'8F73'2DCFULL}, // command indices without the terrain edits
     };
 }
 
@@ -568,11 +569,11 @@ TEST_CASE("Fields placed between ticks close the tiles before a tick reads them,
 }
 
 TEST_CASE("Both terrain setup windows preserve the tick-zero world bytes", "[sim][save][terrain]") {
-    // Both setup windows give this same archive, recorded with world save version 97. A mismatch means the
+    // Both setup windows give this same archive, recorded with world save version 98. A mismatch means the
     // bytes of a setup world changed; replace the file only for an intended change, never to make a refactor
     // pass. On a version bump, write the bytes before finishSetup() once from a temporary dump and confirm
     // that they differ from the old file only by the format change.
-    const auto path = std::filesystem::path(KR_TEST_SAVES_DIR) / "terrain_setup_v97.bin";
+    const auto path = std::filesystem::path(KR_TEST_SAVES_DIR) / "terrain_setup_v98.bin";
     std::ifstream input(path, std::ios::binary | std::ios::ate);
     INFO(path);
     REQUIRE(input);
@@ -694,7 +695,7 @@ TEST_CASE("Queued commands are saved, hashed and applied in their order after a 
     // Two hands interleaved; within hand 0 the halt after the walk is what decides the outcome.
     world.enqueue(0, kr::sim::OrderGroupWalk{.group = group, .tile = {16, 12}, .direction = Direction::E});
     world.enqueue(1, kr::sim::PlaceHousePlan{.type = 0, .x = 6, .y = 6});
-    world.enqueue(kr::sim::SetVertexHeight{.x = 2, .y = 2, .height = 40});
+    world.enqueue(kr::sim::HandLeft{.target = 2}); // hand-less
     world.enqueue(0, kr::sim::OrderGroupHalt{.group = group});
     world.enqueue(1, kr::sim::SchoolMove{.house = {}, .from = 3, .to = 3}); // dropped at apply, still saved
     CHECK(stateHash(world) != idle);

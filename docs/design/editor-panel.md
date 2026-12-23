@@ -69,7 +69,7 @@ bottom.
 |---|---|---|---|
 | Stone button | `addButton`, stone 402, chamfer | the match's pressed button | black 50 % |
 | Flat field | `addFlatButton` (edge 1.0, back 0.5) | `down`: the game's 1 px white outline, no shift; hover: white 25 % one pixel inside | - |
-| Swatch | flat field 34x34 with the tileset sprite at 32x32, so 1 px of bevel shows | as a flat field | - |
+| Swatch | flat field 30x30 with the tileset sprite shrunk to 28x28, so 1 px of bevel shows | as a flat field | - |
 | Player square, colour | flat field 21x21 filled with the colour 1 px inside; a player's number in Grey | as a flat field | - |
 | Caption on small buttons and fields | Grey font, centred (Metal is too wide: "Ustawienia" is 99 px, in Grey 80) | | |
 | Caption on a large stone button (180x30) | Metal, the `addButton` default | | |
@@ -167,12 +167,12 @@ page uses.
 
 | Page | Rows below the brush |
 |---|---|
-| Painting | [ground swatches](#ground-swatches); at 314 the checkbox "Dodaj obiekty", off by default |
+| Painting (ends 300) | track bar "Nachylenie" 0..4 (default 4) at 40, 180x40: how much the ore falls towards the rim, 0 not at all; [ground swatches](#ground-swatches) from 84; checkboxes from 240, a row of 20 each, in the order "Dodaj obiekty" (off by default), "Losowy obrót", "Maska" |
 | Objects | [objects page](#objects-page) |
 
 ### Objects page
 
-Buttons are 34x34 at a step of 36 both ways (x = 10 + 36c, c 0..4), as the swatches.
+Buttons are 34x34 at a step of 36 both ways (x = 10 + 36c, c 0..4).
 
 | Rows | What |
 |---|---|
@@ -189,19 +189,22 @@ trees' age.
 
 ### Ground swatches
 
-A swatch is 34x34 at a step of 36 both ways (x = 10 + 36c, c 0..4), a 2 px gap; the chosen one has the white outline.
-A right click on the map, or a second click on the chosen swatch,
+A swatch is 30x30, six to a row edge to edge (x = 9 + 30c, c 0..5; y 84 + 30r, r 0..4); the chosen one has the white
+outline. A right click on the map, or a second click on the chosen swatch,
 lets go of the kind: no swatch is marked, nothing is previewed and a drag paints nothing. Kind numbers are those of `assets_src/terrain/terrain_kinds.json`, by family: grass (Trawa) 1, 2, 3; sand (Piasek) 4, 8,
 5, 6, 7; earth (Ziemia) 9, 10, 23, 11; water (Woda) 27, 28, 12, 13; snow (Śnieg) 15, 16, 17, 18, 14; other (Inne) 19, 22,
 29. Alt+click on the map picks a kind.
 
-All 24 kinds and three ores stand at once (ends 296): one family per row r, x 10 + 36i, y 46 + 36r, with no captions.
-The last row is coal, iron ore and gold ore; stone is among the kinds. Stone and the three ores lay their deposit with
+All 24 kinds and three ores stand at once (ends 234), with no captions, a family after another in the order above,
+running on across the rows. The last three are coal, iron ore and gold ore; stone is among the kinds. Stone and the
+three ores lay their deposit with
 the ground, with the brush, preview and undo of any kind. Each of these four shows the amount it lays, 1 to 5 (5 at
 first, one for each), as the field button shows its stage: the first click takes the kind, further left and right
 clicks step the amount, wrapping, so a second click does not let go of these. A name is the hint over its swatch, for
 these four with the amount after it.
 Rejected: choosing the family first and then its kind, because the second row did not read as depending on the first.
+
+"Maska" keeps a stroke on the kind of ground it started on, its scattered objects included; its hint says so.
 
 ### Town
 

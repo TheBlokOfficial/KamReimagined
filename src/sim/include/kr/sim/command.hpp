@@ -4,7 +4,6 @@
 #include <kr/sim/entity_id.hpp>
 #include <kr/sim/house.hpp>
 #include <kr/sim/plan_kind.hpp>
-#include <kr/sim/terrain_kind.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -16,29 +15,6 @@ namespace kr::sim {
     struct Group;
     struct House;
     struct Unit;
-
-    // Terrain-edit commands (ADR-0002, point 3: the only way to change sim state from outside). Coordinates
-    // are vertex coordinates. A command with a vertex outside the map or a value outside its range is
-    // ignored.
-
-    struct SetVertexHeight {
-        std::int32_t x = 0;
-        std::int32_t y = 0;
-        std::uint8_t height = 0; // 0..Terrain::kMaxHeight
-    };
-
-    // The result is clamped to 0..Terrain::kMaxHeight.
-    struct AdjustVertexHeight {
-        std::int32_t x = 0;
-        std::int32_t y = 0;
-        std::int32_t delta = 0;
-    };
-
-    struct SetVertexKind {
-        std::int32_t x = 0;
-        std::int32_t y = 0;
-        TerrainKind kind = TerrainKind::Grass;
-    };
 
     // Group orders of a player or AI hand (ADR-0009 pkt 6-7, movement review §9.3), run as
     // World::orderGroupWalk, orderGroupHalt and orderGroupFormation. The issuing hand comes with the command
@@ -283,20 +259,18 @@ namespace kr::sim {
         std::uint8_t target = 0;
     };
 
-    // The alternative index is part of the command codec (command_codec.hpp), so alternatives are only ever
-    // appended.
+    // The alternative index is part of the command codec (command_codec.hpp): alternatives are appended, and
+    // any change that moves an index needs new world save and network protocol versions.
     using Command =
-        std::variant<SetVertexHeight, AdjustVertexHeight, SetVertexKind, OrderGroupWalk, OrderGroupHalt,
-                     OrderGroupFormation, OrderGroupAttackUnit, OrderGroupAttackHouse, OrderGroupStorm,
-                     PlaceHousePlan, RemoveHousePlan, AddFieldPlan, RemoveFieldPlan, SetRepair, DemolishHouse,
-                     SetWareOrder, SchoolEnqueue, SetUnitChoice, SchoolRemove, SchoolMove, EquipWarriors,
-                     SetRallyPoint, OrderGroupFeed, SetMarketWares, SetMarketAmount, SetDeliveryMode,
-                     SetHouseAccept, SetBarracksRecruitAccept, SetWareDistribution, SetClosedForWorker,
-                     SetHouseTakeOut, SetWoodcutterMode, OrderGroupSplit, OrderGroupLink, HandLeft, Surrender,
-                     HandAbsent>;
+        std::variant<OrderGroupWalk, OrderGroupHalt, OrderGroupFormation, OrderGroupAttackUnit,
+                     OrderGroupAttackHouse, OrderGroupStorm, PlaceHousePlan, RemoveHousePlan, AddFieldPlan,
+                     RemoveFieldPlan, SetRepair, DemolishHouse, SetWareOrder, SchoolEnqueue, SetUnitChoice,
+                     SchoolRemove, SchoolMove, EquipWarriors, SetRallyPoint, OrderGroupFeed, SetMarketWares,
+                     SetMarketAmount, SetDeliveryMode, SetHouseAccept, SetBarracksRecruitAccept,
+                     SetWareDistribution, SetClosedForWorker, SetHouseTakeOut, SetWoodcutterMode,
+                     OrderGroupSplit, OrderGroupLink, HandLeft, Surrender, HandAbsent>;
 
-    // The hand of a command enqueued without one (terrain edits, the host's HandLeft and HandAbsent); no
-    // player has it.
+    // The hand of a command enqueued without one (the host's HandLeft and HandAbsent); no player has it.
     inline constexpr std::uint8_t kNoHand = 255;
 
     // A command with the hand that issued it, as queued, replayed and sent in lockstep.
