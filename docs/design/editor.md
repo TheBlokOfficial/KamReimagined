@@ -557,7 +557,7 @@ passes `change.terrain` to `TerrainRenderer::update`, which widens it itself.
 | Objects and sprites | read live | none |
 | Minimap | whole map | on a new revision, at most 10 times a second |
 | Gizmo layers | visible rect | keyed on the document revision |
-| [Map problems](#map-problems) | whole map | at stroke end |
+| [Map problems](#map-problems) | whole map | after a step of the history |
 
 The relabel costs 1.6 ms at 256 and 24 ms at 1024 ([terrain-state.md](terrain-state.md)). Brush checks during a large
 stroke read terrain bytes, not the stale passability cache.
@@ -567,17 +567,24 @@ stroke read terrain bytes, not the stale passability cache.
 The editor reports only faults of the map itself. It does not measure resources, compare players or advise the author;
 that is the [generator's](editor-generator.md#generator) job.
 
-The checks run at stroke end, so a problem is seen when it is made. The [foot](editor-panel.md#foot) shows their count,
-which opens the list; a click on a problem that has a place moves the camera there, and F3 steps through them.
+`mapdoc::checkMap` runs after every step of the history (a stroke's end, undo, redo, a page edit) and on opening,
+never during a stroke, so painting costs nothing; it is linear in the map (8 ms for a 256x256 map with 14 000 trees
+and 8 players, debug build). The [foot](editor-panel.md#foot) shows the count and opens the list, errors first; a
+click on a problem that has a place moves the camera there, and F3 steps through them.
 
-An error blocks Try; a warning does not. `writeKrMap` writes nothing when `validateMap` fails (values, footprints,
-overlaps); painting rules keep the editor from reaching that, and the checks below never block Save.
+An error blocks Try, which opens the list instead; a warning does not. No problem blocks Save. `writeKrMap` writes
+nothing when `validateMap` fails (values, footprints, overlaps); painting rules keep the editor from reaching that.
 
 | Check | Level |
 |---|---|
-| no human slot; a used slot without a start; a used slot without a house or unit | error |
-| a house, deposit, tree or unit on ground where it cannot be, after later painting | warning |
+| no location a human may take | error |
+| a location of a human or the computer without a start, or without a house, unit or group (a test match of such a player starts all the same) | warning |
+| a player none of whose houses and men can walk to any other player's (walk areas; needs two players on the map) | warning |
+| a house on ground where it could not be built (roadable and level; a mine: its ore's site) | warning |
+| a road not on roadable ground; a field not on soil; ore with no corner of its ground; a tree on ground neither soil nor walkable; a unit where its kind cannot go | warning, one per connected patch with its tile count |
 
+The ground rules leave out what many maps do on purpose: slopes under roads, fields and trees, and the edge tiles of a
+deposit.
 ## Critical tests
 
 In `tests/mapdoc/`, without a window.
@@ -643,7 +650,6 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 - B3, C2, C3: the foot and the shortcuts reach tracks B and C through stubs, so those tracks edit neither
   `side_column.cpp` nor `editor_screen.cpp`: the selector and 1 to 8 in `ed/player_selector.cpp`, the problem count, the
   list and F3 in `ed/check_view.cpp`.
-- C2: the `CountersView` stub in `ed/check_view.hpp` has no use; remove it.
 - A2, A3: the tools live in `ed/terrain_page.cpp`; a tool that works on vertices reads `EditorSession::vertex`.
 - B3: the active player is `session.player`; a page edit is stroke, `session.apply(stroke.takeChange())`,
   `endStroke`. The screen uploads changed player colours.

@@ -300,6 +300,10 @@ changes first asks on the match's page for leaving. Esc and the Menu tab lead ba
 **Pages without a tab.** The validation list and the selected house or group replace the content, keep the chosen tab,
 show no sub-tabs and use the title line for their title.
 
+**Validation list:** a column list of ten rows of 36 px over the page's width, without a header: the problem's name and
+under it, grey, the player, the tile and the size of a patch; errors in red, the one last gone to in yellow. An empty
+list reads "Brak problemów". The foot's button opens and closes it.
+
 **A selected house, unit or group** opens in the match's own panel for it; the house panel already lays itself out for each type, so
 no house gets a page of its own. Selecting makes the owner the active player, except for animals. What can be edited is what
 Remake's editor edits ([editor-town.md](../research/kam-remake/editor-town.md), section 6): health, repair, delivery and

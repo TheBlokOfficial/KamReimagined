@@ -209,5 +209,16 @@
     "10315": { "eng": "Big", "pol": "Duże" },
     "10316": { "eng": "Full-grown", "pol": "Dorosłe" },
     "10317": { "eng": "Mixed", "pol": "Różne" },
-    "10318": { "eng": "Add objects", "pol": "Dodaj obiekty" }
+    "10318": { "eng": "Add objects", "pol": "Dodaj obiekty" },
+    "10330": { "eng": "No problems", "pol": "Brak problemów" },
+    "10331": { "eng": "No human player", "pol": "Brak gracza-człowieka" },
+    "10332": { "eng": "No start set", "pol": "Brak startu" },
+    "10333": { "eng": "No house or unit", "pol": "Brak domów i ludzi" },
+    "10334": { "eng": "Cut off from others", "pol": "Odcięty od innych" },
+    "10335": { "eng": "House on bad ground", "pol": "Dom na złym terenie" },
+    "10336": { "eng": "Road on bad ground", "pol": "Droga na złym terenie" },
+    "10337": { "eng": "Field on bad ground", "pol": "Pole na złym terenie" },
+    "10338": { "eng": "Ore on bad ground", "pol": "Złoże na złym terenie" },
+    "10339": { "eng": "Tree on bad ground", "pol": "Drzewo na złym terenie" },
+    "10340": { "eng": "Unit on bad ground", "pol": "Ludzie na złym terenie" }
 }
