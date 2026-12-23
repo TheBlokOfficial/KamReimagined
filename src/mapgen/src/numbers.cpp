@@ -80,6 +80,7 @@ namespace kr::mapgen {
         n.relief.hills = read.member(relief, "hills");
         n.relief.bumps = read.member(relief, "bumps");
         n.relief.grain = read.member(relief, "grain");
+        n.relief.calm = read.member(relief, "calm");
         n.relief.valleyReach = read.member(relief, "valleyReach");
         n.relief.valleyDepth = read.member(relief, "valleyDepth");
         n.relief.footReach = read.member(relief, "footReach");

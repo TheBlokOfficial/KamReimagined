@@ -9,6 +9,9 @@ namespace kr::mapgen::detail {
     namespace {
 
         constexpr std::int32_t kBaseHeight = 38;
+        constexpr std::int32_t kTop = 150; // the highest a map vertex goes, in map units
+        // Tenths of a vertex from water over which the ground gains the least strength of its unevenness.
+        constexpr std::int32_t kShoreCalm = 50;
         // The ground stays in this range: water can still step down below it and a mountain rise above.
         constexpr std::int32_t kLowest = 8;
         constexpr std::int32_t kHighest = 74;
@@ -161,21 +164,25 @@ namespace kr::mapgen::detail {
                 const std::int32_t valley = slopeAt(water[i], numbers.valleyReach, reaches, strengths, x, y);
                 const std::int32_t foot = slopeAt(rock[i], numbers.footReach, strengths, reaches, x, y);
                 // Wide calm meadows, rolling country here and there, the roughest ground on the slopes
-                // beside water and rock, and a calm valley floor.
+                // beside water and rock, and a calm valley floor. Calm is never flat: dry ground keeps a
+                // least strength, so that meadows and towns still swell softly, while water lies still.
                 const std::int32_t wild = 8 + ease(signedSample(country, x, y) + 20, 100) * 187 / 1000;
                 const std::int32_t beside = std::min(std::max(valley, foot), 1000);
                 const std::int32_t shoulder = beside * (1000 - beside) / 250;
                 const std::int32_t rolling = (wild + shoulder * 90 / 1000) *
                                              (1000 - std::min(valley, 1000) / 2) / 1000 *
                                              (1000 - townCalm(x, y) * 7 / 10) / 1000;
+                const std::int32_t calm =
+                    numbers.calm * ease(std::min(water[i], kShoreCalm), kShoreCalm) / 1000;
+                const std::int32_t strength = std::max(rolling, calm);
                 const std::int32_t local = signedSample(hills, x, y) * numbers.hills / 128 +
                                            signedSample(bumps, x, y) * numbers.bumps / 128;
-                // The roughness of single vertices, which all but fades on calm ground: spread evenly it
-                // reads as noise.
-                const std::int32_t rough =
-                    (grain.below(2 * numbers.grain + 1) - numbers.grain) * (20 + rolling) / 200;
+                // The roughness of single vertices, weaker on calm ground: spread evenly and as strong as
+                // in rolling country it reads as noise.
+                const std::int32_t rough = (grain.below(2 * numbers.grain + 1) - numbers.grain) *
+                                           (20 + std::max(rolling, calm * 3 / 2)) / 200;
                 level[i] = held(kBaseHeight + signedSample(broad, x, y) * numbers.broad / 128 +
-                                local * rolling / 100 + rough - valley * numbers.valleyDepth / 1000 +
+                                local * strength / 100 + rough - valley * numbers.valleyDepth / 1000 +
                                 foot * numbers.footRise / 1000);
             }
         }
@@ -213,9 +220,10 @@ namespace kr::mapgen::detail {
                     const std::int32_t out = away(x, y) - core * 10;
                     const std::int32_t outline = out > 0 ? out + signedSample(rim, x, y) * 40 / 128 : 0;
                     const std::int32_t weight = ease(width - std::max(outline, 0), width);
-                    // A trace of the unevenness stays in the town, which is level but not a table.
+                    // Half of the unevenness stays in the town, which is level enough to build on but
+                    // not a table.
                     std::int32_t& height = level[cell(side, x, y)];
-                    height = town + (height - town) * (1000 - weight * 2 / 3) / 1000;
+                    height = town + (height - town) * (1000 - weight / 2) / 1000;
                 }
             }
         }
@@ -257,7 +265,7 @@ namespace kr::mapgen::detail {
             }
             // What a mountain or an outcrop adds on top of the ground moves with it.
             content.height[i] =
-                static_cast<std::uint8_t>(std::clamp(content.height[i] + height - content.under[i], 0, 100));
+                static_cast<std::uint8_t>(std::clamp(content.height[i] + height - content.under[i], 0, kTop));
             content.under[i] = static_cast<std::uint8_t>(height);
         }
     }
