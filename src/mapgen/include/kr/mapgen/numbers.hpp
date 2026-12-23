@@ -19,12 +19,13 @@ namespace kr::mapgen {
         std::int32_t tiles = 0; // deposit tiles per player
     };
 
-    // The shape of the base ground. Heights in map units (0..100), lengths in vertices.
+    // The shape of the base ground. Heights in map units (0..150), lengths in vertices.
     struct ReliefNumbers {
         std::int32_t broad = 0;       // how far the broad landforms rise and fall
         std::int32_t hills = 0;       // the same for single hills, before the country scales them
         std::int32_t bumps = 0;       // and for the small unevenness
         std::int32_t grain = 0;       // and for single vertices
+        std::int32_t calm = 0;        // the least strength of hills and bumps on dry ground, percent
         std::int32_t valleyReach = 0; // how far from water the ground starts to sink
         std::int32_t valleyDepth = 0;
         std::int32_t footReach = 0; // how far from a ridge the ground starts to rise

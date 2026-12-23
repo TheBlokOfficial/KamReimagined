@@ -13,6 +13,7 @@
     "hills": 24,
     "bumps": 18,
     "grain": 5,
+    "calm": 70,
     "valleyReach": 11,
     "valleyDepth": 23,
     "footReach": 14,
