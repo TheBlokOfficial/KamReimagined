@@ -19,7 +19,7 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | Wydania, pochodzenie zasobów, tryb gracza i dewelopera | [0033](0033-releases-and-asset-provenance.md) |
 | Mapa drogowa do 1.0 (fazy 6–13) | [0034](0034-roadmap-to-1-0.md), [0050](0050-core-phase-and-generator-before-ai.md), [0051](0051-screen-contract-and-match-launcher.md), [0052](0052-terrain-state.md) |
 | Pętla meczu i multiplayer (fazy 7–8) | [0041](0041-match-loop-and-multiplayer.md), [0044](0044-match-outcome-only-from-sim.md), [0045](0045-lan-beacon.md), [0047](0047-match-reconnect.md), [0048](0048-mp-save-and-lobby-return.md), [0049](0049-match-chat.md) |
-| Edytor map, format map i gizmo (faza 10) | [0055](0055-own-map-format.md), [0056](0056-gizmo-module.md), [0057](0057-mapdoc-module.md), [0058](0058-ground-under-every-mountain.md), [0059](0059-mining-reveals-the-ground.md) |
+| Edytor map, format map i gizmo (faza 10) | [0055](0055-own-map-format.md), [0056](0056-gizmo-module.md), [0057](0057-mapdoc-module.md), [0058](0058-ground-under-every-mountain.md), [0059](0059-mining-reveals-the-ground.md), [0060](0060-editor-layers.md) |
 | Paczki zasobów i pochodzenie (A1) | [0035](0035-runtime-packs-and-provenance-manifest.md) |
 | Numeracja wersji do 1.0 | [0036](0036-version-numbering-to-1-0.md) |
 
@@ -86,3 +86,4 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0057](0057-mapdoc-module.md) | Moduł `mapdoc`: dokument mapy w edytorze (zmienia 0051, 0054) | Accepted (2026-12-22) |
 | [0058](0058-ground-under-every-mountain.md) | Grunt pod każdą górą, nie tylko pod kamieniem i węglem (zmienia 0055) | Accepted (2026-12-22) |
 | [0059](0059-mining-reveals-the-ground.md) | Wydobycie odsłania grunt spod złoża: osiadanie góry kamienia, grunt po węglu, miejsce kopalni obok węgla | Accepted (2026-12-22) |
+| [0060](0060-editor-layers.md) | Warstwy w edytorze map: stos krajobrazu w pliku `.kredit`, gra czyta mapę jak dotąd | Accepted (2026-12-23) |

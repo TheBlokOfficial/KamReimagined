@@ -34,6 +34,11 @@ our terrain (`docs/recon/phase9-recon/terrain-and-closure.md` at commit `3e5e003
   placed at once.
 - Scope, decided on 2026-12-22: the planned, deferred and rejected functions in [editor.md](editor.md#user-and-scope).
 
+- **Building templates.** The author of a map places a player's start; the game adds nothing by itself. A template is a
+  ready arrangement of houses with wares and units (a lone storehouse, a small village), placed at a start location or
+  at all of them at once. Comes after the basic generator; the first template is the common start of multiplayer maps
+  ([measured](../recon/generator-recon/start-wares.md)).
+
 ## Overlays (gizmo)
 
 - A separate module without screens (named `gizmo`, because "overlay" already means roads and dig stages): layers read state only through views (`sim`, `ai`) and produce a
@@ -58,6 +63,12 @@ maps](../research/tech-stack/map-statistics.md), [their composition](../research
 shapes edges and detail. There are no fixed map types and no whole-map templates: a river in the middle is one
 possible outcome, never a switch. Where the research notes recommend otherwise (plan templates, richer deposits in
 contested zones, one layer per algorithm stage), this section wins.
+
+**No decision table.** Only the conditions of play are rules: room for a town, a full set of deposits, a way to everybody.
+The rest of the play section below describes qualities to measure on a finished plan, the same way for any number of
+players; its counts (crossings per mode, entrances per home) are observations, not settings. Measures reject bad plans
+and do not search for one best plan. The generator marks start locations; what stands there at the start of a match is
+not its concern.
 
 **Scope.** Mainly multiplayer maps for teams, 4v4 included, and free for all; arenas and maps with a tactical or an
 economic character come from the same generator, not from separate ones. Rejected: maps on which a computer player
@@ -169,11 +180,12 @@ crossing, ornament), components offer to fill it, and a map must work with any o
   recipe; seed and parameters are kept beside it for the next run. Mountains keep a layer of their own, because the
   composite without it gives the map's `ground` and `target`. Proposed: an explicit "empty" value, so hand work can
   remove a generated thing.
-- **Brush work** is the last layer, on top of all, and is never regenerated. It holds everything the editor of phase
-  10 can do. Heights are kept as a difference from the layers below, so a hill made by hand follows ground that is
-  generated again, except the constant-height brush, which keeps its value. Kinds, objects, deposits and houses
-  replace what is below; what no longer fits stays and the map check reports it. Erasing brush work shows the
-  generated ground again. A map made wholly by hand has no layers below.
+- **Brush work** is the last layer, on top of all, and is never regenerated. It holds the landscape; houses, units,
+  fields and roads are for now one set for the whole map, outside layers ([ADR-0060](../decisions/0060-editor-layers.md)).
+  Heights are kept as a difference from the layers below, so a hill made by hand follows ground that is generated again,
+  except the constant-height brush, which keeps its value. Kinds, objects and deposits replace what is below; what no
+  longer fits stays and the map check reports it. Erasing brush work shows the generated ground again. A map made wholly
+  by hand has no layers below.
 - **Layers panel** beside the overlays panel. Proposed: about five layers named for what the user recognises (ground,
   water, mountains and deposits, roads and buildings, forests), a lock, and a highlight of what a layer contributes.
   Hiding a layer and switching off its effect were raised as two switches; proposed: one, so the editor always shows
@@ -182,6 +194,12 @@ crossing, ornament), components offer to fill it, and a map must work with any o
   passes. The brush paints intent (more, less, leave it to the generator), not noise, so a mask survives a new seed.
   It feels like a paint program, soft and free of the grid. Proposed: stored as 0-255 per vertex, drawn as an overlay,
   terrain rebuilt when the mouse is released, and a seed of its own per pass so the rest of the map does not jump.
+
+- **Mask layers by hand.** Besides painting trees directly, a manual layer can hold a painted mask and a seed: the
+  content (a wood, a river) is generated from them and can be generated again with another seed. Strokes blend like
+  metaballs, a soft field whose threshold gives one smooth shape. It uses the same components as the generator's
+  passes. Order proposed: after plain layers and the basic generator; the layer model and the components allow for it
+  from the start.
 
 ### Player's settings
 
@@ -192,8 +210,9 @@ number of players, climate is random unless chosen. The editor additionally swit
 ### Open for the design
 
 - Ideas for the [map file](map-format.md): `peacetime` with a `barrier` layer, which a build without them must not
-  play; `generator` (seed and parameters); editor layer stacks and masks as layers named `editor.*`. The first writer
-  of an optional part also makes the format skip unknown optional parts and keep them on save.
+  play. The first writer of an optional part also makes the format skip unknown optional parts and keep them on save.
+  Editor layer stacks, masks and the generator's seed and parameters are not part of the map files but of
+  `<name>.kredit` beside them ([ADR-0060](../decisions/0060-editor-layers.md)).
 - Measuring resources and comparing players is the generator's job, not the editor's. Per player, within 40 tiles of
   the start: stone, coal, iron, gold and fish deposits, trees (objects in the document, not `World::trees()`),
   buildable ground, legal iron and gold mine sites, and ore that no legal site reaches. A legal site is one
