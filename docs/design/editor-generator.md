@@ -45,57 +45,165 @@ our terrain (`docs/recon/phase9-recon/terrain-and-closure.md` at commit `3e5e003
 
 ## Generator
 
-- A separate module; its output is a map document that opens in the editor.
-- Ideas for the [map file](map-format.md), not defined yet: `peacetime` with a `barrier` layer, which a build without
-  them must not play; `generator` (seed and parameters); editor layer stacks and masks as layers named `editor.*`. The
-  first writer of an optional part also makes the format skip unknown optional parts and keep them on save.
-- Symmetry is an option of the generator, not of editing by hand. Iron and gold mines fit only south-facing mountain
-  feet, so a mirrored or rotated layout still has to give every player mine sites of their own.
-- Measuring resources and comparing players is the generator's job, not the editor's. Per player, within 40 tiles of the
-  start: stone, coal, iron, gold and fish deposits, trees (objects in the document, not `World::trees()`), buildable
-  ground, legal iron and gold mine sites, and ore that no legal site reaches. A legal site is one `checkHousePlan`
-  accepts for the mine; its ore area is lopsided (`assets_src/houses/work_plans.json`: iron 7 left, 5 right, 11 up,
-  2 down). Counts compare players; they do not show that a map is fair.
-- Material for the design: [methods](../research/tech-stack/map-generation.md),
-  [measured hand-made maps](../research/tech-stack/map-statistics.md).
-- Composition first, noise only fills it in: a KaM map is an arena, so fairness and player layout come before terrain.
-- Stage idea: parameters (size, players, teams, symmetry, climate, water, resource richness, openness, seed); layout
-  (start zones, region graph, paths, chokepoints, crossings); macro fields bound to the layout (temperature, moisture,
-  elevation); water along graph edges; mountains and deposits with per-player quotas; forests, soil, decoration; kind
-  transitions legalised by the graph; detailed heights; validation (connectivity, fairness, buildable area per player).
-- The generator paints with the editor's 24 terrain kinds and may also write single tiles the brushes cannot reach (walls,
-  bridges, waterfalls), which the editor offers no page for (the owner's direction, 2026-12-23). It must know what such a
-  tile is, so this needs a catalogue in the data files: the meaning of a tile, how it plays, and which tiles join into a
-  pattern. Open: what the catalogue covers first, and whether patterns are described or copied from hand-made maps.
-- Look comes from textures more than geometry: water is flat (the dark water texture gives the depth), waterfalls are
-  decoration on flat ground at certain kind borders, rock is a cliff texture over moderate heights.
-- Each tile is two triangles split along a fixed diagonal, so ridges along it look clean and across it jagged; heights
-  are therefore a late stage that knows the mesh, smooths with the diagonal in mind and keeps the slope limits, which
-  also gives correct passability.
-- Learn from hand-made maps: a small tool reads the installed maps and measures kind adjacency (the empirical
-  transition graph), slopes, heights around water and waterfalls, forest density, start-to-deposit distances; the
-  same numbers check generated maps. The owner may add screenshots of hand-made maps.
-- In the editor every stage is a layer that can be previewed, locked and regenerated with other parameters. Editing a
-  layer's mask is part of the generator and affects the layers after it. Work with the ordinary brushes is the last
-  layer, on top of all: it does not come from the generator and is never regenerated (non-destructive stack).
-  It holds everything the editor of phase 10 can do. Heights are kept as a difference from the layers below, so a hill
-  made by hand follows ground that is generated again, except the constant-height brush, which keeps its value. Kinds,
-  objects, deposits and houses replace what is below; what no longer fits stays and the map check reports it. Erasing
-  brush work shows the generated ground again. A map made wholly by hand has no layers below.
-- A generated layer is a stored result, not a recipe: it holds only values per vertex and tile, and generating again
-  replaces them (the owner's direction, 2026-12-22). Layers can be added and hidden.
-- Recommended to the owner, not yet accepted: a layer's vertex holds a kind or nothing, the topmost kind wins, and tile
-  transitions come only from the flat composite, never from a layer, so hiding or changing a layer leaves no stale
-  edges. Mountains keep a layer of their own: the composite without it gives the map's `ground` and `target`, with it
-  the visible surface. Seed and parameters are kept beside the result, only to fill in the window for the next run. A hidden layer
-  does not reach the match.
-- Working in the editor (the owner's direction of 2026-12-22, live on the map, about 8 layers, each with a mask that can
-  be edited by hand; to be settled in phase 11). Open is how to go through the layers:
-  - the owner's idea A: step by step, a layer is applied when the next one starts, and editing an earlier layer clears
-    the later ones;
-  - the owner's idea B: set the parameters and run all layers at once;
-  - recommended to the owner, not yet accepted: B first, then any layer can be opened and changed, and the later ones
-    are recomputed instead of cleared; brush work that no longer fits the new ground stays and the map check reports it.
+A separate module; its output is a map document that opens in the editor. The direction below was settled with the
+owner on 2026-12-23 and is the input of the design note; "proposed" marks what the owner has not decided. Material:
+[methods](../research/tech-stack/map-generation.md), [plans and layer
+stacks](../research/tech-stack/map-plan-and-layers.md), [options in other
+games](../research/tech-stack/map-generation-options.md), [measured hand-made
+maps](../research/tech-stack/map-statistics.md), [their composition](../research/kam-remake/map-composition.md),
+[bridges and waterfalls](../research/kam-remake/bridges-waterfalls.md).
+
+**Principle.** The generator composes a map as a whole and knows what each thing is for. It first makes a plan
+(places, who is where, what separates them, where one gets through), then terrain that serves the plan; noise only
+shapes edges and detail. There are no fixed map types and no whole-map templates: a river in the middle is one
+possible outcome, never a switch. Where the research notes recommend otherwise (plan templates, richer deposits in
+contested zones, one layer per algorithm stage), this section wins.
+
+**Scope.** Mainly multiplayer maps for teams, 4v4 included, and free for all; arenas and maps with a tactical or an
+economic character come from the same generator, not from separate ones. Rejected: maps on which a computer player
+already has a built town. The generator does not touch buildings; it only knows where the players start.
+
+### Play
+
+- **Home.** A village is compact and never expands far, because serfs carry everything and distant mines cannot be
+  defended. Every player therefore has the full set of deposits at home; start from the measured distances (stone
+  about 10 tiles, coal and gold 15, iron 20). Deposits elsewhere are scenery that nobody needs.
+- **Entrances.** Open ground must not lead straight into a home: with the dynamic fog a player neither sees a raid on
+  the civilians nor gets the army back in time. The nearer a home, the narrower the ground; wide ground lies where it
+  threatens no village. Proposed: some distance between an entrance and the first houses as warning time, and a way
+  between the entrances that is shorter inside than outside.
+- **Crossings.** Whoever walks over a bridge under archers loses, so a single crossing between enemies is a stalemate.
+  There are always slightly more narrow crossings than the defenders can comfortably watch, not many more. The measure
+  is attention, one army and one thing to watch per crossing, not troop numbers. Start: 3-4 for 2v2; proposed: 3-4
+  directions of different length for 4v4, 2 for 1v1. Crossings lie far enough apart that one group does not cover two,
+  and an army can move from one to another unseen and soon enough to profit from it.
+- **Ways to separate.** A crossing need not be a bridge. Seen on good maps: a river or ridge with crossings, broken
+  rivers with gaps between their ends, and walkable ground with holes in it (ice, swamp or meadow cut by water). Land
+  and climate suggest which one.
+- **Depth.** Between a home and the crossing there is usually empty ground for manoeuvre, so that passing the crossing
+  does not mean standing in the village. It varies per map and may be small. Proposed: the way forks behind a
+  crossing, and groves, hills and rocks give cover.
+- **Roles.** A position gives a role: front, flank, reserve. Allies need neither the same role nor to be neighbours,
+  but nobody stands alone among enemies, and help can reach the player in front.
+- **Teams.** Two to four teams or free for all; two teams need not face each other as two halves. Proposed for three
+  or more teams: a shared middle, so each team watches one side.
+- **Fairness** is judged between teams, not between players. For an even map the plan is mirrored or rotated and the
+  terrain made separately, because mine sites and slopes do not survive a mirror; equal amounts in a different
+  arrangement are the model. Symmetry is an option of the generator, not of editing by hand. Uneven maps are welcome,
+  but every player always keeps the full set of deposits, room for a town and a connection.
+
+### Look
+
+- **Everything follows from its neighbour:** mountains give a river, the river a narrow place, that place a bridge,
+  the bridge a road. Relief decides the ground (sand in hollows and along water, worn earth at crossings), the ground
+  decides the plants. A road bends because a river or a rock makes it, a wall closes a gap between two obstacles.
+- **Rivers** are irregular: they come from somewhere, widen, narrow where they are crossed, split or end in shallows.
+- **One dominant feature** per map that the rest gives way to, quiet ground where towns stand, and one or two places
+  with no task except beauty.
+- **Grain.** Folds run from the top left to the bottom right, along the diagonal every tile is split on; ridges across
+  it look jagged.
+- **Edges.** Each material has its own edge noise: ice ragged, snow soft, rock furrowed. Deposits grow out of ridges
+  instead of lying as separate lumps on a meadow.
+- **Calm base, local relief.** A map has no large areas at different levels. Mountains, scarps and waterfalls are
+  local deviations that fade back to the base within a few tiles.
+- **Mountain and scarp.** A mountain is steep all round, carries deposits and keeps the ground under it. A scarp is
+  steep on one side only: the ground rises unnoticed, drops, and returns. It blocks only along its face, so it closes
+  a line only together with something else.
+- **Drop.** Scarps and waterfalls share one shape: tiles squeezed before the drop, stretched on it, squeezed after it.
+  Limits: the drop per tile (the texture smears) and the squeeze (tiles overlap). Drops face down the screen, where
+  they are visible.
+- **Forests.** Grown trees near every start, as the first timber. Elsewhere mostly groves and single trees; larger
+  woods fit around rocks and mountains. A tree blocks the diagonal step past it. Woodcutters open a forest and miners
+  a deposit, so only water, barren rock and steep faces close a line for good.
+
+### Components
+
+The core composes; what it can build with is added component by component. The plan asks for a role (barrier,
+crossing, ornament), components offer to fill it, and a map must work with any optional component switched off.
+
+| Stage | Components |
+|---|---|
+| 1 | Composition, relief, rivers with gaps and fords, small streams one can walk through, lakes and ponds, beaches, ridges and scarps, deposits, forests, swamps |
+| 2 | Bridges, dirt roads |
+| 3 | Waterfalls, walls, castles, ruins (few and good) |
+| 4 | Rare showpieces (a lava gorge, a harbour) |
+
+- A component builds a scene, not an object: a waterfall is the slope, the drop, the pool, the stream, boulders and
+  plants. It is a recipe with a small fixed core of tiles and rules for what varies, never a copied piece of a map.
+  Rock beside a waterfall is optional, a steep slope is not. A bridge stays short and narrow with piers to match its
+  length, so the river narrows for it. The two bridge directions need two recipes.
+- Quality comes from the best hand-made examples, not from the average of all maps. One agent takes screenshots in the
+  game without naming the maps, another picks the best with reasons, the owner sees the finalists. This covers every
+  kind of scenery (ponds, beaches, seas, mountains, scarps, groves, swamps, streams, volcanoes, bridges, waterfalls)
+  and above all how things meet, such as a river with a beach that a mountain closes off. A component enters the
+  generator when a sheet of about 20 random results holds up.
+- The generator paints with the editor's 24 terrain kinds and also writes single tiles the brushes cannot reach, which
+  the editor offers no page for. This needs a catalogue in the data files: the meaning of a tile, how it plays, and
+  which tiles join.
+
+### Passes
+
+| # | Pass | Edited as |
+|---|---|---|
+| 1 | Layout: players, teams, roles | points |
+| 2 | Movement space: corridors, clearings, narrows, ways round | mask "walkable here" |
+| 3 | Mountains and water, which fill what is not movement space | mask, lines for rivers |
+| 4 | Homes and deposits | points, mask |
+| 5 | Climate and ground | mask |
+| 6 | Roads, forests, ornaments | lines, mask |
+
+- Movement space comes before any terrain and is every way one can walk; a dirt road is only a painted hint without
+  function on the main ways, so a way round may stay unmarked and a map may have no roads. Corridors vary in width. A
+  place can be pinned to a component (a river here).
+- Climate comes from temperature and moisture, and one climate dominates a map.
+- Proposed: a rough sketch of the land (high, wet, cold) informs passes 1-2; several plans are scored and the best one
+  is built, once, before any editing. The score measures the play rules above; what else makes a map interesting is
+  open.
+- After pass 6 only automatic work follows: kind transitions, slope limits, checks. The result must be walkable where
+  the movement space says so and nowhere leak through a barrier.
+
+### In the editor
+
+- **Layers.** Any number of them. A layer's vertex holds a kind or nothing and the topmost kind wins; tile transitions
+  come only from the flat composite, so hiding a layer leaves no stale edges. A layer is a stored result, not a
+  recipe; seed and parameters are kept beside it for the next run. Mountains keep a layer of their own, because the
+  composite without it gives the map's `ground` and `target`. Proposed: an explicit "empty" value, so hand work can
+  remove a generated thing.
+- **Brush work** is the last layer, on top of all, and is never regenerated. It holds everything the editor of phase
+  10 can do. Heights are kept as a difference from the layers below, so a hill made by hand follows ground that is
+  generated again, except the constant-height brush, which keeps its value. Kinds, objects, deposits and houses
+  replace what is below; what no longer fits stays and the map check reports it. Erasing brush work shows the
+  generated ground again. A map made wholly by hand has no layers below.
+- **Layers panel** beside the overlays panel. Proposed: about five layers named for what the user recognises (ground,
+  water, mountains and deposits, roads and buildings, forests), a lock, and a highlight of what a layer contributes.
+  Hiding a layer and switching off its effect were raised as two switches; proposed: one, so the editor always shows
+  what is played.
+- **Masks.** The first run does all passes at once; then any pass can be opened. Changing a pass rebuilds all later
+  passes. The brush paints intent (more, less, leave it to the generator), not noise, so a mask survives a new seed.
+  It feels like a paint program, soft and free of the grid. Proposed: stored as 0-255 per vertex, drawn as an overlay,
+  terrain rebuilt when the mouse is released, and a seed of its own per pass so the rest of the map does not jump.
+
+### Player's settings
+
+Few, and they steer instead of switching features. Proposed set: character (calm to surprising, always natural),
+fairness (even, natural, wild), richness of deposits, and hiding the map before the match; size follows from the
+number of players, climate is random unless chosen. The editor additionally switches components on and off.
+
+### Open for the design
+
+- Ideas for the [map file](map-format.md): `peacetime` with a `barrier` layer, which a build without them must not
+  play; `generator` (seed and parameters); editor layer stacks and masks as layers named `editor.*`. The first writer
+  of an optional part also makes the format skip unknown optional parts and keep them on save.
+- Measuring resources and comparing players is the generator's job, not the editor's. Per player, within 40 tiles of
+  the start: stone, coal, iron, gold and fish deposits, trees (objects in the document, not `World::trees()`),
+  buildable ground, legal iron and gold mine sites, and ore that no legal site reaches. A legal site is one
+  `checkHousePlan` accepts for the mine; its ore area is lopsided (`assets_src/houses/work_plans.json`: iron 7 left, 5
+  right, 11 up, 2 down). Iron and gold mines fit only south-facing mountain feet.
+- To measure on hand-made maps: the height profile around scarps and waterfalls (how many tiles the rise takes, how
+  strong the squeeze is, where the ground is back at the base level).
+- How the score of a plan is computed, and the time one rebuild takes (not measured).
+- Ideas not taken up yet: an "age" of the world, richness per kind of deposit, starting wares that differ between
+  players, and more overlays in the editor, which the owner has announced but not described.
 
 ### What the editor's code gives and lacks
 

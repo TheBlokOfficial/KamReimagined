@@ -12,6 +12,16 @@ Jak grać, według właściciela: kontry, nawyki, błędy. Każda reguła wskazu
 - **Nieznane pozycje wroga wymuszają podział armii na kilka przejść.** Opiera się na: przy mgle gracz nie widzi, które przejście wróg obsadził ani którędy pójdzie ([#12](deviations.md#d12), [#90](deviations.md#d90)).
 - **Małe straże zwiadowcze przy przejściach** pozwalają ocenić czas i wielkość ataku. Opiera się na: widzenie jednostek działa tylko w ich zasięgu, a bez straży atak jest widoczny dopiero na bazie ([#12](deviations.md#d12)).
 
+- **Otwarty teren przy wiosce to darmowe wybicie cywilów.** Opiera się na: przy mgle gracz nie widzi rajdu albo nie zdąża wrócić wojskiem ([#12](deviations.md#d12)).
+
+## Wioska i przejścia
+
+- **Wioska zostaje zwarta wokół startu.** Opiera się na: cywile noszą surowce pieszo, więc daleka kopalnia jest nieefektywna i nie ma jak jej bronić.
+- **Kto przechodzi przez obstawiony most, przegrywa.** Opiera się na: łucznicy ostrzeliwują przechodzących; przy jedynym przejściu żadna strona nie ruszy i gra staje.
+- **Przejść powinno być trochę więcej, niż da się obsadzić.** Opiera się na: wtedy można niepostrzeżenie przerzucić armię na inne przejście, a obrońca jednym nie obroni całej strony.
+- **Jedno przejście trzyma jedna armia; ogranicza uwaga gracza, nie liczba wojska.** Opiera się na: każda kolejna armia to osobne miejsce do pilnowania.
+- **Sojusznik sam wśród wrogów ginie od razu.** Opiera się na: kilku sąsiadów atakuje naraz, a pomoc nie zdąża.
+
 ## Kontry
 
 - **Ukryta kawaleria przeciw łucznikom.** Opiera się na: mgła ukrywa kawalerię do chwili zbliżenia się na zasięg widzenia ([#12](deviations.md#d12)).

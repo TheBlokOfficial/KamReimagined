@@ -130,6 +130,8 @@ Notes on the behaviour of the reference [KaM Remake](https://github.com/reyandme
 | [terrain-render-layers.md](terrain-render-layers.md) | Terrain | Drawing a terrain tile: layers, blending, animations, water light |
 | [terrain-tiles.md](terrain-tiles.md) | Terrain | Tile identity: `tiles.json` flags, terrain kinds, editor brushes, stone mining, role of height, random map generator |
 | [terrain-resources.md](terrain-resources.md) | Terrain | Deposits, fields and terrain flattening under a house (Q1, Q2, Q7) |
+| [map-composition.md](map-composition.md) | Terrain | Composition of 18 hand-made multiplayer maps: starts, separators, crossings, landmarks |
+| [bridges-waterfalls.md](bridges-waterfalls.md) | Terrain | Tiles, sizes and heights of hand-made bridges, waterfalls and walls |
 | [editor-panels.md](editor-panels.md) | Editor | What the pages of Remake's map editor show, from the owner's screenshots; what is worth taking |
 | [editor-town.md](editor-town.md) | Editor | Every tab and sub-tab of the editor; placing houses and units, locks, editing what is placed |
 | [editor-brush-options.md](editor-brush-options.md) | Editor | Options of the terrain brush: masks, random elements, objects, deposit amount, water direction, and what they would mean for us |
