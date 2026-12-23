@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- A side panel tab is drawn pressed only while its own page is what the panel shows, in a match and in the map editor.
 - In the map editor the ground brush paints everywhere, also under houses, roads and fields, which stay where they are.
 - In the map editor the stone, coal, iron and gold ground buttons show the amount of ore from 1 to 5, stepped with further left and right clicks; the brush lays it in its middle and less towards its rim.
 - In the map editor the selected house, unit, group or shoal can be edited: a house's health, repair, delivery, worker, wares and barracks flag point; a unit's condition; a group's direction, columns and size; a shoal's fish.
