@@ -159,6 +159,58 @@ TEST_CASE("A generated map saved from the editor loads as the same map", "[mapge
     std::filesystem::remove_all(folder);
 }
 
+TEST_CASE("No tile needs a transition the tile set lacks, and no wood mixes tree families", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const sim::TreeRules& trees = gameData().sim.treeRules;
+    for (const GeneratorSettings& settings :
+         {GeneratorSettings{.seed = 1, .players = 2}, GeneratorSettings{.seed = 2, .players = 4, .teams = 2},
+          GeneratorSettings{.seed = 3, .players = 8, .teams = 2},
+          GeneratorSettings{.seed = 5, .players = 6}}) {
+        CAPTURE(settings.players);
+        const GenerateResult result = generate(settings, gameData().rules());
+        REQUIRE(result.map);
+        const sim::Terrain& terrain = result.map->map.terrain;
+        const auto corners = [&](std::int32_t x, std::int32_t y) {
+            return std::array{static_cast<std::uint8_t>(terrain.kindAt(x, y)),
+                              static_cast<std::uint8_t>(terrain.kindAt(x + 1, y)),
+                              static_cast<std::uint8_t>(terrain.kindAt(x + 1, y + 1)),
+                              static_cast<std::uint8_t>(terrain.kindAt(x, y + 1))};
+        };
+        std::int32_t three = 0;
+        std::int32_t unpaired = 0;
+        std::int32_t mixed = 0;
+        for (std::int32_t y = 0; y < terrain.height(); ++y) {
+            for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                auto kinds = corners(x, y);
+                std::ranges::sort(kinds);
+                const auto count = std::distance(kinds.begin(), std::ranges::unique(kinds).begin());
+                three += count > 2 ? 1 : 0;
+                unpaired +=
+                    count == 2 && gameData().import.transitions.findCombo(kinds[0], kinds[1]) == nullptr ? 1
+                                                                                                         : 0;
+                if (terrain.objectAt(x, y) == sim::Terrain::kNoObject) {
+                    continue;
+                }
+                // Trees this close read as one wood.
+                for (std::int32_t ny = y; ny <= std::min(y + 3, terrain.height() - 1); ++ny) {
+                    for (std::int32_t nx = std::max(x - 3, 0); nx <= std::min(x + 3, terrain.width() - 1);
+                         ++nx) {
+                        if (terrain.objectAt(nx, ny) != sim::Terrain::kNoObject &&
+                            trees.treeTypeOf(corners(x, y)) != trees.treeTypeOf(corners(nx, ny))) {
+                            ++mixed;
+                        }
+                    }
+                }
+            }
+        }
+        CHECK(three == 0);
+        CHECK(unpaired == 0);
+        CHECK(mixed == 0);
+    }
+}
+
 TEST_CASE("Nearly every seed gives an accepted map", "[mapgen][slow]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");

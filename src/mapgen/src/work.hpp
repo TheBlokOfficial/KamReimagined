@@ -151,6 +151,9 @@ namespace kr::mapgen::detail {
     // A way from every region's seed to each of its openings, round the deposits; widens the keep-open mask.
     void routeWays(const Context& context, Plan& plan, Masks& masks);
     void buildGround(const Context& context, const Plan& plan, const Masks& masks, Content& content);
+    // Reshapes the vertex kinds until no tile holds three, or two the tile set has no transition between.
+    // Deposits stay where they are; water and rock stay shut.
+    void separateKinds(const Context& context, const Masks& masks, Content& content);
     void buildGroves(const Context& context, const Plan& plan, const Masks& masks, Content& content);
 
     [[nodiscard]] sim::Terrain toTerrain(const Context& context, const Content& content);
