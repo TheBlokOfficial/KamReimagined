@@ -3,7 +3,7 @@
 Resume phrase: "generator: rdzeń".
 
 **Start with.** 11.6n, small objects: independent of the core, and the owner finds the maps empty from close up. Then
-11.6m, the design of a new core. The owner's verdict: the generator looks after openings, balance and
+11.6h, the visible seams, which give the machine away, and 11.6m, the design of a new core. The owner's verdict: the generator looks after openings, balance and
 distances, but nobody designs what a player meets on the way, and mending details will not cure it, so the design must
 say plainly what is thrown away. The orchestrator's proposal, accepted: replace the plan, the sketch, the placing of
 mountains and rivers and the painting of ground; keep tiles and transitions, bridges, relief and water, the rules of
@@ -11,7 +11,8 @@ mines and deposits, acceptance and the measurements of hand-made maps. Prove the
 picture without terrain before building on it. The map shown at thumbnail size should read at first sight.
 
 **Models.** Kept out of git in `screenshots/generator/`: the owner's screenshots `owner-*`, and the sheets
-`character-handmade.png`, `character-closeup.png`, `scarps-handmade.png`, `water-handmade.png`. Owner examples are
+`character-handmade.png`, `character-closeup.png`, `scarps-handmade.png`, `water-handmade.png`. `owner-remake-random-map.webp` is a model
+for detail and grain of the ground only, not for composition. Owner examples are
 examples, never templates.
 
 **Traps.**
