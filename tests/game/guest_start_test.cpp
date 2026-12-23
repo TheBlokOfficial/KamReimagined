@@ -152,6 +152,25 @@ TEST_CASE("a guest loads the host's start world with the host's terrain look", "
     CHECK(match.speedTenths == 20);
 }
 
+TEST_CASE("a guest loads a tactic map's start, whose lobby does not set the fight flag",
+          "[game][lobby][snapshot]") {
+    const char* remakeDir = std::getenv("KR_KAM_REMAKE_DIR");
+    if (scenarioData() == nullptr || remakeDir == nullptr) {
+        SKIP("KR_KAM_REMAKE_DIR is not set or the packs are not built");
+    }
+    std::vector<kr::content::MapEntry> maps = lobbyMaps(remakeDir);
+    maps[0].fightMode = true;
+    const kr::net::MatchStart start = lobbyStart();
+    REQUIRE_FALSE(start.fightMode);
+    const HostStart host = hostStart(start, maps);
+    REQUIRE(host.snapshot.mode == kr::content::MissionMode::Fight);
+
+    const kr::game::GuestLoad load = guestLoad(start, host.wire, maps, kFingerprint);
+    INFO(load.detail);
+    REQUIRE(load.match.has_value());
+    CHECK(load.match->mode == kr::content::MissionMode::Fight);
+}
+
 TEST_CASE("a guest answers a start it cannot load with StartFailed and the reason",
           "[game][lobby][snapshot]") {
     const char* remakeDir = std::getenv("KR_KAM_REMAKE_DIR");
