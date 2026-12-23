@@ -1,12 +1,11 @@
 #include "brush_kind.hpp"
 
-#include <kr/core/random.hpp>
+#include <kr/core/isqrt.hpp>
 #include <kr/sim/passability.hpp>
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
-#include <span>
+#include <cstdlib>
 
 namespace kr::mapdoc {
 
@@ -75,6 +74,7 @@ namespace kr::mapdoc {
                     const auto deposit = sim::decodeDeposit(state.deposit);
                     if (deposit && !isGroundOf(kind, deposit->resource)) {
                         state.deposit = sim::kDepositNone;
+                        forgetLook(state);
                         stroke.setTile(x, y, state);
                     }
                 }
@@ -94,26 +94,29 @@ namespace kr::mapdoc {
             }
         }
 
-        // The amounts a tile of painted ore can hold, each entry equally likely: the mix the original's
-        // terrain brush lays, so a painted vein is mostly middling with a few rich and poor tiles. Empty
-        // for a kind that is no ore to mine; the bare gold and iron mountain kinds hold none.
-        std::span<const std::uint8_t> oreStages(sim::TerrainKind kind) {
-            static constexpr std::array<std::uint8_t, 4> kStone{2, 3, 4, 5};
-            static constexpr std::array<std::uint8_t, 11> kCoal{1, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5};
-            static constexpr std::array<std::uint8_t, 13> kIron{1, 2, 3, 3, 4, 4, 4, 4, 3, 3, 5, 5, 5};
-            static constexpr std::array<std::uint8_t, 12> kGold{1, 2, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5};
-            switch (kind) {
-            case sim::TerrainKind::Stone:
-                return kStone;
-            case sim::TerrainKind::Coal:
-                return kCoal;
-            case sim::TerrainKind::Iron:
-                return kIron;
-            case sim::TerrainKind::Gold:
-                return kGold;
-            default:
-                return {};
-            }
+        // Whether painting the kind lays ore to mine; the bare gold and iron mountain kinds hold none.
+        bool isOre(sim::TerrainKind kind) {
+            return kind == sim::TerrainKind::Stone || kind == sim::TerrainKind::Coal ||
+                   kind == sim::TerrainKind::Iron || kind == sim::TerrainKind::Gold;
+        }
+
+        // The amount for a tile of a brush of size above 0: `amount` in the middle, less on the rings
+        // further out. Rings are counted over the whole brush, so the map's edge does not move them.
+        std::uint8_t gradedAmount(BrushArea area, sim::TilePos centre, sim::TilePos tile,
+                                  std::int32_t amount) {
+            const std::int32_t side = std::clamp(area.size, 1, kMaxBrushSize);
+            const std::int32_t offset = side % 2 == 0 ? 1 : 0;
+            // From the middle of the area to the tile's, in half tiles, as brushTiles() measures it.
+            const std::int32_t u = std::abs(2 * (tile.x - centre.x) + offset);
+            const std::int32_t v = std::abs(2 * (tile.y - centre.y) + offset);
+            const std::int32_t distance =
+                area.shape == Shape::Square
+                    ? std::max(u, v)
+                    : static_cast<std::int32_t>(core::isqrt(static_cast<std::uint64_t>(u * u + v * v)));
+            const std::int32_t ring = (distance - offset) / 2;
+            const std::int32_t rings = (side - 1) / 2 + 1;
+            // Bands of equal width from `amount` to 1; a brush with fewer rings than that steps by 1.
+            return static_cast<std::uint8_t>(amount - ring * amount / std::max(rings, amount));
         }
 
         data::DepositResource resourceOf(sim::TerrainKind kind) {
@@ -132,10 +135,11 @@ namespace kr::mapdoc {
         }
 
         // Makes the deposit of a tile whose corners are all `kind` agree with it, unless a house stands
-        // there. A map object stays, with the ore under it. The amount follows from the tile alone, so
-        // holding the brush changes nothing and a preview shows what a click leaves.
-        void settleDeposit(Stroke& stroke, const sim::World& display, sim::TilePos pos,
-                           sim::TerrainKind kind) {
+        // there. A map object stays, with the ore under it. `amount` is what the tile gets and `full` what
+        // the brush lays in its middle: only that overwrites ore downwards, so that the rim of a brush
+        // dragged beside a rich vein does not cut into it.
+        void settleDeposit(Stroke& stroke, const sim::World& display, sim::TilePos pos, sim::TerrainKind kind,
+                           std::uint8_t amount, std::uint8_t full) {
             const sim::Terrain& terrain = stroke.data().map.terrain;
             if (!terrain.containsTile(pos.x, pos.y) || !display.houseAt(pos).empty() ||
                 terrain.kindAt(pos.x, pos.y) != kind || terrain.kindAt(pos.x + 1, pos.y) != kind ||
@@ -144,23 +148,23 @@ namespace kr::mapdoc {
             }
             TileState state = stroke.tile(pos.x, pos.y);
             const auto deposit = sim::decodeDeposit(state.deposit);
-            const std::span<const std::uint8_t> stages = oreStages(kind);
-            if (!stages.empty()) {
-                if (deposit && !deposit->exhausted && deposit->resource == resourceOf(kind)) {
+            std::uint8_t laid = state.deposit;
+            if (isOre(kind)) {
+                if (amount < full && deposit && !deposit->exhausted &&
+                    deposit->resource == resourceOf(kind) && deposit->stage >= amount) {
                     return;
                 }
-                core::RandomStream random(
-                    {.subject = static_cast<std::uint32_t>(terrain.tileIndex(pos.x, pos.y))});
-                const std::uint8_t stage = stages[random.below(static_cast<std::uint32_t>(stages.size()))];
-                state.deposit = sim::encodeDeposit({resourceOf(kind), stage, false});
+                laid = sim::encodeDeposit({resourceOf(kind), amount, false});
             } else if (deposit &&
                        (kind == sim::TerrainKind::IronMount || kind == sim::TerrainKind::GoldMount)) {
-                // Exhausted rather than removed: a loaded tile keeps its saved picture while its corners
-                // are unchanged, and that picture may still show ore.
-                state.deposit = sim::encodeDeposit({resourceOf(kind), 0, true});
-            } else {
-                return;
+                // Exhausted rather than removed: the tile shows that its ore is worked out.
+                laid = sim::encodeDeposit({resourceOf(kind), 0, true});
             }
+            if (laid == state.deposit) {
+                return; // an unchanged tile keeps its saved picture
+            }
+            state.deposit = laid;
+            forgetLook(state);
             stroke.setTile(pos.x, pos.y, state);
         }
 
@@ -196,16 +200,18 @@ namespace kr::mapdoc {
         for (const sim::TilePos vertex : brushVertices(stroke.data().map.terrain.view(), area, centre)) {
             paintVertex(stroke, display, vertex, brush.kind);
         }
+        const std::uint8_t full = std::clamp(brush.amount, kMinDepositAmount, kMaxDepositAmount);
         if (area.size > 0) {
             for (const sim::TilePos tile : brushTiles(stroke.data().map.terrain.view(), area, centre)) {
-                settleDeposit(stroke, display, tile, brush.kind);
+                settleDeposit(stroke, display, tile, brush.kind, gradedAmount(area, centre, tile, full),
+                              full);
             }
             return;
         }
         // One vertex covers no tile; it may complete any of the four around it.
         for (std::int32_t y = centre.y - 1; y <= centre.y; ++y) {
             for (std::int32_t x = centre.x - 1; x <= centre.x; ++x) {
-                settleDeposit(stroke, display, {x, y}, brush.kind);
+                settleDeposit(stroke, display, {x, y}, brush.kind, full, full);
             }
         }
     }

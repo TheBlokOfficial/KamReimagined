@@ -121,11 +121,18 @@ that a kind stroke removes a deposit whose ground it replaces.
 |---|---|
 | Kind | not a vertex or tile under a house footprint, and never one that takes a road's footing or a field's soil |
 | Height | every vertex, those under a house included; the house stays and is drawn on the new ground, as in the original's editor |
-| Deposit | painted with its ground kind (Stone, Coal, Iron, Gold): a tile whose four corners are that kind, with no house or object |
+| Deposit | painted with its ground kind (Stone, Coal, Iron, Gold): a tile whose four corners are that kind, with no house; a map object stays on it |
 | Tree | walkable soil, no overlay, lock, deposit, object or neighbouring tree |
 | Object | tile on the map, no house; a blocking one not on a unit or road |
 | House, road, field | `sim::checkHousePlan` / `sim::canPlanField` with the base class `sim::BuildQueryInputs` (live, everything revealed, no plans) on a display world with all house types released, no unit on it |
 | Unit, group | walkable and free (`insertUnit` checks only that the tile is free) |
+
+**The amount of a painted deposit** is the author's digit, 1 to 5, one for each of the four ores, so that ore can be
+balanced between players. A tile gets `digit - ring * digit / max(rings, digit)` (integer division): `ring` counts the
+rings of tiles from the middle of the brush, round or square as the brush is, and `rings` is how many the brush has,
+`(size - 1) / 2 + 1`. So the rim of a large brush gets 1, a small one steps by 1, and sizes 0 to 2 lay the digit
+everywhere. A tile given the full digit overwrites its ore; a tile given less only raises it, so dragging beside a
+rich vein does not cut into it. Rejected: a random mix, which the author cannot control.
 
 **A mountain stands on ground of its own** ([ADR-0058](../decisions/0058-ground-under-every-mountain.md)). Painting a
 mountain kind (stone, iron, gold) keeps the ground kind and height under it; painting a ground kind over a mountain
@@ -343,8 +350,7 @@ slots, so at most 12 people play, plus the locations only a computer may take.
 **Erasing a picture.** The import writes a field's or deposit's ground into the saved look, which the renderer shows
 while the corner kinds match. A `TileLook` with `baseTile == data::kNoSavedLook` (new, 0xFFFF) means "no saved look,
 draw from the kinds": `tileLook` and `depositTileLook` treat it as no saved look. Removing a field or deposit, or
-placing a deposit, sets it and clears `tileBase`, and undo restores both (fields do; deposits do not yet). Rejected:
-another layer.
+placing a deposit, sets it and clears `tileBase`, and undo restores both. Rejected: another layer.
 
 **Host screen.** `game::EditorScreen` gets the run's parts, like `LaunchContext`:
 

@@ -64,12 +64,6 @@ namespace kr::mapdoc {
             return terrain.containsTile(x, y) && terrain.overlayAt(x, y) == sim::TileOverlay::Road;
         }
 
-        // The saved picture of a field would go on showing after the field is gone.
-        void forgetLook(TileState& state) {
-            state.look = data::TileLook{.baseTile = data::kNoSavedLook};
-            state.tileBase = sim::kTileBaseNone;
-        }
-
         // Flattens `tiles` of the document as building on them does. The flatten must leave the ground of
         // the other houses alone, and it knows them by their locks, which the document does not store.
         void flatten(Stroke& stroke, const sim::World& display, std::span<const sim::TilePos> tiles) {

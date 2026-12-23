@@ -34,9 +34,10 @@ namespace kr::game {
     };
 
     // The ground a left press would paint: `kind` over the brush of `shape` and `size` around `centre`, a
-    // tile for an odd size and a vertex for an even one.
+    // tile for an odd size and a vertex for an even one. `amount` is the ore an ore kind lays in the middle.
     struct PaintAim {
         sim::TerrainKind kind = sim::TerrainKind::Grass;
+        std::uint8_t amount = mapdoc::kMaxDepositAmount;
         mapdoc::Shape shape = mapdoc::Shape::Circle;
         std::int32_t size = 0;
         sim::TilePos centre{};

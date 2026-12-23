@@ -17,6 +17,9 @@ namespace kr::mapdoc {
 
     inline constexpr std::int32_t kMaxBrushSize = 32;
     inline constexpr std::int32_t kMaxBrushRadius = 16;
+    // The units of ore a painted deposit can hold.
+    inline constexpr std::uint8_t kMinDepositAmount = 1;
+    inline constexpr std::uint8_t kMaxDepositAmount = 5;
 
     // The reach of a brush. `size` belongs to the brushes that work on tiles and `radius` to the height
     // brush, which works on vertices; each brush ignores the other.
@@ -36,14 +39,19 @@ namespace kr::mapdoc {
     // Painting a mountain kind or Coal keeps the ground kind underneath; any other kind replaces it. Only a
     // mountain has a height above its ground, kept when one mountain kind is painted over another.
     // Stone, Coal, Iron and Gold also lay a deposit on each tile of the area (with size 0: around the
-    // vertex) whose four corners are that kind and that has no house, replacing an exhausted deposit or
-    // one of another resource; ore of the kind's own resource keeps its amount. The amount laid depends on
-    // the tile alone. A map object stays on its tile, with the deposit under it.
+    // vertex) whose four corners are that kind and that has no house. The middle tiles get `amount`; the
+    // amount falls in whole steps over the rings of tiles around them, round or square as the brush is,
+    // down to 1 at the rim of a brush of `amount` rings or more, and by at most 1 a ring in a smaller one.
+    // Size 0, 1 and 2 give every tile `amount`. A tile given `amount` takes it whatever its ore of that
+    // resource held; a tile given less is only raised, never lowered. An exhausted deposit and one of
+    // another resource are replaced. A map object stays on its tile, with the deposit under it.
     // IronMount and GoldMount turn any deposit on such a tile into an exhausted one of their resource;
     // they lay none on a tile without one.
+    // A tile whose deposit is laid, changed or removed loses its saved picture and base override.
     // Erasing changes nothing.
     struct KindBrush {
         sim::TerrainKind kind = sim::TerrainKind::Grass;
+        std::uint8_t amount = kMaxDepositAmount; // clamped to the limits; only the four ore kinds use it
     };
 
     // Full-grown trees of the species that suit the ground. `densityPercent` of the tiles are chosen by

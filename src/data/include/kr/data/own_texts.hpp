@@ -108,6 +108,9 @@ namespace kr::data {
     // The controls of a selected thing: back to the placing condition, and the barracks' flag point.
     inline constexpr std::uint32_t kTextEditorDefault = kOwnTextBase + 268;
     inline constexpr std::uint32_t kTextEditorFlagPoint = kOwnTextBase + 269;
+    // What the hint of the editor's ore ground buttons adds after the name: %d the amount laid in the
+    // middle of the brush, then %d the largest amount.
+    inline constexpr std::uint32_t kTextEditorDepositAmount = kOwnTextBase + 270;
 
     // The map editor's menu page: the question before deleting a map and why renaming or deleting one
     // failed. %s is the map's name in the question, the reason in the others.
