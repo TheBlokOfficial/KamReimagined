@@ -112,6 +112,9 @@ namespace kr::mapdoc {
         void setDeposit(std::int32_t x, std::int32_t y, std::optional<std::uint8_t> deposit);
         void setPicture(std::int32_t x, std::int32_t y, const std::optional<TilePicture>& picture);
 
+        // About how many bytes this content holds that `other`, of any size, does not share with it.
+        [[nodiscard]] std::size_t bytesBeyond(const LayerContent& other) const noexcept;
+
     private:
         static constexpr std::size_t kChunkCells = static_cast<std::size_t>(kChunkEdge) * kChunkEdge;
         static constexpr std::uint8_t kNoKind = 0xFF;

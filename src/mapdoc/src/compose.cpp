@@ -20,11 +20,20 @@ namespace kr::mapdoc {
             return height.constant ? height.value : clampHeight(below + height.value);
         }
 
+        void addHeights(HeightSums& sums, const LayerContent& content, std::int32_t x, std::int32_t y) {
+            if (const auto value = content.groundHeight(x, y)) {
+                sums.ground = applied(sums.ground, *value);
+                sums.surface = value->constant ? value->value : clampHeight(sums.surface + value->value);
+            }
+            if (const auto value = content.surfaceHeight(x, y)) {
+                sums.surface = applied(sums.surface, *value);
+            }
+        }
+
         VertexState vertexOf(const LayerStack& stack, std::size_t index, std::int32_t x, std::int32_t y) {
             auto ground = static_cast<sim::TerrainKind>(stack.base->kinds[index]);
             sim::TerrainKind cover = kNoCover;
-            int groundSum = stack.base->heights[index];
-            int surfaceSum = groundSum;
+            HeightSums sums{.ground = stack.base->heights[index], .surface = stack.base->heights[index]};
             // The layers that gave the ground and the cover, counted from 1; 0 is the base.
             std::size_t groundLayer = 0;
             std::size_t coverLayer = 0;
@@ -41,13 +50,7 @@ namespace kr::mapdoc {
                     cover = *value;
                     coverLayer = i + 1;
                 }
-                if (const auto value = layer.content.groundHeight(x, y)) {
-                    groundSum = applied(groundSum, *value);
-                    surfaceSum = value->constant ? value->value : clampHeight(surfaceSum + value->value);
-                }
-                if (const auto value = layer.content.surfaceHeight(x, y)) {
-                    surfaceSum = applied(surfaceSum, *value);
-                }
+                addHeights(sums, layer.content, x, y);
             }
 
             const bool covered = cover != kNoCover;
@@ -62,10 +65,10 @@ namespace kr::mapdoc {
             const bool ownSurface =
                 kindLayer != 0 && stack.layers[kindLayer - 1]->content.surfaceHeight(x, y).has_value();
             const bool splitTarget = isMountainKind(kind) || ownSurface;
-            return {.height = static_cast<std::uint8_t>(surfaceSum),
+            return {.height = static_cast<std::uint8_t>(sums.surface),
                     .kind = static_cast<std::uint8_t>(kind),
                     .ground = static_cast<std::uint8_t>(under),
-                    .target = static_cast<std::uint8_t>(splitTarget ? groundSum : surfaceSum)};
+                    .target = static_cast<std::uint8_t>(splitTarget ? sums.ground : sums.surface)};
         }
 
         bool isSown(const content::MapDocument& document, sim::TilePos tile) {
@@ -136,9 +139,11 @@ namespace kr::mapdoc {
                 [&](data::FootprintTile tile, data::HousePlanTile) { visit(sim::TilePos{tile.x, tile.y}); });
         }
 
+        // `inHousePlan` is asked only for a tile that would get an object.
+        template <typename InPlan>
         sim::TerrainDirtyMask writeComposedTile(const LayerStack& stack, content::MapDocument& document,
                                                 const EditRules& rules, std::int32_t x, std::int32_t y,
-                                                bool inHousePlan) {
+                                                InPlan&& inHousePlan) {
             sim::Terrain& terrain = document.map.terrain;
             std::uint8_t object = sim::Terrain::kNoObject;
             std::uint8_t style = 0;
@@ -193,7 +198,7 @@ namespace kr::mapdoc {
             if (isSown(document, {x, y})) {
                 return mask;
             }
-            if (inHousePlan) {
+            if (object != sim::Terrain::kNoObject && inHousePlan()) {
                 object = sim::Terrain::kNoObject;
             }
             if (terrain.objectAt(x, y) != object) {
@@ -224,6 +229,18 @@ namespace kr::mapdoc {
 
     }
 
+    HeightSums composedHeights(const LayerStack& stack, std::int32_t x, std::int32_t y, std::size_t layers) {
+        const std::size_t index = static_cast<std::size_t>(y) * static_cast<std::size_t>(stack.width + 1) +
+                                  static_cast<std::size_t>(x);
+        HeightSums sums{.ground = stack.base->heights[index], .surface = stack.base->heights[index]};
+        for (std::size_t i = 0; i < layers; ++i) {
+            if (!stack.layers[i]->hidden) {
+                addHeights(sums, stack.layers[i]->content, x, y);
+            }
+        }
+        return sums;
+    }
+
     sim::TerrainDirtyMask composeVertex(const LayerStack& stack, content::MapDocument& document,
                                         std::int32_t x, std::int32_t y) {
         const sim::TerrainDirtyMask mask = writeComposedVertex(stack, document, x, y);
@@ -233,11 +250,14 @@ namespace kr::mapdoc {
 
     sim::TerrainDirtyMask composeTile(const LayerStack& stack, content::MapDocument& document,
                                       const EditRules& rules, std::int32_t x, std::int32_t y) {
-        bool inPlan = false;
-        for (const content::MissionHouse& house : document.map.houses) {
-            forEachPlanTile(house, rules,
-                            [&](sim::TilePos tile) { inPlan = inPlan || tile == sim::TilePos{x, y}; });
-        }
+        const auto inPlan = [&] {
+            bool found = false;
+            for (const content::MissionHouse& house : document.map.houses) {
+                forEachPlanTile(house, rules,
+                                [&](sim::TilePos tile) { found = found || tile == sim::TilePos{x, y}; });
+            }
+            return found;
+        };
         const sim::TerrainDirtyMask mask = writeComposedTile(stack, document, rules, x, y, inPlan);
         clearJournals(document.map.terrain);
         return mask;
@@ -283,7 +303,9 @@ namespace kr::mapdoc {
         }
         for (std::int32_t y = tiles.y0; y < tiles.y1; ++y) {
             for (std::int32_t x = tiles.x0; x < tiles.x1; ++x) {
-                note(x, y, writeComposedTile(stack, document, rules, x, y, inPlan[place(x, y)]));
+                note(x, y, writeComposedTile(stack, document, rules, x, y, [&] {
+                         return static_cast<bool>(inPlan[place(x, y)]);
+                     }));
             }
         }
         clearJournals(terrain);

@@ -2,6 +2,7 @@
 
 #include <kr/content/match_assembly.hpp>
 #include <kr/content/mine_sites.hpp>
+#include <kr/mapdoc/compose.hpp>
 #include <kr/mapdoc/editor_document.hpp>
 
 #include <algorithm>
@@ -49,6 +50,13 @@ namespace kr::mapdoc {
                 [](const content::MissionField& field) { return std::tuple{field.tile.y, field.tile.x}; });
         }
 
+        // Whether the row-major list holds a field on `tile`.
+        bool hasField(const std::vector<content::MissionField>& fields, sim::TilePos tile) {
+            return std::ranges::binary_search(
+                fields, std::tuple{tile.y, tile.x}, {},
+                [](const content::MissionField& field) { return std::tuple{field.tile.y, field.tile.x}; });
+        }
+
     }
 
     TileState Stroke::tile(std::int32_t x, std::int32_t y) const noexcept {
@@ -76,10 +84,9 @@ namespace kr::mapdoc {
 
     sim::TerrainKind Stroke::kindBefore(std::int32_t x, std::int32_t y) const noexcept {
         const sim::Terrain& terrain = m_data->map.terrain;
-        const auto written = m_vertexIndex.find(static_cast<std::uint32_t>(terrain.vertexIndex(x, y)));
-        return written == m_vertexIndex.end()
-                   ? terrain.kindAt(x, y)
-                   : static_cast<sim::TerrainKind>(m_edit.vertices[written->second].before.kind);
+        const auto written = m_vertices.find(static_cast<std::uint32_t>(terrain.vertexIndex(x, y)));
+        return written == m_vertices.end() ? terrain.kindAt(x, y)
+                                           : static_cast<sim::TerrainKind>(written->second.kind);
     }
 
     void Stroke::recordTile(std::int32_t x, std::int32_t y) {
@@ -91,30 +98,177 @@ namespace kr::mapdoc {
 
     void Stroke::recordVertex(std::int32_t x, std::int32_t y) {
         const auto index = static_cast<std::uint32_t>(m_data->map.terrain.vertexIndex(x, y));
-        if (m_vertexIndex.try_emplace(index, m_edit.vertices.size()).second) {
-            m_edit.vertices.push_back({.vertex = index, .before = vertex(x, y), .after = {}});
+        m_vertices.try_emplace(index, vertex(x, y));
+    }
+
+    bool Stroke::isSown(std::int32_t x, std::int32_t y) const noexcept {
+        return hasField(m_data->map.fields, {x, y});
+    }
+
+    void Stroke::note(std::int32_t x, std::int32_t y, sim::TerrainDirtyMask mask) {
+        if (mask != sim::TerrainDirtyMask::None) {
+            m_change.terrain.include(x, y, mask);
+            m_written.include(x, y, mask);
         }
+    }
+
+    void Stroke::composeVertexAt(std::int32_t x, std::int32_t y) {
+        note(x, y, composeVertex(*m_layers, *m_data, x, y));
+    }
+
+    void Stroke::composeTileAt(std::int32_t x, std::int32_t y) {
+        note(x, y, composeTile(*m_layers, *m_data, *m_rules, x, y));
+    }
+
+    std::optional<std::uint8_t> Stroke::layerByte(std::int32_t x, std::int32_t y, std::uint8_t value,
+                                                  std::uint8_t empty, LayerByte channel) const noexcept {
+        if (value != empty) {
+            return value;
+        }
+        std::uint8_t below = empty;
+        for (std::size_t i = 0; i < layerIndex(); ++i) {
+            const Layer& under = *m_layers->layers[i];
+            if (!under.hidden) {
+                below = (under.content.*channel)(x, y).value_or(below);
+            }
+        }
+        return below == empty ? std::nullopt : std::optional(empty);
+    }
+
+    void Stroke::writeObject(std::int32_t x, std::int32_t y, std::uint8_t object) {
+        if (isSown(x, y)) {
+            // The crop is the field's; the layer holds nothing that would outlast it.
+            TileState state = tile(x, y);
+            state.object = object;
+            write(x, y, state);
+            object = sim::Terrain::kNoObject;
+        }
+        const auto value = layerByte(x, y, object, sim::Terrain::kNoObject, &LayerContent::object);
+        layer().setObject(x, y, value);
+    }
+
+    void Stroke::writePicture(std::int32_t x, std::int32_t y, const TileState& state) {
+        const sim::Terrain& terrain = m_data->map.terrain;
+        const bool sown = isSown(x, y);
+        const data::TileLook none{.baseTile = data::kNoSavedLook};
+        const std::array corners{terrain.kindAt(x, y), terrain.kindAt(x + 1, y), terrain.kindAt(x + 1, y + 1),
+                                 terrain.kindAt(x, y + 1)};
+        TilePicture picture{.tileBase = sown ? sim::kTileBaseNone : state.tileBase,
+                            .mineSite = state.mineSite,
+                            .look = sown || m_data->map.look.looks.empty() ? none : state.look};
+        std::ranges::transform(corners, picture.corners.begin(),
+                               [](sim::TerrainKind kind) { return static_cast<std::uint8_t>(kind); });
+        bool needed = picture.tileBase != sim::kTileBaseNone || picture.look != none ||
+                      picture.mineSite != content::mineSiteFromCorners(corners, m_rules->sim.terrainKinds,
+                                                                       m_rules->import.tileDefinitions);
+        for (std::size_t i = 0; !needed && i < layerIndex(); ++i) {
+            needed = !m_layers->layers[i]->hidden && m_layers->layers[i]->content.picture(x, y) != nullptr;
+        }
+        layer().setPicture(x, y, needed ? std::optional(picture) : std::nullopt);
     }
 
     void Stroke::setTile(std::int32_t x, std::int32_t y, const TileState& state) {
-        if (tile(x, y) == state) {
+        const TileState before = tile(x, y);
+        if (before == state) {
             return;
         }
         recordTile(x, y);
-        write(x, y, state);
+        const bool sown = isSown(x, y);
+        TileState direct = before;
+        direct.overlay = state.overlay;
+        direct.roadOwner = state.roadOwner;
+        direct.lock = state.lock;
+        if (sown) {
+            direct.tileBase = state.tileBase;
+            direct.look = state.look;
+        }
+        write(x, y, direct);
+        if (state.object != before.object) {
+            writeObject(x, y, state.object);
+        }
+        if (state.style != before.style) {
+            layer().setStyle(x, y, state.style);
+        }
+        if (state.deposit != before.deposit) {
+            const auto value = layerByte(x, y, state.deposit, sim::kDepositNone, &LayerContent::deposit);
+            layer().setDeposit(x, y, value);
+        }
+        if (state.mineSite != before.mineSite ||
+            (!sown && (state.tileBase != before.tileBase || state.look != before.look))) {
+            writePicture(x, y, state);
+        }
+        composeTileAt(x, y);
+    }
+
+    void Stroke::setObject(std::int32_t x, std::int32_t y, std::uint8_t object) {
+        recordTile(x, y);
+        writeObject(x, y, object);
+        composeTileAt(x, y);
+    }
+
+    void Stroke::setStyle(std::int32_t x, std::int32_t y, std::uint8_t style) {
+        recordTile(x, y);
+        layer().setStyle(x, y, style);
+        composeTileAt(x, y);
+    }
+
+    void Stroke::foldSurface(std::int32_t x, std::int32_t y) {
+        LayerContent& content = layer();
+        const auto surface = content.surfaceHeight(x, y);
+        if (!surface) {
+            return;
+        }
+        const auto ground = content.groundHeight(x, y);
+        const int visible = composedHeights(*m_layers, x, y, layerIndex() + 1).surface;
+        const bool constant = surface->constant || (ground && ground->constant);
+        const int value =
+            constant ? visible : visible - composedHeights(*m_layers, x, y, layerIndex()).surface;
+        content.setGroundHeight(x, y,
+                                LayerHeight{.value = static_cast<std::int16_t>(value), .constant = constant});
+        content.setSurfaceHeight(x, y, std::nullopt);
+    }
+
+    void Stroke::writeHeight(std::int32_t x, std::int32_t y, std::uint8_t height, bool constant) {
+        const sim::Terrain& terrain = m_data->map.terrain;
+        const bool mountain = isMountainKind(terrain.kindAt(x, y));
+        const int visible = terrain.heightAt(x, y);
+        if (!mountain && !constant) {
+            foldSurface(x, y);
+        }
+        HeightSums below = composedHeights(*m_layers, x, y, layerIndex());
+        LayerContent& content = layer();
+        const auto own = mountain ? content.surfaceHeight(x, y) : content.groundHeight(x, y);
+        LayerHeight value{.value = height, .constant = true};
+        if (!constant && own && own->constant) {
+            value.value = static_cast<std::int16_t>(std::clamp(own->value + height - visible, 0, 255));
+        } else if (!constant) {
+            // A mountain's difference is counted from what the layer's own ground height makes of it.
+            if (const auto ground = content.groundHeight(x, y); mountain && ground) {
+                below.surface =
+                    ground->constant ? ground->value : std::clamp(below.surface + ground->value, 0, 255);
+            }
+            value = {.value = static_cast<std::int16_t>(height - below.surface)};
+        }
+        if (mountain) {
+            content.setSurfaceHeight(x, y, value);
+        } else {
+            content.setGroundHeight(x, y, value);
+            content.setSurfaceHeight(x, y, std::nullopt);
+        }
+        composeVertexAt(x, y);
     }
 
     void Stroke::setHeight(std::int32_t x, std::int32_t y, std::uint8_t height) {
-        VertexState state = vertex(x, y);
-        if (state.height == height) {
+        if (m_data->map.terrain.heightAt(x, y) == height) {
             return;
         }
         recordVertex(x, y);
-        state.height = height;
-        if (!isMountainKind(static_cast<sim::TerrainKind>(state.kind))) {
-            state.target = height;
-        }
-        writeVertex(x, y, state);
+        writeHeight(x, y, height, false);
+    }
+
+    void Stroke::setConstantHeight(std::int32_t x, std::int32_t y, std::uint8_t height) {
+        recordVertex(x, y);
+        writeHeight(x, y, height, true);
     }
 
     void Stroke::setKind(std::int32_t x, std::int32_t y, sim::TerrainKind kind) {
@@ -122,53 +276,51 @@ namespace kr::mapdoc {
         if (kind == sim::TerrainKind::Custom && m_data->map.look.looks.empty()) {
             return;
         }
-        const VertexState before = vertex(x, y);
-        VertexState after = before;
-        after.kind = static_cast<std::uint8_t>(kind);
-        const auto old = static_cast<sim::TerrainKind>(before.kind);
-        if (!keepsGroundKind(kind)) {
-            after.ground = after.kind;
-        } else {
-            // A mountain may be stored with its own rock as its ground, which digging would uncover as
-            // unwalkable rock.
-            after.ground = static_cast<std::uint8_t>(plainGround(
-                static_cast<sim::TerrainKind>(keepsGroundKind(old) ? before.ground : before.kind)));
-        }
-        if (!isMountainKind(kind) || !isMountainKind(old)) {
-            after.target = before.height;
-        }
-        if (after == before) {
-            return;
-        }
-        recordVertex(x, y);
-        if (after.kind == before.kind) {
-            writeVertex(x, y, after);
-            return;
-        }
-
         const sim::Terrain& terrain = m_data->map.terrain;
-        // A kind write clears the base override and mine sites around it, so they are recorded first.
+        const VertexState before = vertex(x, y);
+        const auto old = static_cast<sim::TerrainKind>(before.kind);
+        recordVertex(x, y);
+        // Composing a changed kind rewrites the tiles around it.
         for (std::int32_t ty = y - 1; ty <= y; ++ty) {
             for (std::int32_t tx = x - 1; tx <= x; ++tx) {
-                if (terrain.containsTile(tx, ty)) {
+                if (kind != old && terrain.containsTile(tx, ty)) {
                     recordTile(tx, ty);
                 }
             }
         }
-        writeVertex(x, y, after);
+        // A mountain over a mountain keeps its own height; anything else starts from the height it finds.
+        if (!isMountainKind(kind) || !isMountainKind(old)) {
+            foldSurface(x, y);
+        }
+        LayerContent& content = layer();
+        if (keepsGroundKind(kind)) {
+            content.setCover(x, y, kind);
+        } else {
+            content.setGround(x, y, kind);
+            content.setCover(x, y, kNoCover);
+        }
+        composeVertexAt(x, y);
+        if (keepsGroundKind(kind)) {
+            // A mountain may be stored with its own rock as its ground, which digging would uncover as
+            // unwalkable rock.
+            const sim::TerrainKind ground = plainGround(
+                static_cast<sim::TerrainKind>(keepsGroundKind(old) ? before.ground : before.kind));
+            if (terrain.groundAt(x, y) != ground) {
+                layer().setGround(x, y, ground);
+                composeVertexAt(x, y);
+            }
+        }
+        if (kind == old) {
+            return;
+        }
         for (std::int32_t ty = y - 1; ty <= y; ++ty) {
             for (std::int32_t tx = x - 1; tx <= x; ++tx) {
-                if (!terrain.containsTile(tx, ty)) {
-                    continue;
+                if (terrain.containsTile(tx, ty)) {
+                    composeTileAt(tx, ty);
                 }
-                TileState state = tile(tx, ty);
-                state.mineSite = content::mineSiteOfTile(terrain, tx, ty, m_rules->sim.terrainKinds,
-                                                         m_rules->import.tileDefinitions);
-                write(tx, ty, state);
             }
         }
     }
-
     void Stroke::write(std::int32_t x, std::int32_t y, const TileState& state) {
         sim::Terrain& terrain = m_data->map.terrain;
         const TileState before = tile(x, y);
@@ -210,58 +362,11 @@ namespace kr::mapdoc {
             // A deposit change is what makes the renderer work the tile's look out again.
             mask |= sim::TerrainDirtyMask::Deposit;
         }
-        if (mask != sim::TerrainDirtyMask::None) {
-            m_change.terrain.include(x, y, mask);
-        }
-    }
-
-    void Stroke::writeVertex(std::int32_t x, std::int32_t y, const VertexState& state) {
-        sim::Terrain& terrain = m_data->map.terrain;
-        const VertexState before = vertex(x, y);
-        sim::TerrainDirtyMask mask = sim::TerrainDirtyMask::None;
-        if (before.height != state.height) {
-            terrain.setVertexHeight(x, y, state.height);
-            mask |= sim::TerrainDirtyMask::Height;
-        }
-        if (before.kind != state.kind) {
-            terrain.setVertexKind(x, y, static_cast<sim::TerrainKind>(state.kind));
-            mask |= sim::TerrainDirtyMask::Kind;
-        }
-        // The ground is not drawn; it is marked so that a display world copies it.
-        if (before.ground != state.ground) {
-            terrain.setVertexGround(x, y, static_cast<sim::TerrainKind>(state.ground));
-            mask |= sim::TerrainDirtyMask::Kind;
-        }
-        if (before.target != state.target) {
-            terrain.setVertexTarget(x, y, state.target);
-            mask |= sim::TerrainDirtyMask::Height;
-        }
-        if (mask != sim::TerrainDirtyMask::None) {
-            m_change.terrain.include(x, y, mask);
-        }
-    }
-
-    bool Stroke::touchesNewKind(std::uint32_t tile) const noexcept {
-        const sim::Terrain& terrain = m_data->map.terrain;
-        const auto width = static_cast<std::uint32_t>(terrain.width());
-        const auto x = static_cast<std::int32_t>(tile % width);
-        const auto y = static_cast<std::int32_t>(tile / width);
-        for (std::int32_t vy = y; vy <= y + 1; ++vy) {
-            for (std::int32_t vx = x; vx <= x + 1; ++vx) {
-                const auto found =
-                    m_vertexIndex.find(static_cast<std::uint32_t>(terrain.vertexIndex(vx, vy)));
-                if (found != m_vertexIndex.end() &&
-                    m_edit.vertices[found->second].before.kind != m_edit.vertices[found->second].after.kind) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        note(x, y, mask);
     }
 
     void Stroke::apply(const Edit& edit, bool redo) {
         const auto width = static_cast<std::uint32_t>(m_data->map.terrain.width());
-        const auto vertexWidth = width + 1;
         if (const auto& entities = redo ? edit.after : edit.before) {
             noteDifference(*entities);
             writeEntities(*entities);
@@ -269,48 +374,68 @@ namespace kr::mapdoc {
             m_change.players = true;
             m_change.rebuild = m_change.rebuild || edit.rebuild;
         }
-        // Vertices first: a kind write clears the base override and mine sites of the tiles around it.
-        for (const VertexChange& change : edit.vertices) {
-            writeVertex(static_cast<std::int32_t>(change.vertex % vertexWidth),
-                        static_cast<std::int32_t>(change.vertex / vertexWidth),
-                        redo ? change.after : change.before);
+        if (const auto& layers = redo ? edit.layersAfter : edit.layersBefore) {
+            *m_layers = *layers;
         }
+        // After the entities, which say what is a field, and before composing, which leaves a field's bytes.
         for (const TileChange& change : edit.tiles) {
-            write(static_cast<std::int32_t>(change.tile % width),
-                  static_cast<std::int32_t>(change.tile / width), redo ? change.after : change.before);
+            const auto x = static_cast<std::int32_t>(change.tile % width);
+            const auto y = static_cast<std::int32_t>(change.tile / width);
+            const TileState& from = redo ? change.after : change.before;
+            TileState state = tile(x, y);
+            state.overlay = from.overlay;
+            state.roadOwner = from.roadOwner;
+            state.lock = from.lock;
+            if (isSown(x, y)) {
+                state.object = from.object;
+                state.tileBase = from.tileBase;
+                state.look = from.look;
+            }
+            write(x, y, state);
         }
+        m_change.terrain.include(composeRect(*m_layers, *m_data, *m_rules, edit.composed).terrain);
     }
 
-    Edit Stroke::takeEdit() {
+    std::optional<Edit> Stroke::takeEdit() {
         const auto width = static_cast<std::uint32_t>(m_data->map.terrain.width());
         const auto vertexWidth = width + 1;
-        // Read from the terrain, so that what a later write cleared as a side effect is included.
-        for (VertexChange& change : m_edit.vertices) {
-            change.after = vertex(static_cast<std::int32_t>(change.vertex % vertexWidth),
-                                  static_cast<std::int32_t>(change.vertex / vertexWidth));
+        bool changed = m_edit.before != nullptr;
+        for (const auto& [index, before] : m_vertices) {
+            changed = changed || vertex(static_cast<std::int32_t>(index % vertexWidth),
+                                        static_cast<std::int32_t>(index / vertexWidth)) != before;
         }
+        // Read from the terrain, so that what a later write cleared as a side effect is included.
         for (TileChange& change : m_edit.tiles) {
             change.after = tile(static_cast<std::int32_t>(change.tile % width),
                                 static_cast<std::int32_t>(change.tile / width));
+            changed = changed || change.before != change.after;
         }
-        // Before the vertices are erased, which moves the entries m_vertexIndex points at. A tile that
-        // ended as it began stays if undo or redo writes a kind beside it, which would clear its base
-        // override and mine sites.
-        std::erase_if(m_edit.tiles, [this](const TileChange& change) {
-            const bool cleared = change.before.tileBase != sim::kTileBaseNone || change.before.mineSite != 0;
-            return change.before == change.after && !(cleared && touchesNewKind(change.tile));
-        });
-        std::erase_if(m_edit.vertices,
-                      [](const VertexChange& change) { return change.before == change.after; });
-        m_tileIndex.clear();
-        m_vertexIndex.clear();
+        if (!changed) {
+            *m_layers = m_layersBefore;
+            return std::nullopt;
+        }
         if (m_edit.before) {
             m_edit.after = std::make_shared<const Entities>(entities());
             *m_snapshot = m_edit.after;
         }
+        std::erase_if(m_edit.tiles, [&](const TileChange& change) {
+            const TileState& a = change.before;
+            const TileState& b = change.after;
+            if (a.overlay != b.overlay || a.roadOwner != b.roadOwner || a.lock != b.lock) {
+                return false;
+            }
+            const sim::TilePos at{static_cast<std::int32_t>(change.tile % width),
+                                  static_cast<std::int32_t>(change.tile / width)};
+            const bool sown = isSown(at.x, at.y) || (m_edit.before && hasField(m_edit.before->fields, at));
+            return !sown || (a.object == b.object && a.tileBase == b.tileBase && a.look == b.look);
+        });
+        if (m_layers->layers != m_layersBefore.layers) {
+            m_edit.layersBefore = std::make_shared<const LayerStack>(m_layersBefore);
+            m_edit.layersAfter = std::make_shared<const LayerStack>(*m_layers);
+            m_edit.composed = m_written.rect;
+        }
         return std::exchange(m_edit, {});
     }
-
     Entities Stroke::entities() const {
         const content::OriginalMap& map = m_data->map;
         return {.houses = map.houses,
@@ -515,16 +640,34 @@ namespace kr::mapdoc {
     }
 
     EditorDocument::EditorDocument(content::MapDocument data, const EditRules& rules)
-        : m_data(std::move(data)), m_rules(rules), m_teams(teamsOfAlliances(m_data)) {
+        : EditorDocument(std::move(data), rules, std::nullopt) {
+    }
+
+    EditorDocument::EditorDocument(content::MapDocument data, const EditRules& rules,
+                                   std::optional<LayerStack> layers)
+        : m_data(std::move(data)), m_rules(rules), m_teams(teamsOfAlliances(m_data)),
+          m_layers(layers ? std::move(*layers) : splitFlatMap(m_data, m_rules)) {
         if (m_data.meta.locations.empty()) {
             // The stroke is dropped, not ended, so the player is where the document starts: no step to
             // undo and nothing unsaved.
-            Stroke stroke(m_data, m_rules, m_teams, m_entities);
+            Stroke stroke(m_data, m_layers, m_rules, m_teams, m_entities);
             static_cast<void>(stroke.addPlayer());
             static_cast<void>(stroke.takeChange());
         }
     }
 
+    EditorDocument EditorDocument::onBase(content::MapDocument data, const EditRules& rules) {
+        const sim::Terrain& terrain = data.map.terrain;
+        LayerStack stack{.width = terrain.width(),
+                         .height = terrain.height(),
+                         .base = std::make_shared<const LayerBase>(
+                             LayerBase{.kinds = {terrain.kinds().begin(), terrain.kinds().end()},
+                                       .heights = {terrain.heights().begin(), terrain.heights().end()}}),
+                         .layers = {}};
+        stack.layers.push_back(std::make_shared<Layer>(
+            Layer{.name = {}, .content = LayerContent(terrain.width(), terrain.height())}));
+        return EditorDocument(std::move(data), rules, std::move(stack));
+    }
     EditorDocument EditorDocument::flat(std::int32_t width, std::int32_t height, const EditRules& rules) {
         content::OriginalMap map{.terrain = sim::Terrain(width, height),
                                  .look = {},
@@ -539,12 +682,12 @@ namespace kr::mapdoc {
         // Playable alone, so a test match on it has the goals of a single map.
         content::MapDocument document{.map = std::move(map)};
         document.meta.playableAsSp = true;
-        return EditorDocument(std::move(document), rules);
+        return onBase(std::move(document), rules);
     }
 
     Stroke& EditorDocument::beginStroke() {
         assert(!m_stroke && "EditorDocument: a stroke is already open");
-        m_stroke.emplace(Stroke(m_data, m_rules, m_teams, m_entities));
+        m_stroke.emplace(Stroke(m_data, m_layers, m_rules, m_teams, m_entities));
         return *m_stroke;
     }
 
@@ -552,6 +695,8 @@ namespace kr::mapdoc {
         if (!m_stroke) {
             return {};
         }
+        m_stroke->m_edit.layersBefore = std::make_shared<const LayerStack>(m_stroke->m_layersBefore);
+        m_stroke->m_edit.composed = m_stroke->m_written.rect;
         m_stroke->apply(m_stroke->m_edit, false);
         const Change change = m_stroke->takeChange();
         m_stroke.reset();

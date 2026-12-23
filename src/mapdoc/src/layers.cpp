@@ -100,6 +100,20 @@ namespace kr::mapdoc {
         unshared(m_pictures[chunkIndex(x, y)]).pictures[cell(x, y)] = picture;
     }
 
+    std::size_t LayerContent::bytesBeyond(const LayerContent& other) const noexcept {
+        std::size_t bytes = m_land.size() * (sizeof(m_land[0]) + sizeof(m_pictures[0]));
+        const auto count = [&bytes](const auto& own, const auto& others, std::size_t size) {
+            for (std::size_t i = 0; i < own.size(); ++i) {
+                if (own[i] && (i >= others.size() || others[i] != own[i])) {
+                    bytes += size;
+                }
+            }
+        };
+        count(m_land, other.m_land, sizeof(LandChunk));
+        count(m_pictures, other.m_pictures, sizeof(PictureChunk));
+        return bytes;
+    }
+
     Layer& LayerStack::editLayer(std::size_t index) {
         std::shared_ptr<const Layer>& layer = layers[index];
         if (layer.use_count() > 1) {

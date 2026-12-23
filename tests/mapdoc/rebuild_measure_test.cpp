@@ -177,6 +177,46 @@ TEST_CASE("Height brush sample time on a 256 map", "[mapdoc][.measure]") {
     CHECK(document.data().map.terrain.heightAt(220, 220) != 0);
 }
 
+TEST_CASE("Brush sample time on the largest map", "[mapdoc][.measure]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    content::MapDocument rough = crowdedMap(1024);
+    for (std::int32_t y = 0; y <= 1024; ++y) {
+        for (std::int32_t x = 0; x <= 1024; ++x) {
+            rough.map.terrain.setVertexHeight(x, y, static_cast<std::uint8_t>((x + y) % 2 * 100));
+        }
+    }
+    EditorDocument document(std::move(rough), testing::rules());
+    const DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    // The document's own work only: what the display world does with the change is measured elsewhere.
+    const BrushArea height{.shape = Shape::Square, .radius = kMaxBrushRadius};
+    const BrushArea ground{.shape = Shape::Square, .size = kMaxBrushSize};
+    bool up = false;
+    Stroke& stroke = document.beginStroke();
+    const double heightMs = medianMs([&] {
+        up = !up;
+        const HeightBrush brush{.mode = up ? HeightMode::Raise : HeightMode::Lower, .unitsPerSecond = 150};
+        paint(stroke, display.world(), brush, height, {500, 500}, 100, false);
+        static_cast<void>(stroke.takeChange());
+    });
+    bool iron = false;
+    const double kindMs = medianMs([&] {
+        iron = !iron;
+        paint(stroke, display.world(), KindBrush{iron ? sim::TerrainKind::Iron : sim::TerrainKind::Dirt},
+              ground, {600, 600}, 16, false);
+        static_cast<void>(stroke.takeChange());
+    });
+    document.endStroke();
+    const double previewMs = medianMs([&] {
+        previewPaint(document, display.world(), KindBrush{sim::TerrainKind::Water}, ground, {300, 300},
+                     [](const sim::TerrainView&, const sim::TerrainDirty&, std::span<const std::uint8_t>) {});
+    });
+    std::cout << "brush sample 1024: height " << heightMs << " ms, kind " << kindMs << " ms, preview "
+              << previewMs << " ms" << std::endl;
+    CHECK(document.data().map.terrain.kindAt(600, 600) == sim::TerrainKind::Iron);
+}
+
 TEST_CASE("Display world rebuild time on the largest installed map", "[mapdoc][.measure]") {
     const char* dir = std::getenv("KR_KAM_REMAKE_DIR");
     if (dir == nullptr || content::testing::gamePackDir().empty()) {

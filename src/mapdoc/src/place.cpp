@@ -236,13 +236,16 @@ namespace kr::mapdoc {
                 return false;
             }
         }
-        // The tile first: a vineyard is one only with its crop object.
-        stroke.setTile(tile.x, tile.y, sown(stroke.tile(tile.x, tile.y), stages, stage));
+        const TileState crop = sown(stroke.tile(tile.x, tile.y), stages, stage);
+        // Listed before the tile is written, so that the crop is the field's and not a layer's; what the
+        // layer had on the tile is cleared.
         if (present) {
             stroke.replace(EntityKind::Field, *present, field);
         } else {
+            stroke.setObject(tile.x, tile.y, sim::Terrain::kNoObject);
             stroke.add(field);
         }
+        stroke.setTile(tile.x, tile.y, crop);
         return true;
     }
 

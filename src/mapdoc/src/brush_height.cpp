@@ -225,7 +225,7 @@ namespace kr::mapdoc {
         std::vector<Dab> dabs;
         for (const HeightDab& dab : heightBrushDabs(terrain, brush, area, centre, erase)) {
             if (brush.mode == HeightMode::Constant) {
-                stroke.setHeight(dab.at.x, dab.at.y, brush.level);
+                stroke.setConstantHeight(dab.at.x, dab.at.y, brush.level);
                 continue;
             }
             dabs.push_back({.at = dab.at,

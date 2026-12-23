@@ -16,20 +16,20 @@ namespace kr::mapdoc {
     }
 
     EditorDocument newMap(const NewMap& spec, const EditRules& rules) {
-        EditorDocument flat = EditorDocument::flat(spec.width, spec.height, rules);
+        content::MapDocument data = EditorDocument::flat(spec.width, spec.height, rules).data();
+        sim::Terrain& terrain = data.map.terrain;
         core::RandomStream random({.seed = spec.seed});
-        Stroke& stroke = flat.beginStroke();
         for (std::int32_t y = 0; y <= spec.height; ++y) {
             for (std::int32_t x = 0; x <= spec.width; ++x) {
                 const auto remake = static_cast<std::uint8_t>(kLowestGround + random.below(kGroundSteps));
-                stroke.setHeight(x, y, sim::scaleMapHeight(remake));
+                terrain.setVertexHeight(x, y, sim::scaleMapHeight(remake));
+                terrain.setVertexTarget(x, y, sim::scaleMapHeight(remake));
             }
         }
-        (void)stroke.takeChange(); // empties the terrain's write journals before the copy
-        // A document of its own, so that the relief is where the map starts and not a step to undo.
-        content::MapDocument data = flat.data();
+        terrain.clearVertexWrites();
         data.meta.fog = content::MapFog{};
-        return EditorDocument(std::move(data), rules);
+        // The relief is the base: where the map starts, and what lies under every layer.
+        return EditorDocument::onBase(std::move(data), rules);
     }
 
 }
