@@ -375,6 +375,7 @@ namespace kr::game {
         attachHouseSprites(*assets, std::move(files.houses));
         if (ui) {
             ui->setTerrainPictures(assets->baseTiles, assets->tileset);
+            ui->setObjectPictures(assets->sim.mapElements, assets->trees, assets->sim.treeRules);
         }
         auto terrainRenderer = render::TerrainRenderer::create(
             assets->tileset,

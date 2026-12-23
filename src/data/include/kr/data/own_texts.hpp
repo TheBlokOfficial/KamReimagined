@@ -120,6 +120,27 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorVariantsHint = kOwnTextBase + 291;
     inline constexpr std::uint32_t kTextEditorRandomTurn = kOwnTextBase + 292;
     inline constexpr std::uint32_t kTextEditorRandomTurnHint = kOwnTextBase + 293;
+    // The map editor's object page: the categories, what the chosen category's hint adds (%d its density),
+    // the replace checkbox, the tree ages, and the ground page's checkbox that scatters objects.
+    inline constexpr std::uint32_t kTextEditorTrees = kOwnTextBase + 300;
+    inline constexpr std::uint32_t kTextEditorMixed = kOwnTextBase + 301;
+    inline constexpr std::uint32_t kTextEditorFlowers = kOwnTextBase + 302;
+    inline constexpr std::uint32_t kTextEditorMushrooms = kOwnTextBase + 303;
+    inline constexpr std::uint32_t kTextEditorStumps = kOwnTextBase + 304;
+    inline constexpr std::uint32_t kTextEditorDeadwood = kOwnTextBase + 305;
+    inline constexpr std::uint32_t kTextEditorStones = kOwnTextBase + 306;
+    inline constexpr std::uint32_t kTextEditorBushes = kOwnTextBase + 307;
+    inline constexpr std::uint32_t kTextEditorCactus = kOwnTextBase + 308;
+    inline constexpr std::uint32_t kTextEditorRuins = kOwnTextBase + 309;
+    inline constexpr std::uint32_t kTextEditorDensity = kOwnTextBase + 310;
+    inline constexpr std::uint32_t kTextEditorReplaceObjects = kOwnTextBase + 311;
+    inline constexpr std::uint32_t kTextEditorTreeAge = kOwnTextBase + 312;
+    inline constexpr std::uint32_t kTextEditorAgeYoung = kOwnTextBase + 313;
+    inline constexpr std::uint32_t kTextEditorAgeMedium = kOwnTextBase + 314;
+    inline constexpr std::uint32_t kTextEditorAgeBig = kOwnTextBase + 315;
+    inline constexpr std::uint32_t kTextEditorAgeFull = kOwnTextBase + 316;
+    inline constexpr std::uint32_t kTextEditorAgeMixed = kOwnTextBase + 317;
+    inline constexpr std::uint32_t kTextEditorAddObjects = kOwnTextBase + 318;
 
     // The map editor's menu page: the question before deleting a map and why renaming or deleting one
     // failed. %s is the map's name in the question, the reason in the others.
@@ -141,6 +162,11 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorAllowed = kOwnTextBase + 256;
     inline constexpr std::uint32_t kTextEditorInBarracks = kOwnTextBase + 257;
     inline constexpr std::uint32_t kTextEditorInTownHall = kOwnTextBase + 258;
+
+    // The list of the map's problems: its text when there are none, then the name of each kind of problem
+    // at kTextEditorProblemBase + the kind's number.
+    inline constexpr std::uint32_t kTextEditorNoProblems = kOwnTextBase + 330;
+    inline constexpr std::uint32_t kTextEditorProblemBase = kOwnTextBase + 331;
 
     // The box of the map's debug layers: group titles, layer names, then the words of their legends.
     inline constexpr std::uint32_t kTextGizmoMovement = kOwnTextBase + 100;

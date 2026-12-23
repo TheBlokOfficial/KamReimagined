@@ -3,27 +3,49 @@
 #include "editor_context.hpp"
 #include "editor_page.hpp"
 
+#include <kr/data/localized_texts.hpp>
+#include <kr/mapdoc/validate.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
 namespace kr::game {
 
-    // The deposits and trees near the active player's start, for a page that shows them. Shows nothing yet.
-    class CountersView {
-    public:
-        CountersView(ui::UiTree& tree, ui::ControlId parent, ui::Box box);
-
-        void refresh(ui::UiTree& tree, const EditorSession& session);
-    };
-
-    // The list of the map's problems, opened by the Problems button of the foot. Never opens yet.
+    // The list of the map's problems, a row each: errors in red, and the one last gone to in yellow.
     class ProblemList final : public TablessPage {
     public:
-        explicit ProblemList(ui::UiTree& tree) : TablessPage(tree) {}
+        // `texts` is borrowed and must outlive the page.
+        ProblemList(ui::UiTree& tree, const data::LocalizedTexts& texts);
 
-        [[nodiscard]] bool isOpen() const noexcept override { return false; }
-        void close() noexcept override {}
+        [[nodiscard]] bool isOpen() const noexcept override { return m_open; }
+        void open() noexcept { m_open = true; }
+        void close() noexcept override { m_open = false; }
+        void refresh(ui::UiTree& tree, const EditorSession& session) override;
+
+        void set(std::vector<mapdoc::Problem> problems);
+        [[nodiscard]] std::size_t count() const noexcept { return m_problems.size(); }
+        // The place of the problem whose row the mouse chose this frame, which becomes the current one.
+        [[nodiscard]] std::optional<sim::TilePos> pick(ui::UiTree& tree, const ui::UiUpdate& update);
+        // Makes the next problem with a place the current one, from the last to the first again, and
+        // returns that place; none when no problem has one.
+        [[nodiscard]] std::optional<sim::TilePos> next();
+
+    private:
+        void fill(ui::UiTree& tree);
+
+        const data::LocalizedTexts* m_texts;
+        ui::ControlId m_list = ui::kNoControl;
+        ui::ControlId m_none = ui::kNoControl;
+        std::vector<mapdoc::Problem> m_problems;
+        std::optional<std::size_t> m_current;
+        bool m_open = false;
+        bool m_stale = true; // the rows differ from the problems or the current one
     };
 
-    // The Problems button of the foot, its list and the key that steps through the problems. The button is
-    // disabled and counts nothing: nothing checks the map yet.
+    // The Problems button of the foot with their count, its list, and F3, which moves the camera from one
+    // problem to the next. The map is checked anew after every step of the history, not during a stroke.
     class CheckView {
     public:
         // Makes its button under `strip`, inside `box`.
@@ -35,6 +57,10 @@ namespace kr::game {
 
     private:
         ProblemList m_list;
+        ui::ControlId m_button = ui::kNoControl;
+        ui::ControlId m_plate = ui::kNoControl;
+        ui::ControlId m_count = ui::kNoControl;
+        std::optional<std::uint64_t> m_checked; // the document's revision the list shows
     };
 
 }

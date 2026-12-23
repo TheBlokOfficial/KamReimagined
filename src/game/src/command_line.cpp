@@ -131,7 +131,7 @@ namespace kr::game {
         // Sets what one "key=value" item of --editor-show names; false on an unknown key or a bad value.
         bool parseEditorShowItem(std::string_view item, EditorShow& show) {
             using Page = EditorShow::Page;
-            constexpr std::array<std::pair<std::string_view, Page>, 11> kPages{
+            constexpr std::array<std::pair<std::string_view, Page>, 12> kPages{
                 {{"painting", Page::Painting},
                  {"height", Page::Height},
                  {"objects", Page::Objects},
@@ -142,6 +142,7 @@ namespace kr::game {
                  {"house-locks", Page::HouseLocks},
                  {"unit-locks", Page::UnitLocks},
                  {"trade-locks", Page::TradeLocks},
+                 {"problems", Page::Problems},
                  {"resize", Page::Resize}}};
             if (item == "paint") {
                 show.paint = true;
@@ -254,8 +255,8 @@ namespace kr::game {
                 if (!parseEditorShowItem(item, show)) {
                     return "--editor-show: bad '" + std::string(item) +
                            "'; it takes tab=painting|height|objects|houses|units|players|menu|house-locks|"
-                           "unit-locks|trade-locks|resize, sides=L:T:R:B (of resize), kind=N (a ground kind "
-                           "of the Painting page), size=0.." +
+                           "unit-locks|trade-locks|problems|resize, sides=L:T:R:B (of resize), kind=N (a ground "
+                           "kind of the Painting page), size=0.." +
                            std::to_string(mapdoc::kMaxBrushSize) +
                            ", shape=circle|square, tool=road|field|vineyard|erase, house=N (a house type), "
                            "unit=N (a unit type), count=N, columns=N, fish=N, direction=0..7, at=X:Y, paint, "

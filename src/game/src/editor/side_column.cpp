@@ -43,7 +43,9 @@ namespace kr::game {
 
     SideColumn::SideColumn(ui::UiTree& tree, const EditorContext& context)
         : m_backdrop(addPanelBackdrop(tree)), m_tabRow(addStonePanel(tree)),
-          m_terrain(tree, context.ui.texts()), m_town(tree, context.ui.texts(), context.assets.sim),
+          m_terrain(tree, context.ui.texts(), context.assets.importData.objectGroups,
+                    context.assets.sim.mapElements, context.assets.sim.treeRules),
+          m_town(tree, context.ui.texts(), context.assets.sim),
           m_players(tree, context.ui.texts(),
                     {.houses = context.assets.sim.houseTypes,
                      .buildMenu = context.assets.sim.buildMenu,
@@ -80,10 +82,13 @@ namespace kr::game {
     void SideColumn::preset(const EditorShow& show) noexcept {
         if (show.page) {
             // In EditorShow::Page's order.
-            constexpr std::array<int, 11> kTabOfPage{kTerrainTab, kTerrainTab, kTerrainTab,    kTownTab,
+            constexpr std::array<int, 12> kTabOfPage{kTerrainTab, kTerrainTab, kTerrainTab,    kTownTab,
                                                      kTownTab,    kPlayersTab, kEditorMenuTab, kPlayersTab,
-                                                     kPlayersTab, kPlayersTab, kEditorMenuTab};
+                                                     kPlayersTab, kPlayersTab, kTerrainTab, kEditorMenuTab};
             m_pages.select(kTabOfPage[static_cast<std::size_t>(*show.page)]);
+            if (*show.page == EditorShow::Page::Problems) {
+                m_checks.list().open();
+            }
         }
         m_terrain.preset(show);
         m_town.preset(show);

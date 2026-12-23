@@ -49,7 +49,8 @@ namespace kr::game {
             HouseLocks,
             UnitLocks,
             TradeLocks,
-            Resize // the size page of the Menu tab
+            Problems, // the list of the map's problems, over the Terrain tab
+            Resize    // the size page of the Menu tab
         };
         std::optional<Page> page;
         std::optional<std::uint8_t> kind;   // number of a ground kind the Painting page offers

@@ -27,7 +27,7 @@ The order is the order of work wherever the slices leave a choice.
 | 6 | Players: slots in use, colour, start, team, human or AI | yes | B3 |
 | 7 | Start base: finished houses, roads, fields, vineyards | yes | B1 |
 | 8 | Deposits: stone, coal, iron, gold; fish | yes | A3 |
-| 9 | Trees, objects, erase; no density control in the first release | yes | A3 |
+| 9 | Trees by age, every placeable object by category (scattered or stamped one by one), density 1..5 per category, replace, right drag erases, objects scattered while painting ground; [the page](editor-panel.md#objects-page) | yes | A3 |
 | 10 | Start wares, units, groups, animals; editing a placed house or group | yes | B2 |
 | 10a | Locks of houses, units and trade per player | yes | B1c |
 | 11 | [Map problems](#map-problems): what stops the map from starting or painting made invalid | no | C2 |
@@ -431,8 +431,12 @@ else an own text.
 Two pages have no tab and replace the current one: the **validation list**, opened by the problem count, and the
 **selected house, unit or group**.
 
-**Tools and pages.** A tool paints only while its page is shown. With no tab open, on a page without a tool (Players,
-Menu, the validation list) or with the tool let go, a left click selects; returning to the tool's tab restores the tool.
+**Tools and pages.** A tool paints only while its page is shown. With no tool chosen, on every page, the pointer is the
+magnifier over what a left click would select: with no tab open, on a page without a tool (Players, Menu, the validation
+list), with the tool let go or with no ground chosen on the Painting page. Returning to a tool's tab restores the tool
+if it was not let go. A tool is let go with Esc, with a second click on its chosen button (a terrain sub-tab, a ground
+swatch, a house, a unit), or with a right click on the map where that button does not erase. An ore swatch and an object
+category use the second click to step a digit.
 A selection is kept as a place in the document (type and tile) and closes when the document no longer holds it, on a
 click on empty ground, Esc, a tab or a player square. What the brush draws on the
 ground and the highlighted tool button show that a tool is active.
@@ -553,7 +557,7 @@ passes `change.terrain` to `TerrainRenderer::update`, which widens it itself.
 | Objects and sprites | read live | none |
 | Minimap | whole map | on a new revision, at most 10 times a second |
 | Gizmo layers | visible rect | keyed on the document revision |
-| [Map problems](#map-problems) | whole map | at stroke end |
+| [Map problems](#map-problems) | whole map | after a step of the history |
 
 The relabel costs 1.6 ms at 256 and 24 ms at 1024 ([terrain-state.md](terrain-state.md)). Brush checks during a large
 stroke read terrain bytes, not the stale passability cache.
@@ -563,17 +567,24 @@ stroke read terrain bytes, not the stale passability cache.
 The editor reports only faults of the map itself. It does not measure resources, compare players or advise the author;
 that is the [generator's](editor-generator.md#generator) job.
 
-The checks run at stroke end, so a problem is seen when it is made. The [foot](editor-panel.md#foot) shows their count,
-which opens the list; a click on a problem that has a place moves the camera there, and F3 steps through them.
+`mapdoc::checkMap` runs after every step of the history (a stroke's end, undo, redo, a page edit) and on opening,
+never during a stroke, so painting costs nothing; it is linear in the map (8 ms for a 256x256 map with 14 000 trees
+and 8 players, debug build). The [foot](editor-panel.md#foot) shows the count and opens the list, errors first; a
+click on a problem that has a place moves the camera there, and F3 steps through them.
 
-An error blocks Try; a warning does not. `writeKrMap` writes nothing when `validateMap` fails (values, footprints,
-overlaps); painting rules keep the editor from reaching that, and the checks below never block Save.
+An error blocks Try, which opens the list instead; a warning does not. No problem blocks Save. `writeKrMap` writes
+nothing when `validateMap` fails (values, footprints, overlaps); painting rules keep the editor from reaching that.
 
 | Check | Level |
 |---|---|
-| no human slot; a used slot without a start; a used slot without a house or unit | error |
-| a house, deposit, tree or unit on ground where it cannot be, after later painting | warning |
+| no location a human may take | error |
+| a location of a human or the computer without a start, or without a house, unit or group (a test match of such a player starts all the same) | warning |
+| a player none of whose houses and men can walk to any other player's (walk areas; needs two players on the map) | warning |
+| a house on ground where it could not be built (roadable and level; a mine: its ore's site) | warning |
+| a road not on roadable ground; a field not on soil; ore with no corner of its ground; a tree on ground neither soil nor walkable; a unit where its kind cannot go | warning, one per connected patch with its tile count |
 
+The ground rules leave out what many maps do on purpose: slopes under roads, fields and trees, and the edge tiles of a
+deposit.
 ## Critical tests
 
 In `tests/mapdoc/`, without a window.
@@ -639,7 +650,6 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 - B3, C2, C3: the foot and the shortcuts reach tracks B and C through stubs, so those tracks edit neither
   `side_column.cpp` nor `editor_screen.cpp`: the selector and 1 to 8 in `ed/player_selector.cpp`, the problem count, the
   list and F3 in `ed/check_view.cpp`.
-- C2: the `CountersView` stub in `ed/check_view.hpp` has no use; remove it.
 - A2, A3: the tools live in `ed/terrain_page.cpp`; a tool that works on vertices reads `EditorSession::vertex`.
 - B3: the active player is `session.player`; a page edit is stroke, `session.apply(stroke.takeChange())`,
   `endStroke`. The screen uploads changed player colours.
