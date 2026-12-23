@@ -289,13 +289,20 @@ TODO: the control for the default human has no place yet.
 ### Menu and pages without a tab
 
 **Menu:** the match's menu page cut to what belongs in the editor, with the same widgets, sizes, spacing and positions
-under the tabs, without a title: "Zapisz mapę", "Test mapy", "Ustawienia" and, after the larger gap, "Zamknij edytor". Opening and creating maps
+under the tabs, without a title: "Zapisz mapę", "Test mapy", "Rozmiar mapy", "Ustawienia" and, after the larger gap, "Zamknij edytor". Opening and creating maps
 belongs to the main menu's editor page. Music and the map's name do not belong here; the name already stands over the
 map. A save or test failure shows under the buttons. Settings opens the match's settings form.
 
 "Zapisz mapę" opens the name entry under its own title. For a map that may be written over, the field holds its name and
 confirming that name saves in place; another name writes a copy, which the editor goes on with. Closing with unsaved
 changes first asks on the match's page for leaving. Esc and the Menu tab lead back.
+
+**Map size** (under its own title): four rows, one per side (left, top, right, bottom), each a minus, a number field and
+a plus (left click 1, right or Shift 10; a number below 0 cuts), then the new size, a message, "Zastosuj" and "Powrót".
+The message is a hint while all sides are 0, the allowed sides (32 to 256) when a new side is outside them, otherwise
+the houses, units and start positions a cut removes. "Zastosuj" is disabled in the first two cases. While the page
+shows, the minimap draws the new bounds as a frame, shrinking the picture if they reach past the map. Enter in a field
+only leaves it, so no stray key cuts the map; Esc leads back.
 
 **Pages without a tab.** The validation list and the selected house or group replace the content, keep the chosen tab,
 show no sub-tabs and use the title line for their title.
