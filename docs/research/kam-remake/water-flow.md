@@ -1,8 +1,8 @@
 # Water flow direction: what the tile set and our code allow
 
 [O] Observable (seen by the player), [I] Internal. `R:` = `kam_remake_ref/src/`, `T:` = r16397 `data/defines/tiles.json`,
-`TT:` = `assets_src/terrain/terrain_transitions.json`. No tile picture could be viewed (packed or TGA), so nothing here
-about how an animation looks on screen was seen.
+`TT:` = `assets_src/terrain/terrain_transitions.json`. Directions are measured on the frames of r16397
+`data/sprites/Tileset.rxx`, not watched in a running game.
 
 ## 1. Why the directions are random
 
@@ -36,24 +36,57 @@ Frame lists from `T:`; one step per tick unless noted.
 | 123-127, 116-118, 105-107, 241-243 | water shores on grass, coast sand, dirt, grass-sand | own 8 frames each |
 
 - [O] There is no still variant of `tkWater`: every one of its tiles animates.
-- [O] Four directions only, one per quarter turn; no rotation makes a diagonal. Whether some art is drawn diagonally
-  is unknown.
-- [I] **Which way rotation 0 flows is unverified.** Painting a patch of water with rotation 0 in our editor answers
-  it at once; a generator then needs one constant.
-- [I] Remake matches shores to water only for 126/127 (three water corners, grass): a shore at rotation s takes 127
-  with water at s+1 and 126 with water at s-1 (`R:terrain/KM_TerrainPainter.pas:1798-1813`). Ours does the same
-  (`TT:93,107`, `terrain_appearance.cpp:327-342`). Magic water never turns or swaps the other shores (`:1736-1739`).
-- [I] A straight shore is fixed by its geometry, so opposite banks show tile 125 turned 180 degrees apart. If its art
-  runs along the bank, one bank flows against the river. Tile 124 has the same corners as 125 and a different frame
-  list (`T:` 124: 5182-5189, 125: 5190-5197), and neither painter uses it. It may be the reverse direction. **Not
-  verified**; if so, `"reversed": 124` on the two-corner entry at `TT:93,107` fixes it through the existing
-  `alignedWithFlow`. Sand, dirt and grass-sand shores have no known pair.
+- [O] A turn gives four directions 90 degrees apart, and **the open `tkWater` art travels diagonally**:
+
+| Turn | 192-194, 200 (`tkWater`) | 208 (unused water), 209 (`tkFastWater`) |
+|---|---|---|
+| 0 | up-right | up |
+| 1 | down-right | right |
+| 2 | down-left | down |
+| 3 | up-left | left |
+
+- [O] Speed per frame (one tick, loop of 8): 192 one pixel on each axis, 208 two pixels, 209 about three (least exact).
+  192, 208 and 209 composed over their base tiles have the same mean colour and look alike in a still.
+- [I] Frames are a 50% checkerboard over the static base tile, so half of the pixels never move; base and frame turn
+  together.
+
+**Chain to the screen.** RXX rows are uploaded top row first (`terrain_renderer.cpp:238`), frame tile = `Anims`
+value - 1 in list order (`terrain_atlas.cpp:16-18,81-87`), screen y grows down, turn r rotates r quarter turns
+clockwise (`terrain_shaders.hpp:133-145`). On 192, with each pixel's time mean removed, frame i+n matches frame i moved
+by (+n, -n) pixels for n = 1..3; the temporal phase and a space-time slice agree. **Sure** for 192 and 208/209.
+
+### Shores (turn 0)
+
+| Tiles | Drift | How sure |
+|---|---|---|
+| 106, 107, 105 (dirt) | as 192 (up-right) | sure: 106 and 107 are 98-100% cut-outs of the 192 frames |
+| 126 / 127 (grass, three water corners) | up-left / down-right, along the diagonal bank | good: weaker peaks, but it fits the painters' pairing below |
+| 117 (straight coast sand) | up-right, faint | low: half of its pixels equal 192 |
+| 124, 125 (straight grass), 242 (grass-sand) | none, shimmer in place | good: no travelling wave found; 124 and 125 differ in pixels, not in direction |
+| 116, 118, 123, 241, 243 | none measurable | low: little or incoherent signal |
+
+- [I] Remake matches shores to water only for 126/127: a shore at turn s takes 127 with water at s+1 and 126 with
+  water at s-1 (`R:terrain/KM_TerrainPainter.pas:1798-1813`); ours does the same (`TT:93,107`,
+  `terrain_appearance.cpp:327-342`). Both agree with the table: water turned s+1 goes where 127 goes. Magic water never
+  turns or swaps the other shores (`:1736-1739`).
+- [I] **Tile 124 is not a reversed 125**, and none of these sets has a reversed straight shore.
+
+### What the banks allow
+
+A straight bank's turn is fixed by geometry: water below 0, left 1, above 2, right 3.
+
+- [O] Grass banks agree with any flow in all four directions, because they do not travel.
+- [O] Dirt banks travel: north bank up-right, south down-left, west up-left, east down-right. On a straight course in
+  any of the four cardinal directions **exactly one of the two banks runs against the river**: flow east the south,
+  west the north, north the east, south the west. No tile or turn repairs this. Coast sand does the same, faintly.
+- [O] With a diagonal flow (turn w), bank pieces at turn w agree, w-1 and w+1 share one axis, w+2 oppose.
 
 ## 3. Hand-made maps
 
-Not measured: this research had no way to run code, and `tools/map_stats` does not read rotations. Inference only:
-since Remake's brush randomises rotation, a river is consistent only where the author used Magic water. A measurement
-would compare the rotation of tiles 192/193/209 within each connected water body of the shipped maps.
+[O] Authors keep **one turn per water body**: over the large bodies of eight `MapsMP` maps (Border Rivers, Blood
+River, Canyon, Cold Water 8P, Dangerous Strait, Crystalline Falls, Across the Desert, A New Dawn) the commonest turn
+covers 84-100% of the plain water tiles, mostly above 93%. Different bodies on one map may differ (Blood River: 3 and
+1). Sure for the uniformity; whether the turn follows the river's course was not established.
 
 ## 4. Carrying a direction from the generator
 
@@ -84,7 +117,7 @@ a downstream order, which is then discarded.
 | Smaller streams | the same water kind | no | narrower branches; below 1.5 tiles radius diagonals can be walked through (`src/mapgen/src/work.hpp`, `stampSegment` contract), so as barriers they must keep that width |
 | Fast water | `tkFastWater` 28, same shores | no (water) | possible for the reach below a fall; how different it looks is unverified |
 
-A source on a mountain that is not a waterfall needs no new tiles: the river simply begins under the ridge.
+A source without a waterfall needs no new tiles: the river begins under the ridge.
 
 ## Recommended smallest implementation
 
@@ -93,18 +126,19 @@ A source on a mountain that is not a waterfall needs no new tiles: the river sim
 1. `chooseMaterials` (`barriers.cpp`): reverse a chosen border's path when needed so that path order is flow order,
    before `cutBorder` runs. About 8 lines.
 2. `rasterise`: beside the water stamp, stamp a flow mask with the segment's quadrant (`turn + 1`), one vertex ring
-   wider than the water so shores are covered. Dominant axis: `|dx| > |dy|` picks left or right, else up or down.
-   About 15 lines (`barriers.cpp`, `work.hpp`).
+   wider than the water so shores are covered. The signs of `dx` and `dy` pick the diagonal quadrant; a course along
+   an axis is 45 degrees from both neighbours, so either will do, held for the whole reach. About 15 lines
+   (`barriers.cpp`, `work.hpp`).
 3. `toDocument` (`document.cpp`): for each tile with a water corner,
    `stroke.setStyle(x, y, data::makeTileStyle(turn, true))`. About 15 lines. `alignedWithFlow` then picks 126 or 127.
-4. One constant maps screen direction to turn, set after the editor check of section 2. If rotation 0 flows down:
-   down 0, left 1, up 2, right 3.
+4. Turn from the course on screen: right and up 0, right and down 1, left and down 2, left and up 3.
 
-Check 124 against 125 at the same time (data-only, 2 lines).
+For flow exactly along an axis, open water can use tile 208 (turn 0 up, 1 right, 2 down, 3 left). That needs the tile
+choice of section 4, not only a style, and dirt and coast banks stay diagonal.
 
 **Step 2, endings** (about 60-100 lines in `barriers.cpp` and `ground.cpp`): never stop at a junction; either continue
 to an edge or end in a grassy-water and swamp patch.
 
 **Step 3, waterfall** (about 100-150 lines plus data for the columns): only on a reach flowing down the screen.
 
-A sea edge is best done with the layout work, not with flow.
+A sea edge belongs to layout work.
