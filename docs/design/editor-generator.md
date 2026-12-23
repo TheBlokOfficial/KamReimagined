@@ -210,7 +210,10 @@ crossing, ornament), components offer to fill it, and a map must work with any o
 - Movement space comes before any terrain and is every way one can walk; a dirt road is only a painted hint without
   function on the main ways, so a way round may stay unmarked and a map may have no roads. Corridors vary in width. A
   place can be pinned to a component (a river here).
-- Climate comes from temperature and moisture, and one climate dominates a map.
+- Climate comes from temperature and moisture. A map covers a limited span of them: one character, or a passage between
+  neighbours (tundra into snow, dry savanna into meadow, forest down to a beach and the sea). A passage
+  needs room to look natural, and no map is large enough to run from cold through temperate to hot, so snow and hot
+  sand never share one. How wide a span a map may cover follows from its size.
 - Proposed: a rough sketch of the land (high, wet, cold) informs passes 1-2; several plans are scored and the best one
   is built, once, before any editing. The score measures the play rules above; what else makes a map interesting is
   open.
@@ -257,7 +260,7 @@ A wish about how a map is built (number of rivers, height of mountains, amount o
 
 Three preferences, each with a few named steps and "random", as in the map setup of Civilization VI: **start** (modest,
 normal, rich: how much iron, gold and stone there is, with coal following from the metals), **balance** (symmetric,
-fair, varied, see [Play](#play)) and **climate** (cold, temperate, warm). Size follows from the number of players. Proposed beside them: hiding the map before the match. What the map is like is never
+fair, varied, see [Play](#play)) and **climate** (a slider from cold to warm, or left to chance). Size follows from the number of players. Proposed beside them: hiding the map before the match. What the map is like is never
 a setting but the generator's invention, and any of these is as good as another: mountains running down to the sea,
 clearings among woods with hills that form a shape, a map set wholly in mountains, earth and tundra, or a wooded one
 where dirt tracks run between forests that hold mountains of their own. Each is composed, never one kind of ground

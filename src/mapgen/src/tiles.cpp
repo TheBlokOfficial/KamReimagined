@@ -44,6 +44,9 @@ namespace kr::mapgen::detail {
                 raiseCliffs();
                 keepEarth();
                 unifyRims();
+                // After the shores have their kinds, so that the earth round the cobbles is not spread
+                // along a whole river bank.
+                layPaving();
                 separateSoft();
             }
 
@@ -353,6 +356,77 @@ namespace kr::mapgen::detail {
                 return kGreen[best];
             }
 
+            // Visits the tiles round a vertex that are drawn from their corners, not by a bridge.
+            template <typename Visit> void forPlainTiles(std::size_t vertex, const Visit& visit) const {
+                const auto x = static_cast<std::int32_t>(vertex) % m_side;
+                const auto y = static_cast<std::int32_t>(vertex) / m_side;
+                for (std::int32_t ty = std::max(y - 1, 0); ty <= std::min(y, m_context.size - 1); ++ty) {
+                    for (std::int32_t tx = std::max(x - 1, 0); tx <= std::min(x, m_context.size - 1); ++tx) {
+                        const std::size_t tile = cell(m_context.size, tx, ty);
+                        if (m_content.looks.empty() || m_content.looks[tile].baseTile == data::kNoSavedLook) {
+                            visit(corners(tx, ty));
+                        }
+                    }
+                }
+            }
+
+            // Whether every plain tile round a vertex has only earth that can stay as it is beside
+            // cobbles: no water, rock or coal, and no beach, whose tiles with grass and earth together
+            // would have no transition.
+            [[nodiscard]] bool inland(std::size_t vertex) const {
+                bool clear = true;
+                forPlainTiles(vertex, [&](const std::array<std::size_t, 4>& at) {
+                    for (const std::size_t i : at) {
+                        const auto kind = static_cast<TerrainKind>(m_content.kind[i]);
+                        clear = clear && !isHard(m_content.kind[i]) && kind != TerrainKind::Coal &&
+                                kind != TerrainKind::CoastSand;
+                    }
+                });
+                return clear;
+            }
+
+            [[nodiscard]] bool sandless(std::size_t vertex) const {
+                bool clear = true;
+                forPlainTiles(vertex, [&](const std::array<std::size_t, 4>& at) {
+                    for (const std::size_t i : at) {
+                        clear = clear && m_content.kind[i] != kindByte(TerrainKind::CoastSand);
+                    }
+                });
+                return clear;
+            }
+
+            // Cobbles have a transition to earth only, so a vertex is paved where earth can be put all
+            // round it without bringing a third kind to a shore, a beach or a mountain. A run ends at the
+            // first vertex that cannot, so no cobbles lie cut off from their bridge.
+            void layPaving() {
+                const std::uint8_t cobble = kindByte(TerrainKind::CobbleStone);
+                const std::uint8_t dirt = kindByte(TerrainKind::Dirt);
+                const auto earthOrCobble = [&](std::size_t i) {
+                    return m_content.kind[i] == dirt || m_content.kind[i] == cobble;
+                };
+                for (const std::vector<std::size_t>& run : m_content.paving) {
+                    for (const std::size_t vertex : run) {
+                        bool fits = inland(vertex);
+                        forPlainTiles(vertex, [&](const std::array<std::size_t, 4>& at) {
+                            for (const std::size_t i : at) {
+                                fits = fits && (earthOrCobble(i) ? sandless(i) : inland(i));
+                            }
+                        });
+                        if (!fits) {
+                            break;
+                        }
+                        forPlainTiles(vertex, [&](const std::array<std::size_t, 4>& at) {
+                            for (const std::size_t i : at) {
+                                if (!earthOrCobble(i)) {
+                                    m_content.kind[i] = m_content.ground[i] = dirt;
+                                }
+                                m_bare[i] = 1;
+                            }
+                        });
+                        m_content.kind[vertex] = m_content.ground[vertex] = cobble;
+                    }
+                }
+            }
             // Away from hard ground, moves vertices towards grass until every tile has a transition. Rims
             // and the coal's earth stay as chosen; every change goes one way (coal, dirt, worn grass, grass;
             // sand, grass), so it ends. Coal goes first: its deposits draw their own tiles, whatever lies
@@ -407,7 +481,7 @@ namespace kr::mapgen::detail {
             std::int32_t m_side;
             std::vector<std::uint8_t> m_bank; // rock opened into ground beside water
             std::vector<std::uint8_t> m_rim;  // soft ground touching hard ground
-            std::vector<std::uint8_t> m_bare; // the earth under and round coal
+            std::vector<std::uint8_t> m_bare; // the earth under and round coal and cobbles
         };
 
     }

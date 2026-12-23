@@ -7,6 +7,10 @@ design in [map-generator.md](map-generator.md).
 - **A composed place, not a filled grid.** The generator composes a map as a whole and knows what each thing is for: first
   a plan (who is where, what separates them, where one gets through), then terrain that serves it. Noise only shapes
   edges and detail.
+- **One intent for the whole map.** Before anything is placed, the map has an idea of what it is, and every choice
+  follows from it: the climate, what parts the players, how one crosses, what stands beside the way. Means are not drawn
+  one by one: a map crosses its barriers in one manner, and rare things (an abyss, lava) belong to the few maps whose
+  idea needs them and are absent from the rest. A simple map with one clear idea beats a rich one without.
 - **The land explains itself.** Each thing follows from its neighbour: relief leads the rivers, water and rock leave the
   ways through, the ground decides the plants. The result looks like a landscape someone could have made by hand, with
   calm ground for towns, visible rises and valleys in between and usually a dominant feature, which may be small or
