@@ -109,6 +109,9 @@ already has a built town. The generator does not touch buildings; it only knows 
   and ends in a sea, in a swamp, or by spreading into smaller streams. The animated water tiles flow along its course.
   Rivers run mostly down the screen, because the camera shows a drop only from the front, so a waterfall cannot flow
   upwards.
+- **A crossing does not end the river.** It is a causeway of land laid straight across the flow, like a bridge: a narrow,
+  nearly rectangular strip with even edges, and water of the same width and direction on both sides, so the eye joins
+  the river under it. An irregular gap reads as two separate rivers.
 - **Frame of the map.** A map can be composed as one slope of land: mountains with waterfalls along the top, rivers
   running down from them, and a sea or a large lake at the bottom or in a corner that they flow into. Both ends also
   serve as the visual border of the map. It is one possible composition, not a template every map follows.
