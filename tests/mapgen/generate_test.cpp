@@ -129,6 +129,52 @@ TEST_CASE("Equal settings give identical maps", "[mapgen]") {
     CHECK(bytes(*first.map) == bytes(*second.map));
 }
 
+TEST_CASE("Rivers and ridges are unbroken chains of borders, and only the main one parts friends",
+          "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    std::int32_t rivers = 0;
+    for (std::uint64_t seed = 1; seed <= 6; ++seed) {
+        CAPTURE(seed);
+        const GenerateResult result = generate({.seed = seed, .players = 4, .teams = 2}, gameData().rules());
+        const Plan& plan = result.plan;
+        std::vector<std::uint8_t> used(plan.borders.size(), 0);
+        bool mainRiver = true; // the first water chain
+        for (const Chain& chain : plan.chains) {
+            REQUIRE(chain.borders.size() == chain.reversed.size());
+            REQUIRE_FALSE(chain.borders.empty());
+            Point end{};
+            for (std::size_t i = 0; i < chain.borders.size(); ++i) {
+                const auto b = static_cast<std::size_t>(chain.borders[i]);
+                const Border& border = plan.borders[b];
+                const bool back = chain.reversed[i] != 0;
+                CHECK(used[b] == 0);
+                used[b] = 1;
+                if (i > 0) {
+                    CHECK(end == (back ? border.path.back() : border.path.front()));
+                }
+                end = back ? border.path.front() : border.path.back();
+                if (border.relation == Relation::Ally) {
+                    CHECK((chain.dominant || (chain.material == Material::Water && mainRiver)));
+                }
+            }
+            if (chain.material == Material::Water) {
+                mainRiver = false;
+                ++rivers;
+            }
+        }
+        for (std::size_t b = 0; b < plan.borders.size(); ++b) {
+            for (const ClosedStretch& stretch : plan.borders[b].closed) {
+                if (stretch.material == Material::Water) {
+                    CHECK(used[b] != 0);
+                }
+            }
+        }
+    }
+    CHECK(rivers >= 6);
+}
+
 TEST_CASE("A generated map saved from the editor loads as the same map", "[mapgen]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");

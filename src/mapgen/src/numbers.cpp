@@ -80,6 +80,11 @@ namespace kr::mapgen {
         n.ridgeWidth = read.range(barrier, "ridgeWidth");
         n.bend = read.member(barrier, "bend");
 
+        const data::JsonValue chains = root.find("chains");
+        n.mainRiverWidth = read.range(chains, "mainRiverWidth");
+        n.mainRidgeWidth = read.range(chains, "mainRidgeWidth");
+        n.waterShare = read.range(chains, "waterPerMille");
+
         const data::JsonValue openings = root.find("openings");
         n.openingWidth = read.range(openings, "width");
         n.openingSpacing = read.member(openings, "minSpacing");

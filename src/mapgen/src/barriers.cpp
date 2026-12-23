@@ -3,6 +3,7 @@
 #include <kr/core/isqrt.hpp>
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace kr::mapgen {
 
@@ -45,20 +46,8 @@ namespace kr::mapgen::detail {
 
     namespace {
 
-        std::int32_t length(std::int32_t dx, std::int32_t dy) {
-            return static_cast<std::int32_t>(
-                core::isqrt(static_cast<std::uint64_t>(std::int64_t{dx} * dx + std::int64_t{dy} * dy)));
-        }
-
-        // Distance along the path to each of its points, in sub-units.
-        std::vector<std::int32_t> arcs(const std::vector<Point>& path) {
-            std::vector<std::int32_t> result{0};
-            for (std::size_t i = 1; i < path.size(); ++i) {
-                result.push_back(result.back() +
-                                 length(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
-            }
-            return result;
-        }
+        constexpr std::int32_t kNeck = 10 * kSub; // length over which a river draws in at a crossing
+        constexpr std::int32_t kNeckPercent = 75;
 
         // The unit normal of the path at point `k`, scaled to `scale`.
         Point normal(const std::vector<Point>& path, std::size_t k, std::int32_t scale) {
@@ -115,145 +104,252 @@ namespace kr::mapgen::detail {
             return p.x <= 0 || p.y <= 0 || p.x >= high || p.y >= high;
         }
 
-        // Rivers run as chains of whole borders, from a map edge where there is one, across the grain of the
-        // tiles where they can: a ridge there would be jagged. The rest stays rock.
-        std::vector<Material> chooseMaterials(const Context& context, const Plan& plan) {
-            std::vector<Material> materials(plan.borders.size(), Material::Rock);
-            std::vector<std::int32_t> size(plan.borders.size(), 0);
-            std::int64_t total = 0;
-            for (std::size_t b = 0; b < plan.borders.size(); ++b) {
-                if (plan.borders[b].relation != Relation::Ally) {
-                    size[b] = arcs(plan.borders[b].path).back() / kSub;
-                    total += size[b];
-                }
-            }
-            std::int64_t left = total * plan.character.wetness / 1000;
-            core::RandomStream random = context.random(Pass::Barriers, 0);
-            const auto usable = [&](std::size_t b) {
-                return materials[b] == Material::Rock && size[b] >= 12;
-            };
-            while (left > 20) {
-                std::int32_t best = -1;
-                std::int32_t bestScore = 0;
-                for (std::size_t b = 0; b < plan.borders.size(); ++b) {
-                    if (!usable(b)) {
-                        continue;
-                    }
-                    const Point a = plan.borders[b].path.front();
-                    const Point z = plan.borders[b].path.back();
-                    std::int32_t score = 1 + random.below(1000);
-                    score += onEdge(context, a) || onEdge(context, z) ? 1200 : 0;
-                    score += std::int64_t{z.x - a.x} * (z.y - a.y) < 0 ? 600 : 0;
-                    if (score > bestScore) {
-                        best = static_cast<std::int32_t>(b);
-                        bestScore = score;
-                    }
-                }
-                if (best < 0) {
-                    break;
-                }
-                materials[at(best)] = Material::Water;
-                left -= size[at(best)];
-                const Border& first = plan.borders[at(best)];
-                Point end = onEdge(context, first.path.back()) ? first.path.front() : first.path.back();
-                Point from = end == first.path.back() ? first.path.front() : first.path.back();
-                // Downstream: on through the straightest border at each junction.
-                while (left > 0 && !onEdge(context, end)) {
-                    std::int32_t next = -1;
-                    std::int64_t straightest = 0;
-                    Point far{};
-                    for (std::size_t b = 0; b < plan.borders.size(); ++b) {
-                        const std::vector<Point>& path = plan.borders[b].path;
-                        if (!usable(b) || (path.front() != end && path.back() != end)) {
-                            continue;
-                        }
-                        const Point other = path.front() == end ? path.back() : path.front();
-                        const std::int32_t ax = end.x - from.x;
-                        const std::int32_t ay = end.y - from.y;
-                        const std::int32_t bx = other.x - end.x;
-                        const std::int32_t by = other.y - end.y;
-                        const std::int64_t cosine =
-                            (std::int64_t{ax} * bx + std::int64_t{ay} * by) * 1000 /
-                            std::max(std::int64_t{length(ax, ay)} * length(bx, by), std::int64_t{1});
-                        if (next < 0 || cosine > straightest) {
-                            next = static_cast<std::int32_t>(b);
-                            straightest = cosine;
-                            far = other;
-                        }
-                    }
-                    if (next < 0) {
-                        break;
-                    }
-                    materials[at(next)] = Material::Water;
-                    left -= size[at(next)];
-                    from = end;
-                    end = far;
-                }
-            }
-            return materials;
-        }
-
         std::int32_t pointAt(const std::vector<std::int32_t>& arc, std::int32_t distance) {
             const auto found = std::lower_bound(arc.begin(), arc.end(), distance);
             return static_cast<std::int32_t>(
                 std::min<std::ptrdiff_t>(found - arc.begin(), static_cast<std::ptrdiff_t>(arc.size()) - 1));
         }
 
-        void cutBorder(const Context& context, const Plan& plan, Border& border, Material material,
-                       std::int32_t radius, core::RandomStream& random) {
-            const GeneratorNumbers& numbers = context.numbers;
+        // How one border is to be closed.
+        struct Barrier {
+            Material material = Material::Rock;
+            std::int32_t from = 0; // core radius at the front of the path, in sub-units
+            std::int32_t to = 0;   // and at its back
+            std::int32_t chain = -1;
+            // The widest river or main ridge of another border meeting each end, which an opening keeps off.
+            std::int32_t meetingFront = 0;
+            std::int32_t meetingBack = 0;
+        };
+
+        // A passage asked for, at a distance along the border's path.
+        struct Cut {
+            std::int32_t centre = 0; // sub-units
+            std::int32_t width = 0;  // walkable tiles
+        };
+
+        std::int32_t widestOpening(const Context& context, const Plan& plan) {
+            const Range width = context.numbers.openingWidth;
+            return width.low + (width.high - width.low) * plan.character.openness / 1000;
+        }
+
+        // The part of the path, in sub-units, in which an opening stays clear of the junctions at its ends.
+        std::pair<std::int32_t, std::int32_t> openRoom(const Barrier& barrier, std::int32_t total,
+                                                       std::int32_t widest) {
+            const std::int32_t own = std::max(barrier.from, barrier.to);
+            const std::int32_t spare = (widest / 2 + 4) * kSub;
+            return {std::max(own, barrier.meetingFront) + spare,
+                    total - std::max(own, barrier.meetingBack) - spare};
+        }
+
+        std::int32_t openingSpacing(const Plan& plan) {
+            return 75 - plan.character.openness * 45 / 1000;
+        }
+
+        // The openings of a border that is crossed on its own, spread along it.
+        std::vector<Cut> spreadCuts(const Context& context, const Plan& plan, const Barrier& barrier,
+                                    std::int32_t total, core::RandomStream& random) {
+            const std::int32_t widest = widestOpening(context, plan);
+            const auto [low, high] = openRoom(barrier, total, widest);
+            std::vector<Cut> cuts;
+            if (high < low) {
+                return cuts;
+            }
+            const std::int32_t margin = low / kSub;
+            const std::int32_t usable = (high - low) / kSub;
+            const std::int32_t spacing = openingSpacing(plan);
+            std::int32_t count = std::max(1, (total / kSub + spacing / 2) / spacing);
+            count = std::min(count, usable / context.numbers.openingSpacing + 1);
+            const std::int32_t stride = count > 1 ? usable / (count - 1) : 0;
+            const std::int32_t play = count > 1 ? (stride - context.numbers.openingSpacing) / 2 : usable / 3;
+            for (std::int32_t i = 0; i < count; ++i) {
+                const std::int32_t centre =
+                    std::clamp((count > 1 ? margin + i * stride : margin + usable / 2) +
+                                   random.signedRange(std::max(play, 0)),
+                               margin, margin + usable);
+                cuts.push_back({centre * kSub, random.between(context.numbers.openingWidth.low, widest)});
+            }
+            return cuts;
+        }
+
+        // The broad way through a barrier between friends, on a border long enough to stay a barrier.
+        void friendlyCut(std::int32_t total, std::int32_t widest, core::RandomStream& random,
+                         std::vector<Cut>& cuts) {
+            const std::int32_t width = random.between(3 * widest / 2, 2 * widest);
+            if (total >= (width + 20) * kSub) {
+                cuts.push_back({total / 2, width});
+            }
+        }
+
+        // The crossings of a river, spread along its whole course and not border by border, so that it runs
+        // on unbroken past the junctions. Friends get a broad crossing on each long enough border they share.
+        void cutRiver(const Context& context, const Plan& plan, const Chain& chain,
+                      const std::vector<Barrier>& barriers, core::RandomStream& random,
+                      std::vector<std::vector<Cut>>& cuts) {
+            const std::int32_t widest = widestOpening(context, plan);
+            struct Room {
+                std::size_t border = 0;
+                std::int32_t low = 0;
+                std::int32_t tiles = 0;
+            };
+            std::vector<Room> rooms;
+            std::int32_t usable = 0;
+            std::int32_t tiles = 0;
+            for (const std::int32_t index : chain.borders) {
+                const std::size_t b = at(index);
+                const std::int32_t total = arcs(plan.borders[b].path).back();
+                const auto [low, high] = openRoom(barriers[b], total, widest);
+                if (plan.borders[b].relation == Relation::Ally) {
+                    friendlyCut(total, widest, random, cuts[b]);
+                    continue;
+                }
+                tiles += total / kSub;
+                if (high >= low) {
+                    rooms.push_back({b, low, (high - low) / kSub});
+                    usable += (high - low) / kSub;
+                }
+            }
+            if (rooms.empty()) {
+                return;
+            }
+            // Each crossing breaks the water, so a river has fewer than a ridge and keeps them far enough
+            // apart that what lies between still reads as river and not as a pond.
+            const std::int32_t spacing = openingSpacing(plan) * 3 / 2;
+            // A single crossing between enemies is a stalemate, so the main river has two or more.
+            std::int32_t count =
+                std::max(chain.mouth == Mouth::Edge ? 2 : 1, (tiles + spacing / 2) / spacing);
+            count = std::min(count, usable / (2 * context.numbers.openingSpacing) + 1);
+            const std::int32_t stride = usable / count;
+            for (std::int32_t i = 0; i < count; ++i) {
+                std::int32_t along = i * stride + stride / 2 + random.signedRange(stride / 4);
+                for (const Room& room : rooms) {
+                    if (along <= room.tiles) {
+                        cuts[room.border].push_back(
+                            {room.low + along * kSub,
+                             random.between(context.numbers.openingWidth.low, widest)});
+                        break;
+                    }
+                    along -= room.tiles;
+                }
+            }
+        }
+
+        void cutBorder(Border& border, const Barrier& barrier, std::vector<Cut> cuts) {
+            const std::vector<std::int32_t> arc = arcs(border.path);
+            const std::int32_t total = std::max(arc.back(), 1);
+            const std::size_t last = border.path.size() - 1;
+            const bool water = barrier.material == Material::Water;
+            const auto radiusAt = [&](std::size_t k) {
+                return barrier.from +
+                       static_cast<std::int32_t>(std::int64_t{barrier.to - barrier.from} * arc[k] / total);
+            };
+            std::ranges::sort(cuts, {}, &Cut::centre);
+            std::size_t first = 0;
+            const auto close = [&](std::size_t end) {
+                border.closed.push_back({first, end, barrier.material, radiusAt(first), radiusAt(end)});
+            };
+            for (const Cut& cut : cuts) {
+                Opening opening;
+                opening.index = static_cast<std::size_t>(pointAt(arc, cut.centre));
+                opening.centre = border.path[opening.index];
+                opening.width = cut.width;
+                // Water closes a tile more than its vertices and rock a tile less.
+                const std::int32_t radius = radiusAt(opening.index);
+                opening.gap = (water ? radius * kNeckPercent / 100 : radius) +
+                              (opening.width + (water ? 2 : 0)) * kSub / 2;
+                const auto before = static_cast<std::size_t>(pointAt(arc, cut.centre - opening.gap));
+                const auto after = static_cast<std::size_t>(pointAt(arc, cut.centre + opening.gap));
+                if (before > first) {
+                    close(before - 1);
+                }
+                first = std::max(first, after);
+                border.openings.push_back(opening);
+            }
+            if (first < last) {
+                close(last);
+            }
+        }
+
+        // Between friends at most a spur from one end, the rest open.
+        void spur(const Context& context, const Plan& plan, Border& border, std::int32_t radius,
+                  core::RandomStream& random) {
             const std::vector<std::int32_t> arc = arcs(border.path);
             const std::int32_t total = arc.back();
             const std::size_t last = border.path.size() - 1;
-            const std::int32_t openness = plan.character.openness;
-
-            if (border.relation == Relation::Ally) {
-                // Between friends at most a spur from one end, the rest open.
-                if (total < 24 * kSub || !random.chance(1000 - openness, 1000)) {
-                    return;
-                }
-                const std::int32_t reach = total * random.between(30, 60) / 100;
-                const bool fromBack = onEdge(context, border.path.back());
-                const auto cut = static_cast<std::size_t>(pointAt(arc, fromBack ? total - reach : reach));
-                border.closed.push_back({fromBack ? cut : 0, fromBack ? last : cut, Material::Rock, radius});
+            if (total < 24 * kSub || !random.chance(1000 - plan.character.openness, 1000)) {
                 return;
             }
+            const std::int32_t reach = total * random.between(30, 60) / 100;
+            const bool fromBack = onEdge(context, border.path.back());
+            const auto cut = static_cast<std::size_t>(pointAt(arc, fromBack ? total - reach : reach));
+            border.closed.push_back(
+                {fromBack ? cut : 0, fromBack ? last : cut, Material::Rock, radius, radius});
+        }
 
-            const Range width = numbers.openingWidth;
-            const std::int32_t widest = width.low + (width.high - width.low) * openness / 1000;
-            const std::int32_t tiles = total / kSub;
-            const std::int32_t margin = radius / kSub + widest / 2 + 4;
-            const std::int32_t usable = tiles - 2 * margin;
-            std::size_t first = 0;
-            if (usable >= 0) {
-                const std::int32_t spacing = 75 - openness * 45 / 1000;
-                std::int32_t count = std::max(1, (tiles + spacing / 2) / spacing);
-                count = std::min(count, usable / numbers.openingSpacing + 1);
-                const std::int32_t stride = count > 1 ? usable / (count - 1) : 0;
-                const std::int32_t play = count > 1 ? (stride - numbers.openingSpacing) / 2 : usable / 3;
-                for (std::int32_t i = 0; i < count; ++i) {
-                    const std::int32_t centre =
-                        std::clamp((count > 1 ? margin + i * stride : margin + usable / 2) +
-                                       random.signedRange(std::max(play, 0)),
-                                   margin, margin + usable);
-                    Opening opening;
-                    opening.index = static_cast<std::size_t>(pointAt(arc, centre * kSub));
-                    opening.centre = border.path[opening.index];
-                    opening.width = random.between(width.low, widest);
-                    // Water closes a tile more than its vertices and rock a tile less.
-                    opening.gap = radius + (opening.width + (material == Material::Water ? 2 : 0)) * kSub / 2;
-                    const auto before = static_cast<std::size_t>(pointAt(arc, centre * kSub - opening.gap));
-                    const auto after = static_cast<std::size_t>(pointAt(arc, centre * kSub + opening.gap));
-                    if (before > first) {
-                        border.closed.push_back({first, before - 1, material, radius});
-                    }
-                    first = std::max(first, after);
-                    border.openings.push_back(opening);
+        // Material and width of every border: the chains' own, rock of a drawn width for the rest.
+        std::vector<Barrier> barriersOf(const Context& context, const Plan& plan) {
+            const GeneratorNumbers& numbers = context.numbers;
+            // Barriers widen on a map larger than its players need, by about the root of the ratio.
+            const std::int32_t recommended = recommendedEdge(context.players, numbers);
+            const auto widening =
+                std::clamp(static_cast<std::int32_t>(core::isqrt(static_cast<std::uint64_t>(context.size) *
+                                                                 10'000 / at(recommended))),
+                           100, numbers.widthCapPercent);
+            std::vector<Barrier> barriers(plan.borders.size());
+            for (std::size_t b = 0; b < plan.borders.size(); ++b) {
+                core::RandomStream random =
+                    context.random(Pass::Barriers, static_cast<std::int32_t>(b) + 0x10000);
+                const Range width = numbers.ridgeWidth;
+                const std::int32_t widest =
+                    width.low + (width.high - width.low) * plan.character.ruggedness / 1000;
+                const std::int32_t radius =
+                    std::max(random.between(width.low, widest) * kSub / 2 * widening / 100, kSub * 5 / 2);
+                barriers[b].from = barriers[b].to = radius;
+            }
+            for (std::size_t c = 0; c < plan.chains.size(); ++c) {
+                const Chain& chain = plan.chains[c];
+                const bool water = chain.material == Material::Water;
+                std::int32_t total = 0;
+                for (const std::int32_t b : chain.borders) {
+                    total += arcs(plan.borders[at(b)].path).back() / kSub;
+                }
+                std::int32_t passed = 0;
+                for (std::size_t i = 0; i < chain.borders.size(); ++i) {
+                    Barrier& barrier = barriers[at(chain.borders[i])];
+                    const std::int32_t tiles = arcs(plan.borders[at(chain.borders[i])].path).back() / kSub;
+                    // A river is narrow at its source and broad at its mouth.
+                    const auto radiusAt = [&](std::int32_t along) {
+                        const std::int32_t percent = water ? 75 + 45 * along / std::max(total, 1) : 100;
+                        return std::max(chain.radius * percent / 100, water ? kSub * 7 / 4 : kSub * 5 / 2);
+                    };
+                    const std::int32_t start = radiusAt(passed);
+                    passed += tiles;
+                    const std::int32_t end = radiusAt(passed);
+                    barrier.material = chain.material;
+                    barrier.from = chain.reversed[i] != 0 ? end : start;
+                    barrier.to = chain.reversed[i] != 0 ? start : end;
+                    barrier.chain = static_cast<std::int32_t>(c);
                 }
             }
-            if (first < last) {
-                border.closed.push_back({first, last, material, radius});
+            for (std::size_t b = 0; b < plan.borders.size(); ++b) {
+                const std::vector<Point>& path = plan.borders[b].path;
+                for (std::size_t o = 0; o < plan.borders.size(); ++o) {
+                    if (o == b || barriers[o].chain < 0) {
+                        continue;
+                    }
+                    const std::vector<Point>& other = plan.borders[o].path;
+                    if (other.front() == path.front() || other.back() == path.front()) {
+                        barriers[b].meetingFront =
+                            std::max(barriers[b].meetingFront,
+                                     other.front() == path.front() ? barriers[o].from : barriers[o].to);
+                    }
+                    if (other.front() == path.back() || other.back() == path.back()) {
+                        barriers[b].meetingBack =
+                            std::max(barriers[b].meetingBack,
+                                     other.front() == path.back() ? barriers[o].from : barriers[o].to);
+                    }
+                }
             }
+            return barriers;
         }
 
     }
@@ -329,7 +425,6 @@ namespace kr::mapgen::detail {
     }
 
     void closeBorders(const Context& context, Plan& plan) {
-        const GeneratorNumbers& numbers = context.numbers;
         for (std::size_t b = 0; b < plan.borders.size(); ++b) {
             Border& border = plan.borders[b];
             const std::int32_t teamA = plan.regions[at(border.regionA)].team;
@@ -339,23 +434,33 @@ namespace kr::mapgen::detail {
                                                      : Relation::Enemy;
             bend(context, border.path, static_cast<std::int32_t>(b), plan.character.ruggedness);
         }
-        const std::vector<Material> materials = chooseMaterials(context, plan);
-        // Barriers widen on a map larger than its players need, by about the root of the ratio.
-        const std::int32_t recommended = recommendedEdge(context.players, numbers);
-        const auto widening =
-            std::clamp(static_cast<std::int32_t>(
-                           core::isqrt(static_cast<std::uint64_t>(context.size) * 10'000 / at(recommended))),
-                       100, numbers.widthCapPercent);
+        plan.chains = chooseChains(context, plan);
+        const std::vector<Barrier> barriers = barriersOf(context, plan);
+        std::vector<std::vector<Cut>> cuts(plan.borders.size());
+        for (std::size_t c = 0; c < plan.chains.size(); ++c) {
+            if (plan.chains[c].material == Material::Water) {
+                core::RandomStream random =
+                    context.random(Pass::Barriers, static_cast<std::int32_t>(c) + 0x20000);
+                cutRiver(context, plan, plan.chains[c], barriers, random, cuts);
+            }
+        }
         for (std::size_t b = 0; b < plan.borders.size(); ++b) {
             core::RandomStream random = context.random(Pass::Barriers, static_cast<std::int32_t>(b) + 1);
-            const bool water = materials[b] == Material::Water;
-            const Range width = water ? numbers.riverWidth : numbers.ridgeWidth;
-            const std::int32_t widest =
-                water ? width.high : width.low + (width.high - width.low) * plan.character.ruggedness / 1000;
-            const std::int32_t radius =
-                std::max(random.between(width.low, widest) * kSub / 2 * widening / 100,
-                         water ? kSub * 7 / 4 : kSub * 5 / 2);
-            cutBorder(context, plan, plan.borders[b], materials[b], radius, random);
+            Border& border = plan.borders[b];
+            const Barrier& barrier = barriers[b];
+            if (border.relation == Relation::Ally && barrier.chain < 0) {
+                spur(context, plan, border, barrier.from, random);
+                continue;
+            }
+            if (barrier.material == Material::Rock) {
+                const std::int32_t total = arcs(border.path).back();
+                cuts[b] = spreadCuts(context, plan, barrier, total, random);
+                if (border.relation == Relation::Ally) {
+                    cuts[b].clear();
+                    friendlyCut(total, widestOpening(context, plan), random, cuts[b]);
+                }
+            }
+            cutBorder(border, barrier, std::move(cuts[b]));
         }
     }
 
@@ -378,11 +483,25 @@ namespace kr::mapgen::detail {
                     if (stretch.material != material) {
                         continue;
                     }
+                    const std::vector<std::int32_t> arc = arcs(border.path);
+                    const std::int32_t span = std::max(arc[stretch.last] - arc[stretch.first], 1);
                     for (std::size_t k = stretch.first; k < stretch.last; ++k) {
                         const Point p = border.path[k];
                         const std::int32_t wave = swell.sample(p.x / kSub, p.y / kSub).toInt() - 128;
+                        std::int32_t percent = 100;
+                        for (const Opening& opening : border.openings) {
+                            const std::int32_t off = std::abs(arc[k] - arc[opening.index]) - opening.gap;
+                            if (water && off < kNeck) {
+                                percent = std::min(percent, kNeckPercent + (100 - kNeckPercent) *
+                                                                               std::max(off, 0) / kNeck);
+                            }
+                        }
+                        const std::int32_t even =
+                            stretch.radius +
+                            static_cast<std::int32_t>(std::int64_t{stretch.endRadius - stretch.radius} *
+                                                      (arc[k] - arc[stretch.first]) / span);
                         const std::int32_t radius =
-                            std::max(stretch.radius * (100 + wave * swing / 128) / 100, least);
+                            std::max(even * percent / 100 * (100 + wave * swing / 128) / 100, least);
                         stampSegment(masks.barrier, p, border.path[k + 1], radius, value);
                         stampSegment(fringe, p, border.path[k + 1], radius + (water ? kSub : kSub * 5 / 2),
                                      value);
