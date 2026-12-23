@@ -98,10 +98,12 @@ already has a built town. The generator does not touch buildings; it only knows 
   same number of places where a mine really fits, iron above all, because not every shape of mountain takes one. The
   arrangement differs freely. A setting loosens this from competitive to uneven; the conditions of play hold at any
   value. Coal follows from what the gold and iron at a start need to be used up.
+- **A map without iron** is valid when no player has any: everybody then fights with leather and wood, without the
+  highest tier. Iron missing for only some of the players is a fault, on an uneven map too.
 - **Fairness** is judged between teams, not between players. For an even map the plan is mirrored or rotated and the
   terrain made separately, because mine sites and slopes do not survive a mirror; equal amounts in a different
   arrangement are the model. Symmetry is an option of the generator, not of editing by hand. Uneven maps are welcome,
-  but every player always keeps the full set of deposits, room for a town and a connection.
+  but every player always keeps the full set of deposits the map offers, room for a town and a connection.
 
 ### Look
 
