@@ -131,6 +131,7 @@ namespace kr::mapdoc {
         content::MissionAiSetups aiSetups{};
         std::vector<content::MapLocationSetup> locations; // index = player
         std::uint8_t defaultHuman = 0;
+        std::optional<content::MapFog> fog{};
         TeamNumbers teams{};
     };
 
@@ -263,6 +264,8 @@ namespace kr::mapdoc {
         // Locks or allows trade in ware id `ware` for `player`. False, changing nothing, when there is no
         // such player or ware.
         bool setTradeLock(std::uint8_t player, std::uint8_t ware, bool locked);
+        // Sets what the map says about the fog of war.
+        void setMapFog(content::MapFog fog);
         // The changes since the last call. Also clears the document terrain's write journals.
         [[nodiscard]] Change takeChange();
 

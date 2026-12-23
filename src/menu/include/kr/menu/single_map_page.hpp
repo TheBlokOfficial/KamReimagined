@@ -48,7 +48,7 @@ namespace kr::menu {
         // the dropdown is disabled.
         [[nodiscard]] std::optional<data::Rgb8> selectedColor() const { return m_chosenColor; }
 
-        // The "Dynamic fog" checkbox (ADR-0029); reset to the map type's default when a map is selected.
+        // The "Dynamic fog" checkbox: the map's value from the choice of a map, then the player's click.
         [[nodiscard]] bool selectedDynamicFog() const noexcept { return m_fogDynamic; }
 
         // Call when the page is shown: scrolls the selected map into view and requests its preview again, as
@@ -116,7 +116,7 @@ namespace kr::menu {
         std::optional<data::Rgb8> m_chosenColor;
         ui::ControlId m_dynamicFog = ui::kNoControl;
         bool m_fogDynamic = true;
-        int m_fogMap = ui::kNoListKey; // the map the checkbox was last reset for
+        int m_fogMap = ui::kNoListKey; // the map the checkbox was last set for
         ui::ControlId m_start = ui::kNoControl;
         ui::ControlId m_back = ui::kNoControl;
         int m_selected = ui::kNoListKey;

@@ -298,7 +298,7 @@ TODO: the control for the default human has no place yet.
 ### Menu and pages without a tab
 
 **Menu:** the match's menu page cut to what belongs in the editor, with the same widgets, sizes, spacing and positions
-under the tabs, without a title: "Zapisz mapę", "Test mapy", "Rozmiar mapy", "Ustawienia" and, after the larger gap, "Zamknij edytor". Opening and creating maps
+under the tabs, without a title: "Zapisz mapę", "Test mapy", "Rozmiar mapy", "Ustawienia mapy", "Ustawienia" and, after the larger gap, "Zamknij edytor". Opening and creating maps
 belongs to the main menu's editor page. Music and the map's name do not belong here; the name already stands over the
 map. A save or test failure shows under the buttons. Settings opens the match's settings form.
 
@@ -312,6 +312,10 @@ The message is a hint while all sides are 0, the allowed sides (32 to 256) when 
 the houses, units and start positions a cut removes. "Zastosuj" is disabled in the first two cases. While the page
 shows, the minimap draws the new bounds as a frame, shrinking the picture if they reach past the map. Enter in a field
 only leaves it, so no stray key cuts the map; Esc leads back.
+
+"Ustawienia mapy" replaces the menu with a view under its own title, one section per kind of setting. The fog's section: the
+caption "Mgła wojny", the checkboxes "Dynamiczna" (checked for a map that says nothing) and "Zablokuj w lobby", each with a
+hint naming the fog of war in full. "Wróć" follows; Esc and the Menu tab lead back too. Each change is one undo step.
 
 **Pages without a tab.** The validation list and the selected house or group replace the content, keep the chosen tab,
 show no sub-tabs and use the title line for their title.

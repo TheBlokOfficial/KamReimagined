@@ -15,7 +15,8 @@ namespace kr::game {
         constexpr int kSaveY = ui::kSidePageTop;
         constexpr int kTryY = kSaveY + ui::kSidePageButtonStep;
         constexpr int kResizeY = kTryY + ui::kSidePageButtonStep;
-        constexpr int kSettingsY = kResizeY + ui::kSidePageButtonStep;
+        constexpr int kMapSettingsY = kResizeY + ui::kSidePageButtonStep;
+        constexpr int kSettingsY = kMapSettingsY + ui::kSidePageButtonStep;
         constexpr int kLeaveY = kSettingsY + kMenuButtonHeight + kMenuQuitGap;
 
         constexpr int kStatusY = kLeaveY + kMenuButtonHeight + ui::kSidePageGap;
@@ -24,7 +25,8 @@ namespace kr::game {
     }
 
     EditorMenuPage::EditorMenuPage(ui::UiTree& tree, const data::LocalizedTexts& texts)
-        : EditorPage(tree), m_tree(tree), m_entry(tree, root(), texts), m_resize(tree, root(), texts) {
+        : EditorPage(tree), m_tree(tree), m_entry(tree, root(), texts), m_mapSettings(tree, root(), texts),
+          m_resize(tree, root(), texts) {
         const auto addPage = [&] {
             return tree.addPanel({0, kSubPageY, kMenuPageWidth, ui::kSidePageHeight}, root());
         };
@@ -39,6 +41,7 @@ namespace kr::game {
         m_save = addButton(kSaveY, data::kTextEditorSaveMap);
         m_try = addButton(kTryY, data::kTextEditorTry);
         m_resizeButton = addButton(kResizeY, data::kTextEditorResize);
+        m_openMapSettings = addButton(kMapSettingsY, data::kTextEditorMapSettings);
         m_settings = addButton(kSettingsY, kMenuSettingsText);
         m_leave = addButton(kLeaveY, data::kTextEditorDiscard);
         m_statusLabel = tree.addLabel({0, kStatusY, kMenuPageWidth, kStatusHeight}, {}, ui::FontId::Grey,
@@ -58,6 +61,10 @@ namespace kr::game {
             if (const std::optional<NameEntry::Result> result = m_entry.handle(m_tree, update)) {
                 apply(*result);
             }
+            return;
+        }
+        if (m_mapSettings.isOpen()) {
+            m_mapSettings.handle(update, session);
             return;
         }
         if (m_resize.isOpen()) {
@@ -92,6 +99,8 @@ namespace kr::game {
                 requestTry();
             } else if (click.control == m_resizeButton) {
                 m_resize.open(m_tree);
+            } else if (click.control == m_openMapSettings) {
+                m_mapSettings.open();
             } else if (click.control == m_settings) {
                 m_request = EditorRequest{.kind = EditorRequest::Kind::Settings};
             } else if (click.control == m_leave) {
@@ -128,10 +137,15 @@ namespace kr::game {
     void EditorMenuPage::home() {
         m_entry.close(m_tree);
         m_resize.close(m_tree);
+        m_mapSettings.close();
         m_asked = false;
     }
 
     bool EditorMenuPage::escape() {
+        if (m_mapSettings.isOpen()) {
+            m_mapSettings.close();
+            return true;
+        }
         if (m_entry.isOpen()) {
             m_entry.close(m_tree);
             return true;
@@ -144,12 +158,14 @@ namespace kr::game {
     }
 
     void EditorMenuPage::refresh(ui::UiTree& tree, const EditorSession& session) {
+        m_mapSettings.refresh(tree, session);
         showView(tree);
         m_resize.refresh(tree, session);
     }
 
     void EditorMenuPage::showView(ui::UiTree& tree) {
         tree.control(m_menuRoot).visible = atHome();
+        m_mapSettings.showView(tree);
         tree.control(m_quitRoot).visible = m_asked;
         tree.control(m_statusLabel).visible = !m_status.empty();
         tree.control(m_statusLabel).text = m_status;

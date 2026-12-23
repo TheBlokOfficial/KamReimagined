@@ -127,9 +127,6 @@ namespace kr::host {
 
         m_map.reset();
         m_saveRequest.reset();
-        if (!m_save) {
-            m_mapFog = m_state.fog;
-        }
         m_save = std::move(save);
         m_state.saveName = m_save->name;
         m_state.saveTick = m_save->tick;
@@ -509,7 +506,6 @@ namespace kr::host {
                 m_state.saveTick = 0;
                 m_state.savedHands.clear();
                 m_state.fightMode = false;
-                m_state.fog = m_mapFog;
                 m_state.speedStep = 0;
                 for (LobbySlotState& slot : m_state.slots) {
                     if (isHuman(slot)) {
@@ -521,6 +517,7 @@ namespace kr::host {
             }
             m_saveRequest.reset();
             m_map = std::move(map);
+            m_state.fog = m_map && m_map->fog ? m_map->fog->dynamic : m_ownerFog;
             m_state.mapKey = request.text;
             m_state.mapHash = m_map ? m_map->hash : 0;
             for (LobbySlotState& slot : m_state.slots) {
@@ -539,8 +536,13 @@ namespace kr::host {
             const bool fog = (request.value & kFogBit) != 0;
             const auto speed = static_cast<std::uint8_t>(request.value >> kSpeedShift);
             if (m_save || (request.value & ~kOptionBits) != 0 || speed > net::kMaxLobbySpeedStep ||
-                (fight == m_state.fightMode && fog == m_state.fog && speed == m_state.speedStep)) {
+                (fight == m_state.fightMode && fog == m_state.fog && speed == m_state.speedStep) ||
+                (fog != m_state.fog && m_map && m_map->fog && m_map->fog->locked)) {
                 return false;
+            }
+            // The word carries the fog shown with every option, so only a change of it is the owner's choice.
+            if (fog != m_state.fog) {
+                m_ownerFog = fog;
             }
             m_state.fightMode = fight;
             m_state.fog = fog;

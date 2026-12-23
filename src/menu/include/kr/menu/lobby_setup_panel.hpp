@@ -65,6 +65,10 @@ namespace kr::menu {
         // The chosen map, nullptr when none.
         [[nodiscard]] const content::MapEntry* selectedMap() const noexcept;
 
+        // Sets the fog to the chosen map's value, else to the owner's last choice, as a room does on a map
+        // change; for a panel without a room.
+        void applyMapFog(ui::UiTree& tree);
+
         // The map preview, fully revealed whatever the map allows, with a marker on every location a player
         // can take, drawn since the last call, once; empty while it is unchanged. It is hidden, not
         // replaced, when no map is chosen or its files cannot be read.
@@ -91,7 +95,8 @@ namespace kr::menu {
 
         // The match options at the bottom of the panel: peacetime (shown disabled at 0, the game has none),
         // the peacetime game speed (disabled with it) and the game speed. The speed and the "Dynamic fog"
-        // checkbox above the options are the host's once a map is chosen, and fixed by a save.
+        // checkbox above the options are the host's once a map is chosen, and fixed by a save; a map that
+        // locks its fog fixes the checkbox.
         void buildOptions(ui::UiTree& tree, ui::ControlId panel, const data::LocalizedTexts& texts);
         void refreshOptions(ui::UiTree& tree);
         [[nodiscard]] bool updateOptions(ui::UiTree& tree, const ui::UiUpdate& update);
@@ -101,6 +106,7 @@ namespace kr::menu {
         ui::ControlId m_speedAfterPt = ui::kNoControl;
         ui::ControlId m_dynamicFog = ui::kNoControl;
         bool m_host = false;
+        bool m_ownerFog = true; // the host's last click on the fog checkbox
 
         ui::ControlId m_radio = ui::kNoControl;
         ui::ControlId m_drop = ui::kNoControl;

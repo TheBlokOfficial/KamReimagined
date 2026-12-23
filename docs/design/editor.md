@@ -35,7 +35,7 @@ The order is the order of work wherever the slices leave a choice.
 | 13 | New map with a chosen size: grass with rare grass variants and slightly uneven ground, one player, nothing else | partly (generator window) | C1 |
 | 14 | Resize a map: tiles added or cut on each of the four sides, shown as a frame on the minimap and applied by a button as one undo step; not live, because a cut also removes houses and units | yes (live) | C5 |
 | 15 | Fog reveal markers: discs of a chosen radius, or the whole map, that a player knows from the start; under dynamic fog they are explored but not watched, so enemy houses there show only once sighted; [the page](editor-panel.md#players-settings-ends-336) | yes | C6 |
-| 16 | Dynamic fog as a setting of the map: on or off by default, and optionally locked so the lobby cannot change it; the test match uses it | no | C7 |
+| 16 | Dynamic fog as a setting of the map: on or off by default, and optionally locked so the lobby cannot change it; the test match uses it | yes | C7 |
 
 ### From Remake, put off
 
@@ -360,6 +360,12 @@ the members of the old and new team.
 player's settings). The lobby opens with them and may override what it shows itself; what it does not show stays as the
 map says.
 
+The map's fog setting (dynamic or classic, optionally locked) is applied whenever a map is chosen, on the single map
+page and in the lobby; the player's or host's click holds until another map is chosen, and a locked setting is shown
+with the checkbox disabled, the room refusing a change. A map without the setting plays dynamic fog in single player
+and the host's own last choice in the lobby. A rematch keeps the room as it was, a resumed save keeps its own fog, and
+the test match plays the map's value, dynamic without one.
+
 **Player limits.** The editor adds up to 24; the format (`locations`) and the simulation hold 27. A lobby has 12 player
 slots, so at most 12 people play, plus the locations only a computer may take.
 
@@ -536,7 +542,7 @@ editor after a save reads the menu's map lists again (`Transition::closeEditor(m
    (`Untitled` for a new map). The opened map is untouched and no save is needed. The folder lies outside `Maps` and
    `MapsMP`, because the map list shows every subfolder of those, and the file carries the map's name, because the match
    takes its name from the file. A copy that cannot be written shows the reason on the Menu page.
-3. Return `Transition::playMap` with that path, the player as `hand` and dynamic fog. The editor stays suspended under
+3. Return `Transition::playMap` with that path, the player as `hand` and the map's fog (dynamic when the map says nothing). The editor stays suspended under
    the match ([screen-contract.md](screen-contract.md)); restart and in-match saves reuse the scratch path. A save made
    in a test match keeps working after the scratch file is gone, because it holds its own world and start snapshot
    ([saves.md](../architecture/saves.md)).

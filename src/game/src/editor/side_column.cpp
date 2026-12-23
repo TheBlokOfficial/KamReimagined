@@ -82,9 +82,9 @@ namespace kr::game {
     void SideColumn::preset(const EditorShow& show) noexcept {
         if (show.page) {
             // In EditorShow::Page's order.
-            constexpr std::array<int, 12> kTabOfPage{kTerrainTab, kTerrainTab, kTerrainTab,    kTownTab,
-                                                     kTownTab,    kPlayersTab, kEditorMenuTab, kPlayersTab,
-                                                     kPlayersTab, kPlayersTab, kTerrainTab, kEditorMenuTab};
+            constexpr std::array<int, 12> kTabOfPage{
+                kTerrainTab,    kTerrainTab, kTerrainTab, kTownTab,    kTownTab,    kPlayersTab,
+                kEditorMenuTab, kPlayersTab, kPlayersTab, kPlayersTab, kTerrainTab, kEditorMenuTab};
             m_pages.select(kTabOfPage[static_cast<std::size_t>(*show.page)]);
             if (*show.page == EditorShow::Page::Problems) {
                 m_checks.list().open();

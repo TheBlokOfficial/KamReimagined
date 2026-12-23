@@ -2,6 +2,8 @@
 #include <kr/mapdoc/new_map.hpp>
 #include <kr/sim/passability.hpp>
 
+#include <utility>
+
 namespace kr::mapdoc {
 
     namespace {
@@ -25,7 +27,9 @@ namespace kr::mapdoc {
         }
         (void)stroke.takeChange(); // empties the terrain's write journals before the copy
         // A document of its own, so that the relief is where the map starts and not a step to undo.
-        return EditorDocument(content::MapDocument(flat.data()), rules);
+        content::MapDocument data = flat.data();
+        data.meta.fog = content::MapFog{};
+        return EditorDocument(std::move(data), rules);
     }
 
 }

@@ -236,5 +236,11 @@
     "10372": { "eng": "Tiles per side: above 0 adds, below 0 cuts", "pol": "Kafle na bok: powyżej 0 dodaje, poniżej 0 obcina" },
     "10390": { "eng": "Revealed area", "pol": "Odsłonięty obszar" },
     "10391": { "eng": "Radius: %d", "pol": "Promień: %d" },
-    "10392": { "eng": "Whole map", "pol": "Cała mapa" }
+    "10392": { "eng": "Whole map", "pol": "Cała mapa" },
+  "10410": { "eng": "Map settings", "pol": "Ustawienia mapy" },
+  "10411": { "eng": "Lock in the lobby", "pol": "Zablokuj w lobby" },
+  "10412": { "eng": "Fog of war", "pol": "Mgła wojny" },
+  "10413": { "eng": "Dynamic", "pol": "Dynamiczna" },
+  "10414": { "eng": "Dynamic fog of war is on by default", "pol": "Dynamiczna mgła wojny jest domyślnie włączona" },
+  "10415": { "eng": "The fog of war setting cannot be changed in the lobby", "pol": "Ustawienia mgły wojny nie można zmienić w lobby" }
 }

@@ -470,7 +470,8 @@ namespace kr::game {
         content::MatchRequest match;
         match.mapPath = m_tryCopy;
         match.hand = player;
-        match.dynamicFog = true; // a test game starts as a single map does from the menu
+        // As a single map starts from the menu.
+        match.dynamicFog = !document.meta.fog || document.meta.fog->dynamic;
         return Transition::playMap(std::move(match));
     }
 

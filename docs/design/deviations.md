@@ -146,6 +146,9 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d121"></a>
 - **#121 Zmianę rozmiaru mapy w edytorze można cofnąć:** strona „Rozmiar mapy” przyjmuje kafle na każdy bok, pokazuje nową ramkę na minimapie i przed zastosowaniem wylicza usuwane domy, jednostki i pozycje startowe; całość cofa jedno cofnięcie, a plik zmienia dopiero zapis. Remake po potwierdzeniu zapisuje mapę i wczytuje ją od nowa (bez cofania, niedostępne dla mapy jeszcze niezapisanej), a obcinany obszar pokazuje ramką na mapie. Faza 10.
 
+<a id="d122"></a>
+- **#122 Mapa ustawia mgłę wojny:** autor wybiera w edytorze ("Ustawienia mapy"), czy mgła dynamiczna jest domyślnie włączona i czy jest zablokowana. Wybór mapy zawsze ustawia checkbox na wartość mapy (także przy powrocie do niej), klik gracza obowiązuje do wyboru innej mapy, blokada wyłącza checkbox i serwer odrzuca zmianę. Mapa bez ustawienia zachowuje się jak dotąd. Remake nie ma takiego ustawienia mapy. Faza 10. Decyzja właściciela.
+
 ## Gospodarka
 
 <a id="d31"></a>

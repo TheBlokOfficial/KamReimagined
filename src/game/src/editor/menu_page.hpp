@@ -3,6 +3,7 @@
 #include "../quit_page.hpp"
 #include "editor_context.hpp"
 #include "editor_page.hpp"
+#include "map_settings_page.hpp"
 #include "name_entry.hpp"
 #include "resize_view.hpp"
 
@@ -15,9 +16,9 @@
 
 namespace kr::game {
 
-    // The Menu tab: saving, trying the map, the map's size, settings and, set apart, leaving the editor,
-    // without a title. In their place come the name to save under and the size page, which have one, and the
-    // question whether unsaved changes may be lost.
+    // The Menu tab: saving, trying the map, the map's size and settings, the game's settings and, set apart,
+    // leaving the editor, without a title. In their place come the name to save under, the size page and the
+    // map's settings, which have one, and the question whether unsaved changes may be lost.
     class EditorMenuPage final : public EditorPage {
     public:
         EditorMenuPage(ui::UiTree& tree, const data::LocalizedTexts& texts);
@@ -28,9 +29,9 @@ namespace kr::game {
         void click(const ui::UiUpdate& update, bool unsaved);
         void refresh(ui::UiTree& tree, const EditorSession& session) override;
         bool escape() override;
-        // Whether the menu itself is up, not the question, the name entry or the size page.
+        // Whether the menu itself is up, not the question or one of the views that take its place.
         [[nodiscard]] bool atHome() const noexcept {
-            return !m_entry.isOpen() && !m_resize.isOpen() && !m_asked;
+            return !m_entry.isOpen() && !m_resize.isOpen() && !m_mapSettings.isOpen() && !m_asked;
         }
         // The tiles the open size page would add on each side; all zeros without it.
         [[nodiscard]] mapdoc::MapResize resizeEntered() const noexcept { return m_resize.entered(); }
@@ -44,7 +45,7 @@ namespace kr::game {
         // The keys of a frame while textFocus().
         void textKeys(ui::UiTree& tree, const platform::Input& keys);
 
-        // Back to the menu itself, dropping the question and the name entry.
+        // Back to the menu itself, from the question or a view in its place.
         void home();
 
         // As the page's own button or the shortcut: save where the map came from, or try it.
@@ -76,11 +77,13 @@ namespace kr::game {
 
         ui::UiTree& m_tree;
         NameEntry m_entry;
+        MapSettingsPage m_mapSettings;
         ResizeView m_resize;
         ui::ControlId m_title = ui::kNoControl;
         ui::ControlId m_menuRoot = ui::kNoControl;
         ui::ControlId m_save = ui::kNoControl;
         ui::ControlId m_try = ui::kNoControl;
+        ui::ControlId m_openMapSettings = ui::kNoControl;
         ui::ControlId m_resizeButton = ui::kNoControl;
         ui::ControlId m_resizeTitle = ui::kNoControl;
         ui::ControlId m_settings = ui::kNoControl;

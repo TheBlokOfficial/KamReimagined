@@ -123,6 +123,10 @@ namespace kr::content::detail {
             writer.addBool("blockColors", meta.blockColors);
             writer.addBool("blockFullMapPreview", meta.blockFullMapPreview);
             writer.addBool("fight", document.map.fightMode);
+            if (meta.fog) {
+                writer.addBool("dynamicFog", meta.fog->dynamic);
+                writer.addBool("lockFog", meta.fog->locked);
+            }
             writer.endObject();
         }
 
@@ -557,7 +561,7 @@ namespace kr::content::detail {
             const JsonValue flags = root.find("flags");
             if (reader.object(flags, "flags",
                               {"playableAsSp", "special", "coop", "blockTeams", "blockColors",
-                               "blockFullMapPreview", "fight"})) {
+                               "blockFullMapPreview", "fight", "dynamicFog", "lockFog"})) {
                 meta.playableAsSp = reader.boolean(flags, "flags", "playableAsSp");
                 meta.special = reader.boolean(flags, "flags", "special");
                 meta.coop = reader.boolean(flags, "flags", "coop");
@@ -565,6 +569,11 @@ namespace kr::content::detail {
                 meta.blockColors = reader.boolean(flags, "flags", "blockColors");
                 meta.blockFullMapPreview = reader.boolean(flags, "flags", "blockFullMapPreview");
                 document.map.fightMode = reader.boolean(flags, "flags", "fight");
+                // Both or neither: a lock says nothing without the value it holds.
+                if (flags.find("dynamicFog").valid() || flags.find("lockFog").valid()) {
+                    meta.fog = MapFog{.dynamic = reader.boolean(flags, "flags", "dynamicFog"),
+                                      .locked = reader.boolean(flags, "flags", "lockFog")};
+                }
             }
         }
 

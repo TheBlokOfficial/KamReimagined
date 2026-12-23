@@ -329,12 +329,14 @@ namespace kr::menu {
     }
 
     void SingleMapPage::showSelection(ui::UiTree& tree) {
-        // A different map resets the fog to its type's default; re-applying the same map keeps the player's
-        // choice. The list holds skirmish maps only (campaign missions are not listed), so the default is
-        // dynamic.
+        // Choosing a map sets the fog to what the map says, dynamic when it says nothing; re-applying the
+        // same map keeps the player's choice.
         if (m_selected != ui::kNoListKey && m_selected != m_fogMap) {
-            tree.control(m_dynamicFog).value = 1;
-            m_fogDynamic = true;
+            const std::optional<content::MapFog>& fog =
+                m_entries[static_cast<std::size_t>(m_selected)].texts.fog;
+            m_fogDynamic = !fog || fog->dynamic;
+            tree.control(m_dynamicFog).value = m_fogDynamic ? 1 : 0;
+            tree.control(m_dynamicFog).enabled = !fog || !fog->locked;
             m_fogMap = m_selected;
         }
         if (m_selected == ui::kNoListKey) {

@@ -108,6 +108,22 @@ TEST_CASE("Undo to the start and redo to the end give the document back exactly"
     CHECK_FALSE(document.redo());
 }
 
+TEST_CASE("The map's fog setting undoes and redoes to the same file", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    EditorDocument document = EditorDocument::flat(8, 8, testing::rules());
+    const std::string startFile = fileBytes(document);
+    document.beginStroke().setMapFog({.dynamic = false, .locked = true});
+    document.endStroke();
+    const std::string endFile = fileBytes(document);
+    CHECK(endFile != startFile);
+    REQUIRE(document.undo());
+    CHECK(fileBytes(document) == startFile);
+    REQUIRE(document.redo());
+    CHECK(fileBytes(document) == endFile);
+}
+
 TEST_CASE("Only a stroke that changed something drops redo, and an open one blocks the history", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");

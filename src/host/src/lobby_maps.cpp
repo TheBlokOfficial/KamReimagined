@@ -31,7 +31,8 @@ namespace kr::host {
         return {.hash = contentHash,
                 .humanLocations = humanLocations(map),
                 .blockTeams = map.texts.blockTeamSelection,
-                .blockColors = map.texts.blockColorSelection};
+                .blockColors = map.texts.blockColorSelection,
+                .fog = map.texts.fog};
     }
 
     std::optional<content::MatchRequest> lobbyMatchRequest(const net::MatchStart& start, net::PeerId self,

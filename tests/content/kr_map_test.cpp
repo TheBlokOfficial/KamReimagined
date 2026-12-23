@@ -456,6 +456,23 @@ TEST_CASE("a map reads back as written and writes the same bytes again", "[conte
     }
 }
 
+TEST_CASE("the map's fog setting reads back, and a map without one has no keys for it", "[content][kr_map]") {
+    const fs::path dir = freshDir("kr_map_fog");
+    MapDocument document = makeDocument();
+    REQUIRE(kr::content::writeKrMap(dir / "none", "m", document, rules()).empty());
+    CHECK(readFile(dir / "none" / "m.krmap").find("Fog\"") == std::string::npos);
+    CHECK_FALSE(kr::content::readKrMap(dir / "none" / "m.krmap", rules()).document->meta.fog);
+
+    document.meta.fog = kr::content::MapFog{.dynamic = false, .locked = true};
+    REQUIRE(kr::content::writeKrMap(dir / "set", "m", document, rules()).empty());
+    const auto read = kr::content::readKrMap(dir / "set" / "m.krmap", rules());
+    REQUIRE(read.ok());
+    CHECK(read.document->meta.fog == document.meta.fog);
+    const auto summary = kr::content::readKrMapSummary(dir / "set" / "m.krmap", {});
+    REQUIRE(summary);
+    CHECK(summary->meta.fog == document.meta.fog);
+}
+
 TEST_CASE("a map without unit and trade lock sections reads as having none", "[content][kr_map]") {
     const fs::path dir = freshDir("kr_map_without_locks");
     MapDocument document = makeDocument();

@@ -255,7 +255,8 @@ namespace kr::game {
                 if (!parseEditorShowItem(item, show)) {
                     return "--editor-show: bad '" + std::string(item) +
                            "'; it takes tab=painting|height|objects|houses|units|players|menu|house-locks|"
-                           "unit-locks|trade-locks|problems|resize, sides=L:T:R:B (of resize), kind=N (a ground "
+                           "unit-locks|trade-locks|problems|resize, sides=L:T:R:B (of resize), kind=N (a "
+                           "ground "
                            "kind of the Painting page), size=0.." +
                            std::to_string(mapdoc::kMaxBrushSize) +
                            ", shape=circle|square, tool=road|field|vineyard|erase, house=N (a house type), "

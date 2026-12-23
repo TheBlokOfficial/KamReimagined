@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -27,6 +28,14 @@ namespace kr::content {
     // bytes between two characters.
     [[nodiscard]] std::string toMapText(std::string_view text, std::size_t maxBytes);
 
+    // What a map says about the fog of war of a match on it.
+    struct MapFog {
+        bool dynamic = true; // the default: dynamic fog, else classic
+        bool locked = false; // the player and the lobby's host cannot change it
+
+        friend bool operator==(const MapFog&, const MapFog&) = default;
+    };
+
     // Texts are UTF-8 without control characters other than line breaks.
     struct MapMeta {
         std::string title;       // at most kMaxMapTitleBytes
@@ -40,6 +49,7 @@ namespace kr::content {
         bool blockFullMapPreview = false;
         std::vector<MapLocationSetup> locations; // index = location (player number), at most kMaxPlayers
         std::uint8_t defaultHuman = 0;           // below the location count; 0 without locations
+        std::optional<MapFog> fog{};             // empty: the map says nothing
 
         friend bool operator==(const MapMeta&, const MapMeta&) = default;
     };
