@@ -124,6 +124,20 @@ namespace kr::mapgen::detail {
         }
     }
 
+    // Whether the vertex kind, a sim::TerrainKind, is a mountain's: plain rock, barren ore or ore.
+    [[nodiscard]] inline bool isMount(std::uint8_t kind) noexcept {
+        switch (static_cast<sim::TerrainKind>(kind)) {
+        case sim::TerrainKind::Stone:
+        case sim::TerrainKind::IronMount:
+        case sim::TerrainKind::GoldMount:
+        case sim::TerrainKind::Iron:
+        case sim::TerrainKind::Gold:
+            return true;
+        default:
+            return false;
+        }
+    }
+
     inline constexpr std::uint8_t kNoBarrier = 0;
     inline constexpr std::uint8_t kWater = 1;
     inline constexpr std::uint8_t kRock = 2;
@@ -175,6 +189,18 @@ namespace kr::mapgen::detail {
     // A way from every region's seed to each of its openings, round the deposits; widens the keep-open mask.
     void routeWays(const Context& context, Plan& plan, Masks& masks);
     void buildGround(const Context& context, const Plan& plan, const Masks& masks, Content& content);
+    // Reshapes the vertex kinds until no tile holds three, or two the tile set has no transition between,
+    // and no legal mine place is left without ore, then settles the mountain heights on those final kinds.
+    // Deposits stay where they are; water and rock stay shut.
+    void separateKinds(const Context& context, const Masks& masks, Content& content);
+    // Removes south edge vertices of mountains until no legal mine plan is left without ore in the
+    // rectangle its miner digs in. Mountain only shrinks, and only along edges facing down the map. True
+    // when a vertex was removed; the grass put there may need fitting to the ground round it.
+    bool closeEmptyMineFeet(const Context& context, Content& content);
+    // Settles the heights where ridges, massifs and outcrops have joined: whatever shares a tile with soft
+    // ground lies on the ground, and a ridge or massif rises from where the whole rock begins, across the
+    // seam between the two as well.
+    void settleMountains(const Context& context, const Masks& masks, Content& content);
     void buildGroves(const Context& context, const Plan& plan, const Masks& masks, Content& content);
 
     [[nodiscard]] sim::Terrain toTerrain(const Context& context, const Content& content);
