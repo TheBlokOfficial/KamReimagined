@@ -19,7 +19,7 @@ namespace kr::mapgen::detail {
         constexpr std::int32_t kFootRoom = 4; // flat, free rows south of a mine foot
 
         std::uint8_t byte(std::int32_t value) {
-            return static_cast<std::uint8_t>(std::clamp(value, 0, 100));
+            return static_cast<std::uint8_t>(std::clamp(value, 0, 150));
         }
 
         std::uint8_t kindByte(TerrainKind kind) {
@@ -121,106 +121,6 @@ namespace kr::mapgen::detail {
                         const std::int32_t swell = (crest.sample(x, y).toInt() - 128) * 14 / 128;
                         content.height[i] =
                             byte(content.under[i] + climb(depth[i]) + (depth[i] >= 2 ? swell : 0));
-                    }
-                }
-            }
-        }
-
-        bool mountain(std::uint8_t kind) {
-            const auto of = static_cast<TerrainKind>(kind);
-            return of == TerrainKind::Stone || of == TerrainKind::IronMount || of == TerrainKind::GoldMount ||
-                   of == TerrainKind::Iron || of == TerrainKind::Gold;
-        }
-
-        // Settles the heights where ridges, massifs and outcrops have joined: whatever shares a tile with
-        // soft ground lies on the ground, and a ridge or massif rises from where the whole rock begins,
-        // across the seam between the two as well.
-        void settleMountains(const Context& context, const Masks& masks, Content& content) {
-            std::vector<std::uint8_t> rock(content.kind.size(), 0);
-            for (std::size_t i = 0; i < rock.size(); ++i) {
-                rock[i] = mountain(content.kind[i]) ? 1 : 0;
-            }
-            const std::vector<std::int32_t> depth = depths(context.side(), rock);
-            for (std::size_t i = 0; i < rock.size(); ++i) {
-                if (depth[i] == 1) {
-                    content.height[i] = content.under[i];
-                } else if (depth[i] > 1 && (masks.barrier.values[i] == kRock || content.pinned[i] != 0)) {
-                    content.height[i] = std::max(content.height[i], byte(content.under[i] + climb(depth[i])));
-                }
-            }
-        }
-
-        // Removes south edge vertices of mountains until no legal mine plan is left without ore in the
-        // rectangle its miner digs in. Mountain only shrinks, and only along edges facing down the map.
-        void closeEmptyMineFeet(const Context& context, Content& content) {
-            const std::int32_t size = context.size;
-            const std::int32_t side = context.side();
-            const auto& kinds = context.rules.sim.terrainKinds;
-            const auto& tiles = context.rules.import.tileDefinitions;
-            core::RandomStream random = context.random(Pass::Homes, 0x20000);
-            const auto cut = [&](std::int32_t x, std::int32_t y) {
-                const std::size_t i = cell(side, x, y);
-                content.kind[i] = content.ground[i] = kindByte(TerrainKind::Grass);
-                content.height[i] = content.under[i];
-            };
-            const auto siteAt = [&](std::int32_t x, std::int32_t y) {
-                const auto kind = [&](std::int32_t vx, std::int32_t vy) {
-                    return static_cast<TerrainKind>(content.kind[cell(side, vx, vy)]);
-                };
-                return content::mineSiteFromCorners(
-                    {kind(x, y), kind(x + 1, y), kind(x + 1, y + 1), kind(x, y + 1)}, kinds, tiles);
-            };
-
-            for (bool changed = true; changed;) {
-                changed = false;
-                for (const data::HouseTypeDefinition& type : context.rules.sim.houseTypes.types) {
-                    if (type.mine != data::MineKind::Iron && type.mine != data::MineKind::Gold) {
-                        continue;
-                    }
-                    const bool iron = type.mine == data::MineKind::Iron;
-                    const DepositResource ore = iron ? DepositResource::Iron : DepositResource::Gold;
-                    const std::uint8_t bit = iron ? sim::kMineSiteIron : sim::kMineSiteGold;
-                    const data::OreArea area = *context.rules.sim.houseEconomy[type.id].oreArea;
-                    // Bottom up: a cut can open a site only in the row above it.
-                    for (std::int32_t y = size - 2; y >= 1; --y) {
-                        for (std::int32_t x = 1; x < size - 1; ++x) {
-                            bool legal = true;
-                            std::int32_t west = size;
-                            std::int32_t east = 0;
-                            std::int32_t row = 0;
-                            data::forEachFootprintTile(
-                                type, x, y, [&](data::FootprintTile tile, data::HousePlanTile) {
-                                    legal = legal && tile.x >= 1 && tile.y >= 1 && tile.x <= size - 2 &&
-                                            tile.y <= size - 2 && (siteAt(tile.x, tile.y) & bit) != 0;
-                                    west = std::min(west, static_cast<std::int32_t>(tile.x));
-                                    east = std::max(east, static_cast<std::int32_t>(tile.x));
-                                    row = std::max(row, static_cast<std::int32_t>(tile.y));
-                                });
-                            if (!legal) {
-                                continue;
-                            }
-                            const data::FootprintTile below = data::tileBelowEntrance(type, x, y);
-                            bool found = false;
-                            for (std::int32_t oy = std::max(below.y - area.top, 0);
-                                 oy <= std::min(below.y + area.bottom, size - 1); ++oy) {
-                                for (std::int32_t ox = std::max(below.x - area.left, 0);
-                                     ox <= std::min(below.x + area.right, size - 1); ++ox) {
-                                    const auto deposit =
-                                        sim::decodeDeposit(content.deposit[cell(size, ox, oy)]);
-                                    found = found || (deposit && deposit->resource == ore);
-                                }
-                            }
-                            if (found) {
-                                continue;
-                            }
-                            // A notch of uneven width at an uneven place, so the edge does not comb.
-                            const std::int32_t notch = west + 1 + random.below(std::max(east - west, 1));
-                            cut(notch, row);
-                            if (random.below(3) == 0) {
-                                cut(notch + (random.below(2) == 0 ? -1 : 1), row);
-                            }
-                            changed = true;
-                        }
                     }
                 }
             }
@@ -710,11 +610,99 @@ namespace kr::mapgen::detail {
             depositor.patch(p, DepositResource::Coal, first, coal.walk, p * 8 + 3);
             depositor.patch(p, DepositResource::Coal, coal.tiles - first, coal.walk + 4, p * 8 + 4);
         }
-        // Once all ore lies, and before the heights settle round what is left of the mountains.
-        closeEmptyMineFeet(context, content);
         // The level mine fronts and mountain bases cut into the slopes round them.
         limitSlopes(context, content);
-        settleMountains(context, masks, content);
+    }
+
+    void settleMountains(const Context& context, const Masks& masks, Content& content) {
+        std::vector<std::uint8_t> rock(content.kind.size(), 0);
+        for (std::size_t i = 0; i < rock.size(); ++i) {
+            rock[i] = isMount(content.kind[i]) ? 1 : 0;
+        }
+        const std::vector<std::int32_t> depth = depths(context.side(), rock);
+        for (std::size_t i = 0; i < rock.size(); ++i) {
+            if (depth[i] == 1) {
+                content.height[i] = content.under[i];
+            } else if (depth[i] > 1 && (masks.barrier.values[i] == kRock || content.pinned[i] != 0)) {
+                content.height[i] = std::max(content.height[i], byte(content.under[i] + climb(depth[i])));
+            }
+        }
+    }
+
+    bool closeEmptyMineFeet(const Context& context, Content& content) {
+        const std::int32_t size = context.size;
+        const std::int32_t side = context.side();
+        const auto& kinds = context.rules.sim.terrainKinds;
+        const auto& tiles = context.rules.import.tileDefinitions;
+        core::RandomStream random = context.random(Pass::Homes, 0x20000);
+        bool removed = false;
+        const auto cut = [&](std::int32_t x, std::int32_t y) {
+            const std::size_t i = cell(side, x, y);
+            content.kind[i] = content.ground[i] = kindByte(TerrainKind::Grass);
+            content.height[i] = content.under[i];
+        };
+        const auto siteAt = [&](std::int32_t x, std::int32_t y) {
+            const auto kind = [&](std::int32_t vx, std::int32_t vy) {
+                return static_cast<TerrainKind>(content.kind[cell(side, vx, vy)]);
+            };
+            return content::mineSiteFromCorners(
+                {kind(x, y), kind(x + 1, y), kind(x + 1, y + 1), kind(x, y + 1)}, kinds, tiles);
+        };
+
+        for (bool changed = true; changed;) {
+            changed = false;
+            for (const data::HouseTypeDefinition& type : context.rules.sim.houseTypes.types) {
+                if (type.mine != data::MineKind::Iron && type.mine != data::MineKind::Gold) {
+                    continue;
+                }
+                const bool iron = type.mine == data::MineKind::Iron;
+                const DepositResource ore = iron ? DepositResource::Iron : DepositResource::Gold;
+                const std::uint8_t bit = iron ? sim::kMineSiteIron : sim::kMineSiteGold;
+                const data::OreArea area = *context.rules.sim.houseEconomy[type.id].oreArea;
+                // Bottom up: a cut can open a site only in the row above it.
+                for (std::int32_t y = size - 2; y >= 1; --y) {
+                    for (std::int32_t x = 1; x < size - 1; ++x) {
+                        bool legal = true;
+                        std::int32_t west = size;
+                        std::int32_t east = 0;
+                        std::int32_t row = 0;
+                        data::forEachFootprintTile(
+                            type, x, y, [&](data::FootprintTile tile, data::HousePlanTile) {
+                                legal = legal && tile.x >= 1 && tile.y >= 1 && tile.x <= size - 2 &&
+                                        tile.y <= size - 2 && (siteAt(tile.x, tile.y) & bit) != 0;
+                                west = std::min(west, static_cast<std::int32_t>(tile.x));
+                                east = std::max(east, static_cast<std::int32_t>(tile.x));
+                                row = std::max(row, static_cast<std::int32_t>(tile.y));
+                            });
+                        if (!legal) {
+                            continue;
+                        }
+                        const data::FootprintTile below = data::tileBelowEntrance(type, x, y);
+                        bool found = false;
+                        for (std::int32_t oy = std::max(below.y - area.top, 0);
+                             oy <= std::min(below.y + area.bottom, size - 1); ++oy) {
+                            for (std::int32_t ox = std::max(below.x - area.left, 0);
+                                 ox <= std::min(below.x + area.right, size - 1); ++ox) {
+                                const auto deposit = sim::decodeDeposit(content.deposit[cell(size, ox, oy)]);
+                                found = found || (deposit && deposit->resource == ore);
+                            }
+                        }
+                        if (found) {
+                            continue;
+                        }
+                        // A notch of uneven width at an uneven place, so the edge does not comb.
+                        const std::int32_t notch = west + 1 + random.below(std::max(east - west, 1));
+                        cut(notch, row);
+                        if (random.below(3) == 0) {
+                            cut(notch + (random.below(2) == 0 ? -1 : 1), row);
+                        }
+                        changed = true;
+                        removed = true;
+                    }
+                }
+            }
+        }
+        return removed;
     }
 
 }

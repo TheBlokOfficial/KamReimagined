@@ -10,6 +10,8 @@ namespace kr::mapgen::detail {
 
         using sim::TerrainKind;
 
+        constexpr std::int32_t kWoodReach = 3; // tiles between trees of one wood, at most
+
         std::uint8_t kindByte(TerrainKind kind) {
             return static_cast<std::uint8_t>(kind);
         }
@@ -80,7 +82,24 @@ namespace kr::mapgen::detail {
         const auto walk = [&](std::int32_t x, std::int32_t y) {
             return terrain.containsTile(x, y) && cache.passable(x, y, sim::Passability::Walk);
         };
-        const auto plant = [&](std::int32_t x, std::int32_t y, core::RandomStream& random) {
+        std::vector<sim::TreeType> planted(at(size) * at(size), sim::kNoTreeType);
+        const auto typeAt = [&](std::int32_t x, std::int32_t y) {
+            return trees.treeTypeOf({kindByte(terrain.kindAt(x, y)), kindByte(terrain.kindAt(x + 1, y)),
+                                     kindByte(terrain.kindAt(x + 1, y + 1)),
+                                     kindByte(terrain.kindAt(x, y + 1))});
+        };
+        // Calls `visit` for every tile close enough to (x, y) that trees on both read as one wood.
+        const auto aroundTree = [&](std::int32_t x, std::int32_t y, const auto& visit) {
+            for (std::int32_t ny = std::max(y - kWoodReach, 0); ny <= std::min(y + kWoodReach, size - 1);
+                 ++ny) {
+                for (std::int32_t nx = std::max(x - kWoodReach, 0); nx <= std::min(x + kWoodReach, size - 1);
+                     ++nx) {
+                    visit(nx, ny);
+                }
+            }
+        };
+        const auto plant = [&](std::int32_t x, std::int32_t y, core::RandomStream& random,
+                               sim::TreeType wanted) {
             if (x < 1 || y < 1 || x >= size - 1 || y >= size - 1 || !walk(x, y) ||
                 content.deposit[cell(size, x, y)] != sim::kDepositNone || masks.stamped.at(x, y) != 0 ||
                 masks.keepOpen.at(x, y) != 0) {
@@ -104,10 +123,19 @@ namespace kr::mapgen::detail {
             if (!sim::tileIsSoil(sim::tileSurroundings(terrain, x, y, sim::HeightScale::Terrain), rules)) {
                 return false;
             }
-            const sim::TreeType type = trees.treeTypeOf(
-                {kindByte(terrain.kindAt(x, y)), kindByte(terrain.kindAt(x + 1, y)),
-                 kindByte(terrain.kindAt(x + 1, y + 1)), kindByte(terrain.kindAt(x, y + 1))});
-            if (type == sim::kNoTreeType) {
+            // The sprite stands on the tile's top left vertex, where four tiles meet: water, a shore or
+            // rock in any of them would show the trunk in it.
+            for (std::int32_t vy = y - 1; vy <= y + 1; ++vy) {
+                for (std::int32_t vx = x - 1; vx <= x + 1; ++vx) {
+                    const std::uint8_t kind = kindByte(terrain.kindAt(vx, vy));
+                    if (kind == kindByte(TerrainKind::Water) || kind == kindByte(TerrainKind::CoastSand) ||
+                        isMount(kind)) {
+                        return false;
+                    }
+                }
+            }
+            const sim::TreeType type = typeAt(x, y);
+            if (type == sim::kNoTreeType || (wanted != sim::kNoTreeType && type != wanted)) {
                 return false;
             }
             std::uint8_t object = trees.pickSapling(type, random);
@@ -115,6 +143,7 @@ namespace kr::mapgen::detail {
                 object = trees.grownObject(object, static_cast<std::uint8_t>(age));
             }
             content.object[cell(size, x, y)] = object;
+            planted[cell(size, x, y)] = type;
             return true;
         };
 
@@ -129,7 +158,37 @@ namespace kr::mapgen::detail {
                 const bool wood = density > numbers.woodThreshold;
                 if (wood ? random.chance(numbers.woodPercent, 100)
                          : random.chance(numbers.strayPerMille, 1000)) {
-                    (void)plant(x, y, random);
+                    (void)plant(x, y, random, sim::kNoTreeType);
+                }
+            }
+        }
+
+        // Each wood keeps the family of the ground that most of it stands on, and stops where that ground
+        // ends: broadleaf and pine meeting at a line inside one wood look wrong.
+        std::vector<std::uint8_t> seen(planted.size(), 0);
+        std::vector<std::int32_t> wood;
+        for (std::size_t first = 0; first < planted.size(); ++first) {
+            if (planted[first] == sim::kNoTreeType || seen[first] != 0) {
+                continue;
+            }
+            wood.assign(1, static_cast<std::int32_t>(first));
+            seen[first] = 1;
+            std::array<std::int32_t, 256> votes{};
+            for (std::size_t next = 0; next < wood.size(); ++next) {
+                ++votes[planted[at(wood[next])]];
+                aroundTree(wood[next] % size, wood[next] / size, [&](std::int32_t x, std::int32_t y) {
+                    const std::size_t i = cell(size, x, y);
+                    if (planted[i] != sim::kNoTreeType && seen[i] == 0) {
+                        seen[i] = 1;
+                        wood.push_back(static_cast<std::int32_t>(i));
+                    }
+                });
+            }
+            const auto family = static_cast<sim::TreeType>(std::ranges::max_element(votes) - votes.begin());
+            for (const std::int32_t tile : wood) {
+                if (planted[at(tile)] != family) {
+                    planted[at(tile)] = sim::kNoTreeType;
+                    content.object[at(tile)] = sim::Terrain::kNoObject;
                 }
             }
         }
@@ -139,17 +198,35 @@ namespace kr::mapgen::detail {
             core::RandomStream grove = context.random(Pass::Groves, p + 1);
             const std::int32_t hx = plan.homes[at(p)].x / kSub;
             const std::int32_t hy = plan.homes[at(p)].y / kSub;
-            std::int32_t planted = 0;
-            for (std::int32_t centre = 0; centre < 60 && planted < numbers.timberTrees; ++centre) {
+            std::int32_t timber = 0;
+            for (std::int32_t centre = 0; centre < 60 && timber < numbers.timberTrees; ++centre) {
                 const std::int32_t dx = grove.signedRange(16);
                 const std::int32_t dy = grove.signedRange(16);
                 const std::int32_t d2 = dx * dx + dy * dy;
                 if (d2 < 11 * 11 || d2 > 16 * 16) {
                     continue;
                 }
-                for (std::int32_t draw = 0; draw < 80 && planted < numbers.timberTrees; ++draw) {
-                    if (plant(hx + dx + grove.signedRange(5), hy + dy + grove.signedRange(5), grove)) {
-                        ++planted;
+                // The grove takes the family of the ground round its centre.
+                std::array<std::int32_t, 256> ground{};
+                for (std::int32_t y = std::max(hy + dy - 5, 0); y <= std::min(hy + dy + 5, size - 1); ++y) {
+                    for (std::int32_t x = std::max(hx + dx - 5, 0); x <= std::min(hx + dx + 5, size - 1);
+                         ++x) {
+                        ++ground[typeAt(x, y)];
+                    }
+                }
+                ground[sim::kNoTreeType] = 0;
+                const auto family =
+                    static_cast<sim::TreeType>(std::ranges::max_element(ground) - ground.begin());
+                for (std::int32_t draw = 0; draw < 80 && timber < numbers.timberTrees; ++draw) {
+                    const std::int32_t x = hx + dx + grove.signedRange(5);
+                    const std::int32_t y = hy + dy + grove.signedRange(5);
+                    bool fits = true;
+                    aroundTree(x, y, [&](std::int32_t nx, std::int32_t ny) {
+                        const sim::TreeType near = planted[cell(size, nx, ny)];
+                        fits = fits && (near == sim::kNoTreeType || near == family);
+                    });
+                    if (fits && plant(x, y, grove, family)) {
+                        ++timber;
                     }
                 }
             }

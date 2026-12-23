@@ -14,6 +14,9 @@ design in [map-generator.md](map-generator.md).
   Everything else is a quality measured on the finished plan, the same way for any number of players. There is no table
   of cases, map type or whole-map template: a river in the middle is one possible outcome, never a switch. Measures
   reject bad plans and do not search for one best plan.
+- **No composition is wrong, only badly made.** Any arrangement can look good when its parts are fitted to each other with
+  care. The examples in the design notes and the pattern book show craft to learn from; they are never rules about what
+  may stand where, and a component knows several good arrangements, not one.
 - **Every seed is a different map.** Variety comes from continuous character, and an unusual map is welcome as long as it
   plays.
 - **Judged by eye.** Look is settled on contact sheets and pictures from the game, not by agreeing on numbers.

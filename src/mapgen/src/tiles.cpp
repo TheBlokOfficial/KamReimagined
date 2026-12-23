@@ -1,0 +1,348 @@
+#include "work.hpp"
+
+#include <algorithm>
+
+namespace kr::mapgen::detail {
+
+    namespace {
+
+        using sim::TerrainKind;
+
+        // How far a barrier's rock stands over the ground opened between it and water: more than a walker
+        // climbs.
+        constexpr std::int32_t kCliff = 28;
+        constexpr std::int32_t kBankStep = 6;
+
+        std::uint8_t kindByte(TerrainKind kind) {
+            return static_cast<std::uint8_t>(kind);
+        }
+
+        // Water, rock and coal give the tile set the fewest transitions, so they stay and soft ground
+        // around them adapts.
+        bool isHard(std::uint8_t kind) {
+            return isMount(kind) || kind == kindByte(TerrainKind::Water) ||
+                   kind == kindByte(TerrainKind::Coal);
+        }
+
+        class Separator {
+        public:
+            Separator(const Context& context, const Masks& masks, Content& content)
+                : m_context(context), m_masks(masks), m_content(content), m_side(context.side()),
+                  m_bank(content.kind.size(), 0) {}
+
+            void run() {
+                separateHard();
+                // Opening ground beside water and merging rock kinds make mine feet, and a foot broken
+                // for that may leave two rock kinds on soft ground, so the two take turns until neither
+                // finds anything. Rock only shrinks, so this ends.
+                while (closeEmptyMineFeet(m_context, m_content)) {
+                    separateHard();
+                }
+                // The cliffs over the opened ground are the one place rock rises straight from soft
+                // ground, so they go up after everything else is laid down.
+                settleMountains(m_context, m_masks, m_content);
+                raiseCliffs();
+                unifyRims();
+                separateSoft();
+            }
+
+        private:
+            [[nodiscard]] std::array<std::size_t, 4> corners(std::int32_t x, std::int32_t y) const {
+                return {cell(m_side, x, y), cell(m_side, x + 1, y), cell(m_side, x + 1, y + 1),
+                        cell(m_side, x, y + 1)};
+            }
+
+            [[nodiscard]] bool paired(std::uint8_t a, std::uint8_t b) const {
+                return m_context.rules.import.transitions.findCombo(a, b) != nullptr;
+            }
+
+            void setSoft(std::size_t i, TerrainKind kind) {
+                m_content.kind[i] = m_content.ground[i] = kindByte(kind);
+                m_content.height[i] = m_content.under[i];
+            }
+
+            // Which mountain kind takes over where two cannot share a tile. A vertex under a deposit keeps
+            // its kind, so that the deposit keeps its picture and its mine; barren ore goes over plain rock
+            // and over ore that holds nothing.
+            [[nodiscard]] std::vector<std::int32_t> mountRanks() const {
+                std::vector<std::int32_t> rank(m_content.kind.size(), 0);
+                for (std::size_t i = 0; i < rank.size(); ++i) {
+                    const auto kind = static_cast<TerrainKind>(m_content.kind[i]);
+                    const bool barren = kind == TerrainKind::IronMount || kind == TerrainKind::GoldMount;
+                    rank[i] = (barren ? 2 : (kind == TerrainKind::Stone ? 1 : 0)) * 256 + m_content.kind[i];
+                }
+                for (std::int32_t y = 0; y < m_context.size; ++y) {
+                    for (std::int32_t x = 0; x < m_context.size; ++x) {
+                        if (m_content.deposit[cell(m_context.size, x, y)] == sim::kDepositNone) {
+                            continue;
+                        }
+                        for (const std::size_t i : corners(x, y)) {
+                            rank[i] = 3 * 256 + m_content.kind[i];
+                        }
+                    }
+                }
+                return rank;
+            }
+
+            // Leaves no tile where two hard kinds meet soft ground, or meet without a transition. Every
+            // change either turns a hard vertex soft for good or raises a mountain vertex's rank, so this
+            // ends.
+            void separateHard() {
+                std::vector<std::int32_t> rank = mountRanks();
+                bool changed = true;
+                while (changed) {
+                    changed = false;
+                    for (std::int32_t y = 0; y < m_context.size; ++y) {
+                        for (std::int32_t x = 0; x < m_context.size; ++x) {
+                            changed = separateHardTile(corners(x, y), rank) || changed;
+                        }
+                    }
+                }
+            }
+
+            bool separateHardTile(const std::array<std::size_t, 4>& at, std::vector<std::int32_t>& rank) {
+                const std::uint8_t water = kindByte(TerrainKind::Water);
+                const std::uint8_t coal = kindByte(TerrainKind::Coal);
+                bool soft = false;
+                bool wet = false;
+                bool dark = false;
+                std::array<std::uint8_t, 4> mounts{};
+                std::int32_t count = 0;
+                std::size_t best = at[0];
+                for (const std::size_t i : at) {
+                    const std::uint8_t kind = m_content.kind[i];
+                    soft = soft || !isHard(kind);
+                    wet = wet || kind == water;
+                    dark = dark || kind == coal;
+                    if (!isMount(kind)) {
+                        continue;
+                    }
+                    if (std::find(mounts.begin(), mounts.begin() + count, kind) == mounts.begin() + count) {
+                        mounts[static_cast<std::size_t>(count++)] = kind;
+                    }
+                    if (!isMount(m_content.kind[best]) || rank[i] > rank[best]) {
+                        best = i;
+                    }
+                }
+                const std::int32_t hard = count + (wet ? 1 : 0) + (dark ? 1 : 0);
+                if (hard < 2) {
+                    return false;
+                }
+                // Coal is walked over and its deposit draws its own tile, so it can give way freely.
+                if (dark && (soft || hard > 2 || !paired(coal, wet ? water : mounts[0]))) {
+                    for (const std::size_t i : at) {
+                        if (m_content.kind[i] == coal) {
+                            setSoft(i, TerrainKind::Grass);
+                        }
+                    }
+                    return true;
+                }
+                if (wet && count > 0 && soft) {
+                    // Water and rock cannot both touch one stretch of soft ground without sharing a tile
+                    // with it somewhere, so ground is opened all along their contact and the rock over it is
+                    // cut into a cliff.
+                    for (const std::size_t i : at) {
+                        if (!isMount(m_content.kind[i])) {
+                            continue;
+                        }
+                        setSoft(i, TerrainKind::Grass);
+                        if (m_masks.barrier.values[i] == kRock) {
+                            m_content.height[i] = m_content.under[i] =
+                                static_cast<std::uint8_t>(std::max(m_content.under[i] - kBankStep, 0));
+                            m_bank[i] = 1;
+                        }
+                    }
+                    return true;
+                }
+                if (count < 2 || (!soft && !wet && count == 2 && paired(mounts[0], mounts[1]))) {
+                    return false;
+                }
+                for (const std::size_t i : at) {
+                    if (isMount(m_content.kind[i]) && m_content.kind[i] != m_content.kind[best]) {
+                        m_content.kind[i] = m_content.kind[best];
+                        rank[i] = rank[best];
+                    }
+                }
+                return true;
+            }
+
+            void raiseCliffs() {
+                for (std::int32_t y = 0; y < m_context.size; ++y) {
+                    for (std::int32_t x = 0; x < m_context.size; ++x) {
+                        std::int32_t bank = -1;
+                        for (const std::size_t i : corners(x, y)) {
+                            if (m_bank[i] != 0) {
+                                bank = std::max(bank, std::int32_t{m_content.height[i]});
+                            }
+                        }
+                        if (bank < 0) {
+                            continue;
+                        }
+                        for (const std::size_t i : corners(x, y)) {
+                            if (isMount(m_content.kind[i])) {
+                                m_content.height[i] = static_cast<std::uint8_t>(std::clamp(
+                                    std::max(std::int32_t{m_content.height[i]}, bank + kCliff), 0, 100));
+                            }
+                        }
+                    }
+                }
+            }
+
+            template <typename Visit> void forNeighbours(std::size_t vertex, const Visit& visit) const {
+                const auto x = static_cast<std::int32_t>(vertex) % m_side;
+                const auto y = static_cast<std::int32_t>(vertex) / m_side;
+                for (std::int32_t ny = std::max(y - 1, 0); ny <= std::min(y + 1, m_side - 1); ++ny) {
+                    for (std::int32_t nx = std::max(x - 1, 0); nx <= std::min(x + 1, m_side - 1); ++nx) {
+                        visit(cell(m_side, nx, ny));
+                    }
+                }
+            }
+
+            // The soft ground that touches hard ground gets one kind along each unbroken outline: where
+            // two soft kinds met on it, their tile would hold the hard kind as a third.
+            void unifyRims() {
+                m_rim.assign(m_content.kind.size(), 0);
+                for (std::size_t i = 0; i < m_rim.size(); ++i) {
+                    if (!isHard(m_content.kind[i])) {
+                        forNeighbours(i, [&](std::size_t n) {
+                            if (isHard(m_content.kind[n])) {
+                                m_rim[i] = 1;
+                            }
+                        });
+                    }
+                }
+                std::vector<std::uint8_t> seen(m_rim.size(), 0);
+                std::vector<std::size_t> outline;
+                for (std::size_t first = 0; first < m_rim.size(); ++first) {
+                    if (m_rim[first] == 0 || seen[first] != 0) {
+                        continue;
+                    }
+                    outline.assign(1, first);
+                    seen[first] = 1;
+                    for (std::size_t next = 0; next < outline.size(); ++next) {
+                        forNeighbours(outline[next], [&](std::size_t n) {
+                            if (m_rim[n] != 0 && seen[n] == 0) {
+                                seen[n] = 1;
+                                outline.push_back(n);
+                            }
+                        });
+                    }
+                    const TerrainKind kind = rimKind(outline);
+                    for (const std::size_t i : outline) {
+                        m_content.kind[i] = m_content.ground[i] = kindByte(kind);
+                    }
+                }
+
+                // A beach cut off from the water by an outline that stayed green goes with it.
+                const std::uint8_t sand = kindByte(TerrainKind::CoastSand);
+                for (std::size_t i = 0; i < m_rim.size(); ++i) {
+                    if (m_rim[i] != 0 || m_content.kind[i] != sand) {
+                        continue;
+                    }
+                    bool beach = false;
+                    forNeighbours(i, [&](std::size_t n) {
+                        beach = beach || (m_rim[n] != 0 && m_content.kind[n] == sand);
+                    });
+                    if (!beach) {
+                        m_content.kind[i] = m_content.ground[i] = kindByte(TerrainKind::Grass);
+                    }
+                }
+            }
+
+            // Sand where a fair share of a shore was beach, else the commonest ground of the outline that
+            // every hard kind along it has a transition to. Grass has one to all of them.
+            [[nodiscard]] TerrainKind rimKind(const std::vector<std::size_t>& outline) const {
+                std::vector<std::uint8_t> touched;
+                std::array<std::int32_t, 3> votes{};
+                std::int32_t sand = 0;
+                bool shore = false;
+                constexpr std::array<TerrainKind, 3> kGreen{TerrainKind::Grass, TerrainKind::GrassDirt,
+                                                            TerrainKind::Dirt};
+                for (const std::size_t i : outline) {
+                    forNeighbours(i, [&](std::size_t n) {
+                        const std::uint8_t kind = m_content.kind[n];
+                        if (isHard(kind) && std::ranges::find(touched, kind) == touched.end()) {
+                            touched.push_back(kind);
+                            shore = shore || kind == kindByte(TerrainKind::Water);
+                        }
+                    });
+                    sand += m_content.kind[i] == kindByte(TerrainKind::CoastSand) ? 1 : 0;
+                    for (std::size_t k = 0; k < kGreen.size(); ++k) {
+                        votes[k] += m_content.kind[i] == kindByte(kGreen[k]) ? 1 : 0;
+                    }
+                }
+                const auto fits = [&](TerrainKind kind) {
+                    return std::ranges::all_of(
+                        touched, [&](std::uint8_t hard) { return paired(kindByte(kind), hard); });
+                };
+                if (shore && static_cast<std::size_t>(sand) * 3 >= outline.size() &&
+                    fits(TerrainKind::CoastSand)) {
+                    return TerrainKind::CoastSand;
+                }
+                std::size_t best = 0;
+                for (std::size_t k = 1; k < kGreen.size(); ++k) {
+                    if (votes[k] > votes[best] && fits(kGreen[k])) {
+                        best = k;
+                    }
+                }
+                return kGreen[best];
+            }
+
+            // Away from hard ground, moves vertices towards grass until every tile has a transition. Rims
+            // stay as chosen; every change goes one way (dirt, worn grass, grass; sand, grass), so it ends.
+            void separateSoft() {
+                const std::uint8_t grass = kindByte(TerrainKind::Grass);
+                const std::uint8_t worn = kindByte(TerrainKind::GrassDirt);
+                const std::uint8_t dirt = kindByte(TerrainKind::Dirt);
+                const std::uint8_t sand = kindByte(TerrainKind::CoastSand);
+                bool changed = true;
+                while (changed) {
+                    changed = false;
+                    for (std::int32_t y = 0; y < m_context.size; ++y) {
+                        for (std::int32_t x = 0; x < m_context.size; ++x) {
+                            const std::array<std::size_t, 4> at = corners(x, y);
+                            const auto has = [&](std::uint8_t kind) {
+                                return std::ranges::any_of(
+                                    at, [&](std::size_t i) { return m_content.kind[i] == kind; });
+                            };
+                            std::array<std::uint8_t, 4> kinds{};
+                            std::ranges::transform(at, kinds.begin(),
+                                                   [&](std::size_t i) { return m_content.kind[i]; });
+                            std::ranges::sort(kinds);
+                            const auto distinct =
+                                std::distance(kinds.begin(), std::ranges::unique(kinds).begin());
+                            if (distinct < 2 || (distinct == 2 && paired(kinds[0], kinds[1]))) {
+                                continue;
+                            }
+                            const auto lower = [&](std::uint8_t from, std::uint8_t to) {
+                                bool moved = false;
+                                for (const std::size_t i : at) {
+                                    if (m_content.kind[i] == from && m_rim[i] == 0 && !isHard(from)) {
+                                        m_content.kind[i] = m_content.ground[i] = to;
+                                        moved = true;
+                                    }
+                                }
+                                return moved;
+                            };
+                            changed = (has(grass) && has(worn) && lower(dirt, worn)) || lower(worn, grass) ||
+                                      lower(dirt, grass) || lower(sand, grass) || changed;
+                        }
+                    }
+                }
+            }
+
+            const Context& m_context;
+            const Masks& m_masks;
+            Content& m_content;
+            std::int32_t m_side;
+            std::vector<std::uint8_t> m_bank; // rock opened into ground beside water
+            std::vector<std::uint8_t> m_rim;  // soft ground touching hard ground
+        };
+
+    }
+
+    void separateKinds(const Context& context, const Masks& masks, Content& content) {
+        Separator(context, masks, content).run();
+    }
+
+}
