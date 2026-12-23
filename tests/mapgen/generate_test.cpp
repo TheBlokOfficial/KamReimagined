@@ -259,66 +259,83 @@ TEST_CASE("A generated map saved from the editor loads as the same map", "[mapge
     std::filesystem::remove_all(folder);
 }
 
-TEST_CASE("A river crossing is a straight strip walked from bank to bank, and the flow survives saving",
+TEST_CASE("Bridges of both directions are walked from bank to bank and survive saving with their tiles",
           "[mapgen]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
     }
-    const GenerateResult result = generate({.seed = 11, .players = 4, .teams = 2}, gameData().rules());
-    REQUIRE(result.map);
-    const sim::Terrain& terrain = result.map->map.terrain;
     const sim::PassabilityRules rules(gameData().sim.terrainKinds, gameData().sim.mapElements,
                                       gameData().sim.deposits);
-    sim::PassabilityCache cache;
-    cache.rebuild(terrain, rules);
-    std::int32_t crossings = 0;
-    for (const Border& border : result.plan.borders) {
-        for (const Opening& opening : border.openings) {
-            if (!opening.river) {
-                continue;
-            }
-            ++crossings;
-            const Crossing& crossing = opening.crossing;
-            CAPTURE(crossing.northSouth, crossing.firstLine, crossing.from, crossing.to);
-            REQUIRE(crossing.water > 0);
-            const auto vertex = [&](std::int32_t line, std::int32_t along) {
-                return crossing.northSouth ? std::pair{line, along} : std::pair{along, line};
-            };
-            for (std::int32_t line = crossing.firstLine; line < crossing.lastLine; ++line) {
-                for (std::int32_t along = crossing.from; along < crossing.to; ++along) {
-                    const auto [x, y] = vertex(line, along);
-                    CHECK(cache.passable(x, y, sim::Passability::Walk));
-                }
-            }
-            // The water goes on along both sides of the strip.
-            for (const std::int32_t line : {crossing.firstLine - 1, crossing.lastLine + 1}) {
-                bool wet = false;
-                for (std::int32_t along = crossing.from; along <= crossing.to; ++along) {
-                    const auto [x, y] = vertex(line, along);
-                    wet = wet || terrain.kindAt(x, y) == sim::TerrainKind::Water;
-                }
-                CHECK(wet);
-            }
-        }
-    }
-    CHECK(crossings > 0);
-
-    const std::vector<std::uint8_t> styles = result.map->map.look.styles;
-    CHECK(std::ranges::any_of(styles, [](std::uint8_t style) { return style != 0; }));
     const mapdoc::EditRules editRules{.sim = gameData().sim, .import = gameData().import};
-    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "kr_mapgen_flow";
-    std::filesystem::remove_all(folder);
-    const std::array dirs{folder};
-    const mapdoc::SaveResult saved = mapdoc::saveUnder(*result.map, {}, "flow", dirs, editRules);
-    REQUIRE(saved.status == mapdoc::SaveResult::Status::Written);
     const content::MissionTerrainRules missionRules =
         content::makeMissionRules(gameData().sim, gameData().import);
-    std::string missionNote;
-    const content::OriginalMapResult loaded =
-        content::loadMapFile(saved.path, gameData().import.transitions, &missionRules, missionNote);
-    REQUIRE(loaded.ok());
-    CHECK(loaded.map->look.styles == styles);
-    std::filesystem::remove_all(folder);
+    std::array<std::int32_t, 2> bridges{}; // west to east, north to south
+    for (std::uint64_t seed = 1; seed <= 8 && (bridges[0] == 0 || bridges[1] == 0); ++seed) {
+        CAPTURE(seed);
+        const GenerateResult result = generate({.seed = seed, .players = 4, .teams = 2}, gameData().rules());
+        REQUIRE(result.map);
+        const sim::Terrain& terrain = result.map->map.terrain;
+        sim::PassabilityCache cache;
+        cache.rebuild(terrain, rules);
+        for (const Border& border : result.plan.borders) {
+            for (const Opening& opening : border.openings) {
+                const Crossing& crossing = opening.crossing;
+                if (!crossing.bridge) {
+                    continue;
+                }
+                ++bridges[crossing.northSouth ? 1 : 0];
+                CAPTURE(crossing.northSouth, crossing.firstLine, crossing.from, crossing.to);
+                const auto tile = [&](std::int32_t line, std::int32_t along) {
+                    return crossing.northSouth ? sim::TilePos{line, along} : sim::TilePos{along, line};
+                };
+                // Every lane, parapets too, from the bank before the bridge to the bank behind it.
+                for (std::int32_t line = crossing.firstLine; line < crossing.lastLine; ++line) {
+                    for (std::int32_t along = crossing.from - 1; along <= crossing.to; ++along) {
+                        const sim::TilePos at = tile(line, along);
+                        CHECK(cache.passable(at.x, at.y, sim::Passability::Walk));
+                        if (along < crossing.to) {
+                            CHECK(cache.canStepDiagonal(at, tile(line, along + 1)));
+                        }
+                    }
+                }
+                const std::int32_t middle = (crossing.from + crossing.to) / 2;
+                const sim::TilePos deck = tile(crossing.firstLine + 1, middle);
+                const sim::TilePos parapet = tile(crossing.firstLine, middle);
+                const auto roadable = [&](sim::TilePos at) {
+                    return sim::tileRoadable(
+                        sim::tileSurroundings(terrain, at.x, at.y, sim::HeightScale::Terrain), rules);
+                };
+                CHECK(roadable(deck));
+                CHECK_FALSE(roadable(parapet));
+                // The water goes on under both sides, which nobody walks.
+                for (const std::int32_t line : crossing.northSouth
+                                                   ? std::vector{crossing.firstLine - 1, crossing.lastLine}
+                                                   : std::vector{crossing.lastLine}) {
+                    const sim::TilePos face = tile(line, middle);
+                    CHECK_FALSE(cache.passable(face.x, face.y, sim::Passability::Walk));
+                }
+            }
+        }
+
+        const std::filesystem::path folder = std::filesystem::temp_directory_path() / "kr_mapgen_bridges";
+        std::filesystem::remove_all(folder);
+        const std::array dirs{folder};
+        const mapdoc::SaveResult saved = mapdoc::saveUnder(*result.map, {}, "bridges", dirs, editRules);
+        REQUIRE(saved.status == mapdoc::SaveResult::Status::Written);
+        std::string missionNote;
+        const content::OriginalMapResult loaded =
+            content::loadMapFile(saved.path, gameData().import.transitions, &missionRules, missionNote);
+        REQUIRE(loaded.ok());
+        CHECK(
+            std::ranges::any_of(result.map->map.look.styles, [](std::uint8_t style) { return style != 0; }));
+        CHECK(loaded.map->look.styles == result.map->map.look.styles);
+        CHECK(loaded.map->look.looks == result.map->map.look.looks);
+        CHECK(loaded.map->look.kindSnapshot == result.map->map.look.kindSnapshot);
+        CHECK(std::ranges::equal(loaded.map->terrain.tileBases(), terrain.tileBases()));
+        std::filesystem::remove_all(folder);
+    }
+    CHECK(bridges[0] > 0);
+    CHECK(bridges[1] > 0);
 }
 
 TEST_CASE("Tiles have their transitions, woods one tree family, and trees stand clear of water and rock",
