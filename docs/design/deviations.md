@@ -214,6 +214,7 @@ Nie są różnicami w grze dziś; wpisane, żeby nie zginęły.
 
 <a id="d11"></a>
 - **#11 Edytor map:** niedestrukcyjny stos generatorów z ręcznym wykończeniem, własny format mapy.
+- **#120 Edytor: losowy obrót i losowe elementy pędzla:** pędzel terenu ma pole „Losowy obrót” (dla wód domyślnie wyłączone); po wyłączeniu klawisz R obraca stawiane kafle, a brzegi idą za kierunkiem wody. „Losowe elementy” wyłączone zostawia ilość rudy bez zmian. Remake zawsze obraca kafle losowo, kierunek wody ustawia osobne narzędzie „magiczna woda”, a wyłączone „losowe elementy” sprowadza rudę do jednej ilości. Faza 10. Decyzja właściciela 23.12.
 <a id="d43"></a>
 - **#43 Miękkie reguły rozgrywki:** każda jako wymienna funkcja lub parametr danych.
 <a id="d44"></a>

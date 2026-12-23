@@ -77,7 +77,7 @@ namespace {
     constexpr std::array kContainerVersions{
         ContainerVersion{6, 0x9B47'9221'EC58'89AFULL},  ContainerVersion{7, 0x7018'BFA5'FF50'E0DBULL},
         ContainerVersion{8, 0x4810'2C09'296F'263EULL},  ContainerVersion{9, 0x3C32'ECBB'B51A'6187ULL},
-        ContainerVersion{10, 0xB9A2'2073'64B1'8162ULL},
+        ContainerVersion{10, 0xB9A2'2073'64B1'8162ULL}, ContainerVersion{11, 0xCDD4'FB73'7C68'D5E7ULL},
     };
 
     // A hash of writeSave()'s bytes for a save with every list one entry long and every value set and
@@ -108,6 +108,7 @@ namespace {
         }
         save.session.look.looks = {look};
         save.session.look.kindSnapshot = {7};
+        save.session.look.styles = {0x0B};
         save.session.seed = 0x4142'4344'4546'4748ULL;
         save.session.localHand = 3;
         save.session.mode = kr::content::MissionMode::Fight;
@@ -481,7 +482,7 @@ TEST_CASE("A save round-trips its message log", "[content][save]") {
     // Older layouts are incompatible, including v9 whose commands are numbered differently.
     const std::string current = fileBytes(path);
     REQUIRE(current[4] == static_cast<char>(kr::content::kSaveContainerVersion));
-    for (const char older : {char{9}, char{8}, char{7}, char{6}, char{5}}) {
+    for (const char older : {char{10}, char{9}, char{8}, char{7}, char{6}, char{5}}) {
         std::string bytes = current;
         bytes[4] = older;
         writeBytes(path, bytes);
@@ -496,6 +497,21 @@ TEST_CASE("A save round-trips its message log", "[content][save]") {
                              .tile = {1, 1},
                              .text = 180,
                              .read = false}};
+    REQUIRE(kr::content::writeSave(path, save));
+    CHECK(kr::content::readSave(path, kFingerprint).status == SaveStatus::Corrupt);
+    fs::remove(path);
+}
+
+TEST_CASE("A save round-trips its tile styles and refuses an unknown one", "[content][save]") {
+    SaveFile save = headlessSave();
+    save.session.look.styles = {0, kr::data::makeTileStyle(2, false)};
+    const fs::path path = tempSave("styles");
+    REQUIRE(kr::content::writeSave(path, save));
+    const auto read = kr::content::readSave(path, kFingerprint);
+    REQUIRE(read.status == SaveStatus::Ok);
+    CHECK(read.save->session.look.styles == save.session.look.styles);
+
+    save.session.look.styles = {5};
     REQUIRE(kr::content::writeSave(path, save));
     CHECK(kr::content::readSave(path, kFingerprint).status == SaveStatus::Corrupt);
     fs::remove(path);

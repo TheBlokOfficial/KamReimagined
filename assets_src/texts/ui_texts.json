@@ -186,5 +186,9 @@
     "10270": { "eng": ", amount %d of %d", "pol": ", intensywność %d z %d" },
     "10280": { "eng": "How much less ore lies towards the rim of the brush; 0: the same everywhere", "pol": "O ile mniej rudy leży ku brzegowi pędzla; 0: wszędzie tyle samo" },
     "10281": { "eng": "Mask", "pol": "Maska" },
-    "10282": { "eng": "A stroke paints only over the ground it started on", "pol": "Pociągnięcie maluje tylko po terenie, na którym się zaczęło" }
+    "10282": { "eng": "A stroke paints only over the ground it started on", "pol": "Pociągnięcie maluje tylko po terenie, na którym się zaczęło" },
+    "10290": { "eng": "Random elements", "pol": "Losowe elementy" },
+    "10291": { "eng": "Different tiles of the same ground; off: one picture", "pol": "Różne kafle tego samego terenu; wyłączone: jeden obrazek" },
+    "10292": { "eng": "Random rotation", "pol": "Losowy obrót" },
+    "10293": { "eng": "Off: the R key turns the tiles being laid", "pol": "Wyłączone: klawisz R obraca stawiane kafle" }
 }

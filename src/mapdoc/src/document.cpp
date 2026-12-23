@@ -54,6 +54,7 @@ namespace kr::mapdoc {
     TileState Stroke::tile(std::int32_t x, std::int32_t y) const noexcept {
         const sim::Terrain& terrain = m_data->map.terrain;
         const std::vector<data::TileLook>& looks = m_data->map.look.looks;
+        const std::vector<std::uint8_t>& styles = m_data->map.look.styles;
         return {.object = terrain.objectAt(x, y),
                 .overlay = static_cast<std::uint8_t>(terrain.overlayAt(x, y)),
                 .roadOwner = terrain.roadOwnerAt(x, y),
@@ -61,6 +62,7 @@ namespace kr::mapdoc {
                 .tileBase = terrain.tileBaseAt(x, y),
                 .mineSite = terrain.mineSiteAt(x, y),
                 .deposit = terrain.depositAt(x, y),
+                .style = styles.empty() ? std::uint8_t{0} : styles[terrain.tileIndex(x, y)],
                 .look = looks.empty() ? data::TileLook{} : looks[terrain.tileIndex(x, y)]};
     }
 
@@ -191,6 +193,14 @@ namespace kr::mapdoc {
         }
         if (before.deposit != state.deposit) {
             terrain.setDeposit(x, y, state.deposit);
+            mask |= sim::TerrainDirtyMask::Deposit;
+        }
+        if (before.style != state.style) {
+            std::vector<std::uint8_t>& styles = m_data->map.look.styles;
+            styles.resize(static_cast<std::size_t>(terrain.width()) *
+                          static_cast<std::size_t>(terrain.height()));
+            styles[terrain.tileIndex(x, y)] = state.style;
+            // As for a look: a deposit change is what makes the renderer work the tile's look out again.
             mask |= sim::TerrainDirtyMask::Deposit;
         }
         std::vector<data::TileLook>& looks = m_data->map.look.looks;

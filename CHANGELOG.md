@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- In the map editor the ground brush has "Random elements" and "Random rotation" checkboxes; with random rotation off, as it is for water at first, the R key turns the tiles being laid, so a river can flow one way.
 - In the map editor the ground brush has a slope slider, which sets how much the ore falls towards the rim of the brush (0: not at all), and a "Mask" checkbox, which keeps a stroke on the kind of ground it started on; the ground swatches are smaller, six to a row.
 - In the map editor the right button moves the selected citizen, warrior group or animal; held and dragged, it chooses which way a citizen or group faces.
 - A side panel tab is drawn pressed only while its own page is what the panel shows, in a match and in the map editor.

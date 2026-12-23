@@ -49,6 +49,8 @@ namespace kr::data {
     struct ComboTile {
         std::uint16_t tileId = 0;
         std::uint8_t rotation = 0; // quarter turns clockwise, 0..3
+        // The same corners with water animated the opposite way, where the tileset has such a tile.
+        std::optional<std::uint16_t> reversedTileId = {};
     };
 
     struct ComboTransition {

@@ -115,6 +115,11 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorDepositSlopeHint = kOwnTextBase + 280;
     inline constexpr std::uint32_t kTextEditorMask = kOwnTextBase + 281;
     inline constexpr std::uint32_t kTextEditorMaskHint = kOwnTextBase + 282;
+    // The ground brush's checkboxes for picture variants and for the rotation of the tiles, with hints.
+    inline constexpr std::uint32_t kTextEditorVariants = kOwnTextBase + 290;
+    inline constexpr std::uint32_t kTextEditorVariantsHint = kOwnTextBase + 291;
+    inline constexpr std::uint32_t kTextEditorRandomTurn = kOwnTextBase + 292;
+    inline constexpr std::uint32_t kTextEditorRandomTurnHint = kOwnTextBase + 293;
 
     // The map editor's menu page: the question before deleting a map and why renaming or deleting one
     // failed. %s is the map's name in the question, the reason in the others.

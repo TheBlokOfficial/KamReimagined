@@ -50,7 +50,7 @@ The order is the order of work wherever the slices leave a choice.
 
 | Function | Reason |
 |---|---|
-| Single tiles, their palette and rotation | the brush picks them; hand-picked tiles break when the ground is repainted |
+| Single tiles, their palette and hand rotation | the brush picks them and lays their rotation and variants; hand-picked tiles break when the ground is repainted |
 | Transition masks, magic brush, "fix brushes", replacing hand-placed tiles | technical switches that automatic transitions make needless |
 | Water flow tricks, "smooth coal", painted dig stages | workarounds for tiles; layered terrain removes the need |
 | AI defence positions, scripted attacks, AI building settings | our AI decides by itself on any map |

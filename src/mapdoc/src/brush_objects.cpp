@@ -320,11 +320,12 @@ namespace kr::mapdoc {
 
     void previewPaint(EditorDocument& document, const sim::World& display, const KindBrush& brush,
                       BrushArea area, sim::TilePos centre,
-                      const std::function<void(const sim::TerrainView&, const sim::TerrainDirty&)>& show) {
+                      const std::function<void(const sim::TerrainView&, const sim::TerrainDirty&,
+                                               std::span<const std::uint8_t> styles)>& show) {
         Stroke& stroke = document.beginStroke();
         paint(stroke, display, brush, area, centre, 0, false);
         const Change change = stroke.takeChange();
-        show(document.data().map.terrain.view(), change.terrain);
+        show(document.data().map.terrain.view(), change.terrain, document.data().map.look.styles);
         static_cast<void>(document.cancelStroke());
     }
 

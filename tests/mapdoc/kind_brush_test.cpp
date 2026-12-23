@@ -438,14 +438,15 @@ TEST_CASE("A paint preview shows the terrain a click leaves and changes nothing"
     std::vector<std::uint8_t> deposits;
     std::vector<std::uint8_t> heights;
     sim::VertexRect changed;
-    previewPaint(document, display.world(), snow, area, {20, 20},
-                 [&](const sim::TerrainView& view, const sim::TerrainDirty& dirty) {
-                     kinds = copy(view.kinds);
-                     ground = copy(view.ground);
-                     deposits = copy(view.deposits);
-                     heights = copy(view.heights);
-                     changed = dirty.rect;
-                 });
+    previewPaint(
+        document, display.world(), snow, area, {20, 20},
+        [&](const sim::TerrainView& view, const sim::TerrainDirty& dirty, std::span<const std::uint8_t>) {
+            kinds = copy(view.kinds);
+            ground = copy(view.ground);
+            deposits = copy(view.deposits);
+            heights = copy(view.heights);
+            changed = dirty.rect;
+        });
     CHECK_FALSE(document.strokeOpen());
     CHECK(fileBytes(document) == before);
     CHECK(document.revision() == revision);
@@ -533,4 +534,52 @@ TEST_CASE("A masked stroke paints only over the kind it started on", "[mapdoc]")
             }
         }
     }
+}
+
+TEST_CASE("A kind stroke lays its tile style where its ground is the lowest, and undo takes it back",
+          "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    EditorDocument document(convertedMap(), testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    const std::string start = fileBytes(document);
+    const std::uint8_t east = data::makeTileStyle(1, true);
+    const auto dab = [&](const KindBrush& brush, sim::TilePos centre) {
+        Stroke& stroke = document.beginStroke();
+        paint(stroke, display.world(), brush, {.shape = Shape::Square, .size = 3}, centre, 16, false);
+        display.mirror(document.data(), stroke.takeChange());
+        document.endStroke();
+    };
+    const auto styleAt = [&](std::int32_t x, std::int32_t y) {
+        const std::vector<std::uint8_t>& styles = document.data().map.look.styles;
+        return styles.empty() ? std::uint8_t{0} : styles[document.data().map.terrain.tileIndex(x, y)];
+    };
+
+    // Water on the tiles 15..17: the tiles around its vertices are its own and its shores.
+    dab({.kind = Kind::Water, .style = east}, {16, 16});
+    CHECK(styleAt(16, 16) == east);
+    CHECK(styleAt(14, 16) == east); // a shore
+    CHECK(styleAt(13, 16) == 0);
+    const std::string painted = fileBytes(document);
+    CHECK(painted != start);
+
+    // Land painted beside the water styles its own tiles and leaves the shore as it was.
+    dab({.kind = Kind::Grass, .style = data::makeTileStyle(std::nullopt, false)}, {12, 16});
+    CHECK(styleAt(14, 16) == east);
+    CHECK(styleAt(12, 16) == data::kTileStylePlain);
+
+    // Masked to the grass, water repainted over the shore turns nothing: no water vertex is let through.
+    dab({.kind = Kind::Water, .mask = Kind::Grass}, {13, 16});
+    CHECK(styleAt(16, 16) == east);
+
+    // The same ground painted again takes the new choice.
+    dab({.kind = Kind::Water}, {16, 16});
+    CHECK(styleAt(16, 16) == 0);
+    CHECK(styleAt(14, 16) == 0);
+
+    while (document.canUndo()) {
+        REQUIRE(document.undo());
+    }
+    CHECK(fileBytes(document) == start);
 }
