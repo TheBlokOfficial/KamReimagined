@@ -37,6 +37,10 @@ namespace kr::game {
         [[nodiscard]] std::optional<EditorRequest> takeRequest() noexcept { return m_menu.takeRequest(); }
         [[nodiscard]] EditorMenuPage& menu() noexcept { return m_menu; }
         void openMenu() noexcept { m_pages.select(kEditorMenuTab); }
+        void showProblems() noexcept {
+            m_selection.close();
+            m_checks.list().open();
+        }
         // Opens the tab and sub-tab and takes the tool settings that `show` sets.
         void preset(const EditorShow& show) noexcept;
 

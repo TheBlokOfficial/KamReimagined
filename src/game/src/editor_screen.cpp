@@ -12,6 +12,7 @@
 #include <kr/game/pending_view.hpp>
 #include <kr/mapdoc/map_file.hpp>
 #include <kr/mapdoc/new_map.hpp>
+#include <kr/mapdoc/validate.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/render/sprite_renderer.hpp>
 #include <kr/render/terrain_appearance.hpp>
@@ -441,6 +442,12 @@ namespace kr::game {
     Transition EditorScreen::tryMap() {
         endStroke();
         const content::MapDocument& document = m_document->data();
+        const std::vector<mapdoc::Problem> problems = mapdoc::checkMap(document, m_display->world());
+        // The errors are listed first.
+        if (!problems.empty() && mapdoc::isError(problems.front().kind)) {
+            m_column->showProblems();
+            return Transition::none();
+        }
         const std::filesystem::path& mapPath = m_session->mapPath;
         const std::u8string stem = mapPath.empty() ? u8"Untitled" : mapPath.stem().u8string();
         const std::string name(stem.begin(), stem.end());

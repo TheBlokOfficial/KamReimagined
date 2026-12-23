@@ -1,3 +1,5 @@
+#include "unit_passability.hpp"
+
 #include <kr/data/house_footprint.hpp>
 #include <kr/mapdoc/units.hpp>
 #include <kr/sim/placement.hpp>
@@ -15,20 +17,6 @@ namespace kr::mapdoc {
             const auto& types = display.unitDefinitions().types.types;
             const auto index = static_cast<std::size_t>(type);
             return index < types.size() ? &types[index] : nullptr;
-        }
-
-        sim::Passability passabilityOf(data::UnitPassability passability) noexcept {
-            switch (passability) {
-            case data::UnitPassability::Walk:
-                return sim::Passability::Walk;
-            case data::UnitPassability::Wolf:
-                return sim::Passability::Wolf;
-            case data::UnitPassability::Fish:
-                return sim::Passability::Fish;
-            case data::UnitPassability::Crab:
-                return sim::Passability::Crab;
-            }
-            return sim::Passability::Walk;
         }
 
         // The tiles of the map that a unit or a house of the document holds. A recruit inside a barracks

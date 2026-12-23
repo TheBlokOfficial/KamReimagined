@@ -13,8 +13,8 @@ namespace kr::game {
         // The tabs' pictures (GUI.rxx) and hints: Terrain, Town, Players, Menu. The menu's is the match's.
         constexpr std::array<std::int32_t, kEditorTabCount> kTabSprites{381, 589, 392,
                                                                         kTabIconSprite + kTabCount - 1};
-        constexpr std::array<std::uint32_t, kEditorTabCount> kTabHints{891, data::kTextEditorTownPlanning,
-                                                                       data::kTextEditorTitlePlayer, kTabHintText + 3};
+        constexpr std::array<std::uint32_t, kEditorTabCount> kTabHints{
+            891, data::kTextEditorTownPlanning, data::kTextEditorTitlePlayer, kTabHintText + 3};
         constexpr std::uint32_t kUndoText = 783;
         constexpr std::uint32_t kRedoText = 782;
 
@@ -80,10 +80,13 @@ namespace kr::game {
     void SideColumn::preset(const EditorShow& show) noexcept {
         if (show.page) {
             // In EditorShow::Page's order.
-            constexpr std::array<int, 10> kTabOfPage{kTerrainTab, kTerrainTab, kTerrainTab,    kTownTab,
+            constexpr std::array<int, 11> kTabOfPage{kTerrainTab, kTerrainTab, kTerrainTab,    kTownTab,
                                                      kTownTab,    kPlayersTab, kEditorMenuTab, kPlayersTab,
-                                                     kPlayersTab, kPlayersTab};
+                                                     kPlayersTab, kPlayersTab, kTerrainTab};
             m_pages.select(kTabOfPage[static_cast<std::size_t>(*show.page)]);
+            if (*show.page == EditorShow::Page::Problems) {
+                m_checks.list().open();
+            }
         }
         m_terrain.preset(show);
         m_town.preset(show);

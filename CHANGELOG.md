@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The map editor checks the map: the button at the foot shows how many problems there are and lists them, a click or F3 goes to the place; a map without a human player, or with a player who has no start or owns nothing, cannot be tested until that is put right.
 - In the map editor the ground brush has "Random elements" and "Random rotation" checkboxes; with random rotation off, as it is for water at first, the R key turns the tiles being laid, so a river can flow one way.
 - In the map editor the ground brush has a slope slider, which sets how much the ore falls towards the rim of the brush (0: not at all), and a "Mask" checkbox, which keeps a stroke on the kind of ground it started on; the ground swatches are smaller, six to a row.
 - In the map editor the right button moves the selected citizen, warrior group or animal; held and dragged, it chooses which way a citizen or group faces.

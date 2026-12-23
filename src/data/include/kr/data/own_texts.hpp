@@ -142,6 +142,11 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorInBarracks = kOwnTextBase + 257;
     inline constexpr std::uint32_t kTextEditorInTownHall = kOwnTextBase + 258;
 
+    // The list of the map's problems: its text when there are none, then the name of each kind of problem
+    // at kTextEditorProblemBase + the kind's number.
+    inline constexpr std::uint32_t kTextEditorNoProblems = kOwnTextBase + 330;
+    inline constexpr std::uint32_t kTextEditorProblemBase = kOwnTextBase + 331;
+
     // The box of the map's debug layers: group titles, layer names, then the words of their legends.
     inline constexpr std::uint32_t kTextGizmoMovement = kOwnTextBase + 100;
     inline constexpr std::uint32_t kTextGizmoTiles = kOwnTextBase + 101;
