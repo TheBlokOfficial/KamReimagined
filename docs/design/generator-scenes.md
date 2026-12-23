@@ -1,186 +1,220 @@
 # Map generator: scenes
 
-Follows [generator-idea.md](generator-idea.md); details slice 4 of the [composition sketch](generator-sketch.md#slices)
-and widens it from coal to rock, earth, water and trees composed together. Proposal, not yet decided.
+Follows [generator-idea.md](generator-idea.md). Extends [map-generator.md](map-generator.md) (run, homes, acceptance) and
+replaces the coal scenes slice of the [composition sketch](generator-sketch.md#slices). Decided in
+[ADR-0063](../decisions/0063-generator-scenes.md).
 
-**Goal.** A player sees one thing: a mountain that bends round its coal, earth that ties the two, water at the rock and
-trees that frame the opening, with calm ground beside it. Today each pass places its own thing and they stand apart.
+A **scene** settles a home's starting deposits together with the landscape round them: the mountain that carries the
+mines, the coal along it, the earth that ties the two and what sets them off. Deposits fitted into finished terrain look
+like stickers; a scene is planned as one place.
 
-**Sources.** 25 pattern-book pictures judged by eye (0046, 0087, 0104, 0143, 0158, 0174, 0181, 0186, 0188, 0190, 0192,
-0201, 0203, 0212, 0231, 0245, 0247, 0266, 0272, 0319, 0338, 0339, 0340, 0343, 0347). All distances are estimates to
-about a tile; a view is about 27 x 20 tiles. No map file was measured.
+**Sources.** Numbers called measured come from [coal-scenes](../recon/generator-recon/coal-scenes.md),
+[foundations](../recon/generator-recon/foundations.md) and [mountain-shape](../research/kam-remake/mountain-shape.md).
+Numbers called proposed are starting values. Shapes and shares of a view are judged by eye on the pattern book and stay
+estimates.
 
-## Relations
+## Look
 
-**Rock embraces, coal fills.** The host is the largest rock near: an arc (0192, 0190), a C with arms of unequal length
-(0186), two walls with a floor between (0201, 0266), a ring with a mouth (0046), one side of a range with coal in the
-bays between its spurs (0174, 0347). The coal takes the shape of the hollow, long axis along the rock. Water can host
-or close a side: a river bend (0104), a headland with rock landward (0158), a lake at one end (0190).
+Examples of craft, not rules ([idea](generator-idea.md)).
 
-**Always an opening.** At least one side or end stays open, about 4 to 8 tiles wide, often two (0188, 0201). It faces any
-way the host leaves: down the screen is common, an end of a diagonal floor too. Tall rock south of a field hides some of
-it, so that side is usually lower, shorter or farther (0188: main ridge behind, a smaller rock in front).
+- **Layers.** Mountain, belt of earth, ribbon of coal, earth again. The ribbon follows the line of the mountain and
+  unravels at its ends, so it reads as grown from it.
+- **The mountain rules the view.** A broad body with arms and bays, often the ore mountain itself. Coal in front of it is
+  as usual as coal in a bay or along a flank; the direction of an arc comes from the host or a free draw.
+- **An opening.** At least one side or end of the coal stays open. Tall rock south of coal hides part of it, so such a
+  side takes a wider belt or lower, shorter rock.
+- **Hierarchy.** One large form, a clear step down to one or two middle ones (coal, a wood), then small ones near them,
+  never spread evenly. Tree lines and water repeat the direction of the ridge.
+- **One sparing accent** underlines a shape: a few bushes of one kind on the coal, patches of snow on both sides of it,
+  or boulders under the rock.
+- **Groves are clumps** of one family with a denser core, clearings and a ragged edge, at a coal floor's open ends or
+  along its host.
 
-**Earth ties.** Coal touches only earth. Between coal and the host lie 1 to 3 tiles of dirt, sometimes 1 (0046); the rock
-has its brown rim; nowhere does grass come between them. On open sides the dirt reaches 2 to 6 tiles past the coal and
-then frays through worn grass into meadow. Water comes right up to rock, with no strip of ground.
+## What a scene must hold
 
-**What never touches.** Coal with grass, rock, water or sand. A living tree with coal or rock tiles. Dead trees and dry
-shrubs may stand on coal or its rim (0046, 0104): they are the earth's decoration, not a grove.
+| Subject | Contract |
+|---|---|
+| Earth | Coal touches only earth: every corner of a tile holding coal, and of the eight tiles round it, is coal or dirt |
+| Belt at rock | Between coal and rock at least one tile of earth, usually 1 to 3 (drawn). Where an iron or gold mountain is within 4 tiles of coal, the straight line between them is all coal or dirt |
+| Mine front | Its level rows are earth. Coal starts at least 3 vertices below the foot row, at a distance varied by noise, and leaves every mine site it must legal |
+| Rim | The rim of an iron or gold mountain that a scene touches is earth, with worn grass beyond it |
+| Distance to mines | Every field's nearest tile is within L = 12 walking tiles of an iron or gold mine site of its home (measured: 90 % of hand-made fields) |
+| Amount | One coal quota per map, the same for every home whatever its form. Each home has at least 340 of its 370 tiles, its own and reachable on foot; homes differ by at most 5 %, by trimming the others to the least |
+| Accent | At most one per scene, never needed for the scene to stand |
 
-**What fills the gap.** Bare dirt first; a few small grey stones, stumps and dry shrubs; a pine clump at an open end. Gaps
-are not filled with grass.
+The quota follows from the metals and, once it exists, the start setting (steps in
+[coal-scenes](../recon/generator-recon/coal-scenes.md), section 4); the floor is then 92 % of it. A home's coal units
+cover its gold plus twice its iron.
 
-**Sizes.** A coal field reads as 8 to 14 tiles long and 4 to 9 broad, about 50 to 120 tiles. Its host ridge is 1.5 to 2
-times as long as the field and 3 to 6 thick; a massif is 3 to 10 times the field's area. A home's 370 coal tiles are
-therefore **three or four such fields, or one very large field under a very large mountain**. Today's two patches of 150
-to 260 tiles are each as large as a whole view, which no host can embrace.
+## A scene as data
 
-## Hierarchy
+One scene per home, plain integers, part of the generator's working state and not saved with the map.
 
-**One large form, then a clear step down.** In the best views the large form (range, massif, lake) covers 35 to 60 per
-cent and runs off the view. One or two middle forms (coal field, second ridge, wood) cover 10 to 20 per cent each and
-are about half as long. Small forms (satellite rocks of 2 to 4 tiles, a clump of 5 to 9 trees, one islet) cover a few
-per cent and stand near the large or middle ones, never evenly over the free ground (0339, 0342).
+| Part | Content | May be empty |
+|---|---|---|
+| `player` | owner | no |
+| `mines` | the home's iron and gold mountains: spot, foot, ore core, front | iron, on a map without iron |
+| `host` | what the coal follows: ore mountain, ridge, water or none, with the vertices of its outline | yes |
+| `fields` | each: seed vertex, coal tiles, belt width, ribbon width | no |
+| `earth` | vertices that stay earth | no |
+| `body` | rock vertices the scene adds to a mountain | yes |
+| `accent` | none, bushes, snow or boulders, with its places | yes |
 
-**Calm ground is 25 to 40 per cent, and in one piece.** It lies away from the opening's frame and carries at most strays.
-A view without a mountain may be 70 per cent calm (0212), and then the one form is diagonal and isolated.
+A **claim mask**, shared by all homes, holds each mountain's core, foot and front, then each field with its earth. Later
+choices, added rock and stone keep off claimed ground, so added rock never overwrites ore.
 
-**Lines.** Ridges are arcs and diagonals, mostly falling from top left to bottom right, parallel where several (0343).
-Earth, tree lines and water repeat the direction of the ridge (0212: a pine belt follows it 3 to 6 tiles below). This
-echo is much of what reads as one composition.
+There are no scene types and no table of cases: a ribbon in front of a mountain or a floor in a bay are outcomes of the
+ground and the draws.
 
-## Groves
+## Order in a run
 
-**Clumps, not a spread.** A wood is 15 to 80 trees; trunks 1.5 to 2.5 tiles apart, denser at a core, with clearings 2 to
-4 tiles and a ragged edge ending in singles (0231). Between woods is nothing, or a loose line.
+Homes are planned in player order, all mines before any coal, all coal before any stone.
 
-**One kind per clump.** Pine woods are pine alone, on a dirt floor. Broadleaf mixes two or three neighbouring species on
-meadow or dirt (0245, 0247). Cypresses are not a wood: they are lines of 3 to 20 along a ridge's foot, a crest, a shore
-or the edge of another wood (0087, 0188, 0340).
+| Step | Decides | Reads |
+|---|---|---|
+| 1 Plan | homes, regions, borders, ridge and river courses, element | as in [map-generator.md](map-generator.md#1-the-plan) |
+| 2 Mines | whether a range passing within reach carries them or a mountain is made for the player; spot of each | plan, barrier courses, claims |
+| 3 Coal | host, fields, earth | mines, one walking flood per home, claims |
+| 4 Barriers | rivers and ridges keep off claims; a range that carries mines takes their metal | claims |
+| 5 Body | rock added to the home's ore mountain | claims, openings, budget |
+| 6 Terrain | relief, mountains, ore, coal, then stone | the scene |
+| 7 Ways, ground, tiles | ways, earth and accent painted, rims | the scene |
+| 8 Groves | clumps; the first timber prefers a clump at a floor's open end | earth, openings |
+| 9 Acceptance | conditions of play | the finished map |
 
-**Position.** At the open ends of a coal floor, outside the coal (0201, 0266); on both sides of a track 1 to 3 tiles off
-it, never on it (0272); round a pond (0247); up to rock (0245) or leaving 2 to 5 tiles of bare grass along it (0231).
-Both are good, and a wood does one of them along the whole side.
+**Settled together with rivers and ranges.** A range or river that runs there anyway is used as host or as the mines'
+range. Where the scene needs the ground instead, the barrier's course bends round the claim. A home for which neither
+works rejects the plan, as other measures do. No barrier is thinned or opened to make room for a scene.
 
-**Today.** `buildGroves` plants each tile of a noise blot with a fixed chance and forbids neighbouring trunks
-(`src/mapgen/src/ground.cpp:102-169`), which spaces trees evenly, and `pickSapling` draws every tree's species anew.
+**Mines.** Both mountains are sought with a preference for standing near each other, since coal serves both.
 
-## Why coal stands apart today
+**Coal.**
 
-The passes push it away from everything, and this breaks the owner's rule beside a mountain.
+- A walking flood from the start over the planned barriers and mountains, capped at 45 tiles, gives every distance used
+  here and in the report; coal behind a mountain counts as far.
+- A field's seed is scored by walking distance to the nearest gold and iron fronts, then by the host, then by distance
+  from the start. Seeds beyond L of both metals are refused. A further field is sought first at a metal that has none.
+- The first host tried is the home's iron or gold mountain, front included; then standing rock or water; then open
+  ground. Any side of the host will do within L; a side north of tall rock gets the wider belt.
+- A field grows as a ribbon along its host, keeping its belt, and frays at the ends. It grows while the ground near the
+  seed has room; what does not fit starts the next field. One large field or several small ones follows from the free
+  ground, tilted by a draw, and from the walk to the mines. No field is started for less than 40 tiles (proposed);
+  stray lumps aside.
 
-- A coal vertex is refused within 2 of any rock or water barrier (`src/mapgen/src/homes.cpp:380-387`) and about 1 to 5
-  tiles from a massif (`:388`), and its growth is priced up within 9 tiles of one (`:411`).
-- The dirt skirt obeys the same refusal (`:513`), so **grass is left between coal and mountain**.
-- The soft ground along one outline of rock takes a single kind, usually grass (`src/mapgen/src/tiles.cpp:216-249`).
+**Body.** The mountain's rows and flanks become a body round the exact ore core and foot by the
+[outline recipe](../research/kam-remake/mountain-shape.md#recipe), median half-width about 4, with arms drawn towards or
+away from the coal. Separate arms only continue a ridge or a body; alone they stay too low to read as mountain.
 
-## Approaches
+- Before rock is added, a flood from each region's seed to its openings is taken; an arm that cuts one off is dropped.
+- Added rock has a tile budget per home that keeps the buildable floor, and shrinks per attempt. At most one scene per
+  home adds rock; further fields use what stands.
 
-| | A: dress after | B: host first, coal fills it | C: many scenes drawn, best scored |
-|---|---|---|---|
-| Idea | lay deposits as today, then add rock, dirt and trees round each | pick or make a host, bend it, grow coal in the hollow, then earth, then trees | grow coal and rock as rivals many times, keep the best measure |
-| Look | rock looks pasted on; no tie to the large forms | coal and relief are one; uses the ridges already there | unsure: a measure of beauty does not exist yet |
-| Variety | medium | high: free parameters and whatever host the map offers | high in theory, drifts to what the measure likes |
-| Fairness, town room | rock costs ground | rock costs ground; quota and walk distance kept and checked | same cost, harder to predict |
-| Code | small | medium: one new pass file | large: trial copies of content, scoring |
+## When a scene does not fit
 
-**Recommended: B.** It is the only one where the mountain answers the coal and the coal the mountain, and it stays a
-sequence of steps in which each reads the one before. Runner-up: A, whose rock-adding step B contains anyway. C is
-rejected while no measure matches the owner's eye.
+Each step gives way to the next; the conditions of play are never traded for the look.
 
-## The recommended model
+1. Accent dropped.
+2. Added rock: arms dropped one by one, then the body.
+3. Mountain: narrower and lower, closer to its neighbours; or the range instead of an own mountain, and the other way
+   round.
+4. Coal: the next host, ending in open ground; then smaller and more fields. L is not relaxed.
+5. Plan candidate rejected (no room for the mines, or for the quota within L).
+6. Map rejected by acceptance, then the next attempt, as in
+   [map-generator.md](map-generator.md#7-ground-groves-and-acceptance).
 
-**Parts.** A scene has a **host** (rock outline, water bank, or none), a **field** (the deposit), **earth**, **arms**
-(rock added to the host), **frames** (groves, lines, small rocks) and **calm** (ground nothing later may fill). Every
-part but the field and its earth may be empty. There are no scene types: a "C round coal" or a "meadow framed by
-groves" is what values of the parameters look like.
+## Determinism
 
-**Order, and what each step reads.**
-
-1. **Quota split.** The home's coal becomes 2 to 4 fields of drawn sizes, the largest nearest, within the walk tolerance.
-2. **Host.** For each field, vertices about the wanted walk distance are scored by how much host lies round them: rock in
-   the eight bearings, concavity, water. Draw among the best few, not the best. Massif flanks and backs count, mine
-   fronts do not. No rock near means a meadow scene, not a failure.
-3. **Arms.** From the bearings the host holds, draw how many more to close (0 to 4 of 8, never all), how thick (3 to 6),
-   with what curve and unequal lengths, continuing the host's direction and preferring the NW-SE grain. Arms are barrier
-   rock, so metal, heights and tiles treat them as the same mountain. Refused over ways, openings, home cores, stamps.
-4. **Field.** Grown as now, stretched along the host instead of a random axis, rewarded for lying 1 to 3 tiles from it.
-5. **Earth.** Field grown by a drawn skirt, plus everything between field and host up to 4 tiles. The whole rim of a rock
-   outline that the earth touches is dirt: one outline must keep one kind, so the collar runs round the mountain, as in
-   the hand-made pictures.
-6. **Frames.** From the opening's bearings and the host's direction: clumps at open ends, a line echoing the ridge,
-   satellites, or none. One species family per scene.
-7. **Calm.** A disc or wedge away from the frames, holding off strays, woods and dirt noise.
-
-**Free parameters,** drawn per scene and leaning on the sketch's `stone` and `rough`: field size and length against
-breadth, closed bearings, arm length, thickness and curve, dirt band, skirt, frame amount and kind, calm size. Later
-player preferences (fairness, climate) move these ranges and pick nothing.
-
-**Fit to the passes.** Order: massif spots chosen, then **scenes** planned on the masks, then relief and barriers, massifs
-and stone stamped, scene fields laid, ways, ground, groves.
-
-- `homes.cpp` (887 lines): `massif()` splits into choosing its spot and stamping it, so that arms are in
-  `masks.barrier` before the relief rises to them. Coal moves to a new `scenes.cpp` (host search, arms, field, earth).
-  `free()` drops the barrier refusal for coal and keeps one vertex of dirt from rock; the clearance rule holds coal off
-  mine fronts only.
-- `Masks` gains an earth mask; the plan carries frame seeds and calm.
-- `ground.cpp`: `buildGround` paints the earth mask and leaves calm quiet; `buildGroves` plants clumps from seeds (core
-  and falloff, one family), gives its noise woods elsewhere the same clump form, and places timber as before.
-- `tiles.cpp`: the rim vote takes dirt where the outline touches the earth mask; `separateSoft` already lowers coal that
-  lacks a transition.
-- `chains.cpp`: **no change for the first slices**, since scenes adapt to the ridges drawn. Later, one term in the route
-  score prefers a ridge that bends and passes 12 to 25 tiles from homes, so more scenes find a real mountain.
-
-**Invariant, tested.** No grass, sand, rock or water on any tile that holds coal; between coal and rock within 4 tiles
-only dirt and coal; every home keeps at least 3/4 of its coal within reach (checked today).
-
-**Risks.**
-
-- **Town room.** Three scenes with arms may take several hundred tiles of a home. Arms stay outside the home's core, are
-  dropped first when `buildable` fails, and the report counts arms asked and built.
-- **Fairness.** One player's coal sits in a sheltered C, another's in the open. Quota and walk stay equal; shelter is not
-  measured. A preference for fairness can narrow the closed bearings to a shared range.
-- **Ways.** Arms can seal a way or a mouth: `accept.cpp` rejects it, and more rejects mean more attempts.
-- **Sameness.** A C beside every home becomes a template. Closed bearings include 0, hosts differ by the map, and the
-  contact sheet shows one crop per home over many seeds.
-- **Screen.** Tall arms south of a field hide it; lower or push out those arms.
+- The same seed and settings give the same scenes and map. Integers only; ties broken by vertex index; no iteration over
+  hashed containers.
+- Draws come from a new `Pass::Scenes`, added at the end of the enum so that other passes keep theirs, with a subject
+  range per player wide enough for every field and arm.
 - Every seed's map changes.
+
+## Variety and cost
+
+- Parameters drawn per scene, leaning on the sketch's `stone` and `rough`: belt, ribbon width, field length, arm count,
+  length and curve, accent. Player preferences later move ranges and pick nothing.
+- The report gives per map each scene's host, the rock bearings round it, opening direction, field count and sizes, and
+  walk to the mines. Over 50 maps no combination of host, opening side (of 4) and one or several fields holds more than
+  a fifth of the scenes (proposed). A report line, never a quota.
+- At 256 with 12 players, at most 15 % more time per map (proposed), from `mapgen --stats` in release on an idle
+  machine.
+
+## Tests
+
+On the four settings of the existing transitions test unless said otherwise; a violation count is zero. Each is added by
+the slice that makes it true.
+
+1. Earth, as in the table above.
+2. Coal to iron or gold rock within 4 tiles: only coal and dirt between.
+3. Quota floor, 5 % between homes, coal covers the metals **per home**.
+4. Every field within L of a mine site of its home, on foot.
+5. Every opening is reached from both its regions (acceptance fails otherwise); no leak.
+6. At least 3 legal sites per metal and no idle mine site, seeds whose mountain has a bay included.
+7. `[slow]`: acceptance stays at 92 % or more and the average number of maps built rises by at most 0.3 (proposed).
+   Neither is lowered to fit a slice.
+
+Arm count, curve, clump density and composition shares are not pinned.
 
 ## Slices
 
-Lines read / written are estimates; each ends with crops round the coal on a contact sheet, beside the hand-made row.
+Lines read / written are estimates. Each ends with a contact sheet of crops round the coal, one per home over at least
+12 seeds not chosen for beauty, beside hand-made ones.
 
 | # | Slice | R / W | On the picture | Needs |
 |---|---|---|---|---|
-| S1 | Earth to the rock: coal may lie by rock, dirt skirt and rim reach it, invariant test | 700 / 200 | No grass between coal and mountain | none |
-| S2 | `scenes.cpp`: 2 to 4 fields, host search, growth along the host | 900 / 450 | Coal lying in the bends and flanks of mountains | S1 |
-| S3 | Arms; massif spots and scenes planned before terrain | 900 / 500 (may split) | Arcs, C shapes, two walls, open ones | S2 |
-| S4 | Clumped groves and cypress lines, one family, map-wide | 400 / 250 | Woods with cores and clearings | none |
-| S5 | Frames and calm; meadow and water scenes | 600 / 300 | Opening framed, quiet ground beside | S3, S4 |
-| S6 | Satellite rocks and ridge echo; chain score toward homes | 600 / 200 | Large, middle and small in one view | S5 |
+| S1 | Coal floor at the player's ore mountain | 1700 / 350 | One brown floor from the mountain's foot through the coal into meadow | none |
+| S2 | Scenes planned with the landscape: claims before rivers and ridges, a range carries the mines, mines near each other | 1500 / 400 | No mountain or coal squeezed between barriers; mines in ranges as well as own mountains | S1 |
+| S3 | The mountain's own shape: body by the recipe, arms or a bay, opening check, rock budget | 1900 / 500 | A large bent form ruling the view | S2 |
+| S4 | Clumped groves, one family, map-wide; clumps at a floor's open end | 500 / 250 | Woods with cores, openings framed | none |
+| S5 | One accent per scene | 500 / 200 | A shape underlined by bushes, snow or boulders | S1 |
+| S6 | Ridges and water as hosts; chain score towards homes | 900 / 300 | Scenes that are not at a massif | S2 |
+| S7 | Satellite rocks, lines of one tree species along a ridge | 700 / 250 | Middle and small forms | S3, S4 |
 
-These replace slice 4 of the sketch and do not wait for its dominant element (slices 2 and 3 there), which later gives
-scenes a larger host. S1 and S4 can run side by side if S4 leaves `buildGround` alone.
+### S1: coal floor at the ore mountain
 
-## Open
+The mountain keeps today's shape and placement; only the coal and the ground round it change.
 
-- Field count against coal per home: hand-made fields are small. Keep 370 tiles in 3 or 4 fields (recommended), or fewer
-  tiles with richer stages, which changes the look of coal and the economy's reserve.
-- May a player's coal be much better sheltered than another's? Recommended: yes by default, limited by the later fairness
-  preference.
-- Must a home always have a mountain to host coal? Recommended: no; meadow and water scenes are wanted.
+**Scope.**
 
-## What the owner asks of a scene
+- Order: massifs, coal, stone.
+- A walking flood per home; field seeds as under Coal, with the own ore mountain as the first host and open ground as the
+  fallback.
+- Coal may take the front of a mine from the third row on and lie beside the massif; the clearance and pricing that push
+  it away from massifs go; one vertex of earth from rock stays.
+- Front rows are earth.
+- The ribbon follows the mountain's outline; field count and size follow from the room.
+- Equal quota per home; acceptance counts coal per home by walking; the report prints fields, sizes and walk to mines.
+  L and the floor are generator data. Until S2 rejects plans, a home whose quota does not fit within L fails
+  acceptance.
+- Tests 1 to 4, 6 and 7.
 
-These hold over anything above that says otherwise.
+**Done when.**
 
-- **Layers, not blots.** Mountain, belt of earth, ribbon of coal, earth again: the coal follows the line of the mountain
-  and unravels at its ends, so it reads as grown from it.
-- **One sparing accent per scene.** A few bushes of one kind on the coal, patches of snow on both sides of it, or
-  boulders under the rock. An accent underlines a shape and is never scattered evenly.
-- **Coal keeps its belt of earth**, beside rock too, where it may be as narrow as one tile.
-- **Mines may sit in a range that runs there anyway or in a small mountain made for the player**, settled together with
-  the rivers and ranges so that nothing collides ([idea](generator-idea.md)).
-- **One large coal field or several small ones**, following from the ground and the walk to the mines
-  ([play](editor-generator.md#play)).
+- The tests pass.
+- Over the sample of [coal-scenes](../recon/generator-recon/coal-scenes.md), section 1, the walk from a start's nearer
+  best mine site to coal has a median of at most 4 tiles (proposed; hand-made 1 to 2, today 8). The other metal is
+  reported (hand-made worse metal 6, today 15), not gated.
+- The sheet is accepted by eye.
+
+**Leaves for later.** Planning before barriers (S2), the mountain's shape (S3), groves (S4), accents (S5), other hosts
+(S6).
+
+**Where it lands.** `src/mapgen`: coal in `homes.cpp` (moving to `scenes.cpp` once scenes are planned, S2), counting in
+`accept.cpp`. Code map: [coal-floor-map](../recon/generator-recon/coal-floor-map.md).
+
+### Before later slices
+
+- S2: map how a barrier's course can bend round a claim.
+- S3: acceptance prints each home's buildable tiles also when it passes, which sets the rock budget; count outlines that
+  hold both rock and water again (today 0 of 12 generated maps). If over 1 map in 10 carries dirt more than 15 tiles
+  from its scene along such an outline, a stretch rule is designed first (proposed).
+- S5: check that snow has clean transitions to earth and that an object on a coal tile leaves it minable and walkable.
+- S7: tree planting needs a way to name the species.
+
+## Not covered
+
+- Water meeting rock with no strip of ground: the tile passes open ground along such a contact beside soft ground.
+- Fairness of shelter: quota and walk are equal, shelter is not measured, so one player's coal may sit in a sheltered bay
+  and another's in the open.
+- Calm ground: the sketch's calm places cover it.
