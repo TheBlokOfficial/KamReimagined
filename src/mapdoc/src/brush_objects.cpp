@@ -279,7 +279,7 @@ namespace kr::mapdoc {
             const auto [x, y] = pos;
             if (terrain.kindAt(x, y) != brush.kind || terrain.kindAt(x + 1, y) != brush.kind ||
                 terrain.kindAt(x, y + 1) != brush.kind || terrain.kindAt(x + 1, y + 1) != brush.kind ||
-                display.fieldAt(pos) || !bare(stroke, display, pos)) {
+                !maskAllowsTile(stroke, brush, pos) || display.fieldAt(pos) || !bare(stroke, display, pos)) {
                 continue;
             }
             core::RandomStream random(

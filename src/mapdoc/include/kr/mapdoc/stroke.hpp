@@ -184,6 +184,9 @@ namespace kr::mapdoc {
         // Writes the height of vertex (x, y). Where the vertex's kind is no mountain the target follows;
         // under a mountain it stays. Precondition: 0 <= x <= width, 0 <= y <= height.
         void setHeight(std::int32_t x, std::int32_t y, std::uint8_t height);
+        // The kind vertex (x, y) had before the stroke's first write. Precondition: 0 <= x <= width,
+        // 0 <= y <= height.
+        [[nodiscard]] sim::TerrainKind kindBefore(std::int32_t x, std::int32_t y) const noexcept;
         // The height brush's state for this stroke.
         [[nodiscard]] HeightProgress& heightProgress() noexcept { return m_heightProgress; }
         // Writes the kind of vertex (x, y); the height stays. A mountain kind or coal keeps the ground kind

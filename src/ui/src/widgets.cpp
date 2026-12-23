@@ -1041,7 +1041,12 @@ namespace kr::ui {
             image.sprite = c.sprite;
             image.anchors = {false, false, false, false}; // centred
             image.teamColor = c.teamColor;
-            drawImage(list, image, abs, false);
+            Box area = abs;
+            if (c.fitIcon && (icon.width > abs.width - 2 || icon.height > abs.height - 2)) {
+                area = {abs.x + 1, abs.y + 1, abs.width - 2, abs.height - 2};
+                image.anchors = {true, true, true, true}; // stretched over the area
+            }
+            drawImage(list, image, area, false);
         }
         if (hover) {
             list.fillRect({abs.x + 1, abs.y + 1, abs.width - 2, abs.height - 2, {1.0F, 1.0F, 1.0F, 0.25F}});

@@ -124,7 +124,9 @@ namespace kr::ui {
         // and the outline; ABGR as `textColor`.
         std::optional<std::uint32_t> fill;
         bool flat =
-            false;        // Button: TKMButtonFlat, a bevel with the icon centred, no stone and no press shift
+            false; // Button: TKMButtonFlat, a bevel with the icon centred, no stone and no press shift
+        // Flat button: an icon larger than the box inside its one-pixel bevel is shrunk to that box.
+        bool fitIcon = false;
         std::string hint; // shown in the hint bar while the pointer is over the control; not while disabled
 
         // Image, Button (icon), ImageStack (the icons; `sprite2` is the highlighted one).

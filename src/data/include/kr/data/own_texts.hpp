@@ -111,6 +111,10 @@ namespace kr::data {
     // What the hint of the editor's ore ground buttons adds after the name: %d the amount laid in the
     // middle of the brush, then %d the largest amount.
     inline constexpr std::uint32_t kTextEditorDepositAmount = kOwnTextBase + 270;
+    // The hint of the ore brush's slope bar, and the ground brush's mask checkbox with its hint.
+    inline constexpr std::uint32_t kTextEditorDepositSlopeHint = kOwnTextBase + 280;
+    inline constexpr std::uint32_t kTextEditorMask = kOwnTextBase + 281;
+    inline constexpr std::uint32_t kTextEditorMaskHint = kOwnTextBase + 282;
 
     // The map editor's menu page: the question before deleting a map and why renaming or deleting one
     // failed. %s is the map's name in the question, the reason in the others.

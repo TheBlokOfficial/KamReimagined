@@ -38,6 +38,8 @@ namespace kr::game {
     struct PaintAim {
         sim::TerrainKind kind = sim::TerrainKind::Grass;
         std::uint8_t amount = mapdoc::kMaxDepositAmount;
+        std::uint8_t slope = mapdoc::kMaxDepositSlope;
+        std::optional<sim::TerrainKind> mask{};
         mapdoc::Shape shape = mapdoc::Shape::Circle;
         std::int32_t size = 0;
         sim::TilePos centre{};

@@ -429,7 +429,8 @@ TEST_CASE("A paint preview shows the terrain a click leaves and changes nothing"
     const std::string before = fileBytes(document);
     const std::uint64_t revision = document.revision();
     const auto copy = [](const auto& values) { return std::vector(values.begin(), values.end()); };
-    const KindBrush grass{Kind::Grass};
+    // Masked to the water, at whose corner the brush's middle vertex lies.
+    const KindBrush snow{.kind = Kind::Snow, .mask = Kind::Water};
     // An even size, centred on a vertex.
     const BrushArea area{.shape = Shape::Circle, .size = 6};
     std::vector<std::uint8_t> kinds;
@@ -437,7 +438,7 @@ TEST_CASE("A paint preview shows the terrain a click leaves and changes nothing"
     std::vector<std::uint8_t> deposits;
     std::vector<std::uint8_t> heights;
     sim::VertexRect changed;
-    previewPaint(document, display.world(), grass, area, {23, 23},
+    previewPaint(document, display.world(), snow, area, {20, 20},
                  [&](const sim::TerrainView& view, const sim::TerrainDirty& dirty) {
                      kinds = copy(view.kinds);
                      ground = copy(view.ground);
@@ -452,10 +453,11 @@ TEST_CASE("A paint preview shows the terrain a click leaves and changes nothing"
     CHECK(document.canRedo());
 
     Stroke& click = document.beginStroke();
-    paint(click, display.world(), grass, area, {23, 23}, 16, false);
+    paint(click, display.world(), snow, area, {20, 20}, 16, false);
     const Change change = click.takeChange();
     document.endStroke();
     const sim::TerrainView view = document.data().map.terrain.view();
+    CHECK(view.kinds[view.vertexIndex(18, 20)] != static_cast<std::uint8_t>(Kind::Snow)); // masked out
     CHECK(kinds == copy(view.kinds));
     CHECK(ground == copy(view.ground));
     CHECK(deposits == copy(view.deposits));
@@ -464,4 +466,71 @@ TEST_CASE("A paint preview shows the terrain a click leaves and changes nothing"
     CHECK(changed.y0 == change.terrain.rect.y0);
     CHECK(changed.x1 == change.terrain.rect.x1);
     CHECK(changed.y1 == change.terrain.rect.y1);
+}
+
+TEST_CASE("With no slope the whole ore brush lays its amount and overwrites richer ore", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    EditorDocument document = EditorDocument::flat(32, 32, testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    const BrushArea area{.shape = Shape::Circle, .size = 9};
+
+    Stroke& stroke = document.beginStroke();
+    sample(document, display, stroke, Kind::Coal, Shape::Square, 11, {16, 16}); // richer at the rim
+    paint(stroke, display.world(), KindBrush{.kind = Kind::Coal, .amount = 2, .slope = 0}, area, {16, 16}, 16,
+          false);
+    for (const sim::TilePos tile : brushTiles(document.data().map.terrain.view(), area, {16, 16})) {
+        INFO("tile " << tile.x << ", " << tile.y);
+        const auto deposit = sim::decodeDeposit(document.data().map.terrain.depositAt(tile.x, tile.y));
+        REQUIRE(deposit);
+        CHECK(deposit->stage == 2);
+    }
+    document.endStroke();
+}
+
+TEST_CASE("A masked stroke paints only over the kind it started on", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    EditorDocument document = EditorDocument::flat(32, 32, testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    const sim::Terrain& terrain = document.data().map.terrain;
+    Stroke& setup = document.beginStroke();
+    sample(document, display, setup, Kind::IronMount, Shape::Square, 6, {10, 16});
+    sample(document, display, setup, Kind::Coal, Shape::Square, 6, {22, 16});
+    document.endStroke();
+    const auto copy = [](const auto& values) { return std::vector(values.begin(), values.end()); };
+    const std::vector<std::uint8_t> kinds = copy(terrain.view().kinds);
+    const std::vector<std::uint8_t> deposits = copy(terrain.view().deposits);
+
+    // The first sample turns the start kind into another, which the later ones may not count as such.
+    Stroke& stroke = document.beginStroke();
+    const KindBrush brush{.kind = Kind::Iron, .amount = 3, .slope = 0, .mask = Kind::IronMount};
+    for (const std::int32_t x : {10, 12, 10, 20}) {
+        paint(stroke, display.world(), brush, {.shape = Shape::Square, .size = 9}, {x, 16}, 16, false);
+    }
+    document.endStroke();
+
+    for (std::int32_t y = 0; y <= 32; ++y) {
+        for (std::int32_t x = 0; x <= 32; ++x) {
+            INFO("vertex " << x << ", " << y);
+            const auto before = static_cast<Kind>(kinds[static_cast<std::size_t>(y * 33 + x)]);
+            CHECK(terrain.kindAt(x, y) == (before == Kind::IronMount ? Kind::Iron : before));
+        }
+    }
+    // The iron block's tiles are 7..12 by 13..18; around it lie grass, and the coal with its ore.
+    for (std::int32_t y = 0; y < 32; ++y) {
+        for (std::int32_t x = 0; x < 32; ++x) {
+            INFO("tile " << x << ", " << y);
+            if (x >= 7 && x <= 12 && y >= 13 && y <= 18) {
+                const auto laid = sim::decodeDeposit(terrain.depositAt(x, y));
+                REQUIRE(laid);
+                CHECK(laid->resource == data::DepositResource::Iron);
+                CHECK(laid->stage == 3);
+            } else {
+                CHECK(terrain.depositAt(x, y) == deposits[static_cast<std::size_t>(y * 32 + x)]);
+            }
+        }
+    }
 }
