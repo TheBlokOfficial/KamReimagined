@@ -72,6 +72,8 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Sprites: about 24 bare sprite numbers in the UI code need names; the atlas itself is fine.
 
 - **B-131** (2026-12-23) Release candidate: a network compatibility version (protocol, simulation, data hash) instead of the exact build label.
+- **B-136** (2026-12-23) Map download is not implemented: a guest without the map sees "Download", the click draws a bar that stays at 0 and nothing is sent. Workaround: copy the map folder. Until the transfer exists the button should not be offered.
+- **B-137** (2026-12-23) The LAN server list stays empty for a guest when the host PC has a VPN adapter with a lower metric (seen with Radmin VPN): the beacon goes only to 255.255.255.255 (`beacon_socket.cpp`), which Windows sends through that one adapter. Fix: also send to each adapter's subnet broadcast address. Workaround: turn the VPN off on the host, or join by address.
 
 ## Autonomous AI
 
