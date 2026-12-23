@@ -16,7 +16,6 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <variant>
 #include <vector>
 
@@ -127,12 +126,8 @@ namespace kr::game {
         // Moves the chat lines of `events` into m_keptChat.
         void keepChat(std::vector<LobbyEvent> events);
 
-        // The content hash of `map`, read from its files on the first ask and kept for the session's life.
-        std::optional<std::uint32_t> cachedMapHash(const content::MapEntry& map);
-
         std::span<const content::MapEntry> m_maps;
         std::string m_locationFormat;
-        std::unordered_map<std::string, std::uint32_t> m_mapHashes; // by map name; only looked up
         net::LoopbackPair m_link; // first: the room's end, second: the owner's
         host::LobbyRoom m_room;
         net::LobbyState m_state; // the last state the owner received

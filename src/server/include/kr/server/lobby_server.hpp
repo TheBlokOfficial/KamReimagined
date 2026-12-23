@@ -15,7 +15,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
-#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -116,7 +115,6 @@ namespace kr::server {
         [[nodiscard]] std::optional<host::LobbyMap> lookup(std::string_view key);
         void logEntry(const net::Received& received);
         void logChanges(const net::LobbyState& before);
-        [[nodiscard]] std::optional<std::uint32_t> mapHash(const content::MapEntry& map);
         void beginMatch();
         void runMatch(std::uint64_t nowMs);
         void endMatch(std::uint64_t nowMs);
@@ -131,7 +129,6 @@ namespace kr::server {
 
         core::Logger& m_log;
         std::vector<content::MapEntry> m_maps;
-        std::map<std::string, std::uint32_t, std::less<>> m_mapHashes; // content hashes computed so far
         MatchData m_data;
         std::uint64_t m_entropy = 0;
         std::filesystem::path m_savesMpDir;

@@ -84,8 +84,8 @@ namespace {
 
     // The owner in row 0 and the guest in row 1, both joined, their join broadcasts taken.
     struct Room {
-        explicit Room(std::uint64_t entropy = 42)
-            : room(kOwner, lookup, entropy, kr::testing::testRejoinKeys()) {
+        explicit Room(std::uint64_t entropy = 42, kr::host::LobbyMapLookup maps = lookup)
+            : room(kOwner, std::move(maps), entropy, kr::testing::testRejoinKeys()) {
             room.acceptAnyBuild();
             REQUIRE(room.addPeer(*owner.link.first, kOwner));
             REQUIRE(room.addPeer(*guest.link.first, kGuest));
@@ -520,6 +520,31 @@ TEST_CASE("lobby room starts only with a map and every human ready, then sends M
     fixture.guest.send(request(LobbyRequestKind::SetReady, 1, 0));
     fixture.room.poll();
     CHECK(fixture.guest.link.first->poll().size() == 1);
+}
+
+TEST_CASE("lobby room starts nothing on a map changed since it was chosen, then starts with its new hash",
+          "[host]") {
+    std::uint32_t hash = kTwoHash;
+    Room fixture(42, [&hash](std::string_view key) {
+        std::optional<LobbyMap> map = lookup(key);
+        if (map) {
+            map->hash = hash;
+        }
+        return map;
+    });
+    fixture.readyGuestOnMap();
+
+    hash = kTwoHash + 1;
+    REQUIRE(fixture.ask(fixture.owner, request(LobbyRequestKind::Start)));
+    CHECK_FALSE(fixture.room.started());
+    CHECK(fixture.room.state().mapHash == hash);
+    CHECK_FALSE(fixture.room.state().slots[1].ready);
+
+    REQUIRE(fixture.ask(fixture.guest, request(LobbyRequestKind::SetReady, 1, 1)));
+    fixture.owner.send(request(LobbyRequestKind::Start));
+    fixture.room.poll();
+    REQUIRE(fixture.room.started());
+    CHECK(fixture.room.matchStart()->mapHash == hash);
 }
 
 TEST_CASE("lobby room resolves Random locations and the seed the same for the same history", "[host]") {
