@@ -17,12 +17,11 @@ zones.
 
 ## Principle
 
-A map is not built from a table of cases. The same rules serve any number of players and teams:
+The [guiding idea](editor-generator.md#guiding-idea) holds for every pass. In this design it means:
 
-- **Conditions of play** are hard: room to build, a full set of deposits within reach, legal mine sites, everybody
-  reachable, no leak through what the plan closes.
-- **Everything else is a quality**, measured on the finished plan. Broad tolerances reject clearly bad plans; no score
-  picks a best one. The seed chooses among the acceptable.
+- **Conditions of play**: room to build, a full set of deposits within reach, legal mine sites, everybody reachable, no
+  leak through what the plan closes.
+- **Qualities** have broad tolerances that reject clearly bad plans; the seed chooses among the acceptable.
 - **Numbers of things** (entrances, crossings, ways) are not prescribed: they follow from the layout and the terrain.
 - **Character** comes from continuous parameters drawn by the seed.
 

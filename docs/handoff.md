@@ -2,10 +2,7 @@
 
 Resume phrase: "generator: relief".
 
-**Intent.** The generator composes a map from a plan; it is not a table of cases. The owner rejected questions and rules
-of the kind "how many crossings in 4v4": only the conditions of play are hard, everything else is measured on the
-finished plan or follows from the terrain ([design](design/map-generator.md)). Settle look by contact sheets and
-pictures from the game, not by asking the owner for numbers.
+**Intent.** The [guiding idea](design/editor-generator.md#guiding-idea) of the generator.
 
 **Start with.** 11.6c, the owner's first remark on the prototype: the terrain is too flat. Give the base real relief
 (soft rises, valleys along rivers, slopes at the foot of ridges), flat only where towns stand, without breaking the
