@@ -96,9 +96,37 @@ namespace kr::mapgen {
         std::int32_t radius = 0; // mean radius of its core, in sub-units
     };
 
+    // A scene of the composition: the ground about its centre has one character, which passes into its
+    // neighbours' without a line.
+    struct Place {
+        Point centre;             // may lie off the map, where the place only lends its values to the rim
+        std::int32_t stone = 0;   // 0..255: how much rock rises
+        std::int32_t rough = 0;   // 0..255: hills and scarps
+        std::int32_t player = -1; // whose town stands on it; -1 for none
+    };
+
+    // Two places whose areas touch, as indices into Sketch::places.
+    struct Link {
+        std::int32_t a = 0;
+        std::int32_t b = 0;
+    };
+
+    // What composes the map as a whole, drawn before any terrain.
+    struct Sketch {
+        std::int32_t width = 0;   // in tiles
+        std::int32_t height = 0;  // in tiles
+        std::int32_t spacing = 0; // tiles between two places, at least
+        std::vector<Place> places{};
+        std::vector<Link> links{};
+        // The places' values blended at every vertex, row-major, width + 1 per row.
+        std::vector<std::uint8_t> stone{};
+        std::vector<std::uint8_t> rough{};
+    };
+
     struct Plan {
         std::int32_t size = 0; // map edge in tiles
         Character character;
+        Sketch sketch;
         std::vector<Point> homes; // by player, vertex aligned
         std::vector<Region> regions;
         std::vector<Border> borders;

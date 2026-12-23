@@ -21,7 +21,41 @@
 namespace kr::mapgen::detail {
 
     // The salt of each pass's random draws, so that a change of one pass leaves the others' draws alone.
-    enum class Pass : std::uint16_t { Character = 1, Layout, Relief, Space, Barriers, Homes, Ground, Groves };
+    enum class Pass : std::uint16_t {
+        Character = 1,
+        Layout,
+        Relief,
+        Space,
+        Barriers,
+        Homes,
+        Ground,
+        Groves,
+        Sketch,
+    };
+
+    // Lattice cells at least this wide are also warped: cut at a level, their squares would show.
+    inline constexpr std::int32_t kWarpedCell = 13;
+
+    // Noise over `width` by `height` vertices whose lattice is turned and shifted by draws of the seed,
+    // each channel of a pass at its own angle, so that no rows or columns show in the map.
+    [[nodiscard]] inline core::ValueNoise fieldNoise(std::uint64_t seed, std::uint32_t nonce, Pass pass,
+                                                     std::int32_t channel, std::int32_t cell,
+                                                     std::int32_t width, std::int32_t height) {
+        core::RngKey key{.seed = seed,
+                         .domain = static_cast<std::uint16_t>(sim::RngDomain::MapGen),
+                         .salt = 0x8000,
+                         .nonce = nonce};
+        const std::int32_t first = core::RandomStream(key).below(core::NoiseLay::kTurns);
+        key.salt = static_cast<std::uint16_t>(0x8000 | (static_cast<std::int32_t>(pass) << 8) | channel);
+        core::RandomStream shift(key);
+        const core::NoiseLay lay{.turn = 1 + (first + static_cast<std::int32_t>(pass) * 3 + channel) %
+                                                 core::NoiseLay::kTurns,
+                                 .offsetX = shift.below(4096),
+                                 .offsetY = shift.below(4096),
+                                 .warp = cell >= kWarpedCell ? cell / 3 : 0};
+        key.salt = static_cast<std::uint16_t>((static_cast<std::int32_t>(pass) << 8) | channel);
+        return {key, cell, width, height, lay};
+    }
 
     struct Context {
         const GeneratorRules& rules;
@@ -49,13 +83,7 @@ namespace kr::mapgen::detail {
         }
         // Noise over the vertex grid; `channel` tells the fields of one pass apart.
         [[nodiscard]] core::ValueNoise noise(Pass pass, std::int32_t channel, std::int32_t cell) const {
-            return {{.seed = seed,
-                     .domain = static_cast<std::uint16_t>(sim::RngDomain::MapGen),
-                     .salt = static_cast<std::uint16_t>((static_cast<std::int32_t>(pass) << 8) | channel),
-                     .nonce = nonce()},
-                    cell,
-                    side(),
-                    side()};
+            return fieldNoise(seed, nonce(), pass, channel, cell, side(), side());
         }
     };
 
@@ -169,6 +197,14 @@ namespace kr::mapgen::detail {
         std::vector<std::uint8_t> object; // per tile
         std::vector<std::uint8_t> deposit;
     };
+
+    // What the sketch asks of the passes at vertex `vertex` of its grid. The relief's scale of local rise
+    // and fall, per cent; what is added to the dirt field and to the wood density, of 0..255; and the
+    // share of the usual stray trees, per cent.
+    [[nodiscard]] std::int32_t reliefScale(const mapgen::Sketch& sketch, std::size_t vertex);
+    [[nodiscard]] std::int32_t dirtBias(const mapgen::Sketch& sketch, std::size_t vertex);
+    [[nodiscard]] std::int32_t woodBias(const mapgen::Sketch& sketch, std::size_t vertex);
+    [[nodiscard]] std::int32_t strayPercent(const mapgen::Sketch& sketch, std::size_t vertex);
 
     // Character, home centres, regions and borders. False when the homes of this candidate stand too close;
     // `spacing` is then the nearest distance between two, and the plan has its homes only.

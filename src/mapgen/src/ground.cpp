@@ -48,7 +48,8 @@ namespace kr::mapgen::detail {
                 if (content.kind[i] != grass) {
                     continue;
                 }
-                const std::int32_t patch = broad.sample(x, y).toInt() + (fine.sample(x, y).toInt() - 128) / 3;
+                const std::int32_t patch = broad.sample(x, y).toInt() +
+                                           (fine.sample(x, y).toInt() - 128) / 3 + dirtBias(plan.sketch, i);
                 const std::int32_t speck = fine.sample(x, y).toInt();
                 TerrainKind kind = TerrainKind::Grass;
                 if (patch > 196) {
@@ -151,13 +152,16 @@ namespace kr::mapgen::detail {
         for (std::int32_t y = 1; y < size - 1; ++y) {
             for (std::int32_t x = 1; x < size - 1; ++x) {
                 // Larger woods gather against ridges.
-                std::int32_t density = woods.sample(x, y).toInt() + (mix.sample(x, y).toInt() - 128) / 4;
+                const std::size_t vertex = cell(context.side(), x, y);
+                std::int32_t density = woods.sample(x, y).toInt() + (mix.sample(x, y).toInt() - 128) / 4 +
+                                       woodBias(plan.sketch, vertex);
                 if (near(masks.barrier, x, y, 3, kRock)) {
                     density += 22;
                 }
                 const bool wood = density > numbers.woodThreshold;
-                if (wood ? random.chance(numbers.woodPercent, 100)
-                         : random.chance(numbers.strayPerMille, 1000)) {
+                if (wood
+                        ? random.chance(numbers.woodPercent, 100)
+                        : random.chance(numbers.strayPerMille * strayPercent(plan.sketch, vertex), 100'000)) {
                     (void)plant(x, y, random, sim::kNoTreeType);
                 }
             }

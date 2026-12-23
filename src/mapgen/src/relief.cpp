@@ -132,7 +132,6 @@ namespace kr::mapgen::detail {
         const core::ValueNoise broad = context.noise(Pass::Relief, 0, 40);
         const core::ValueNoise hills = context.noise(Pass::Relief, 1, 13);
         const core::ValueNoise bumps = context.noise(Pass::Relief, 2, 4);
-        const core::ValueNoise country = context.noise(Pass::Relief, 3, 44);
         const core::ValueNoise reaches = context.noise(Pass::Relief, 4, 15);
         const core::ValueNoise strengths = context.noise(Pass::Relief, 5, 23);
         const core::ValueNoise rim = context.noise(Pass::Relief, 6, 9);
@@ -163,10 +162,11 @@ namespace kr::mapgen::detail {
                 const std::size_t i = cell(side, x, y);
                 const std::int32_t valley = slopeAt(water[i], numbers.valleyReach, reaches, strengths, x, y);
                 const std::int32_t foot = slopeAt(rock[i], numbers.footReach, strengths, reaches, x, y);
-                // Wide calm meadows, rolling country here and there, the roughest ground on the slopes
-                // beside water and rock, and a calm valley floor. Calm is never flat: dry ground keeps a
-                // least strength, so that meadows and towns still swell softly, while water lies still.
-                const std::int32_t wild = 8 + ease(signedSample(country, x, y) + 20, 100) * 187 / 1000;
+                // Wide calm meadows, rolling country where the sketch wants it, the roughest ground on the
+                // slopes beside water and rock, and a calm valley floor. Calm is never flat: dry ground
+                // keeps a least strength, so that meadows and towns still swell softly, while water lies
+                // still.
+                const std::int32_t wild = reliefScale(plan.sketch, i);
                 const std::int32_t beside = std::min(std::max(valley, foot), 1000);
                 const std::int32_t shoulder = beside * (1000 - beside) / 250;
                 const std::int32_t rolling = (wild + shoulder * 90 / 1000) *
