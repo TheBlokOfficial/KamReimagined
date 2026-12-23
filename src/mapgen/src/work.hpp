@@ -113,10 +113,18 @@ namespace kr::mapgen::detail {
     inline constexpr std::uint8_t kWater = 1;
     inline constexpr std::uint8_t kRock = 2;
 
+    // What Masks::stamped holds where something is laid: a mine's free front or coal, which are walked
+    // over, or a mountain or outcrop.
+    inline constexpr std::uint8_t kWalked = 1;
+    inline constexpr std::uint8_t kBlocking = 2;
+
+    // Tiles from a start location within which a deposit counts as that player's.
+    inline constexpr std::int32_t kNearby = 45;
+
     // Vertex masks the later passes read.
     struct Masks {
         VertexMask barrier;  // kNoBarrier, kWater or kRock
-        VertexMask keepOpen; // openings, ways and home cores: nothing blocking
+        VertexMask keepOpen; // openings, home cores, mine fronts and ways: nothing blocking
         VertexMask stamped;  // deposits and mine feet with their room: no other stamp, no tree
     };
 
@@ -136,10 +144,12 @@ namespace kr::mapgen::detail {
     void partition(const Context& context, Plan& plan);
     // Closed stretches, openings and materials of the borders.
     void closeBorders(const Context& context, Plan& plan);
-    // The barrier and keep-open masks, and the ways.
+    // The barrier mask, and the keep-open mask of openings and home cores.
     void rasterise(const Context& context, Plan& plan, Masks& masks);
     // Relief, barrier terrain, start cores and every player's deposits.
     void buildHomes(const Context& context, const Plan& plan, Masks& masks, Content& content);
+    // A way from every region's seed to each of its openings, round the deposits; widens the keep-open mask.
+    void routeWays(const Context& context, Plan& plan, Masks& masks);
     void buildGround(const Context& context, const Plan& plan, const Masks& masks, Content& content);
     void buildGroves(const Context& context, const Plan& plan, const Masks& masks, Content& content);
 

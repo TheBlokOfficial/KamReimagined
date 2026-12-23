@@ -267,7 +267,7 @@ namespace {
 
     int usage() {
         std::fprintf(stderr, "usage: mapgen [--seed a[..b]] [--players n] [--teams t] [--size s] [--sheet] "
-                             "[--out <dir>] [--data <dir>]\n");
+                             "[--stats] [--out <dir>] [--data <dir>]\n");
         return 2;
     }
 
@@ -277,11 +277,16 @@ namespace {
         mapgen::GeneratorSettings settings;
         std::uint64_t last = 0;
         bool sheet = false;
+        bool stats = false; // reports only, no files
         for (int i = 1; i < argc; ++i) {
             const std::string arg = argv[i];
             const char* value = i + 1 < argc ? argv[i + 1] : nullptr;
             if (arg == "--sheet") {
                 sheet = true;
+                continue;
+            }
+            if (arg == "--stats") {
+                stats = true;
                 continue;
             }
             if (value == nullptr) {
@@ -379,6 +384,9 @@ namespace {
                                      "-" + std::to_string(result.report.size);
             const std::string text = reportText(wanted, result, milliseconds);
             std::printf("%s\n", text.c_str());
+            if (stats) {
+                continue;
+            }
             if (std::FILE* file = std::fopen((out / (name + ".txt")).string().c_str(), "wb")) {
                 std::fputs(text.c_str(), file);
                 std::fclose(file);

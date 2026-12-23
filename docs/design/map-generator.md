@@ -294,7 +294,7 @@ tune on picture sheets; **M** is measured on hand-made maps or fixed by the game
 
 | Quantity | Value |
 |---|---|
-| Recommended edge; range; width growth cap | `190 * sqrt(n / 8)` (M at 8 players), 128..256; 0.85-1.25, from 1.0 above 8 players; 1.3 |
+| Recommended edge; range; width growth cap | `200 * sqrt(n / 8)` (hand-made 8-player maps are 190; homes with all their deposits need more ground), 128..256; 0.85-1.25, from 1.0 above 8 players; 1.3 |
 | Walkable / buildable / water / trees | about 75 / 65 / 7 / 1.5 % (M) |
 | Home region; walking cost; core radius; field soil | 2000 tiles; 28; 8; 500 tiles |
 | Buildable in the home region; home spacing | 1300; at least 50 |

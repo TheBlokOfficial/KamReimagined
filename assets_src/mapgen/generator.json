@@ -1,5 +1,5 @@
 {
-  "edge": {"recommendedAt8": 190, "min": 128, "max": 256, "widthCapPercent": 130},
+  "edge": {"recommendedAt8": 200, "min": 128, "max": 256, "widthCapPercent": 130},
   "character": {
     "openness": [200, 800],
     "wetness": [150, 650],
@@ -21,5 +21,5 @@
     "goldFoot": 8
   },
   "trees": {"woodThreshold": 172, "woodPercent": 45, "strayPerMille": 3, "timber": 24},
-  "attempts": {"candidates": 12, "maps": 8, "keepCharacter": 5}
+  "attempts": {"candidates": 48, "maps": 8, "keepCharacter": 5}
 }

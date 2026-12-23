@@ -21,7 +21,7 @@ namespace kr::mapgen {
 
     // The tunable numbers of the generator, as mapgen/generator.json holds them. Lengths are in tiles.
     struct GeneratorNumbers {
-        std::int32_t recommendedEdgeAt8 = 190;
+        std::int32_t recommendedEdgeAt8 = 200;
         std::int32_t minEdge = 128;
         std::int32_t maxEdge = 256;
         std::int32_t widthCapPercent = 130; // how much barriers may widen on a larger map
