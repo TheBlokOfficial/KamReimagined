@@ -146,3 +146,10 @@ Each slice ends with a sheet. Tests: determinism and the existing acceptance ove
 4. Rock at half the present area: recommended yes, but it is barrier work of its own, not part of these slices.
 
 Not covered: composition of ways, open and closed places; character alone does not give it.
+
+## Decided by the owner (2026-12-23)
+
+- The player sets the map's temperature with a slider from cold to warm, or leaves it to chance.
+- Left to chance: about half of the maps green, a fifth earth and pine, a fifth with snow, a tenth dry.
+- Bare sand is scenery, never a start.
+- Rock takes about half of its present share.

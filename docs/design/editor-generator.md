@@ -260,7 +260,7 @@ A wish about how a map is built (number of rivers, height of mountains, amount o
 
 Three preferences, each with a few named steps and "random", as in the map setup of Civilization VI: **start** (modest,
 normal, rich: how much iron, gold and stone there is, with coal following from the metals), **balance** (symmetric,
-fair, varied, see [Play](#play)) and **climate** (cold, temperate, warm). Size follows from the number of players. Proposed beside them: hiding the map before the match. What the map is like is never
+fair, varied, see [Play](#play)) and **climate** (a slider from cold to warm, or left to chance). Size follows from the number of players. Proposed beside them: hiding the map before the match. What the map is like is never
 a setting but the generator's invention, and any of these is as good as another: mountains running down to the sea,
 clearings among woods with hills that form a shape, a map set wholly in mountains, earth and tundra, or a wooded one
 where dirt tracks run between forests that hold mountains of their own. Each is composed, never one kind of ground
