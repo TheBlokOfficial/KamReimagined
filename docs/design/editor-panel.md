@@ -181,6 +181,10 @@ Buttons are 34x34 at a step of 36 both ways (x = 10 + 36c, c 0..4).
 | 146 (trees) | the age: young, medium, big, full-grown, each a picture of that stage of one species at a common scale, and "?" for mixed (default) |
 | 146..290 (others) | the objects of the category, 5 x 5; with more than 25, pages of 24 and ">" in the last cell |
 
+Mixed offers the placeable objects that are in no group and are no tree or stump. Ids 80 and 81, red no-entry signs, are
+markers and no scenery: `object_groups.json` lists them as `markers`, because nothing in the object definitions tells
+them apart.
+
 A first click on a category takes it; further ones step its density, left up and right down, wrapping. A picked object is
 stamped on the tile under the pointer, ignoring size, density and replace; a second click on it, or on a category, lets
 it go. Right drag erases. Alt and a left click take the category and object under the pointer. "Dodaj obiekty" on the

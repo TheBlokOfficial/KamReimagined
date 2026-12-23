@@ -176,7 +176,7 @@ namespace kr::mapdoc {
     using Brush = std::variant<KindBrush, HeightBrush, TreeBrush, ObjectBrush, ScatterBrush>;
 
     // The ids the "mixed" choice of the object page offers one by one, ascending: the placeable objects
-    // that are in no group and are neither a stage of a tree nor a stump.
+    // that are in no group, are no marker and are neither a stage of a tree nor a stump.
     [[nodiscard]] std::vector<std::uint8_t> mixedObjects(const data::ObjectGroups& groups,
                                                          const data::MapElements& elements,
                                                          const sim::TreeRules& trees);

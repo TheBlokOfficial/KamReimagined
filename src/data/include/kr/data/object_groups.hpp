@@ -33,6 +33,9 @@ namespace kr::data {
         // By terrain kind number: the mix of objects that suits it, weighted as ObjectGroup::objects.
         // Empty: nothing suits the kind.
         std::array<std::vector<std::uint8_t>, 256> byKind;
+        // Object ids drawn as a red no-entry sign: markers rather than scenery, which nothing in the object
+        // definitions tells apart. They are not offered among the objects that belong to no group.
+        std::vector<std::uint8_t> markers;
     };
 
     struct ObjectGroupsResult {

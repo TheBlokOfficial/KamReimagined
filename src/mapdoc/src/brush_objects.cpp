@@ -323,7 +323,8 @@ namespace kr::mapdoc {
             const bool grouped = std::ranges::any_of(groups.groups, [id](const data::ObjectGroup& group) {
                 return std::ranges::find(group.objects, id) != group.objects.end();
             });
-            if (!grouped && data::isPlaceableObject(elements, id) && trees.startAge(id) == 0 &&
+            const bool marker = std::ranges::find(groups.markers, id) != groups.markers.end();
+            if (!grouped && !marker && data::isPlaceableObject(elements, id) && trees.startAge(id) == 0 &&
                 !trees.isStump(id)) {
                 mixed.push_back(id);
             }
