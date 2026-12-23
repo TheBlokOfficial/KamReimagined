@@ -87,6 +87,17 @@ namespace kr::mapgen {
         n.relief.footRise = read.member(relief, "footRise");
         n.relief.homeBlend = read.member(relief, "homeBlend");
         n.relief.maxStep = read.member(relief, "maxStep");
+        n.relief.foldStretch = read.range(relief, "foldStretch");
+        const auto directions = relief.find("foldDirections").elements();
+        std::int64_t weights = 0;
+        for (std::size_t i = 0; i < n.relief.foldDirections.size() && i < directions.size(); ++i) {
+            n.relief.foldDirections[i] = read.number(directions[i], "foldDirections");
+            weights += n.relief.foldDirections[i];
+        }
+        if (directions.size() != n.relief.foldDirections.size() || weights == 0 ||
+            weights > std::numeric_limits<std::int32_t>::max() || n.relief.foldStretch.low < 100) {
+            read.fail("relief folds");
+        }
 
         const data::JsonValue barrier = root.find("barrier");
         n.riverWidth = read.range(barrier, "riverWidth");
@@ -125,6 +136,8 @@ namespace kr::mapgen {
             }
             return values;
         };
+        n.relief.stoneLift = triple(relief, "stoneLift");
+        n.relief.stoneNoise = read.member(relief, "stoneNoise");
         const data::JsonValue folds = root.find("folds");
         n.folds = {read.member(folds, "noise"), triple(folds, "lift"), read.member(folds, "hollow")};
         const data::JsonValue ore = root.find("ore");

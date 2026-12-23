@@ -32,6 +32,14 @@ namespace kr::mapgen {
         std::int32_t footRise = 0;
         std::int32_t homeBlend = 0; // width over which level home ground passes into the land round it
         std::int32_t maxStep = 0;   // the most that neighbouring vertices of the base ground differ
+        Range foldStretch;          // how long the folds of a map are against their breadth, percent
+        // How often the folds of a map run at 0, 22.5, ... 157.5 degrees, clockwise from east; weights,
+        // their sum above 0.
+        std::array<std::int32_t, 8> foldDirections{};
+        // Mean rise of a stone outcrop over the ground under it 2, 3, and 4 or more steps from its edge,
+        // and how far a single vertex strays from that.
+        std::array<std::int32_t, 3> stoneLift{};
+        std::int32_t stoneNoise = 0;
     };
 
     // The broken surface of ridges and mine massifs. Heights in map units, over the ground under the
