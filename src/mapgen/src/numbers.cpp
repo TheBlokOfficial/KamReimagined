@@ -75,6 +75,18 @@ namespace kr::mapgen {
         n.homeBuildable = read.member(home, "buildableTiles");
         n.homeSoil = read.member(home, "soilTiles");
 
+        const data::JsonValue relief = root.find("relief");
+        n.relief.broad = read.member(relief, "broad");
+        n.relief.hills = read.member(relief, "hills");
+        n.relief.bumps = read.member(relief, "bumps");
+        n.relief.grain = read.member(relief, "grain");
+        n.relief.valleyReach = read.member(relief, "valleyReach");
+        n.relief.valleyDepth = read.member(relief, "valleyDepth");
+        n.relief.footReach = read.member(relief, "footReach");
+        n.relief.footRise = read.member(relief, "footRise");
+        n.relief.homeBlend = read.member(relief, "homeBlend");
+        n.relief.maxStep = read.member(relief, "maxStep");
+
         const data::JsonValue barrier = root.find("barrier");
         n.riverWidth = read.range(barrier, "riverWidth");
         n.ridgeWidth = read.range(barrier, "ridgeWidth");

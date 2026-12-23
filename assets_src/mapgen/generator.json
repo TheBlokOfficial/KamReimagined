@@ -8,6 +8,18 @@
     "middle": [0, 1000]
   },
   "home": {"radius": 33, "coreRadius": 8, "minSpacing": 50, "buildableTiles": 1300, "soilTiles": 500},
+  "relief": {
+    "broad": 14,
+    "hills": 24,
+    "bumps": 18,
+    "grain": 5,
+    "valleyReach": 11,
+    "valleyDepth": 23,
+    "footReach": 14,
+    "footRise": 16,
+    "homeBlend": 14,
+    "maxStep": 13
+  },
   "barrier": {"riverWidth": [4, 6], "ridgeWidth": [6, 11], "bend": 8},
   "openings": {"width": [4, 8], "minSpacing": 25},
   "deposits": {

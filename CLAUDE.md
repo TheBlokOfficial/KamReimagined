@@ -15,7 +15,7 @@ and their dependency graph are in [overview.md](docs/architecture/overview.md). 
 
 **Game.** [game.md](docs/design/game.md) describes the gameplay loop.
 
-**Map generator.** Any work on it starts from its [guiding idea](docs/design/editor-generator.md#guiding-idea).
+**Map generator.** Any work on it starts from its short [guiding idea](docs/design/generator-idea.md).
 
 **Assets.** Imported at build time from the frozen Remake installation
 ([ADR-0003](docs/decisions/0003-asset-pipeline.md)).

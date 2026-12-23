@@ -4,6 +4,7 @@
 #include <kr/content/kr_map.hpp>
 #include <kr/content/match_assembly.hpp>
 #include <kr/content/world_assembly.hpp>
+#include <kr/data/house_footprint.hpp>
 #include <kr/mapdoc/display_world.hpp>
 #include <kr/mapdoc/editor_document.hpp>
 #include <kr/mapdoc/map_file.hpp>
@@ -290,6 +291,33 @@ TEST_CASE("Generated maps meet the conditions of play and take mines on their fe
                 }
                 // Three mines with a gap between them need at least this many places.
                 CHECK(legal >= 3);
+
+                // No place within reach takes a mine that would stand idle: barren rock beside grass offers
+                // one unless its foot is broken.
+                const data::OreArea area = *gameData().sim.houseEconomy[type->id].oreArea;
+                const sim::Terrain& terrain = result.map->map.terrain;
+                std::int32_t idle = 0;
+                for (std::int32_t y = hy - 45; y <= hy + 45; ++y) {
+                    for (std::int32_t x = hx - 45; x <= hx + 45; ++x) {
+                        if (!sim::checkHousePlan(display.world(), inputs, static_cast<std::uint8_t>(p),
+                                                 type->id, x, y)
+                                 .valid) {
+                            continue;
+                        }
+                        const data::FootprintTile below = data::tileBelowEntrance(*type, x, y);
+                        bool ore = false;
+                        for (std::int32_t oy = below.y - area.top; oy <= below.y + area.bottom; ++oy) {
+                            for (std::int32_t ox = below.x - area.left; ox <= below.x + area.right; ++ox) {
+                                if (terrain.containsTile(ox, oy)) {
+                                    const auto deposit = sim::decodeDeposit(terrain.depositAt(ox, oy));
+                                    ore = ore || (deposit && deposit->resource == area.ore);
+                                }
+                            }
+                        }
+                        idle += ore ? 0 : 1;
+                    }
+                }
+                CHECK(idle == 0);
             }
         }
     }

@@ -3,6 +3,8 @@
 
 #include <kr/content/kr_map.hpp>
 #include <kr/mapgen/generate.hpp>
+#include <kr/sim/build_query.hpp>
+#include <kr/sim/passability.hpp>
 
 #include <stb_image_write.h>
 
@@ -124,6 +126,58 @@ namespace {
         }
     }
 
+    // Height differences between neighbouring vertices along rows and columns, in map height units.
+    struct Steps {
+        std::vector<int> all;
+        std::vector<int> buildable; // the edges of the tiles that take a house
+
+        static int percentile(std::vector<int> values, int percent) {
+            if (values.empty()) {
+                return 0;
+            }
+            const auto nth =
+                values.begin() + static_cast<std::ptrdiff_t>((values.size() - 1) * percent / 100);
+            std::nth_element(values.begin(), nth, values.end());
+            return *nth;
+        }
+        [[nodiscard]] std::string text() const {
+            return "height step median/p90: map " + std::to_string(percentile(all, 50)) + "/" +
+                   std::to_string(percentile(all, 90)) + ", buildable ground " +
+                   std::to_string(percentile(buildable, 50)) + "/" +
+                   std::to_string(percentile(buildable, 90));
+        }
+        void add(const sim::Terrain& terrain, const sim::PassabilityRules& rules) {
+            const int width = terrain.width();
+            const int height = terrain.height();
+            const auto level = [&](int x, int y) {
+                return static_cast<int>(sim::remakeHeightOf(terrain.heightAt(x, y)));
+            };
+            const auto takesHouse = [&](int x, int y) {
+                return terrain.containsTile(x, y) &&
+                       sim::groundAllowsHouse(sim::tileSurroundings(terrain, x, y, sim::HeightScale::Terrain),
+                                              rules);
+            };
+            for (int y = 0; y <= height; ++y) {
+                for (int x = 0; x <= width; ++x) {
+                    if (x < width) {
+                        const int step = std::abs(level(x + 1, y) - level(x, y));
+                        all.push_back(step);
+                        if (takesHouse(x, y) || takesHouse(x, y - 1)) {
+                            buildable.push_back(step);
+                        }
+                    }
+                    if (y < height) {
+                        const int step = std::abs(level(x, y + 1) - level(x, y));
+                        all.push_back(step);
+                        if (takesHouse(x, y) || takesHouse(x - 1, y)) {
+                            buildable.push_back(step);
+                        }
+                    }
+                }
+            }
+        }
+    };
+
     Image terrainPicture(const mapgen::GenerateResult& result) {
         const sim::Terrain& terrain = result.map->map.terrain;
         const int size = terrain.width();
@@ -137,9 +191,14 @@ namespace {
                     color.g += c.g / 4;
                     color.b += c.b / 4;
                 }
-                // Lit from the north west.
-                const int shade =
-                    std::clamp((terrain.heightAt(x, y) - terrain.heightAt(x + 1, y + 1)) * 2, -50, 50);
+                // Lit from the north west, and lighter the higher it lies, so that both the slopes and the
+                // broad landforms show.
+                const int slope = terrain.heightAt(x, y) + terrain.heightAt(x, y + 1) -
+                                  terrain.heightAt(x + 1, y) - terrain.heightAt(x + 1, y + 1) +
+                                  2 * (terrain.heightAt(x, y) - terrain.heightAt(x + 1, y + 1));
+                const int level = (terrain.heightAt(x, y) - sim::scaleMapHeight(32)) * 7 / 10;
+                const bool water = terrain.kindAt(x, y) == sim::TerrainKind::Water;
+                const int shade = water ? 0 : std::clamp(slope * 3 / 2, -60, 60) + std::clamp(level, -45, 55);
                 color = {color.r + shade, color.g + shade, color.b + shade};
                 if (const auto deposit = sim::decodeDeposit(terrain.depositAt(x, y))) {
                     switch (deposit->resource) {
@@ -365,6 +424,11 @@ namespace {
         Image plans(terrains.width, terrains.height);
         int accepted = 0;
         int firstTry = 0;
+        int built = 0;
+        long long buildableShare = 0;
+        Steps total;
+        const sim::PassabilityRules passability(sim.data->terrainKinds, sim.data->mapElements,
+                                                sim.data->deposits);
         for (std::size_t i = 0; i < runs.size(); ++i) {
             const mapgen::GeneratorSettings& wanted = runs[i];
             const auto started = std::chrono::steady_clock::now();
@@ -382,7 +446,12 @@ namespace {
             const std::string name = "seed-" + std::to_string(wanted.seed) + "-p" +
                                      std::to_string(wanted.players) + "t" + std::to_string(wanted.teams) +
                                      "-" + std::to_string(result.report.size);
-            const std::string text = reportText(wanted, result, milliseconds);
+            built += result.report.mapsBuilt;
+            buildableShare += result.report.buildable;
+            Steps steps;
+            steps.add(result.map->map.terrain, passability);
+            total.add(result.map->map.terrain, passability);
+            const std::string text = reportText(wanted, result, milliseconds) + steps.text() + "\n";
             std::printf("%s\n", text.c_str());
             if (stats) {
                 continue;
@@ -416,8 +485,11 @@ namespace {
             terrains.save(out / "sheet-terrain.png");
             plans.save(out / "sheet-plan.png");
         }
-        std::printf("accepted %d of %d, %d at the first attempt\n", accepted, static_cast<int>(runs.size()),
-                    firstTry);
+        std::printf("accepted %d of %d, %d at the first attempt, %d maps built\n", accepted,
+                    static_cast<int>(runs.size()), firstTry, built);
+        std::printf("buildable %d per mille, %s\n",
+                    static_cast<int>(buildableShare / static_cast<long long>(runs.size())),
+                    total.text().c_str());
         return 0;
     }
 

@@ -60,23 +60,7 @@ games](../research/tech-stack/map-generation-options.md), [measured hand-made
 maps](../research/tech-stack/map-statistics.md), [their composition](../research/kam-remake/map-composition.md),
 [bridges and waterfalls](../research/kam-remake/bridges-waterfalls.md).
 
-### Guiding idea
-
-Every piece of work on the generator follows this; other documents link here instead of repeating it.
-
-- **A composed place, not a filled grid.** The generator composes a map as a whole and knows what each thing is for: first
-  a plan (who is where, what separates them, where one gets through), then terrain that serves it. Noise only shapes
-  edges and detail.
-- **The land explains itself.** Each thing follows from its neighbour: relief leads the rivers, water and rock leave the
-  ways through, the ground decides the plants. The result looks like a landscape someone could have made by hand, with
-  a dominant feature, calm ground for towns and visible rises and valleys in between.
-- **Few hard rules.** Only the conditions of play are rules: room for a town, a full set of deposits, a way to everybody.
-  Everything else is a quality measured on the finished plan, the same way for any number of players. There is no table
-  of cases, map type or whole-map template: a river in the middle is one possible outcome, never a switch. Measures
-  reject bad plans and do not search for one best plan.
-- **Every seed is a different map.** Variety comes from continuous character, and an unusual map is welcome as long as it
-  plays.
-- **Judged by eye.** Look is settled on contact sheets and pictures from the game, not by agreeing on numbers.
+**Guiding idea**: [generator-idea.md](generator-idea.md).
 
 Counts in the play section below (crossings per mode, entrances per home) are observations, not settings. Where the
 research notes recommend otherwise (plan templates, richer deposits in contested zones, one layer per algorithm stage),
@@ -123,8 +107,14 @@ already has a built town. The generator does not touch buildings; it only knows 
 - **Rivers** have a source, a direction and an end, and are irregular on the way: they widen, narrow where they are
   crossed, and split. A river comes from high ground (falling from the mountains as a waterfall) or from the map edge,
   and ends in a sea, in a swamp, or by spreading into smaller streams. The animated water tiles flow along its course.
-- **Sea.** Along an edge or in a corner of the map it is the natural end of rivers and a visual border of the map;
-  mountains along an edge do the same and are where rivers start.
+  Rivers run mostly down the screen, because the camera shows a drop only from the front, so a waterfall cannot flow
+  upwards.
+- **Frame of the map.** A map can be composed as one slope of land: mountains with waterfalls along the top, rivers
+  running down from them, and a sea or a large lake at the bottom or in a corner that they flow into. Both ends also
+  serve as the visual border of the map. It is one possible composition, not a template every map follows.
+- **Proportions.** A map may be a rectangle, wide or tall; its shape is drawn by the seed or set in the editor. The
+  limit of 256 vertices comes from the cost of finding routes, not from the design, and goes once routes on large maps
+  are fast enough.
 - **Barriers of rock** are barren iron or gold mountains, as if mined out. Stone can be dug away, so it is a weak barrier
   and appears only as deposits, in modest amounts.
 - **Enclosed ground.** Difference in height is felt locally, not across the map: a valley ringed by rock, a way that
@@ -137,8 +127,14 @@ already has a built town. The generator does not touch buildings; it only knows 
   with no task except beauty.
 - **Grain.** Folds run from the top left to the bottom right, along the diagonal every tile is split on; ridges across
   it look jagged.
-- **Edges.** Each material has its own edge noise: ice ragged, snow soft, rock furrowed. Deposits grow out of ridges
-  instead of lying as separate lumps on a meadow.
+- **Edges.** Each pair of materials has its own kind of border, never one smooth noise curve for all: ice breaks off over
+  water in jagged, fractal teeth, snow is soft, rock furrowed, a beach follows the bank, dirt frays into the grass.
+- **Every patch has a reason.** Dirt is worn meadow: at crossings and ways, behind a rock, under a scarp, round coal. No
+  ground kind or deposit lies somewhere only because noise put it there.
+- **Deposits are scenes.** They grow out of ridges instead of lying as separate lumps on a meadow. Coal, for example,
+  lies on a slightly raised shelf of dirt, closed by a half ring of scarp or ore rock.
+- **Foot of a mountain.** The tile where soft ground meets rock is a transition and stays at the level of the ground; the
+  climb begins on the first tile that is rock at all corners. Only a scarp lets the ground itself rise to the edge.
 - **Calm base, local relief.** A map has no large areas at different levels. Mountains, scarps and waterfalls are
   local deviations that fade back to the base within a few tiles.
 - **Mountain and scarp.** A mountain is steep all round, carries deposits and keeps the ground under it. A scarp is

@@ -9,4 +9,5 @@ kr_add_module(mapgen
         src/homes.cpp
         src/layout.cpp
         src/numbers.cpp
+        src/relief.cpp
         src/tiles.cpp)
