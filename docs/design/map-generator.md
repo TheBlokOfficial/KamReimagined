@@ -17,7 +17,7 @@ zones.
 
 ## Principle
 
-The [guiding idea](editor-generator.md#guiding-idea) holds for every pass. In this design it means:
+The [guiding idea](generator-idea.md) holds for every pass. In this design it means:
 
 - **Conditions of play**: room to build, a full set of deposits within reach, legal mine sites, everybody reachable, no
   leak through what the plan closes.

@@ -1,0 +1,19 @@
+# Map generator: guiding idea
+
+Every piece of work on the generator follows this; other documents link here instead of repeating it. Details, only when
+the task needs them, by section: the wanted look and play in [editor-generator.md](editor-generator.md#generator), the
+design in [map-generator.md](map-generator.md).
+
+- **A composed place, not a filled grid.** The generator composes a map as a whole and knows what each thing is for: first
+  a plan (who is where, what separates them, where one gets through), then terrain that serves it. Noise only shapes
+  edges and detail.
+- **The land explains itself.** Each thing follows from its neighbour: relief leads the rivers, water and rock leave the
+  ways through, the ground decides the plants. The result looks like a landscape someone could have made by hand, with
+  a dominant feature, calm ground for towns and visible rises and valleys in between.
+- **Few hard rules.** Only the conditions of play are rules: room for a town, a full set of deposits, a way to everybody.
+  Everything else is a quality measured on the finished plan, the same way for any number of players. There is no table
+  of cases, map type or whole-map template: a river in the middle is one possible outcome, never a switch. Measures
+  reject bad plans and do not search for one best plan.
+- **Every seed is a different map.** Variety comes from continuous character, and an unusual map is welcome as long as it
+  plays.
+- **Judged by eye.** Look is settled on contact sheets and pictures from the game, not by agreeing on numbers.

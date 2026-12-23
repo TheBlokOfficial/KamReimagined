@@ -60,23 +60,7 @@ games](../research/tech-stack/map-generation-options.md), [measured hand-made
 maps](../research/tech-stack/map-statistics.md), [their composition](../research/kam-remake/map-composition.md),
 [bridges and waterfalls](../research/kam-remake/bridges-waterfalls.md).
 
-### Guiding idea
-
-Every piece of work on the generator follows this; other documents link here instead of repeating it.
-
-- **A composed place, not a filled grid.** The generator composes a map as a whole and knows what each thing is for: first
-  a plan (who is where, what separates them, where one gets through), then terrain that serves it. Noise only shapes
-  edges and detail.
-- **The land explains itself.** Each thing follows from its neighbour: relief leads the rivers, water and rock leave the
-  ways through, the ground decides the plants. The result looks like a landscape someone could have made by hand, with
-  a dominant feature, calm ground for towns and visible rises and valleys in between.
-- **Few hard rules.** Only the conditions of play are rules: room for a town, a full set of deposits, a way to everybody.
-  Everything else is a quality measured on the finished plan, the same way for any number of players. There is no table
-  of cases, map type or whole-map template: a river in the middle is one possible outcome, never a switch. Measures
-  reject bad plans and do not search for one best plan.
-- **Every seed is a different map.** Variety comes from continuous character, and an unusual map is welcome as long as it
-  plays.
-- **Judged by eye.** Look is settled on contact sheets and pictures from the game, not by agreeing on numbers.
+**Guiding idea**: [generator-idea.md](generator-idea.md).
 
 Counts in the play section below (crossings per mode, entrances per home) are observations, not settings. Where the
 research notes recommend otherwise (plan templates, richer deposits in contested zones, one layer per algorithm stage),

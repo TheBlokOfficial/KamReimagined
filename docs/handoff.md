@@ -2,7 +2,7 @@
 
 Resume phrase: "generator: relief".
 
-**Intent.** The [guiding idea](design/editor-generator.md#guiding-idea) of the generator.
+**Intent.** The [guiding idea](design/generator-idea.md) of the generator.
 
 **Start with.** 11.6c, the owner's first remark on the prototype: the terrain is too flat. Give the base real relief
 (soft rises, valleys along rivers, slopes at the foot of ridges), flat only where towns stand, without breaking the
