@@ -11,7 +11,7 @@ namespace kr::mapgen::detail {
         using sim::TerrainKind;
 
         constexpr std::int32_t kWoodReach = 3;  // tiles between trees of one wood, at most
-        constexpr std::int32_t kWidestFoot = 9; // vertices of earth at the foot of ore rock, at most
+        constexpr std::int32_t kWidestFoot = 5; // vertices of earth at the foot of ore rock, at most
 
         std::uint8_t kindByte(TerrainKind kind) {
             return static_cast<std::uint8_t>(kind);
