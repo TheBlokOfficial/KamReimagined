@@ -385,7 +385,6 @@ kr_add_tests(game
         game/maturity_test.cpp
         game/camera_test.cpp
         game/data_file_policy_test.cpp
-        game/terrain_editor_test.cpp
         game/group_march_test.cpp
         game/group_march_spec_test.cpp
         game/group_attack_test.cpp

@@ -75,10 +75,9 @@ namespace {
 
     // Append-only: one row per kSaveContainerVersion from 6 on, never edited once committed.
     constexpr std::array kContainerVersions{
-        ContainerVersion{6, 0x9B47'9221'EC58'89AFULL},
-        ContainerVersion{7, 0x7018'BFA5'FF50'E0DBULL},
-        ContainerVersion{8, 0x4810'2C09'296F'263EULL},
-        ContainerVersion{9, 0x3C32'ECBB'B51A'6187ULL},
+        ContainerVersion{6, 0x9B47'9221'EC58'89AFULL},  ContainerVersion{7, 0x7018'BFA5'FF50'E0DBULL},
+        ContainerVersion{8, 0x4810'2C09'296F'263EULL},  ContainerVersion{9, 0x3C32'ECBB'B51A'6187ULL},
+        ContainerVersion{10, 0xB9A2'2073'64B1'8162ULL},
     };
 
     // A hash of writeSave()'s bytes for a save with every list one entry long and every value set and

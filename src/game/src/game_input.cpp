@@ -116,7 +116,7 @@ namespace kr::game {
         updateCameraStep(panel != nullptr && panel->listFocus() ? noKeys : input, seconds, map, mouseCaptured,
                          screen, m_wheelOnMinimap);
         // The world step picked with the camera of the previous frame, which is what the player clicked on;
-        // the highlight is drawn with the camera as it is now, so it needs the pick under that one.
+        // the build cursor is drawn with the camera as it is now, so it needs the pick under that one.
         if (!mouseCaptured) {
             m_hover = pickUnderPointer(input.pointer(), terrain, map);
         }
@@ -904,16 +904,14 @@ namespace kr::game {
         } else if (update.buildTabClicked) {
             openBuild(ui::BuildMode::Road);
         }
-        if (!m_options.terrainEditor) {
-            constexpr std::pair<platform::Key, ui::BuildMode> kHotkeys[] = {
-                {platform::Key::Q, ui::BuildMode::Road},
-                {platform::Key::W, ui::BuildMode::Field},
-                {platform::Key::E, ui::BuildMode::Wine},
-                {platform::Key::R, ui::BuildMode::Erase}};
-            for (const auto& [key, mode] : kHotkeys) {
-                if (input.wasPressed(key)) {
-                    openBuild(mode);
-                }
+        constexpr std::pair<platform::Key, ui::BuildMode> kHotkeys[] = {
+            {platform::Key::Q, ui::BuildMode::Road},
+            {platform::Key::W, ui::BuildMode::Field},
+            {platform::Key::E, ui::BuildMode::Wine},
+            {platform::Key::R, ui::BuildMode::Erase}};
+        for (const auto& [key, mode] : kHotkeys) {
+            if (input.wasPressed(key)) {
+                openBuild(mode);
             }
         }
         if (m_buildOpen) {
@@ -943,10 +941,6 @@ namespace kr::game {
         m_overOwnHouse = false;
         m_overEnemy = false;
         m_joinCursor.reset();
-        if (m_options.terrainEditor) {
-            m_editor.onFrame(input, m_hover);
-            return; // selection is off with the editor (ADR-0010 pkt 5)
-        }
         validateSelection(session.world());
         // The join mode ends with Esc, the right button (which orders nothing) and a fight of the group.
         const bool joining = m_joining; // no march order in the frame the mode ends, and none while it lasts

@@ -23,7 +23,7 @@ namespace kr::content {
     // 2: AI controller parts (ADR-0030), 3: map path in the header, 4: deleted messages, 5: campaign mission,
     // 6: message log, 7: house rows and the text of each message log row, 8: the host's turns sealed ahead,
     // 9: network match metadata in the session
-    inline constexpr std::uint32_t kSaveContainerVersion = 9;
+    inline constexpr std::uint32_t kSaveContainerVersion = 10;
 
     // Where the player looked; presentation state, stored as the shell's raw floats.
     struct SaveCamera {

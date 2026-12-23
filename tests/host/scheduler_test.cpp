@@ -110,7 +110,7 @@ TEST_CASE("held, the scheduler seals nothing; the intents go into the first turn
     CHECK(turns[0].commands.size() == 2);
 }
 
-TEST_CASE("the host stamps the sender's hand, drops terrain edits and acks only the sender", "[host]") {
+TEST_CASE("the host stamps the sender's hand, drops host commands and acks only the sender", "[host]") {
     auto red = kr::net::makeLoopbackPair(0, 10);
     auto blue = kr::net::makeLoopbackPair(0, 11);
     auto watcher = kr::net::makeLoopbackPair(0, 12);
@@ -122,7 +122,7 @@ TEST_CASE("the host stamps the sender's hand, drops terrain edits and acks only 
     REQUIRE(
         blue.second->send(0, kr::net::encodeMessage(kr::net::Intent{.clientSeq = 40, .command = mark(5)})));
     REQUIRE(blue.second->send(
-        0, kr::net::encodeMessage(kr::net::Intent{.clientSeq = 41, .command = kr::sim::SetVertexHeight{}})));
+        0, kr::net::encodeMessage(kr::net::Intent{.clientSeq = 41, .command = kr::sim::HandLeft{}})));
     REQUIRE(
         watcher.second->send(0, kr::net::encodeMessage(kr::net::Intent{.clientSeq = 1, .command = mark(6)})));
     REQUIRE(red.second->send(0, kr::net::encodeMessage(kr::net::TurnBundle{})));

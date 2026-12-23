@@ -65,7 +65,6 @@ kr_add_module(game
         src/sound_director.cpp
         src/speech_locale.cpp
         src/startup_assets.cpp
-        src/terrain_editor.cpp
         src/unit_pick.cpp
         src/projectile_sprites.cpp
         src/unit_sprites.cpp

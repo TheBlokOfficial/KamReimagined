@@ -874,8 +874,7 @@ TEST_CASE("A new obstacle on the route is side-stepped, routed around or ends th
     // A raised vertex makes the four tiles around it impassable.
     const auto raise = [](World& world, std::initializer_list<TilePos> vertices) {
         for (const TilePos vertex : vertices) {
-            world.enqueue(
-                kr::sim::SetVertexHeight{.x = vertex.x, .y = vertex.y, .height = Terrain::kMaxHeight});
+            world.terrainState().setHeight(vertex.x, vertex.y, Terrain::kMaxHeight);
         }
     };
     const auto walkable = [](const World& world, TilePos tile) {
@@ -965,8 +964,7 @@ namespace {
 
     void raise(World& world, std::initializer_list<TilePos> vertices) {
         for (const TilePos vertex : vertices) {
-            world.enqueue(
-                kr::sim::SetVertexHeight{.x = vertex.x, .y = vertex.y, .height = Terrain::kMaxHeight});
+            world.terrainState().setHeight(vertex.x, vertex.y, Terrain::kMaxHeight);
         }
     }
 

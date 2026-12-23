@@ -64,16 +64,9 @@ namespace gpu_test {
         }
 
         // Returns RGBA rows top-down (screen order).
-        std::vector<std::uint8_t>
-        render(const kr::render::TerrainRenderer& renderer, const kr::render::TerrainCamera& camera,
-               const std::optional<kr::render::TerrainPick>& highlight = std::nullopt,
-               std::uint32_t tick = 0) {
-            return renderWith([&] {
-                renderer.draw(camera, m_size, tick);
-                if (highlight) {
-                    renderer.drawHighlight(camera, m_size, *highlight);
-                }
-            });
+        std::vector<std::uint8_t> render(const kr::render::TerrainRenderer& renderer,
+                                         const kr::render::TerrainCamera& camera, std::uint32_t tick = 0) {
+            return renderWith([&] { renderer.draw(camera, m_size, tick); });
         }
 
         // Clears to magenta, runs `draw` and returns RGBA rows top-down (screen order).

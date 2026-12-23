@@ -19,8 +19,8 @@ namespace kr::ai {
 
         [[nodiscard]] std::uint8_t hand() const noexcept { return m_hand; }
 
-        // Queues `command` for the bound hand. A terrain edit is refused (false): it is not a player command,
-        // and World::enqueue would apply it whatever the hand.
+        // Queues `command` for the bound hand. HandLeft and HandAbsent are refused (false): only the match's
+        // host issues them, and World::enqueue would apply them whatever the hand.
         bool issue(const sim::Command& command);
 
     private:

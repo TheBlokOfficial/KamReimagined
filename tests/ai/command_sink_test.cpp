@@ -7,15 +7,14 @@
 
 using namespace kr;
 
-// ADR-0030: a controller acts only through ordinary player commands of its hand; World::enqueue applies a
-// terrain edit whatever the hand, so the sink itself must refuse them.
-TEST_CASE("CommandSink queues player commands as its hand and refuses terrain edits", "[ai]") {
+// A controller acts only through ordinary player commands of its hand; World::enqueue applies the host's
+// commands whatever the hand, so the sink itself must refuse them.
+TEST_CASE("CommandSink queues player commands as its hand and refuses the host's commands", "[ai]") {
     std::vector<sim::IssuedCommand> queued;
     ai::CommandSink sink(3, [&](const sim::IssuedCommand& issued) { queued.push_back(issued); });
 
-    CHECK_FALSE(sink.issue(sim::SetVertexHeight{.x = 1, .y = 1, .height = 10}));
-    CHECK_FALSE(sink.issue(sim::AdjustVertexHeight{.x = 1, .y = 1, .delta = 2}));
-    CHECK_FALSE(sink.issue(sim::SetVertexKind{.x = 1, .y = 1, .kind = sim::TerrainKind::Grass}));
+    CHECK_FALSE(sink.issue(sim::HandLeft{.target = 1}));
+    CHECK_FALSE(sink.issue(sim::HandAbsent{.target = 1}));
     CHECK(queued.empty());
 
     CHECK(sink.issue(sim::OrderGroupHalt{}));

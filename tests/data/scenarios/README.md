@@ -205,18 +205,6 @@ Każdy rozkaz zawiera `tick` i dokładnie jeden rodzaj. Rozkazy oddziału podaj�
 | `handLeft` | numer ręki 0–255 | — | bez `group` i bez `hand` (oba są błędem); komenda `HandLeft` z `kNoHand`, jak od hosta meczu, gdy gracz ręki odpadł: tylko zdarzenie `HandDropped` w tym ticku; ręka zachowuje wynik (gra dalej bez rozkazów), domy i jednostki; ręka >= 27: świat pomija komendę; trafia do logu komend | — |
 | `handAbsent` | numer ręki 0–255 | — | bez `group` i bez `hand` (oba są błędem); komenda `HandAbsent` z `kNoHand`, jak od hosta meczu, gdy zapisany mecz rusza bez gracza tej ręki: od tego ticku każdy cel innej ręki, którego warunek dotyczy tej ręki, jest spełniony (zwycięstwo i przetrwanie); cele samej ręki liczą się dalej, ręka nie przegrywa, domy i jednostki zostają; ręka AI lub >= 27: świat pomija komendę; trafia do logu komend | — |
 
-**Edycje terenu w scenariuszu lokalnym.** Pliki z tymi rozkazami umieszczaj w `local/`. Ogólny test nie czyta
-`local/`; plik musi załadować osobny przypadek testowy.
-Rozkazy edycji trafiają do świata z `kNoHand`. Parser odrzuca `hand` i `group`.
-`at` oznacza współrzędne wierzchołka od zera. Wierzchołek na krawędzi mapy jest dozwolony,
-a poprawne współrzędne poza mapą nie wywołują zmiany.
-
-| Rodzaj | Wartość | Uwagi |
-|---|---|---|
-| `setVertexHeight` | `{ "at": [x, y], "height": 30 }` | wysokość 0–255 |
-| `adjustVertexHeight` | `{ "at": [x, y], "delta": -7 }` | 32-bitowa liczba całkowita ze znakiem, wynik ograniczony do 0–255 |
-| `setVertexKind` | `{ "at": [x, y], "kind": "tkDirt" }` | nazwa rodzaju terenu z `terrain_kinds.json` |
-
 `facing` jest dozwolone tylko przy `walk`. Ticki nie mogą maleć; równe są dozwolone i idą w kolejności pliku.
 
 **Rozkazy ręki.** Rozkaz z `hand` (liczba 0–255, ręka musi być w `players`, < 27) zamiast `group`: dokładnie jedno z
@@ -600,7 +588,7 @@ kam_reimagined --scenario tests/data/scenarios/march_obstacle.json
 
 | Element | Działanie |
 |---|---|
-| `--scenario` | świat ze scenariusza zamiast mapy; wyklucza się z `--map`, `--map-seed`, `--map-size`, `--terrain-editor` |
+| `--scenario` | świat ze scenariusza zamiast mapy; wyklucza się z `--map`, `--map-seed`, `--map-size` |
 | F5 / F6 / F7 / F8 | tempo ×1 / ×3 / ×6 / ×10 |
 | `seed` z pliku | seed świata |
 | `--hand N` | ręka sterowana; nadpisuje `localHand`. Ręka bez sterowania człowieka: ostrzeżenie i pierwsza ręka człowieka |

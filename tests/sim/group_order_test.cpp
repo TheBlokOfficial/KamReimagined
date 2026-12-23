@@ -569,8 +569,7 @@ TEST_CASE("A redirect without a route ends the walk on the node", "[sim][group]"
     REQUIRE(world.orderGroupWalk(id, {5, 12}, Direction::S, OrderSource::Player));
     // The goal is walled in by the time the walk plans from the node.
     for (const TilePos vertex : {TilePos{5, 12}, TilePos{6, 12}, TilePos{5, 13}, TilePos{6, 13}}) {
-        world.enqueue(
-            kr::sim::SetVertexKind{.x = vertex.x, .y = vertex.y, .kind = kr::sim::TerrainKind::Abyss});
+        world.terrainState().setKind(vertex.x, vertex.y, kr::sim::TerrainKind::Abyss);
     }
     tickUntilDone(world, id);
     const Unit& unit = unitOf(world, leader);
@@ -755,7 +754,7 @@ namespace {
     void abyss(World& world, std::int32_t x0, std::int32_t y0, std::int32_t x1, std::int32_t y1) {
         for (std::int32_t y = y0; y <= y1; ++y) {
             for (std::int32_t x = x0; x <= x1; ++x) {
-                world.enqueue(kr::sim::SetVertexKind{.x = x, .y = y, .kind = kr::sim::TerrainKind::Abyss});
+                world.terrainState().setKind(x, y, kr::sim::TerrainKind::Abyss);
             }
         }
         world.tick();
@@ -825,7 +824,7 @@ TEST_CASE("canGroupWalkTo is true between two single-tile islands", "[sim][group
             const bool island =
                 (x >= 2 && x <= 3 && y >= 2 && y <= 3) || (x >= 12 && x <= 13 && y >= 12 && y <= 13);
             if (!island) {
-                world.enqueue(kr::sim::SetVertexKind{.x = x, .y = y, .kind = kr::sim::TerrainKind::Abyss});
+                world.terrainState().setKind(x, y, kr::sim::TerrainKind::Abyss);
             }
         }
     }

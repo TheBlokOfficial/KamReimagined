@@ -1092,8 +1092,8 @@ namespace kr::sim {
                         // A Lost hand gives no more orders, in solo and multiplayer alike, as in the
                         // original: its commands are dropped here, at execution, so every machine drops the
                         // same ones whatever its UI let through. The original's exceptions (speed, saves,
-                        // beacons, message reads) are not world commands, and the hand-less ones (terrain
-                        // edits, HandLeft) ignore the hand. A hand its goals defeat this tick refuses from
+                        // beacons, message reads) are not world commands, and the hand-less ones (HandLeft,
+                        // HandAbsent) ignore the hand. A hand its goals defeat this tick refuses from
                         // the next one, as goals are judged after this loop; a Surrender takes effect at
                         // once, so the hand's later commands of the same tick are refused too.
                         if (handOutcome(hand) == HandOutcome::Lost) {
