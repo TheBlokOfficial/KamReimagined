@@ -210,7 +210,9 @@ crossing, ornament), components offer to fill it, and a map must work with any o
 - Movement space comes before any terrain and is every way one can walk; a dirt road is only a painted hint without
   function on the main ways, so a way round may stay unmarked and a map may have no roads. Corridors vary in width. A
   place can be pinned to a component (a river here).
-- Climate comes from temperature and moisture, and one climate dominates a map.
+- Climate comes from temperature and moisture. A map covers a limited span of them: one character, or a passage between
+  neighbours (tundra into snow, dry savanna into meadow, forest down to a beach and the sea). Extremes never meet, and
+  snow and sand never share a map.
 - Proposed: a rough sketch of the land (high, wet, cold) informs passes 1-2; several plans are scored and the best one
   is built, once, before any editing. The score measures the play rules above; what else makes a map interesting is
   open.
