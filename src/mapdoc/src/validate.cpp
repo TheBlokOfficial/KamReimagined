@@ -1,10 +1,8 @@
 // Checking a map for what stops it from being played or what painting over it has made impossible.
-#include "brush_kind.hpp"
 #include "unit_passability.hpp"
 
 #include <kr/data/house_footprint.hpp>
 #include <kr/mapdoc/validate.hpp>
-#include <kr/sim/build_query.hpp>
 #include <kr/sim/passability.hpp>
 
 #include <algorithm>
@@ -16,8 +14,8 @@ namespace kr::mapdoc {
     namespace {
 
         // The kinds that are listed by patches of tiles, in ProblemKind's order.
-        constexpr std::array kPatchKinds{ProblemKind::Road, ProblemKind::Field, ProblemKind::Deposit,
-                                         ProblemKind::Tree, ProblemKind::Unit};
+        constexpr std::array kPatchKinds{ProblemKind::Road, ProblemKind::Field, ProblemKind::Tree,
+                                         ProblemKind::Unit};
 
         // Which tiles of the map are wrong, and in what way.
         class Flags {
@@ -114,7 +112,8 @@ namespace kr::mapdoc {
                 }
                 const auto player = static_cast<std::uint8_t>(i);
                 const std::optional<sim::TilePos> start = document.map.centerScreens[i];
-                if (!start) {
+                // The start is where a person's camera opens; a computer player has no use for one.
+                if (!start && locations[i].human) {
                     problems.push_back({.kind = ProblemKind::NoStart, .player = player});
                 }
                 if (!ownsAnything(document.map, player)) {
@@ -192,8 +191,36 @@ namespace kr::mapdoc {
             }
         }
 
-        // The ground rules of building, without what already stands on the tile: a house's own lock and a
-        // road's own overlay would refuse their own place.
+        // What is left of a tile's ground without its slope and what stands or lies on it. Maps made for
+        // play put houses, roads and trees on slopes, beside rock and on ground nothing can be built on, so
+        // only these kinds and pictures of ground say that something was painted away from under them.
+        sim::TileSurroundings bareGround(const sim::Terrain& terrain, std::int32_t x, std::int32_t y) {
+            sim::TileSurroundings ground = sim::tileSurroundings(terrain, x, y, sim::HeightScale::Terrain);
+            ground.cornerHeights = {};
+            ground.object = sim::Terrain::kNoObject;
+            ground.overlay = sim::TileOverlay::None;
+            ground.lock = {};
+            return ground;
+        }
+
+        bool walkable(const sim::TileSurroundings& ground, const sim::PassabilityRules& rules) {
+            return (sim::computePassability(ground, rules) & sim::passabilityBit(sim::Passability::Walk)) !=
+                   0;
+        }
+
+        // Water, lava or abyss on a corner shows on the tile even while the rest of it can be walked over.
+        // An imported tile without transitions shows one picture instead, whatever lies on its corners.
+        bool wetCorner(const sim::TileSurroundings& ground) {
+            if (ground.base && !ground.base->layered) {
+                return false;
+            }
+            return std::ranges::any_of(ground.cornerKinds, [](std::uint8_t raw) {
+                const auto kind = static_cast<sim::TerrainKind>(raw);
+                return kind == sim::TerrainKind::Water || kind == sim::TerrainKind::FastWater ||
+                       kind == sim::TerrainKind::Lava || kind == sim::TerrainKind::Abyss;
+            });
+        }
+
         void checkHouses(const content::MapDocument& document, const sim::World& display,
                          std::vector<bool>& covered, std::vector<Problem>& problems) {
             const sim::Terrain& terrain = document.map.terrain;
@@ -218,10 +245,8 @@ namespace kr::mapdoc {
                             bad = bad || (terrain.mineSiteAt(tile.x, tile.y) & ore) == 0;
                             return;
                         }
-                        const sim::TileSurroundings ground =
-                            sim::tileSurroundings(terrain, tile.x, tile.y, sim::HeightScale::Terrain);
-                        bad = bad || !sim::tileRoadable(ground, rules) ||
-                              !sim::heightAllowsHouse(ground.cornerHeights, ground.heightScale);
+                        const sim::TileSurroundings ground = bareGround(terrain, tile.x, tile.y);
+                        bad = bad || !walkable(ground, rules) || wetCorner(ground);
                     });
                 if (bad) {
                     const data::FootprintTile door = data::entranceTile(*type, house.x, house.y);
@@ -230,18 +255,6 @@ namespace kr::mapdoc {
                                         .tile = sim::TilePos{door.x, door.y}});
                 }
             }
-        }
-
-        // A tree stands where the bare ground, whatever its slope, is soil or can be walked over: many maps
-        // have trees on slopes and beside rock, so only ground such as water or lava is wrong.
-        bool treeMayStand(const sim::Terrain& terrain, const sim::PassabilityRules& rules, std::int32_t x,
-                          std::int32_t y) {
-            sim::TileSurroundings ground = sim::tileSurroundings(terrain, x, y, sim::HeightScale::Terrain);
-            ground.cornerHeights = {};
-            ground.object = sim::Terrain::kNoObject;
-            ground.overlay = sim::TileOverlay::None;
-            return sim::tileIsSoil(ground, rules) || (sim::computePassability(ground, rules) &
-                                                      sim::passabilityBit(sim::Passability::Walk)) != 0;
         }
 
         void flagTiles(const content::MapDocument& document, const sim::World& display,
@@ -253,23 +266,15 @@ namespace kr::mapdoc {
                 for (std::int32_t x = 0; x < terrain.width(); ++x) {
                     // A house's entrance is a road, and the house is listed as a whole.
                     if (terrain.overlayAt(x, y) == sim::TileOverlay::Road &&
-                        !covered[terrain.tileIndex(x, y)] &&
-                        !sim::tileRoadable(sim::tileSurroundings(terrain, x, y, sim::HeightScale::Terrain),
-                                           rules)) {
+                        !covered[terrain.tileIndex(x, y)] && !walkable(bareGround(terrain, x, y), rules)) {
                         flags.set({x, y}, ProblemKind::Road);
                     }
-                    if (const auto deposit = sim::decodeDeposit(terrain.depositAt(x, y))) {
-                        // One corner is enough: the edge tiles of a vein are partly other ground.
-                        const std::array corners{terrain.kindAt(x, y), terrain.kindAt(x + 1, y),
-                                                 terrain.kindAt(x, y + 1), terrain.kindAt(x + 1, y + 1)};
-                        if (std::ranges::none_of(corners, [&deposit](sim::TerrainKind kind) {
-                                return isGroundOf(kind, deposit->resource);
-                            })) {
-                            flags.set({x, y}, ProblemKind::Deposit);
+                    if (trees.startAge(terrain.objectAt(x, y)) != 0) {
+                        // A shore tree and a tree among rocks stand on many maps.
+                        const sim::TileSurroundings ground = bareGround(terrain, x, y);
+                        if (!walkable(ground, rules) && wetCorner(ground)) {
+                            flags.set({x, y}, ProblemKind::Tree);
                         }
-                    }
-                    if (trees.startAge(terrain.objectAt(x, y)) != 0 && !treeMayStand(terrain, rules, x, y)) {
-                        flags.set({x, y}, ProblemKind::Tree);
                     }
                 }
             }
@@ -288,8 +293,15 @@ namespace kr::mapdoc {
             const auto& types = display.unitDefinitions().types.types;
             const auto check = [&](sim::UnitType type, sim::TilePos tile) {
                 const auto index = static_cast<std::size_t>(type);
-                if (index < types.size() && document.map.terrain.containsTile(tile.x, tile.y) &&
-                    !passability.passable(tile.x, tile.y, passabilityOf(types[index].passability))) {
+                if (index >= types.size() || !document.map.terrain.containsTile(tile.x, tile.y)) {
+                    return;
+                }
+                const sim::Passability needed = passabilityOf(types[index].passability);
+                // Maps lay roads along beaches where crabs already are, which harms nobody.
+                const bool pavedCrab =
+                    needed == sim::Passability::Crab &&
+                    document.map.terrain.overlayAt(tile.x, tile.y) == sim::TileOverlay::Road;
+                if (!pavedCrab && !passability.passable(tile.x, tile.y, needed)) {
                     flags.set(tile, ProblemKind::Unit);
                 }
             };

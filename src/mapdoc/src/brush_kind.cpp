@@ -9,21 +9,22 @@
 
 namespace kr::mapdoc {
 
-    bool isGroundOf(sim::TerrainKind kind, data::DepositResource resource) {
-        switch (resource) {
-        case data::DepositResource::Stone:
-            return kind == sim::TerrainKind::Stone;
-        case data::DepositResource::Coal:
-            return kind == sim::TerrainKind::Coal;
-        case data::DepositResource::Iron:
-            return kind == sim::TerrainKind::Iron || kind == sim::TerrainKind::IronMount;
-        case data::DepositResource::Gold:
-            return kind == sim::TerrainKind::Gold || kind == sim::TerrainKind::GoldMount;
-        }
-        return false;
-    }
-
     namespace {
+
+        // Whether ground of `kind` is where ore of `resource` lies.
+        bool isGroundOf(sim::TerrainKind kind, data::DepositResource resource) {
+            switch (resource) {
+            case data::DepositResource::Stone:
+                return kind == sim::TerrainKind::Stone;
+            case data::DepositResource::Coal:
+                return kind == sim::TerrainKind::Coal;
+            case data::DepositResource::Iron:
+                return kind == sim::TerrainKind::Iron || kind == sim::TerrainKind::IronMount;
+            case data::DepositResource::Gold:
+                return kind == sim::TerrainKind::Gold || kind == sim::TerrainKind::GoldMount;
+            }
+            return false;
+        }
 
         void removeDeposits(Stroke& stroke, const KindBrush& brush, sim::TilePos vertex) {
             const sim::Terrain& terrain = stroke.data().map.terrain;

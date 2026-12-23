@@ -17,10 +17,9 @@ namespace {
         return std::ranges::find(types, key, &data::HouseTypeDefinition::key)->id;
     }
 
-    sim::UnitType serf() {
+    sim::UnitType unit(std::string_view key) {
         const auto& types = testing::gameData().sim.unitDefinitions.types.types;
-        return static_cast<sim::UnitType>(
-            std::ranges::find(types, "serf", &data::UnitTypeDefinition::key)->id);
+        return static_cast<sim::UnitType>(std::ranges::find(types, key, &data::UnitTypeDefinition::key)->id);
     }
 
     std::uint8_t treeObject() {
@@ -78,6 +77,17 @@ TEST_CASE("Each fault of a map is reported as its problem, and a sound map has n
          },
          {Kind::CutOff, Kind::CutOff}},
         {"house", [](Map& d) { d.map.terrain.setVertexKind(8, 11, sim::TerrainKind::Water); }, {Kind::House}},
+        // Hand-drawn tiles of imported maps: the picture, not the corners under it, is what stands there.
+        {"house on a picture over water",
+         [](Map& d) {
+             d.map.terrain.setVertexKind(8, 11, sim::TerrainKind::Water);
+             for (std::int32_t y = 10; y <= 11; ++y) {
+                 for (std::int32_t x = 7; x <= 8; ++x) {
+                     d.map.terrain.setTileBase(x, y, sim::encodeTileBase({false, sim::kKindWalkable}));
+                 }
+             }
+         },
+         {}},
         {"road",
          [](Map& d) {
              d.map.terrain.setTileOverlay(20, 20, sim::TileOverlay::Road);
@@ -92,20 +102,51 @@ TEST_CASE("Each fault of a map is reported as its problem, and a sound map has n
              flood(d, 20, 20);
          },
          {Kind::Field}},
-        {"deposit",
+        {"computer without a start",
          [](Map& d) {
-             d.map.terrain.setDeposit(20, 20, sim::encodeDeposit({data::DepositResource::Stone, 3, false}));
+             d.meta.locations.push_back({.classicAi = true});
+             addPlayer(d, 1, 24);
+             d.map.centerScreens[1].reset();
          },
-         {Kind::Deposit}},
+         {}},
+        // Good maps have all of this: ground nothing can be built or planted on is no fault by itself.
+        {"house, road and tree on ice",
+         [](Map& d) {
+             for (std::int32_t y = 8; y < 24; ++y) {
+                 for (std::int32_t x = 4; x < 24; ++x) {
+                     d.map.terrain.setVertexKind(x, y, sim::TerrainKind::Ice);
+                 }
+             }
+             d.map.terrain.setTileOverlay(20, 20, sim::TileOverlay::Road);
+             d.map.terrain.setTileObject(21, 21, treeObject());
+         },
+         {}},
+        {"tree on the shore",
+         [](Map& d) {
+             d.map.terrain.setTileObject(20, 20, treeObject());
+             d.map.terrain.setVertexKind(20, 20, sim::TerrainKind::Water);
+         },
+         {}},
         {"tree",
          [](Map& d) {
              d.map.terrain.setTileObject(20, 20, treeObject());
              flood(d, 20, 20);
          },
          {Kind::Tree}},
+        {"crab on a road on the beach",
+         [](Map& d) {
+             for (std::int32_t y = 20; y <= 21; ++y) {
+                 for (std::int32_t x = 20; x <= 21; ++x) {
+                     d.map.terrain.setVertexKind(x, y, sim::TerrainKind::Sand);
+                 }
+             }
+             d.map.terrain.setTileOverlay(20, 20, sim::TileOverlay::Road);
+             d.map.units.push_back({.command = 1, .type = unit("crab"), .tile = {20, 20}});
+         },
+         {}},
         {"unit",
          [](Map& d) {
-             d.map.units.push_back({.command = 1, .type = serf(), .tile = {20, 20}});
+             d.map.units.push_back({.command = 1, .type = unit("serf"), .tile = {20, 20}});
              flood(d, 20, 20);
          },
          {Kind::Unit}},
