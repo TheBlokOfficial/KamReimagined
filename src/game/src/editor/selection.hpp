@@ -48,7 +48,8 @@ namespace kr::game {
     // controls that edit what the map keeps. One click, or one held button, is one undo step, which stays
     // open while a button is held: the editor calls endEdit() before anything else writes or reads the
     // history. While the flag point button is down the page has a tool: a left click on the map sets the
-    // barracks' point.
+    // barracks' point. With a citizen, group or animal selected it otherwise has one for the right button,
+    // which moves them to the pressed tile, one undo step a move; held, it chooses the facing.
     class SelectionPage final : public TablessPage {
     public:
         // `tree`, `texts` and `wares` are borrowed and must outlive the page.
@@ -62,7 +63,12 @@ namespace kr::game {
             m_target.reset();
             m_flagOn = false;
         }
-        [[nodiscard]] MapTool* tool() noexcept override { return m_flagOn ? &m_flagTool : nullptr; }
+        [[nodiscard]] MapTool* tool() noexcept override {
+            if (m_flagOn) {
+                return &m_flagTool;
+            }
+            return m_target && m_target->kind != SelectionTarget::Kind::House ? &m_moveTool : nullptr;
+        }
         bool escape() override { return std::exchange(m_flagOn, false); }
         // Closes the undo step of a held button; nothing when there is none.
         void endEdit(EditorSession& session);
@@ -104,6 +110,30 @@ namespace kr::game {
             SelectionPage* m_page;
         };
 
+        class MoveTool final : public MapTool {
+        public:
+            explicit MoveTool(SelectionPage& page) noexcept : m_page(&page) {}
+            [[nodiscard]] bool usesLeftButton() const noexcept override { return false; }
+            void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) override;
+            void drag(EditorSession&, sim::TilePos, std::int32_t) override {}
+            void release(EditorSession& session) override;
+            // Animals only move.
+            [[nodiscard]] bool choosesDirection() const noexcept override { return m_turns; }
+            void aim(std::optional<sim::Direction> direction) override { m_aim = direction; }
+            void cursorMarks(const EditorSession& session, sim::TilePos tile, bool stroking,
+                             std::vector<CursorMark>& out) const override;
+            void cursorSprites(const EditorSession& session, sim::TilePos tile, bool stroking,
+                               render::WorldSpriteLayer& sprites) const override;
+
+        private:
+            SelectionPage* m_page;
+            sim::TilePos m_to;         // where the leader or unit goes
+            sim::Direction m_facing{}; // as it was at the press
+            std::optional<sim::Direction> m_aim;
+            bool m_turns = false;
+            bool m_moving = false; // the right button's press found something to move
+        };
+
         // The controls a click or a held button works.
         void click(const ui::UiClick& click, EditorSession& session);
         void stepValues(const ui::UiUpdate& update, const platform::Input& input, EditorSession& session);
@@ -135,6 +165,7 @@ namespace kr::game {
         std::optional<sim::TilePos> m_centre;
         std::int64_t m_nowNs = 0;
         FlagTool m_flagTool{*this};
+        MoveTool m_moveTool{*this};
         bool m_flagOn = false;
         bool m_editing = false; // a stroke of this page is open
         // The chosen cell of a store or barracks: a ware id, or none chosen yet; kRecruitCell is the

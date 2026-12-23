@@ -91,12 +91,14 @@ namespace kr::game {
 
         // Selects `selection` as a click would; for a selection that does not come from the map.
         void select(const GroupSelection& selection) noexcept {
+            closePages();
             m_selection = selection; // the join mode, if on, stays: it ends where the selection is lost
             m_house = {};
             m_unit = {};
         }
         // Selects one citizen; exactly one of group, house and unit is selected at a time.
         void selectUnit(sim::EntityId<sim::Unit> unit) noexcept {
+            closePages();
             m_unit = unit;
             m_joining = false;
             m_selection.reset();
@@ -104,6 +106,7 @@ namespace kr::game {
         }
         // Selects a house.
         void selectHouse(sim::EntityId<sim::House> house) noexcept {
+            closePages();
             m_house = house;
             m_unit = {};
             m_joining = false;
@@ -188,6 +191,12 @@ namespace kr::game {
         // Opens the tab with `mode` selected; the selection pages give way to it.
         void openBuild(ui::BuildMode mode) noexcept;
         void leaveBuild() noexcept;
+        // A selection takes the panel: the build, statistics and ratios pages close.
+        void closePages() noexcept {
+            leaveBuild();
+            m_statsOpen = false;
+            m_ratiosOpen = false;
+        }
         // Hotkeys, the Back button, Esc, right click and page clicks; true when the state changed.
         [[nodiscard]] bool updateBuild(const platform::Input& input, const PanelUpdate& update);
         // Forgets the drag in progress and its sent tiles (M4, M6).
@@ -243,8 +252,6 @@ namespace kr::game {
         bool m_ratiosOpen = false;   // the ratios tab is open; closes like the statistics tab
         std::size_t m_ratiosTab = 0; // the ware tab shown last, kept while the page is closed
         ui::RatiosPanelModel m_ratiosModel;
-        // The house a statistics click selected: it keeps the page open, unlike a selection made in the map.
-        sim::EntityId<sim::House> m_statsHouse;
         std::vector<std::int32_t> m_statsCycle; // by house type: position of the last one shown, -1 before
         // The left button went down in the map with the tab open; its tile, whether the drag erases, whether
         // it removed anything, and the tiles it already handled.

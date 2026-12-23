@@ -51,6 +51,7 @@ namespace kr::mapdoc {
         // Where it would stand: `tile` when that is free, else the nearest free tile the leader can walk to
         // from there; none when there is none near, and the member is left out.
         std::optional<sim::TilePos> stands;
+        std::size_t member = 0; // its number in the group, the leader's is 0
 
         [[nodiscard]] bool free() const noexcept { return stands == tile; }
     };
@@ -68,6 +69,28 @@ namespace kr::mapdoc {
     // where it lists none, or there is no such player.
     bool placeGroup(Stroke& stroke, const sim::World& display, std::uint8_t player, sim::UnitType type,
                     sim::TilePos origin, sim::Direction direction, std::int32_t count, std::int32_t columns);
+
+    // The men of group `index` in formation, facing `direction`, with the leader on `leader`; the tiles the
+    // group holds count as free. Each slot names its man; men whose formation tile is off the map are not
+    // listed. Empty when there is no such group or the leader cannot stand there.
+    [[nodiscard]] std::vector<GroupSlot> planGroupMove(const content::MapDocument& document,
+                                                       const sim::World& display, std::size_t index,
+                                                       sim::TilePos leader, sim::Direction direction);
+
+    // Forms group `index` up with its leader on `leader`, facing `direction`. Command, owner, columns, each
+    // member's type and condition and the march order stay. False, writing nothing, when any man would find
+    // no place, or for the leader's present tile and direction (the men are not formed up again).
+    bool moveGroup(Stroke& stroke, const sim::World& display, std::size_t index, sim::TilePos leader,
+                   sim::Direction direction);
+
+    // Whether the citizen or animal `index` may stand on `tile`; its own tile counts as free.
+    [[nodiscard]] bool canMoveUnit(const content::MapDocument& document, const sim::World& display,
+                                   std::size_t index, sim::TilePos tile);
+
+    // Puts the citizen or animal `index` on `tile`, facing `direction`. False, writing nothing, where
+    // canMoveUnit() says no or nothing would change.
+    bool moveUnit(Stroke& stroke, const sim::World& display, std::size_t index, sim::TilePos tile,
+                  sim::Direction direction);
 
     enum class UnitTargetKind : std::uint8_t { Nothing, Unit, Group };
 

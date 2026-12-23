@@ -156,21 +156,16 @@ namespace kr::game {
         }
         const content::MapDocument& document = session.document.data();
         const sim::World& world = session.display.world();
-        const data::UnitTypeTable& types = world.unitDefinitions().types;
-        const UnitSpriteArchive archive{sprites.geometry(render::WorldArchive::Units),
-                                        sprites.archiveBase(render::WorldArchive::Units)};
         const auto team =
             static_cast<std::uint8_t>(m_unit->kind == data::UnitKind::Animal ? 0 : session.player + 1);
-        std::vector<render::SpriteInstance> ghost;
+        std::vector<StandingUnit> ghosts;
         const auto add = [&](sim::TilePos at, sim::Direction direction, bool flag) {
-            addStandingUnit(types, *m_unitDat, archive, world.terrainView(),
-                            {.type = m_unit->type,
-                             .tile = at,
-                             .direction = direction,
-                             .team = team,
-                             .fishCount = static_cast<std::uint8_t>(m_unit->shoal ? m_fish : 0),
-                             .flag = flag},
-                            ghost);
+            ghosts.push_back({.type = m_unit->type,
+                              .tile = at,
+                              .direction = direction,
+                              .team = team,
+                              .fishCount = static_cast<std::uint8_t>(m_unit->shoal ? m_fish : 0),
+                              .flag = flag});
         };
         if (warrior()) {
             const std::vector<mapdoc::GroupSlot> slots =
@@ -183,13 +178,27 @@ namespace kr::game {
         } else if (mapdoc::canPlaceUnit(document, world, m_unit->type, tile)) {
             add(tile, sim::Direction::S, false);
         }
-        // Animals are small and close to the colour of what they live on, so half transparent they vanish
-        // into it: they are drawn whole.
-        // Over everything on the map, and among itself as units are.
-        const bool animal = m_unit->kind == data::UnitKind::Animal;
-        for (render::SpriteInstance& sprite : ghost) {
-            sprite.sortKey += std::numeric_limits<std::int32_t>::max() / 2;
-            sprite.reveal = animal ? render::kRevealFull : render::kRevealGhost;
+        addUnitGhosts(ghosts, world, *m_unitDat, sprites);
+    }
+
+    void addUnitGhosts(std::span<const StandingUnit> units, const sim::World& world,
+                       const data::UnitDatFile& unitDat, render::WorldSpriteLayer& sprites) {
+        const data::UnitTypeTable& types = world.unitDefinitions().types;
+        const UnitSpriteArchive archive{sprites.geometry(render::WorldArchive::Units),
+                                        sprites.archiveBase(render::WorldArchive::Units)};
+        std::vector<render::SpriteInstance> ghost;
+        for (const StandingUnit& unit : units) {
+            const std::size_t first = ghost.size();
+            addStandingUnit(types, unitDat, archive, world.terrainView(), unit, ghost);
+            // Animals are small and close to the colour of what they live on, so half transparent they
+            // vanish into it: they are drawn whole.
+            const auto type = static_cast<std::size_t>(unit.type);
+            const bool animal = type < types.types.size() && types.types[type].kind == data::UnitKind::Animal;
+            for (std::size_t i = first; i < ghost.size(); ++i) {
+                // Over everything on the map, and among itself as units are.
+                ghost[i].sortKey += std::numeric_limits<std::int32_t>::max() / 2;
+                ghost[i].reveal = animal ? render::kRevealFull : render::kRevealGhost;
+            }
         }
         sprites.addSprites(ghost);
     }

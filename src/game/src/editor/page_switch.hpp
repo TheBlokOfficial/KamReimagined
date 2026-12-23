@@ -40,10 +40,12 @@ namespace kr::game {
             }
             return m_tab == kNoEditorTab ? nullptr : m_tabs[static_cast<std::size_t>(m_tab)];
         }
-        // Whether the shown page is the tab's own, whose button is then drawn pressed.
+        // Whether no page without a tab covers the tab's own page.
         [[nodiscard]] bool showsTab() const noexcept {
             return !m_selection->isOpen() && !m_problems->isOpen();
         }
+        // The tab drawn pressed: the open tab while its own page is shown, else kNoEditorTab.
+        [[nodiscard]] int litTab() const noexcept { return showsTab() ? m_tab : kNoEditorTab; }
         // The tool that works on the map now; a page's tool rests while another page is shown and is there
         // again when its own page returns.
         [[nodiscard]] MapTool* tool() const noexcept {

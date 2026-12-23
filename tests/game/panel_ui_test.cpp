@@ -286,3 +286,31 @@ TEST_CASE("a tab is clicked with either button and an empty part of the panel is
     input.onMouseButton(MouseButton::Left, false);
     CHECK_FALSE(panel.update(input).tabClicked);
 }
+
+TEST_CASE("a tab is lit only while its page is what the panel shows", "[game][panel]") {
+    PanelUi panel = makePanel();
+    panel.relayout(kTall);
+    Input input;
+    constexpr float kMenuTabX = 30 + 46 * 3;
+    const auto lit = [&panel] {
+        int count = 0;
+        for (int i = 0; i < 4; ++i) {
+            count += panel.tree().control(panel.tab(i)).down ? 1 : 0;
+        }
+        return count;
+    };
+
+    click(panel, input, MouseButton::Left, kMenuTabX, 380);
+    REQUIRE(panel.tree().control(panel.tab(3)).down);
+    const kr::ui::HousePanelModel house;
+    panel.showHouse(&house);
+    CHECK(lit() == 0);
+    CHECK_FALSE(panel.closeMenuPage()); // the menu page is gone with its tab
+
+    panel.showHouse(nullptr);
+    panel.showGroup(kr::ui::GroupPanelModel{}, 0.0F);
+    CHECK(lit() == 0);
+    click(panel, input, MouseButton::Left, kMenuTabX, 380);
+    CHECK(panel.tree().control(panel.tab(3)).down);
+    CHECK(lit() == 1);
+}

@@ -452,6 +452,12 @@ also follows the pointer while a start is being set. On the minimap a player wit
 their storehouse, else their first house, else their first unit or group stands, as on the lobby's preview; one who
 owns nothing has none.
 
+**Moving units.** With a citizen, warrior group or animal selected, the right button moves it to the pressed tile on
+release, one undo step a move, and the selection stays on it. Held and dragged, the game's direction cursor chooses the
+facing of a citizen or group; a click keeps it, and animals only move. A press on any man of the selected group
+with a drag only turns the group. A move on which any man would find no place is refused whole, and the preview marks it
+as a placement that cannot be made. Esc, a left or middle press and focus loss cancel. Houses do not move.
+
 ### The floating box
 
 One box holds the layers and their legend: `gizmo::TogglePanel` with the source set to the display world's terrain,
@@ -476,7 +482,7 @@ The terrain swatches are the base tiles of the tileset, held in the UI atlas as 
 | Input | Action |
 |---|---|
 | Left press and drag on the map | paint or place; one stroke, one undo step. Without a tool: select |
-| Right press and drag | Painting and placing tools: nothing is drawn (a right click lets go of the ground, house, tool, unit or start pick; with a warrior it turns the group); trees and objects: erase; Height: the opposite of raise or lower, flatten (left roughens) |
+| Right press and drag | Painting and placing tools: nothing is drawn (a right click lets go of the ground, house, tool, unit or start pick; with a warrior it turns the group); trees and objects: erase; Height: the opposite of raise or lower, flatten (left roughens). With a unit or group selected: move it there (see Moving units) |
 | Arrows, screen edge, wheel | camera, as in a match |
 | Ctrl + wheel, Shift + wheel | brush size; strength |
 | Alt + left click | pick the kind, object or height under the pointer |

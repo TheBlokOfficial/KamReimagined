@@ -28,6 +28,7 @@ namespace kr::game {
         // Puts what an edit changed on screen. For edits made outside a map tool, which makes them as
         // `document.beginStroke()`, the writes, `apply(stroke.takeChange())`, `document.endStroke()`.
         std::function<void(const mapdoc::Change&)> apply;
+        const data::UnitDatFile* unitDat = nullptr; // the units' pictures, for tools that draw ghosts
         // The map vertex nearest the pointer, for tools that work on vertices; kept from the last frame
         // while the pointer is off the map.
         sim::TilePos vertex{};
@@ -73,6 +74,11 @@ namespace kr::game {
         virtual void release(EditorSession& session) = 0;
         // The right button went down on the map, for a tool that does not use it for strokes.
         virtual void rightClick() {}
+        // Asked after a press of the right button: whether holding it chooses a facing, which aim() is then
+        // told every frame until release(). A choice that is cancelled takes the stroke back.
+        [[nodiscard]] virtual bool choosesDirection() const noexcept { return false; }
+        // The facing chosen so far; none while the pointer is near the press point.
+        virtual void aim(std::optional<sim::Direction>) {}
         // True when Ctrl or Shift with the wheel belongs to the tool, so the camera does not zoom then.
         [[nodiscard]] virtual bool takesWheel() const noexcept { return false; }
         // Shows what a press on `tile` would touch: drawn over the map at once through `terrain`, or added

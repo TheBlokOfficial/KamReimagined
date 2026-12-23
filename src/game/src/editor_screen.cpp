@@ -169,15 +169,18 @@ namespace kr::game {
         const platform::FramebufferSize size = m_context.window.framebufferSize();
         m_mapRect = makeMapRect(size, true, m_context.ui.frameScale(size));
         m_camera = openingCamera(m_cameraMap, m_mapRect.size, wanted);
-        m_session.emplace(EditorSession{.document = *m_document,
-                                        .display = *m_display,
-                                        // An opened map may name a player who has no square.
-                                        .player = player < mapdoc::kMaxMapPlayers ? player : std::uint8_t{0},
-                                        .mapPath = source.mapPath,
-                                        .apply = [this](const mapdoc::Change& change) {
-                                            applyChange(change);
-                                            m_display->settle(); // large maps do not settle in applyChange
-                                        }});
+        m_session.emplace(
+            EditorSession{.document = *m_document,
+                          .display = *m_display,
+                          // An opened map may name a player who has no square.
+                          .player = player < mapdoc::kMaxMapPlayers ? player : std::uint8_t{0},
+                          .mapPath = source.mapPath,
+                          .apply =
+                              [this](const mapdoc::Change& change) {
+                                  applyChange(change);
+                                  m_display->settle(); // large maps do not settle in applyChange
+                              },
+                          .unitDat = &m_context.assets.sim.unitDat});
     }
 
     // The renderers are shared with matches, which leave their own map in them.
@@ -203,6 +206,7 @@ namespace kr::game {
 
     void EditorScreen::onLeave() {
         endStroke();
+        m_choice.syncCursor(m_context.window, true); // gives the pointer back after a cancelled choice
         m_camera.dragging = false;
         m_context.window.setCursorConfined(std::nullopt);
     }
@@ -352,7 +356,10 @@ namespace kr::game {
             m_camera.dragging = false;
         }
         m_settings->place(m_tree, logical.width, logical.height);
-        window.setCursorConfined(dragConfinement(m_camera));
+        m_choice.syncCursor(window, true);
+        // The pointer stays in the window while a facing is being chosen, as in a match.
+        window.setCursorConfined(!m_camera.dragging && m_choice.active() ? std::optional<int>(0)
+                                                                         : dragConfinement(m_camera));
         const bool scrolls = m_view == View::Editing && !m_settings->isOpen() && window.input().focused();
         CursorKind cursor = mapViewCursor(m_camera, scrolls, {window.screenPointer(), window.screenBounds()});
         if (cursor == CursorKind::Default) {
@@ -368,6 +375,9 @@ namespace kr::game {
                 drawWorld(nowNs);
             }
             m_context.ui.drawTree(m_tree, {size.width, size.height});
+            if (const std::optional<MarchImage> image = m_choice.image()) {
+                m_context.ui.drawDirectionImage({size.width, size.height}, *image);
+            }
         }
         window.swapBuffers();
         return Transition::none();
@@ -521,6 +531,19 @@ namespace kr::game {
             m_strokeTool = tool;
             static_cast<void>(m_document->beginStroke());
             m_strokeTool->press(*m_session, tile, *step.press);
+            if (*step.press == platform::MouseButton::Right && m_strokeTool->choosesDirection()) {
+                m_choice.start(input.pointer());
+            }
+        }
+        if (m_choice.active()) {
+            const DirectionChoice::State state = m_choice.update(input);
+            // Still choosing when the stroke is over: its page or selection is gone.
+            if (state == DirectionChoice::State::Cancelled ||
+                (state == DirectionChoice::State::Choosing && step.release)) {
+                cancelStroke();
+                return;
+            }
+            m_strokeTool->aim(m_choice.direction());
         }
         if (step.drag) {
             m_strokeTool->drag(*m_session, tile, elapsedMs);
@@ -595,6 +618,11 @@ namespace kr::game {
         if (m_strokeTool == nullptr) {
             return;
         }
+        // Leaving, trying or saving while the facing is still being chosen moves nothing.
+        if (m_choice.active()) {
+            cancelStroke();
+            return;
+        }
         m_strokeTool->release(*m_session);
         applyChange(m_document->openStroke().takeChange());
         m_document->endStroke();
@@ -605,6 +633,7 @@ namespace kr::game {
     }
 
     void EditorScreen::cancelStroke() {
+        m_choice.cancel();
         applyChange(m_document->cancelStroke());
         m_display->settle();
         m_strokeTool = nullptr;
@@ -657,9 +686,14 @@ namespace kr::game {
                          .animTick = static_cast<std::uint32_t>(nowNs / FixedStepLoop::kDefaultTickNs),
                          .flag = m_column->selectedFlag(world, m_teamColors)};
         const MapTool* tool = m_strokeTool != nullptr ? m_strokeTool : m_column->tool();
-        const std::optional<sim::TilePos> under =
-            m_hover && m_mapHovered ? std::optional(sim::TilePos{m_hover->tileX, m_hover->tileY})
-                                    : std::nullopt;
+        std::optional<sim::TilePos> under = m_hover && m_mapHovered
+                                                ? std::optional(sim::TilePos{m_hover->tileX, m_hover->tileY})
+                                                : std::nullopt;
+        // Choosing a facing moves the pointer, which may leave the map near its edge; the preview stays,
+        // as such a tool keeps the tile it was pressed on.
+        if (!under && m_choice.active()) {
+            under = sim::TilePos{};
+        }
         m_cursorMarks.clear();
         if (tool != nullptr && under) {
             tool->cursorMarks(*m_session, *under, m_strokeTool != nullptr, m_cursorMarks);

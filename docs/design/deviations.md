@@ -140,6 +140,9 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d118"></a>
 - **#118 Edytor map stawia i blokuje na osobnych zakładkach, a PPM odznacza narzędzie:** Osada tylko stawia, blokady budynków, jednostek i handlu są u Graczy. Przy budynkach, drogach, polach, cywilach i zwierzętach PPM na mapie zawsze odznacza, przy wojsku obraca oddział; usuwa gumka. Faza 10. Decyzja właściciela 22–23.12 ([editor-panel.md](editor-panel.md)).
 
+<a id="d119"></a>
+- **#119 Przesuwając jednostkę w edytorze, wybiera się kierunek:** przytrzymany PPM pokazuje kursor kierunku z gry i ustawia, w którą stronę patrzy przesunięty oddział lub cywil (kliknięcie zachowuje kierunek). Remake w edytorze tylko przenosi. Faza 10. Decyzja właściciela.
+
 ## Gospodarka
 
 <a id="d31"></a>

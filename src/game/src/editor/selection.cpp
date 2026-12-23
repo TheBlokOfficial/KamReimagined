@@ -430,6 +430,138 @@ namespace kr::game {
         session.document.openStroke().replace(mapdoc::EntityKind::House, *index, house);
     }
 
+    void SelectionPage::MoveTool::press(EditorSession& session, sim::TilePos tile,
+                                        platform::MouseButton button) {
+        const std::optional<SelectionTarget>& target = m_page->m_target;
+        m_to = tile;
+        m_aim.reset();
+        m_turns = false;
+        m_moving = false;
+        if (button != platform::MouseButton::Right || !target) {
+            return;
+        }
+        const content::MapDocument& document = session.document.data();
+        const auto index = resolveSelection(document, *target);
+        if (!index) {
+            return;
+        }
+        m_moving = true;
+        if (target->kind == SelectionTarget::Kind::Group) {
+            const content::MissionGroup& group = document.map.groups[*index];
+            m_facing = group.direction;
+            m_turns = true;
+            // A press on any of its own men only turns the group.
+            if (std::ranges::any_of(group.members,
+                                    [tile](const auto& member) { return member.tile == tile; })) {
+                m_to = target->tile;
+            }
+        } else {
+            const content::MissionUnit& unit = document.map.units[*index];
+            const auto& types = session.display.world().unitDefinitions().types.types;
+            const auto type = static_cast<std::size_t>(unit.type);
+            m_facing = unit.direction;
+            m_turns = type < types.size() && types[type].kind != data::UnitKind::Animal;
+        }
+    }
+
+    void SelectionPage::MoveTool::release(EditorSession& session) {
+        std::optional<SelectionTarget>& target = m_page->m_target;
+        if (!m_moving || !target) {
+            return;
+        }
+        const auto index = resolveSelection(session.document.data(), *target);
+        if (!index) {
+            return;
+        }
+        const sim::World& world = session.display.world();
+        const sim::Direction facing = m_aim.value_or(m_facing);
+        mapdoc::Stroke& stroke = session.document.openStroke();
+        const bool moved = target->kind == SelectionTarget::Kind::Group
+                               ? mapdoc::moveGroup(stroke, world, *index, m_to, facing)
+                               : mapdoc::moveUnit(stroke, world, *index, m_to, facing);
+        if (moved) {
+            target->tile = m_to; // or the selection is lost with the tile it is known by
+        }
+    }
+
+    void SelectionPage::MoveTool::cursorMarks(const EditorSession& session, sim::TilePos, bool stroking,
+                                              std::vector<CursorMark>& out) const {
+        const std::optional<SelectionTarget>& target = m_page->m_target;
+        if (!stroking || !target) {
+            return;
+        }
+        const content::MapDocument& document = session.document.data();
+        const auto index = resolveSelection(document, *target);
+        if (!index) {
+            return;
+        }
+        const sim::World& world = session.display.world();
+        if (target->kind != SelectionTarget::Kind::Group) {
+            if (!mapdoc::canMoveUnit(document, world, *index, m_to)) {
+                out.push_back({m_to, CursorMarkKind::Block});
+            }
+            return;
+        }
+        const std::vector<mapdoc::GroupSlot> slots =
+            mapdoc::planGroupMove(document, world, *index, m_to, m_aim.value_or(m_facing));
+        for (const mapdoc::GroupSlot& slot : slots) {
+            if (!slot.free()) {
+                out.push_back({slot.tile, CursorMarkKind::Block});
+            }
+        }
+        // The leader cannot stand there, or a man's place is off the map.
+        if (slots.size() != document.map.groups[*index].members.size()) {
+            out.push_back({m_to, CursorMarkKind::Block});
+        }
+    }
+
+    void SelectionPage::MoveTool::cursorSprites(const EditorSession& session, sim::TilePos, bool stroking,
+                                                render::WorldSpriteLayer& sprites) const {
+        const std::optional<SelectionTarget>& target = m_page->m_target;
+        if (!stroking || !target || session.unitDat == nullptr) {
+            return;
+        }
+        const content::MapDocument& document = session.document.data();
+        const auto index = resolveSelection(document, *target);
+        if (!index) {
+            return;
+        }
+        const sim::World& world = session.display.world();
+        const sim::Direction facing = m_aim.value_or(m_facing);
+        const auto team = [&document](std::uint8_t owner) {
+            return static_cast<std::uint8_t>(owner < document.map.playerColors.size() ? owner + 1 : 0);
+        };
+        // Nothing while nothing would change, and nothing for a move that would be refused.
+        if (m_to == target->tile && facing == m_facing) {
+            return;
+        }
+        std::vector<StandingUnit> ghosts;
+        if (target->kind == SelectionTarget::Kind::Group) {
+            const content::MissionGroup& group = document.map.groups[*index];
+            const std::vector<mapdoc::GroupSlot> slots =
+                mapdoc::planGroupMove(document, world, *index, m_to, facing);
+            if (slots.size() != group.members.size() ||
+                !std::ranges::all_of(slots, [](const auto& slot) { return slot.stands.has_value(); })) {
+                return;
+            }
+            for (const mapdoc::GroupSlot& slot : slots) {
+                ghosts.push_back({.type = group.members[slot.member].type,
+                                  .tile = *slot.stands,
+                                  .direction = facing,
+                                  .team = team(group.owner),
+                                  .flag = slot.member == 0});
+            }
+        } else if (mapdoc::canMoveUnit(document, world, *index, m_to)) {
+            const content::MissionUnit& unit = document.map.units[*index];
+            ghosts.push_back({.type = unit.type,
+                              .tile = m_to,
+                              .direction = facing,
+                              .team = team(unit.owner),
+                              .fishCount = unit.fishCount});
+        }
+        addUnitGhosts(ghosts, world, *session.unitDat, sprites);
+    }
+
     const sim::House* SelectionPage::flaggedHouse(const sim::World& world) const {
         if (!m_target || m_target->kind != SelectionTarget::Kind::House) {
             return nullptr;
