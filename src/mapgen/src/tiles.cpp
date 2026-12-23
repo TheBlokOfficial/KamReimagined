@@ -17,11 +17,11 @@ namespace kr::mapgen::detail {
             return static_cast<std::uint8_t>(kind);
         }
 
-        // Water, rock and coal give the tile set the fewest transitions, so they stay and soft ground
-        // around them adapts.
+        // Water and rock give the tile set the fewest transitions, so they stay and soft ground around
+        // them adapts. Coal needs no such care: its vertices lie only between tiles that hold its deposit,
+        // which draws them.
         bool isHard(std::uint8_t kind) {
-            return isMount(kind) || kind == kindByte(TerrainKind::Water) ||
-                   kind == kindByte(TerrainKind::Coal);
+            return isMount(kind) || kind == kindByte(TerrainKind::Water);
         }
 
         class Separator {
@@ -102,10 +102,8 @@ namespace kr::mapgen::detail {
 
             bool separateHardTile(const std::array<std::size_t, 4>& at, std::vector<std::int32_t>& rank) {
                 const std::uint8_t water = kindByte(TerrainKind::Water);
-                const std::uint8_t coal = kindByte(TerrainKind::Coal);
                 bool soft = false;
                 bool wet = false;
-                bool dark = false;
                 std::array<std::uint8_t, 4> mounts{};
                 std::int32_t count = 0;
                 std::size_t best = at[0];
@@ -113,7 +111,6 @@ namespace kr::mapgen::detail {
                     const std::uint8_t kind = m_content.kind[i];
                     soft = soft || !isHard(kind);
                     wet = wet || kind == water;
-                    dark = dark || kind == coal;
                     if (!isMount(kind)) {
                         continue;
                     }
@@ -124,18 +121,8 @@ namespace kr::mapgen::detail {
                         best = i;
                     }
                 }
-                const std::int32_t hard = count + (wet ? 1 : 0) + (dark ? 1 : 0);
-                if (hard < 2) {
+                if (count + (wet ? 1 : 0) < 2) {
                     return false;
-                }
-                // Coal is walked over and its deposit draws its own tile, so it can give way freely.
-                if (dark && (soft || hard > 2 || !paired(coal, wet ? water : mounts[0]))) {
-                    for (const std::size_t i : at) {
-                        if (m_content.kind[i] == coal) {
-                            setSoft(i, TerrainKind::Grass);
-                        }
-                    }
-                    return true;
                 }
                 if (wet && count > 0 && soft) {
                     // Water and rock cannot both touch one stretch of soft ground without sharing a tile
@@ -317,8 +304,10 @@ namespace kr::mapgen::detail {
             }
 
             // Away from hard ground, moves vertices towards grass until every tile has a transition. Rims
-            // stay as chosen; every change goes one way (dirt, worn grass, grass; sand, grass), so it ends.
+            // stay as chosen; every change goes one way (coal, dirt, worn grass, grass; sand, grass), so it
+            // ends. Coal goes first: its deposits draw their own tiles, whatever lies under the corners.
             void separateSoft() {
+                const std::uint8_t coal = kindByte(TerrainKind::Coal);
                 const std::uint8_t grass = kindByte(TerrainKind::Grass);
                 const std::uint8_t worn = kindByte(TerrainKind::GrassDirt);
                 const std::uint8_t dirt = kindByte(TerrainKind::Dirt);
@@ -352,8 +341,9 @@ namespace kr::mapgen::detail {
                                 }
                                 return moved;
                             };
-                            changed = (has(grass) && has(worn) && lower(dirt, worn)) || lower(worn, grass) ||
-                                      lower(dirt, grass) || lower(sand, grass) || changed;
+                            changed = lower(coal, dirt) || (has(grass) && has(worn) && lower(dirt, worn)) ||
+                                      lower(worn, grass) || lower(dirt, grass) || lower(sand, grass) ||
+                                      changed;
                         }
                     }
                 }

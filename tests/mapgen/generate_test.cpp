@@ -130,6 +130,28 @@ TEST_CASE("Equal settings give identical maps", "[mapgen]") {
     CHECK(bytes(*first.map) == bytes(*second.map));
 }
 
+// A field thins out towards its edge, so its tile count alone does not tell what it holds.
+TEST_CASE("The coal of a generated map smelts all its iron and gold", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const GenerateResult result = generate({.seed = 11, .players = 4, .teams = 2}, gameData().rules());
+    REQUIRE(result.map);
+    const sim::Terrain& terrain = result.map->map.terrain;
+    std::array<std::int32_t, 4> units{}; // wares, by resource
+    for (std::int32_t y = 0; y < terrain.height(); ++y) {
+        for (std::int32_t x = 0; x < terrain.width(); ++x) {
+            if (const auto deposit = sim::decodeDeposit(terrain.depositAt(x, y))) {
+                units[static_cast<std::size_t>(deposit->resource)] += deposit->stage;
+            }
+        }
+    }
+    const auto of = [&](data::DepositResource resource) { return units[static_cast<std::size_t>(resource)]; };
+    // One coal for a gold ore, two for an iron ore.
+    CHECK(of(data::DepositResource::Coal) >=
+          of(data::DepositResource::Gold) + 2 * of(data::DepositResource::Iron));
+}
+
 TEST_CASE("Rivers and ridges are unbroken chains of borders, and only the main one parts friends",
           "[mapgen]") {
     if (content::testing::gamePackDir().empty()) {
