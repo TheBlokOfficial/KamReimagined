@@ -63,6 +63,10 @@ our terrain (`docs/recon/phase9-recon/terrain-and-closure.md` at commit `3e5e003
   (start zones, region graph, paths, chokepoints, crossings); macro fields bound to the layout (temperature, moisture,
   elevation); water along graph edges; mountains and deposits with per-player quotas; forests, soil, decoration; kind
   transitions legalised by the graph; detailed heights; validation (connectivity, fairness, buildable area per player).
+- The generator paints with the editor's 24 terrain kinds and may also write single tiles the brushes cannot reach (walls,
+  bridges, waterfalls), which the editor offers no page for (the owner's direction, 2026-12-23). It must know what such a
+  tile is, so this needs a catalogue in the data files: the meaning of a tile, how it plays, and which tiles join into a
+  pattern. Open: what the catalogue covers first, and whether patterns are described or copied from hand-made maps.
 - Look comes from textures more than geometry: water is flat (the dark water texture gives the depth), waterfalls are
   decoration on flat ground at certain kind borders, rock is a cliff texture over moderate heights.
 - Each tile is two triangles split along a fixed diagonal, so ridges along it look clean and across it jagged; heights

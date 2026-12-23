@@ -32,7 +32,7 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie`; `?` to plasterek niezma
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 11.1 | Generator: projekt | Nota projektowa generatora z 2–3 wariantami z [ustaleń i pytań](design/editor-generator.md#generator), potem przegląd i ADR; najpierw decyzja właściciela o rodzajach terenu (B-110) | 900/300 | | | |
+| 11.1 | Generator: projekt | Nota projektowa generatora z 2–3 wariantami z [ustaleń i pytań](design/editor-generator.md#generator), potem przegląd i ADR; do rozstrzygnięcia też katalog znaczeń kafli (mury, mosty, wodospady) | 900/300 | | | |
 | 11.2 | Generator: grunt | Pomiar kosztu przeliczania przejść przy wzroście drzew na mapie 1024x1024 z wieloma drzewami, przed generowanymi lasami | ? | | | |
 | 11.3 | Generator: grunt | Limity nachylenia z kodu do plików danych, pierwszy z trzech plasterków stałych reguł ([mapa](recon/data-rules-recon/map.md)) | ? | | | |
 | 11.4 | Generator: grunt | Wygląd malowanego terenu: twarda krawędź piasku i wody przy skale, powtarzalna siatka kafli na dużej skale | ? | | | |
