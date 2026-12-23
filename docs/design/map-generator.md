@@ -346,5 +346,5 @@ limit.
   pass is selected there, so the overlays panel needs no switch for it.
 - Mask layers by hand: a painted mask and a seed run through `fill`.
 - Components offering to fill a role with a weight, once there is a third barrier component.
-- Player settings for character, fairness, symmetry, richness and hiding the map; at the symmetric end of the symmetry
-  slider the plan is mirrored or rotated.
+- The player's settings ([list](editor-generator.md#players-settings)), with the mirrored or rotated plan of symmetric
+  balance.

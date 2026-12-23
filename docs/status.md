@@ -35,7 +35,7 @@ tylko plasterki bieżącej fazy; drobiazgi do późniejszych faz czekają w [bac
 |---|---|---|:---:|:---:|:---:|:---:|
 | 11.6c | Generator: rzemiosło | Lista ze ślepego testu, od góry: szary kołnierz i kształt gór, węgiel bez szachownicy, rzeki bez kanałów, kamienne mosty jako główne przejście (grobla rzadko), kamień jako sceny, żywsze równiny, ziemia i krawędzie gruntów, drobne szczegóły; po każdej części porównanie ze zdjęciami z katalogu | 2400/1200 | w toku | | |
 | 11.6d | Generator: kompozycja | [Szkic](design/generator-sketch.md): plasterek 1 na gałęzi `feat/mapgen-sketch` czeka na właściciela, potem 2–4; potem bagna, trakty i doliny z [mapy rzek i grzbietów](recon/generator-recon/rivers-ridges.md) | 2400/1100 | w toku | | |
-| 11.6e | Generator: uczciwość i warstwy | Podobna ilość rudy i miejsc na kopalnie u każdego gracza z suwakami uczciwości i symetrii, ruda bliższa sąsiadowi niż właścicielowi (3 graczy na 36 mapach), reszta pomiarów planu, zapis na warstwy | ? | | | |
+| 11.6e | Generator: uczciwość i warstwy | Podobna ilość rudy i miejsc na kopalnie u każdego gracza z ustawieniem balansu (symetryczna, uczciwa, różnorodna), ruda bliższa sąsiadowi niż właścicielowi (3 graczy na 36 mapach), reszta pomiarów planu, zapis na warstwy | ? | | | |
 | 11.5c | Warstwy: edytor | Plasterki 3–5 z projektu: plik, panel, warstwy generatora | 2400/1350 | | | |
 | 11.3 | Generator: grunt | Limity nachylenia z kodu do plików danych, pierwszy z trzech plasterków stałych reguł ([mapa](recon/data-rules-recon/map.md)) | ? | | | |
 | 11.4 | Generator: grunt | Wygląd malowanego terenu: twarda krawędź piasku i wody przy skale, powtarzalna siatka kafli na dużej skale | ? | | | |

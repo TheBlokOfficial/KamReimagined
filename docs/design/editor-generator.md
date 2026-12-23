@@ -99,13 +99,11 @@ already has a built town. The generator does not touch buildings; it only knows 
   arrangement differs freely. Coal follows from what the gold and iron at a start need to be used up.
 - **A map without iron** is valid when no player has any: everybody then fights with leather and wood, without the
   highest tier. Iron missing for only some of the players is a fault, on an uneven map too.
-- **Fairness and symmetry** are two separate settings of the player, each a continuous slider, not a switch. Fairness is
-  judged between teams, not between players: its slider sets how far apart the teams may be, from competitive to uneven.
-  Symmetry is how symmetric the layout is between teams: towards the symmetric end the plan is mirrored or rotated and
-  the terrain made separately, because mine sites and slopes do not survive a mirror. Equal amounts in a different
-  arrangement are the model of a fair map. Both belong to the generator, not to editing by hand. The conditions of play
-  hold at any value of either: every player keeps the full set of deposits the map offers, room for a town and a
-  connection.
+- **Balance** is judged between teams, not between players, and is one [setting](#players-settings) with three steps.
+  Symmetric: the plan is mirrored or rotated between teams and the terrain made separately, because mine sites and
+  slopes do not survive a mirror. Fair: equal means in a different arrangement. Varied: the more interesting map wins
+  and the teams' means may differ. It belongs to the generator, not to editing by hand. The conditions of play hold at
+  every step: every player keeps the full set of deposits the map offers, room for a town and a connection.
 
 ### Look
 
@@ -239,10 +237,13 @@ crossing, ornament), components offer to fill it, and a map must work with any o
 
 ### Player's settings
 
-Few, and they steer instead of switching features. Fairness and symmetry are two sliders ([Play](#play)). Proposed
-beside them: character (calm to surprising, always natural), richness of deposits, and hiding the map before the match;
-size follows from the number of players, climate is random unless chosen. The editor additionally switches components on
-and off.
+Three preferences, each with a few named steps and "random", as in the map setup of Civilization VI: **start** (modest,
+normal, rich), **balance** (symmetric, fair, varied, see [Play](#play)) and **climate** (cold, temperate, warm). Size
+follows from the number of players. Proposed beside them: hiding the map before the match. What the map is like is never
+a setting but the generator's invention, and any of these is as good as another: mountains running down to the sea,
+clearings among woods with hills that form a shape, a map set wholly in mountains, earth and tundra, or a wooded one
+where dirt tracks run between forests that hold mountains of their own. Each is composed, never one kind of ground
+spread everywhere. The editor additionally switches components on and off.
 
 ### Open for the design
 
