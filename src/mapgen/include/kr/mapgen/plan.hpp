@@ -45,7 +45,8 @@ namespace kr::mapgen {
         std::size_t first = 0;
         std::size_t last = 0;
         Material material = Material::Rock;
-        std::int32_t radius = 0; // of the barrier's core, in sub-units
+        std::int32_t radius = 0;    // of the barrier's core at `first`, in sub-units
+        std::int32_t endRadius = 0; // the same at `last`; between the two it changes evenly
     };
 
     // A stretch of a border left open for passage.
@@ -76,6 +77,22 @@ namespace kr::mapgen {
         std::int32_t width = 0;
     };
 
+    // Where a river rises: on the map edge or at a mountain. None for a ridge.
+    enum class Source : std::uint8_t { None, Edge, Rock };
+    // Where a river goes: off the map edge or into another river. None for a ridge.
+    enum class Mouth : std::uint8_t { None, Edge, River };
+
+    // A long river or ridge along whole borders, each continuing where the one before ends.
+    struct Chain {
+        std::vector<std::int32_t> borders{};  // indices into Plan::borders, from source to mouth
+        std::vector<std::uint8_t> reversed{}; // per border: 1 when its path runs against the chain
+        Material material = Material::Rock;
+        Source source = Source::None;
+        Mouth mouth = Mouth::None;
+        bool dominant = false;   // the map's main feature, wider than the rest
+        std::int32_t radius = 0; // mean radius of its core, in sub-units
+    };
+
     struct Plan {
         std::int32_t size = 0; // map edge in tiles
         Character character;
@@ -84,7 +101,15 @@ namespace kr::mapgen {
         std::vector<Border> borders;
         std::vector<Way> ways;
         std::vector<std::uint8_t> regionOf; // row-major, (size + 1) per row
+        // The main river and ridge and the river's side arms; deterministic for equal settings. Every
+        // water barrier of the map belongs to one.
+        std::vector<Chain> chains;
     };
+
+    // The points of the chain's middle line from its source to its mouth, about a tile apart, so the order
+    // is the direction a river flows. The openings across it are not left out. `chain` must be one of
+    // `plan`.
+    [[nodiscard]] std::vector<Point> course(const Plan& plan, const Chain& chain);
 
     // A square field of one byte per vertex, row-major.
     struct VertexMask {

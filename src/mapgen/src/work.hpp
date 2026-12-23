@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/core/isqrt.hpp>
 #include <kr/core/random.hpp>
 #include <kr/core/value_noise.hpp>
 #include <kr/mapgen/generate.hpp>
@@ -65,6 +66,20 @@ namespace kr::mapgen::detail {
         return static_cast<std::size_t>(i);
     }
 
+    [[nodiscard]] inline std::int32_t length(std::int32_t dx, std::int32_t dy) {
+        return static_cast<std::int32_t>(
+            core::isqrt(static_cast<std::uint64_t>(std::int64_t{dx} * dx + std::int64_t{dy} * dy)));
+    }
+
+    // Distance along the path to each of its points, in sub-units.
+    [[nodiscard]] inline std::vector<std::int32_t> arcs(const std::vector<Point>& path) {
+        std::vector<std::int32_t> result{0};
+        for (std::size_t i = 1; i < path.size(); ++i) {
+            result.push_back(result.back() + length(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
+        }
+        return result;
+    }
+
     // Cheapest costs over a square grid with 8 neighbours. `cost` holds a value of 0 or more at every seed
     // and kUnreached elsewhere. `step(from, to, dx, dy)` gives the cost of one step, negative where it may
     // not be taken; `taken(from, to)` is told of every improvement.
@@ -109,6 +124,20 @@ namespace kr::mapgen::detail {
         }
     }
 
+    // Whether the vertex kind, a sim::TerrainKind, is a mountain's: plain rock, barren ore or ore.
+    [[nodiscard]] inline bool isMount(std::uint8_t kind) noexcept {
+        switch (static_cast<sim::TerrainKind>(kind)) {
+        case sim::TerrainKind::Stone:
+        case sim::TerrainKind::IronMount:
+        case sim::TerrainKind::GoldMount:
+        case sim::TerrainKind::Iron:
+        case sim::TerrainKind::Gold:
+            return true;
+        default:
+            return false;
+        }
+    }
+
     inline constexpr std::uint8_t kNoBarrier = 0;
     inline constexpr std::uint8_t kWater = 1;
     inline constexpr std::uint8_t kRock = 2;
@@ -143,7 +172,9 @@ namespace kr::mapgen::detail {
     // `spacing` is then the nearest distance between two, and the plan has its homes only.
     bool layoutHomes(const Context& context, Plan& plan, std::int32_t& spacing);
     void partition(const Context& context, Plan& plan);
-    // Closed stretches, openings and materials of the borders.
+    // The long rivers and ridges over the plan's borders, whose paths and relations must be final.
+    [[nodiscard]] std::vector<Chain> chooseChains(const Context& context, const Plan& plan);
+    // Chains, closed stretches, openings and materials of the borders.
     void closeBorders(const Context& context, Plan& plan);
     // The barrier mask, and the keep-open mask of openings and home cores.
     void rasterise(const Context& context, Plan& plan, Masks& masks);
@@ -158,6 +189,18 @@ namespace kr::mapgen::detail {
     // A way from every region's seed to each of its openings, round the deposits; widens the keep-open mask.
     void routeWays(const Context& context, Plan& plan, Masks& masks);
     void buildGround(const Context& context, const Plan& plan, const Masks& masks, Content& content);
+    // Reshapes the vertex kinds until no tile holds three, or two the tile set has no transition between,
+    // and no legal mine place is left without ore, then settles the mountain heights on those final kinds.
+    // Deposits stay where they are; water and rock stay shut.
+    void separateKinds(const Context& context, const Masks& masks, Content& content);
+    // Removes south edge vertices of mountains until no legal mine plan is left without ore in the
+    // rectangle its miner digs in. Mountain only shrinks, and only along edges facing down the map. True
+    // when a vertex was removed; the grass put there may need fitting to the ground round it.
+    bool closeEmptyMineFeet(const Context& context, Content& content);
+    // Settles the heights where ridges, massifs and outcrops have joined: whatever shares a tile with soft
+    // ground lies on the ground, and a ridge or massif rises from where the whole rock begins, across the
+    // seam between the two as well.
+    void settleMountains(const Context& context, const Masks& masks, Content& content);
     void buildGroves(const Context& context, const Plan& plan, const Masks& masks, Content& content);
 
     [[nodiscard]] sim::Terrain toTerrain(const Context& context, const Content& content);

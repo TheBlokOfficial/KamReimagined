@@ -3,10 +3,12 @@ kr_add_module(mapgen
         SOURCES
         src/accept.cpp
         src/barriers.cpp
+        src/chains.cpp
         src/document.cpp
         src/generate.cpp
         src/ground.cpp
         src/homes.cpp
         src/layout.cpp
         src/numbers.cpp
-        src/relief.cpp)
+        src/relief.cpp
+        src/tiles.cpp)

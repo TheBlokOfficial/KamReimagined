@@ -21,7 +21,8 @@
     "homeBlend": 14,
     "maxStep": 13
   },
-  "barrier": {"riverWidth": [4, 6], "ridgeWidth": [6, 11], "bend": 8},
+  "barrier": {"riverWidth": [4, 6], "ridgeWidth": [5, 9], "bend": 8},
+  "chains": {"mainRiverWidth": [9, 13], "mainRidgeWidth": [13, 17], "waterPerMille": [35, 95]},
   "openings": {"width": [4, 8], "minSpacing": 25},
   "deposits": {
     "stone": {"walk": 10, "tiles": 86},

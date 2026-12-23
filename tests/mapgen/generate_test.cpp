@@ -130,6 +130,52 @@ TEST_CASE("Equal settings give identical maps", "[mapgen]") {
     CHECK(bytes(*first.map) == bytes(*second.map));
 }
 
+TEST_CASE("Rivers and ridges are unbroken chains of borders, and only the main one parts friends",
+          "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    std::int32_t rivers = 0;
+    for (std::uint64_t seed = 1; seed <= 6; ++seed) {
+        CAPTURE(seed);
+        const GenerateResult result = generate({.seed = seed, .players = 4, .teams = 2}, gameData().rules());
+        const Plan& plan = result.plan;
+        std::vector<std::uint8_t> used(plan.borders.size(), 0);
+        bool mainRiver = true; // the first water chain
+        for (const Chain& chain : plan.chains) {
+            REQUIRE(chain.borders.size() == chain.reversed.size());
+            REQUIRE_FALSE(chain.borders.empty());
+            Point end{};
+            for (std::size_t i = 0; i < chain.borders.size(); ++i) {
+                const auto b = static_cast<std::size_t>(chain.borders[i]);
+                const Border& border = plan.borders[b];
+                const bool back = chain.reversed[i] != 0;
+                CHECK(used[b] == 0);
+                used[b] = 1;
+                if (i > 0) {
+                    CHECK(end == (back ? border.path.back() : border.path.front()));
+                }
+                end = back ? border.path.front() : border.path.back();
+                if (border.relation == Relation::Ally) {
+                    CHECK((chain.dominant || (chain.material == Material::Water && mainRiver)));
+                }
+            }
+            if (chain.material == Material::Water) {
+                mainRiver = false;
+                ++rivers;
+            }
+        }
+        for (std::size_t b = 0; b < plan.borders.size(); ++b) {
+            for (const ClosedStretch& stretch : plan.borders[b].closed) {
+                if (stretch.material == Material::Water) {
+                    CHECK(used[b] != 0);
+                }
+            }
+        }
+    }
+    CHECK(rivers >= 6);
+}
+
 TEST_CASE("A generated map saved from the editor loads as the same map", "[mapgen]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
@@ -158,6 +204,72 @@ TEST_CASE("A generated map saved from the editor loads as the same map", "[mapge
     const content::MapDocument reopened{.map = std::move(*loaded.map), .meta = std::move(*loaded.meta)};
     CHECK(bytes(reopened) == bytes(editor.data()));
     std::filesystem::remove_all(folder);
+}
+
+TEST_CASE("Tiles have their transitions, woods one tree family, and trees stand clear of water and rock",
+          "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const sim::TreeRules& trees = gameData().sim.treeRules;
+    for (const GeneratorSettings& settings :
+         {GeneratorSettings{.seed = 1, .players = 2}, GeneratorSettings{.seed = 2, .players = 4, .teams = 2},
+          GeneratorSettings{.seed = 3, .players = 8, .teams = 2},
+          GeneratorSettings{.seed = 5, .players = 6}}) {
+        CAPTURE(settings.players);
+        const GenerateResult result = generate(settings, gameData().rules());
+        REQUIRE(result.map);
+        const sim::Terrain& terrain = result.map->map.terrain;
+        const auto corners = [&](std::int32_t x, std::int32_t y) {
+            return std::array{static_cast<std::uint8_t>(terrain.kindAt(x, y)),
+                              static_cast<std::uint8_t>(terrain.kindAt(x + 1, y)),
+                              static_cast<std::uint8_t>(terrain.kindAt(x + 1, y + 1)),
+                              static_cast<std::uint8_t>(terrain.kindAt(x, y + 1))};
+        };
+        std::int32_t three = 0;
+        std::int32_t unpaired = 0;
+        std::int32_t mixed = 0;
+        std::int32_t standing = 0; // trees drawn in water, on a shore or in rock
+        for (std::int32_t y = 0; y < terrain.height(); ++y) {
+            for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                auto kinds = corners(x, y);
+                std::ranges::sort(kinds);
+                const auto count = std::distance(kinds.begin(), std::ranges::unique(kinds).begin());
+                three += count > 2 ? 1 : 0;
+                unpaired +=
+                    count == 2 && gameData().import.transitions.findCombo(kinds[0], kinds[1]) == nullptr ? 1
+                                                                                                         : 0;
+                if (terrain.objectAt(x, y) == sim::Terrain::kNoObject) {
+                    continue;
+                }
+                // A tree is drawn standing on the top left vertex of its tile, where four tiles meet.
+                bool clear = true;
+                for (std::int32_t vy = std::max(y - 1, 0); vy <= y + 1; ++vy) {
+                    for (std::int32_t vx = std::max(x - 1, 0); vx <= x + 1; ++vx) {
+                        using enum sim::TerrainKind;
+                        const sim::TerrainKind kind = terrain.kindAt(vx, vy);
+                        clear = clear && kind != Water && kind != CoastSand && kind != Stone &&
+                                kind != IronMount && kind != GoldMount && kind != Iron && kind != Gold;
+                    }
+                }
+                standing += clear ? 0 : 1;
+                // Trees this close read as one wood.
+                for (std::int32_t ny = y; ny <= std::min(y + 3, terrain.height() - 1); ++ny) {
+                    for (std::int32_t nx = std::max(x - 3, 0); nx <= std::min(x + 3, terrain.width() - 1);
+                         ++nx) {
+                        if (terrain.objectAt(nx, ny) != sim::Terrain::kNoObject &&
+                            trees.treeTypeOf(corners(x, y)) != trees.treeTypeOf(corners(nx, ny))) {
+                            ++mixed;
+                        }
+                    }
+                }
+            }
+        }
+        CHECK(three == 0);
+        CHECK(unpaired == 0);
+        CHECK(mixed == 0);
+        CHECK(standing == 0);
+    }
 }
 
 TEST_CASE("Nearly every seed gives an accepted map", "[mapgen][slow]") {
