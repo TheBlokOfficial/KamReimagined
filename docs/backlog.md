@@ -73,6 +73,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 
 - **B-131** (2026-12-23) Release candidate: a network compatibility version (protocol, simulation, data hash) instead of the exact build label.
 - **B-136** (2026-12-23) Map download is not implemented: a guest without the map sees "Download", the click draws a bar that stays at 0 and nothing is sent. Workaround: copy the map folder. Until the transfer exists the button should not be offered.
+- **B-138** (2026-12-23) Two fresh installs both play as "NoName", so the second is refused as a taken name, and the server log records only a disconnect, not the refusal. Ask for a name before the first network game or number the default, and log why a join was refused.
 ## Autonomous AI
 
 - **B-132** (2026-12-23) A computer player on a map from the editor: its settings, and maps for up to 24 players against 12 lobby places.
