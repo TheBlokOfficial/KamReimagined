@@ -298,7 +298,7 @@ TODO: the control for the default human has no place yet.
 ### Menu and pages without a tab
 
 **Menu:** the match's menu page cut to what belongs in the editor, with the same widgets, sizes, spacing and positions
-under the tabs, without a title: "Zapisz mapę", "Test mapy", "Rozmiar mapy", "Ustawienia mapy", "Ustawienia" and, after the larger gap, "Zamknij edytor". Opening and creating maps
+under the tabs, without a title: "Zapisz mapę", "Test mapy", "Rozmiar mapy", "Ustawienia mapy" and, after the larger gap, "Ustawienia" and "Zamknij edytor". Opening and creating maps
 belongs to the main menu's editor page. Music and the map's name do not belong here; the name already stands over the
 map. A save or test failure shows under the buttons. Settings opens the match's settings form.
 

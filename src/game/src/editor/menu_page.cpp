@@ -11,13 +11,14 @@ namespace kr::game {
         // As far under the tabs as the match's page is under its own.
         constexpr int kSubPageY = kGroupPageOffsetY - kTabOffsetY - kPlainContentStep;
 
-        // The match's menu column, as far under the tabs.
+        // The match's menu column, as far under the tabs. The gap parts what concerns the map from what
+        // concerns the program.
         constexpr int kSaveY = ui::kSidePageTop;
         constexpr int kTryY = kSaveY + ui::kSidePageButtonStep;
         constexpr int kResizeY = kTryY + ui::kSidePageButtonStep;
         constexpr int kMapSettingsY = kResizeY + ui::kSidePageButtonStep;
-        constexpr int kSettingsY = kMapSettingsY + ui::kSidePageButtonStep;
-        constexpr int kLeaveY = kSettingsY + kMenuButtonHeight + kMenuQuitGap;
+        constexpr int kSettingsY = kMapSettingsY + kMenuButtonHeight + kMenuQuitGap;
+        constexpr int kLeaveY = kSettingsY + ui::kSidePageButtonStep;
 
         constexpr int kStatusY = kLeaveY + kMenuButtonHeight + ui::kSidePageGap;
         constexpr int kStatusHeight = 5 * ui::kSidePageLabelHeight;
