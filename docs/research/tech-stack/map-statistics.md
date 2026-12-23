@@ -89,6 +89,40 @@ small groves, with few large forests.
 Campaign and single maps are far less even (buildable area spread 70-90 %, deposits 2-4 times farther); 5 of the 1096
 mp_build starts cannot walk to any other start.
 
+## Starting deposits per player
+
+Amounts are wares that can be dug: a coal, iron or gold tile gives one per stage, a stone tile three per stage. The
+metals need coal equal to `gold ore + 2 x iron ore`: one per smelted ore, and one more to forge each iron into a weapon
+or armour. One gold ore gives two gold.
+
+Hand-made: 95 MapsMP maps with economy and without prebuilt towns (701 starts). Generated: 36 maps (192 starts). Each
+deposit goes to the start nearest by walking, within 40 tiles.
+
+| per player, median (p25-p75) | hand-made | generated |
+|---|---|---|
+| coal | 862 (664-988) | 1308 (1287-1312) |
+| iron ore | 263 (193-304) | 309 |
+| gold ore | 296 (240-324) | 329 |
+| stone | 1095 (1002-1266) | 1035 |
+| coal / coal needed | 1.05 (0.88-1.21) | 1.38 (1.34-1.41) |
+| iron mine sites | 3 (2-3) | 3 |
+| gold mine sites | 3 (3-5) | 3 (3-4) |
+
+| richest / poorest start of a map, median | hand-made | generated |
+|---|---|---|
+| coal | 2.0 | 1.06 |
+| iron ore | 2.4 | 1.0 |
+| gold ore | 1.4 | 1.0 |
+| stone | 1.3 | 1.0 |
+| iron / gold mine sites | 2.5 / 2.0 | 1.0 / 1.7 |
+
+- A mine site is a place where the mine fits with 12 ore tiles in its digging area, sites a tile apart; trees, other
+  buildings and the order of building are ignored.
+- The radius matters on hand-made maps: within 30 tiles the medians are coal 575, iron 176, gold 247; within 60 they
+  are 930, 300, 300. The coal ratio stays at 1.0-1.05.
+- Hand-made starts are those of the mission script (storehouse, else camera); walkability is that of the ground tile,
+  objects ignored. In 4 of the 36 generated maps a start counts no iron mine site; the cause is not checked.
+
 ## What this means for the generator
 
 - Calibrate on mp_build. Its targets: about 75 % walkable, 65 % buildable, little water (7 %), 1.5 % trees, edge about
