@@ -1,174 +1,211 @@
 # Rivers and ridges: long barriers that come from somewhere
 
 Pinned to `3ec9bf33`. Paths are under `src/mapgen/` unless given in full. "Inference" marks what was not measured or
-seen; no map was generated for this note. Intent: [editor-generator.md](../../design/editor-generator.md#look),
-[map-generator.md](../../design/map-generator.md#5-barriers).
+seen; no map was generated for this note. Requirements: [editor-generator.md, "Look"](../../design/editor-generator.md#look)
+(Rivers, Sea, Barriers of rock, Enclosed ground); [map-generator.md](../../design/map-generator.md#5-barriers). The
+two-kinds-per-tile rule, woods and the animated water tiles are not covered here, apart from what these plans owe them.
 
 ## 1. How it works today
 
-### Borders
-
-- `partition` floods regions, then `Tracer` cuts the region boundaries into `Border` paths that end at a node: a
-  junction, a change of region pair, or the map edge (`src/layout.cpp:99-117`, `:152-166`, `:182-209`). Loops round a
-  region with one neighbour are borders with `front() == back()` (`:109-116`).
-- `closeBorders` sets `relation` (enemy, ally, neutral) and bends each path with both ends fixed
-  (`src/barriers.cpp:333-341`, `:76-111`), so borders still meet exactly at nodes.
-
-### Material and chains (`chooseMaterials`, `src/barriers.cpp:120-194`)
-
-- Everything starts as rock. The budget is a **length**: non-ally border length times `wetness` (`:123-130`,
-  wetness 150..650, `assets_src/mapgen/generator.json:5`).
-- A border can be water only if it is rock, not between allies (its `size` stays 0) and at least 12 tiles (`:132-134`).
-- Seed: random 1..1000, +1200 if an end is on the map edge, +600 if it runs across the grain (`:144-146`).
-- The walk goes from **one** end only, taking the straightest next usable border, whatever the angle (`:158-192`). It
-  stops at the edge, when no usable border continues, or when the budget runs out. A leftover budget starts another
-  chain elsewhere (`:135`).
-
-### Width, openings, raster
-
-- Width is drawn per border, not per chain: river 4..6, ridge 6..11 vertices (ridge top scaled by `ruggedness`), times
-  `widening` 1.0..1.3 on oversize maps (`:344-357`, `generator.json:11`).
-- Every non-ally border long enough gets at least one opening (`:222-231`), 4..8 tiles wide, one per 30..75 tiles. An
-  opening is a stretch with no barrier at all, half-length `radius + (width + 2) / 2` tiles for water (`:244-251`).
-  Ally borders are open except sometimes a rock spur (`:210-219`).
-- `rasterise` sweeps rock, then water (water cuts rock), adds noise and clears everything in `keepOpen`: openings and
-  home cores (`:371-416`). Deposits are placed afterwards and avoid barrier vertices (`src/homes.cpp:266`, `:443`).
-- Acceptance: all players walk to each other (`src/accept.cpp:252-256`); with every opening plugged by water no two
-  enemies may connect (`:283-331`). Water share counts fish-passable tiles (`:268`, `:275`).
-
-### Causes of each weakness
+- `partition` cuts region boundaries into `Border` paths ending at a junction or the map edge (`src/layout.cpp:99-117`,
+  `:182-209`); `closeBorders` bends them with ends fixed (`src/barriers.cpp:333-341`).
+- `chooseMaterials` (`src/barriers.cpp:120-194`): everything is rock; a length budget (non-ally length times wetness)
+  is spent on water. Ally borders and borders under 12 tiles can never be water (`:132-134`). The walk grows from one end
+  only, by the straightest next border with no turn limit (`:158-192`), and stops at a dead end or an empty budget.
+- Width is drawn per border (`:344-357`). Each non-ally border long enough gets dry gaps (`:222-251`).
+- `rasterise` sweeps rock, then water, then clears `keepOpen` (`:371-416`); deposits avoid barrier vertices
+  (`src/homes.cpp:266`, `:443`).
+- Acceptance: players walk to each other; with openings plugged, no enemies connect (`src/accept.cpp:252-256`, `:283-331`).
 
 | Weakness | Cause |
 |---|---|
-| Short pieces | A chain cannot continue over an ally border, a border under 12 tiles (the short links between two nearby junctions) or an existing river (`barriers.cpp:132-134`, `:167`). Short links stay rock and interrupt the river. |
-| Pieces | The length budget ends a chain mid-map (`:161`); the remainder starts another chain (`:135`). |
-| Pieces | Every border breaks the water with at least one dry gap (`:230-251`); nothing shows the river going on. |
-| Pieces | Width is redrawn at every junction (`:350-357`). |
-| From nowhere | Only one end of the seed border is extended (`:158-192`); the other may stop at a junction. The edge bonus is a preference, not a condition. |
-| Sharp turns | "Straightest" has no limit, and uses chords of whole borders (`:171-182`). |
-| Water 1-6 % against 7 % | No area target: budget is length, openings are subtracted from it, river width is 4..6 vertices (about one tile less is counted as water). Inference: 7 % of a 200 map is 2,800 tiles, about 560 tiles of a 5-wide river, near three map widths. |
-| Lost between deposits | A player's deposits are 572 tiles (`generator.json:14-17`), about 11 % of a 200 map with 8 players: more than the water. Nothing makes one barrier larger than the others. |
-| No dominant feature | There is no notion of a main element: seeds are chosen by random score and widths per border. |
+| Short pieces | Chains cannot pass ally borders, short links or other rivers; the budget ends them mid-map; every border breaks the water with a dry gap; width jumps at each junction |
+| From nowhere | Only one end is extended; the map-edge bonus is a preference, not a rule (`:144-146`) |
+| Water 1-6 % against 7 % | No area target; openings are subtracted; width 4..6 vertices |
+| Lost, no dominant feature | No main element; deposits take 572 tiles a player (`assets_src/mapgen/generator.json:14-17`), more than the water |
 
-## 2. Which terrain a river opening can be
+## 2. Terrain facts the plan rests on
 
-Tile rule (`src/sim/src/passability.cpp:25-64`, `:178`): a mixed tile is walkable with 3 or more walkable corners, or
-with 2 when its lowest-order kind is walkable. Kinds (`assets_src/terrain/terrain_kinds.json`):
+- Walkable: a mixed tile with 3 walkable corners, or 2 when its lowest-order kind is walkable
+  (`src/sim/src/passability.cpp:25-64`). All water kinds are unwalkable and lowest, so 2 water + 2 land is closed: even
+  a one-vertex line of water blocks. Swamp is unwalkable but above grass, so 2 swamp + 2 grass is walkable.
+- There is no walkable shallow water. A ford is land (`CoastSand`) with single water vertices never adjacent,
+  diagonals included, so no tile holds two. It takes no roads (`noRoadCorner`). Its look is not verified.
+- Transitions exist for Water over Grass, CoastSand, IronMount, GoldMount, for IronMount over GoldMount, and for Swamp
+  only over Grass (`assets_src/terrain/terrain_transitions.json:22`, `:52`, `:93-102`).
+- A mine site is a tile whose two top corners are one metal's ore **or barren mount** and whose bottom corners take a
+  road (`src/content/src/mine_sites.cpp:18-28`), with slope under 25 (`src/sim/src/build_query.cpp:93-101`). The iron
+  mine covers 3 such tiles in a row, the gold mine 2 (`assets_src/houses/houses.json:8-9`).
+- Slope limits per tile: walk 25 (`passability.cpp:15`), house 18, field 25, mine 25 (`build_query.cpp:12-14`).
 
-- `Water`, `FastWater`, `GrassyWater` are water and **not walkable**; their order is the lowest, so a 2 water + 2 land
-  tile is closed. There is no walkable shallow-water kind.
-- `Swamp` is not walkable. `Ice` is walkable but belongs to snow. `Lava`, `Abyss` close a tile with one corner.
-- `CoastSand`, `Sand`, `Dirt`, `Gravel` are walkable.
+## 3. Base: chains over the whole border graph
 
-So a ford can only be **land**. A tile with at most one water corner stays walkable, so a ford can be a coast-sand neck
-with single water vertices at least 2 apart (never adjacent, diagonals included) scattered in it. It takes no roads
-(a `noRoadCorner` kind refuses them), which matters for stage 2 roads over fords. How it looks is not verified.
+Choose long chains across all borders first, then give material and width per chain. Rejected: repairing the greedy walk
+(no dominant feature) and drawing a free river before `partition` (rewrites the layout, risks a whole-map template).
 
-## 3. Options
-
-| | B: repair the greedy walk | A: chains over the whole graph | C: river first, regions follow |
-|---|---|---|---|
-| What | Extend both ends, pass short links, turn limit, budget never cuts a chain, one width per chain | Pick a main river and main ridge as paths over all borders, then branches; material, width and taper per chain | Draw a free spline edge to edge before `partition`; crossing it costs extra, so borders lie along it |
-| Look | Fewer breaks; still no main element | Long river and ridge with sources and mouths, one clearly dominant | Best curves, independent of region shapes |
-| Leaks | Same as now | Same: closure still comes from borders, radius minima and openings | New: borders that only roughly follow the river need checking |
-| Reachability | Unchanged | Unchanged openings; wider water takes home ground, so more rejected maps | Homes can be split unevenly; more rejections (inference) |
-| Read / write lines | 500 / 120 | 900 / 450 | 1200 / 500 |
-
-**Recommendation: A.** Only A answers all the weaknesses without touching the partition or the plan's guarantees.
-**Runner-up: B**, a part of A that could ship alone. The deciding reason is the dominant feature, which B cannot give and
-C gives at the price of a layout rewrite and a risk of a whole-map template.
-
-### How A treats the hard places
-
-- **Junction.** A chain passes through; other borders' barriers end against it. Rock into water is already cut by the
-  water pass. Width never changes abruptly inside a chain.
-- **Ends.** A river chain must start at the edge or on a ridge node and end at the edge or in another river. A source on a
-  ridge overlaps the rock (water carves into it), which also keeps the junction closed. A border not in a water chain is
-  rock. Chains are taken whole; the water target decides how many and how wide, never where one stops.
-- **Openings.** Same positions and widths as now. In a river the opening becomes a ford (section 2), the banks narrowing
-  towards it. Ridge openings stay dry passes. A first step may keep dry gaps and add fords second.
-- **Ally borders.** A main chain may run over one at a cost penalty, with wide openings. Small chains never do.
-
-## 4. Steps for A
-
-### Chain choice (new `src/chains.cpp`, add to the module's CMake sources)
+### Data
 
 ```cpp
 // plan.hpp
+enum class Source : std::uint8_t { None, Edge, Mountains, Split };
+enum class Mouth : std::uint8_t { None, Sea, Swamp, Streams, River };
 struct Chain {
-    std::vector<std::int32_t> borders; // in order from source to mouth
-    std::vector<std::uint8_t> reversed; // per border: its path runs against the chain
+    std::vector<std::int32_t> borders;  // from source to mouth
+    std::vector<std::uint8_t> reversed; // per border: its path runs against the flow
     Material material = Material::Rock;
+    Source source = Source::None;       // rivers only, as is mouth
+    Mouth mouth = Mouth::None;
     bool main = false;
 };
 // Plan gains: std::vector<Chain> chains;
-// ClosedStretch gains: std::int32_t endRadius;   (radius at `last`; `radius` at `first`)
+// ClosedStretch gains: std::int32_t endRadius;   (`radius` at `first`, `endRadius` at `last`)
 // Opening gains: bool ford;
+// Points of a chain from source to mouth: the flow direction for whoever orients water tiles.
+[[nodiscard]] std::vector<Point> course(const Plan& plan, const Chain& chain);
 
 // work.hpp
 [[nodiscard]] std::vector<Chain> chooseChains(const Context& context, const Plan& plan);
 ```
 
-1. Graph: nodes are the distinct end points of `plan.borders`, edges the borders; skip loops. Short borders included.
-2. Cheapest paths between edge nodes by Dijkstra over **directed borders**, cost = length + turn penalty from the path
-   tangents at the node, turns beyond the limit refused, ally borders multiplied.
-3. Main river: among paths with cost at most about 1.6 times their end-to-end distance, those within 85 % of the longest
-   distance; the seed draws one. With fewer than two edge nodes, use any two nodes.
-4. Main ridge: the same over the remaining borders.
-5. Branch rivers: from a main-ridge node (else the edge) down to the main river, longest first, until the water target is
-   reached or none is left. Everything else is rock.
-6. Water target: `wetness` mapped to a share of tiles; main river width = target area / chain length, clamped.
+### Choice (new `src/chains.cpp`)
 
-Ties break by border index; integers only; draws from `context.random(Pass::Barriers, 0)`, keeping subject `b + 1` for
-each border's openings, so openings do not shift with the chain draw.
+1. Graph: nodes are border end points, edges the borders, short ones included, loops skipped.
+2. Cheapest paths by Dijkstra over directed borders: length plus a turn penalty from the path tangents, turns past the
+   limit refused, ally borders costlier.
+3. Main river: among paths between edge nodes with cost at most 1.6 times the end-to-end distance, those within 85 % of
+   the longest; the seed draws one. Fewer than two edge nodes: any two nodes.
+4. Main ridge: the same over the remaining borders. Branch rivers: from a ridge node or the edge down to the main river,
+   until the water target is met. Other borders are rock.
+5. Water target: `wetness` mapped to a share of tiles; width of the main river = area / length, clamped.
 
-### Changes and call sites
+Ties break by border index, integers only, draws from `context.random(Pass::Barriers, 0)`; openings keep subject `b + 1`.
+Chains are taken whole. At junctions other barriers end against the chain (water cuts rock already). A source on a ridge
+overlaps the rock, which keeps the joint closed. Only the main chain may cross an ally border, with wide openings.
+
+### Changes
 
 | Place | Change |
 |---|---|
-| `src/barriers.cpp:120-194` | delete `chooseMaterials` |
-| `src/barriers.cpp:342-359` | `closeBorders` calls `chooseChains`, then walks chains computing a radius at each border end by arc length (narrow at source, wide at mouth, narrower at fords) |
-| `src/barriers.cpp:202-257` | `cutBorder(context, plan, border, material, std::int32_t fromRadius, std::int32_t toRadius, random)`; `margin` uses the larger radius; marks `Opening::ford` for water |
-| `src/barriers.cpp:381-388` | interpolate `radius`..`endRadius` along the stretch; `least` still applies |
-| `src/ground.cpp:31` | new `buildFords(context, plan, content)` at the start of `buildGround`: coast sand across ford openings, single water vertices 2 apart, `kind` and `ground`, heights untouched. No change to `homes.cpp` or `generate.cpp` |
-| `tools/mapgen/main.cpp:207-221` | picture: chains and fords distinct |
+| `src/barriers.cpp:120-194`, `:342-359` | `chooseMaterials` replaced; widths computed per chain by arc length (narrow at source, wide at mouth, narrower at openings) |
+| `src/barriers.cpp:202-257` | `cutBorder(context, plan, border, material, fromRadius, toRadius, random)`; margin uses the larger radius |
+| `src/barriers.cpp:381-388` | interpolate `radius`..`endRadius`; the minimum still applies |
+| `tools/mapgen/main.cpp:207-221` | draw chains, flow arrows, fords |
+| `generator.json`, `numbers.hpp:39-43`, `src/numbers.cpp:78-81` | start values: main river 7..11 vertices, main ridge 9..14, water 30..100 per mille, turn cosine limit -300, detour 160 %, ally cost 200 % |
 
-### Numbers (`assets_src/mapgen/generator.json`, `numbers.hpp:39-43`, `src/numbers.cpp:78-81`)
+Fords (later slice): `buildFords(context, plan, content)` at the start of `buildGround` (`src/ground.cpp:31`) writes
+sand and water specks across river openings; heights untouched.
 
-All starting values, to tune on sheets: `barrier.mainRiverWidth` [7, 11] vertices (branches keep `riverWidth`),
-`barrier.mainRidgeWidth` [9, 14], `barrier.waterShare` [30, 100] per mille (mapped from `wetness`),
-`chain.minTurnCosine` -300, `chain.turnPenalty` 20 tiles at a right angle, `chain.allyCostPercent` 200,
-`chain.detourPercent` 160, `ford.waterSpacing` 2.
+## 4. Source and end of every river; sea and mountain belt
 
-### Tests (`tests/mapgen/generate_test.cpp`)
+**Rule.** A river chain's source is an edge node (in a mountain belt where there is one) or a ridge node. Its mouth is
+the sea, a swamp, a spread into streams, or another river. Leaving over the bare edge is not a mouth.
 
-- Existing: equal settings give identical bytes (`:120`), sweep closes (`:100`), conditions of play including leaks on
-  three settings (`:203`).
-- Add, over a few seeds from `result.plan`: each chain is contiguous; each water chain ends at the edge or on a node with
-  another chain or a closed stretch; equal chains for equal settings.
-- Add: a ford pattern stamped across a water band of 64 tiles connects both sides (next to `separates`, `:75`).
-- Add: a tapered barrier at minimum radius on both diagonals separates.
-- Run the `[slow]` case once (`:162`), and the character extremes by hand with the tool (the slow test does not cover
-  them, `docs/handoff.md:25`).
+- **Swamp.** A patch round the last node. No tile may hold swamp and water, so a grass rim of one vertex lies between;
+  that rim is walkable, so closure must rest on the river itself (the leak check verifies it).
+- **Streams.** Two or three tails of water vertices never adjacent, as in a ford: they look like water and block nothing.
+  A continuous thin line would close ways.
+- **Split.** A distributary or a side arm is a chain with `source = Split`, its order giving its flow.
 
-### Risks
+**Edge features.** The plan gains, before the homes are placed:
 
-- **Main one:** more and wider water takes home ground and deposit room on crowded maps, so more attempts fail (buildable
-  1300, deposit tiles at three quarters, `src/accept.cpp:160-173`). Mitigate: cap main width by crowding and drop the
-  water target on retries after the character is redrawn.
-- A main river through the middle of most maps would read as a template: keep the seeded draw among several paths.
-- A river over an ally border hinders help between teammates.
-- The ford may not read as shallows: judge a picture before building on it.
-- Relief is being reworked separately and is painted after barriers are planned; "rivers in valleys" must then read the
-  chains from the plan, not the other way round. This note assumes nothing about that code.
+```cpp
+enum class EdgeKind : std::uint8_t { Sea, Mountains };
+struct EdgeFeature { std::int32_t side; std::int32_t from, to; EdgeKind kind; std::int32_t depth; }; // tiles
+// Plan gains: std::vector<EdgeFeature> edges;   (a corner is two features on adjacent sides)
+```
 
-### Size
+- **Draw.** By character: a sea more often the wetter the map (depth 12..24), a belt the more rugged (10..18); never
+  both on one side. Start: a sea from wetness 400, a belt from ruggedness 500, each with a seeded chance.
+- **Room.** `layoutHomes` and `partition` work on the playable rectangle, the map less the features' depth:
+  `onOutline` becomes rectangular, and the clamps and the map centre come from the rectangle (`src/layout.cpp:11-25`,
+  `:40-72`, `:229-263`). With an automatic size the edge grows by the depth, up to 256. With a chosen size a feature is
+  drawn only if the playable edge stays at least `recommendedEdge(players)`. If home spacing fails, the depth is
+  reduced, then the feature dropped, before the candidate is rejected. At 12 players (recommended 245) there is room
+  for little or none.
+- **Raster.** `rasterise` stamps the strip, with a noisy inner line, into `masks.barrier` as water or rock. Deposits and
+  ways then avoid it with no change in `homes.cpp`. Borders reaching it are closed by it; `cutBorder` places openings
+  only on the part of a path outside the strips. Path ends on a sea or belt side are the preferred mouths and sources.
+- **Shares.** The sea counts in the reported water share; the river target is set separately.
+- **Leaks and reach.** Features only add closure. An opening swallowed by a strip would cut players apart, hence the
+  clipping; `accept` still checks both.
 
-About 900 lines read, 450 written (`chains.cpp` 200, `barriers.cpp` 90, fords 50, numbers 30, tool 10, tests 70).
+## 5. Barren rock near homes without empty mine sites
 
-## Decisions for the owner
+**Today.** `buildBarriers` paints Stone within `homeRadius + 12` of a home and IronMount farther out
+(`src/homes.cpp:103-116`), because a south edge of barren mount over grass is a legal, oreless mine site.
 
-1. Ford look: sand shallows with scattered water (recommended), or a dry gap as now.
-2. May a river run between allies (recommended: only the main one, with wide crossings)?
-3. How dominant the main river or ridge is (recommended: about twice the width of the others), and whether every map
-   has a river as its main feature or a ridge may take that place (recommended: by `wetness`).
+**Change.** Paint barren mount everywhere (drop the Stone branch), then comb the south edges. New pass after all deposits
+are laid, over `Content`, so that massif flanks (`src/homes.cpp:274`) are covered too:
+
+```cpp
+// Removes mine sites under which no ore lies.
+void closeEmptyMineFeet(const Context& context, Content& content);
+```
+
+Scan rows top to bottom, left to right. Where `mineSiteOfTile` is non-zero, both top corners are barren mount, and the
+mine's ore area (`assets_src/houses/work_plans.json:72-77`) holds no ore of that metal, turn the top right vertex into
+grass (`kind`, `ground`, `height = under`). The bottom row of a ridge becomes a comb: no two adjacent mount vertices, so
+no tile there is a site, and the row above has a mount corner below and takes no road. It only removes rock, so it
+never narrows a way; a ridge is at least 4 vertices thick, and the leak check covers the rest. It reads as furrowed
+rock (inference). That mount corners refuse a road is assumed from the rule, not read from the tile table.
+
+**Verification.** A test on the real rule, extending `tests/mapgen/generate_test.cpp:224-238`: for every position within
+45 tiles of a home where `sim::checkHousePlan` accepts an iron or gold mine, its ore area holds that ore. The same
+condition counted in `accept` (through `Check::place`, `src/accept.cpp:36-69`) keeps the slow run honest.
+
+**Stone** then exists only as the deposit patch, 86 tiles a player (`generator.json:14`). One metal per ridge; where
+ridges of both meet beside grass a tile would hold three kinds, which the two-kinds pass must handle.
+
+## 6. Enclosed ground
+
+A `Way` cannot express it: ways are routed after barriers and deposits (`src/generate.cpp:116-119`). Borders and regions
+can.
+
+- **Pass between mountains = an opening with flanks.** `Opening` gains `std::int32_t flank` (tiles) and `rise` (height
+  units). `rasterise` runs rock spurs along both sides of the passage, out from the ridge, `flank` 10..25 tiles each way.
+  Skip a pass whose spurs would reach a home core or another opening.
+- **Climb.** A function of its own after `routeWays` and before `buildGround`, adding to `height` and `under` a profile
+  along the passage: up to the middle and down again, `rise` 16..32 with at most 6 units per tile, under the house limit
+  of 18 even with some relief on top, so the floor stays walkable and buildable. It adds to whatever relief exists.
+- **Valley = a small region ringed by rock.** `RegionKind::Valley`, grown from its own seed with a cost cap like a home
+  (`src/layout.cpp:296-297`), team -1. All its borders close as rock, with one or two openings; one is forced, since
+  short borders may give none. A valley with one way in is a place with no task; with two it is a way round.
+- **Verification.** Rock only adds closure; `accept` keeps checking leaks and reach. Add: both sides of every opening lie
+  in one walk area, on the final heights.
+
+## 7. Slices
+
+Each leaves `main` green and ends with a contact sheet or an editor picture. Lines read / written are estimates.
+
+| # | Slice | R / W | On the picture | Needs |
+|---|---|---|---|---|
+| 1 | Chains: graph choice, main river and ridge, width and taper per chain, water target, flow order; tests | 900 / 450 | One long river and ridge | none |
+| 2 | Barren rock everywhere, comb pass, mine-site test | 700 / 150 | No stone mountains | none; touches `homes.cpp`, so after the relief work |
+| 3 | Fords | 600 / 150 | Rivers run on through crossings | 1 |
+| 4 | Edge features: layout rectangle, sea and belt, opening clipping, rivers end in the sea and start in the belt | 900 / 500 | Sea and mountain frame | 1, 2 |
+| 5 | Mouths without a sea (swamp, streams), split arms, source and mouth rule enforced | 700 / 300 | No river stops nowhere | 1, 3 |
+| 6 | Passes: opening flanks and climb | 800 / 300 | A way climbing between mountains | 1, 2 |
+| 7 | Valleys | 700 / 250 | A ringed valley | 2 |
+
+Order: 1, 2, 3, 4, 5, 6, 7. Slices 1 and 2 share no file. Turning water tiles along `course` can start after 1.
+
+**Tests with slice 1** (`tests/mapgen/generate_test.cpp`): chains contiguous and equal for equal settings; a tapered
+barrier at minimum radius separates on both diagonals (beside `:100`). Existing determinism (`:120`) and conditions of
+play (`:203`) stay. Slice 3: a ford across a water band connects both sides. Slice 5: every river has a source and a
+mouth. Run the `[slow]` case (`:162`) after slices 1 and 4; it does not cover the character extremes
+(`docs/handoff.md:25`).
+
+## 8. Risks
+
+- **Room.** Wider water, seas, belts and spurs all take ground; crowded maps may fail buildable (1300) or deposit counts
+  (`src/accept.cpp:160-173`) more often. Every feature needs a way to be shrunk or dropped on a retry.
+- The same main river through the middle reads as a template: keep the seeded draw among several paths.
+- The comb and the ford are judged only on pictures.
+- Slices 4 and 6 change what relief and ground work see; `homes.cpp` is being reworked, so its line numbers will move.
+
+## Questions for the owner
+
+1. Ford: sand shallows with water specks (recommended) or a dry gap?
+2. May the map grow past the recommended size to make room for a sea or mountains (recommended: yes, to 256)?
+3. How often a sea or mountain frame (recommended: most maps have one, some neither)?
+4. May the main river run between allies, with wide crossings (recommended: yes)?
