@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- The map editor changes the size of a map: tiles are added or cut on each of the four sides, the minimap shows the new bounds, the page names what a cut removes, and one undo takes the change back.
 - The map editor checks the map: the button at the foot shows how many problems there are and lists them, a click or F3 goes to the place; only a map without a human player cannot be tested until that is put right.
 - The map editor's player settings place fog reveal markers of a chosen radius (the right button removes one) and can reveal the whole map for a player; the start and reveal markers are drawn for the chosen player only.
 - In the map editor a left click with no tool chosen selects on every page, also with no ground chosen on the Painting page; a second click on the chosen terrain sub-tab puts its tool away.

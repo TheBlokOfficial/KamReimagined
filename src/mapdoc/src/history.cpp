@@ -19,9 +19,21 @@ namespace kr::mapdoc {
                    listBytes(e.locations);
         }
 
-        // A step's `before` is the step before's `after`, so only `after` is counted.
+        // About what a whole map holds; its entities are small beside the terrain.
+        std::size_t bytesOf(const content::MapDocument& document) noexcept {
+            const sim::Terrain& terrain = document.map.terrain;
+            const auto tiles =
+                static_cast<std::size_t>(terrain.width()) * static_cast<std::size_t>(terrain.height());
+            return tiles * (sizeof(VertexState) + sizeof(TileState)) + listBytes(document.map.houses) +
+                   listBytes(document.map.units) + listBytes(document.map.fields);
+        }
+
+        // A step's `before` is the step before's `after`, so only `after` is counted. A change of size
+        // shares neither map.
         std::size_t bytesOf(const Edit& edit) noexcept {
-            return listBytes(edit.vertices) + listBytes(edit.tiles) + (edit.after ? bytesOf(*edit.after) : 0);
+            return listBytes(edit.vertices) + listBytes(edit.tiles) +
+                   (edit.after ? bytesOf(*edit.after) : 0) +
+                   (edit.mapBefore ? bytesOf(*edit.mapBefore) + bytesOf(*edit.mapAfter) : 0);
         }
 
     }
@@ -36,12 +48,32 @@ namespace kr::mapdoc {
         if (edit.vertices.empty() && edit.tiles.empty() && !edit.before) {
             return;
         }
+        edit.vertices.shrink_to_fit();
+        edit.tiles.shrink_to_fit();
+        push(std::move(edit));
+        ++m_revision;
+    }
+
+    std::optional<Change> EditorDocument::resize(const MapResize& by) {
+        const std::int64_t width = std::int64_t{m_data.map.terrain.width()} + by.left + by.right;
+        const std::int64_t height = std::int64_t{m_data.map.terrain.height()} + by.top + by.bottom;
+        constexpr std::int64_t kMax = sim::Terrain::kMaxEdge;
+        if (m_stroke || by == MapResize{} || width < 1 || width > kMax || height < 1 || height > kMax) {
+            return std::nullopt;
+        }
+        Edit edit;
+        edit.mapBefore = std::make_shared<const content::MapDocument>(m_data);
+        edit.mapAfter = std::make_shared<const content::MapDocument>(resizedMap(m_data, by, m_rules));
+        edit.moved = {by.left, by.top};
+        push(edit);
+        return replay(edit, true);
+    }
+
+    void EditorDocument::push(Edit edit) {
         for (const Edit& dropped : m_redo) {
             m_historyBytes -= bytesOf(dropped);
         }
         m_redo.clear();
-        edit.vertices.shrink_to_fit();
-        edit.tiles.shrink_to_fit();
         m_historyBytes += bytesOf(edit);
         edit.state = ++m_lastState;
         m_undo.push_back(std::move(edit));
@@ -50,7 +82,6 @@ namespace kr::mapdoc {
             m_baseState = m_undo.front().state;
             m_undo.pop_front();
         }
-        ++m_revision;
     }
 
     std::optional<Change> EditorDocument::undo() {
@@ -72,6 +103,17 @@ namespace kr::mapdoc {
     }
 
     Change EditorDocument::replay(const Edit& edit, bool redo) {
+        if (edit.mapAfter) {
+            m_data = redo ? *edit.mapAfter : *edit.mapBefore;
+            // The cached entities are those of the other size.
+            m_entities.reset();
+            ++m_revision;
+            return {.terrain = {},
+                    .rebuild = true,
+                    .players = true,
+                    .resized = true,
+                    .moved = redo ? edit.moved : sim::TilePos{-edit.moved.x, -edit.moved.y}};
+        }
         Stroke stroke(m_data, m_rules, m_teams, m_entities);
         stroke.apply(edit, redo);
         ++m_revision;

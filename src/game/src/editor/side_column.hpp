@@ -47,6 +47,8 @@ namespace kr::game {
         [[nodiscard]] MapTool* tool() const noexcept { return m_pages.tool(); }
         // Esc with no stroke running.
         void escape() { m_pages.escape(); }
+        // The map changed its size.
+        void resized() noexcept;
         // A left click on `tile` while no tool works.
         void select(EditorSession& session, sim::TilePos tile);
         // As SelectionPage::endEdit and SelectionPage::flaggedHouse.

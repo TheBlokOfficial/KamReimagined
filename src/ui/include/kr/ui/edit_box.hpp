@@ -13,10 +13,11 @@ namespace kr::ui {
 
     // The characters an edit field accepts.
     enum class AllowedChars : std::uint8_t {
-        Text,   // every printable character: anything but an end of line or a control character
-        Ansi7,  // printable ASCII except '|' (codes 32..123 and 125..126)
-        Digits, // '0'..'9'
-        Chat,   // Text without '|' (the line separator of a memo) and without code 176
+        Text,         // every printable character: anything but an end of line or a control character
+        Ansi7,        // printable ASCII except '|' (codes 32..123 and 125..126)
+        Digits,       // '0'..'9'
+        SignedDigits, // '0'..'9' and '-'
+        Chat,         // Text without '|' (the line separator of a memo) and without code 176
     };
 
     // Whether `c` is in the set.

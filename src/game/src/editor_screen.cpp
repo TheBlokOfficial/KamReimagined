@@ -583,6 +583,10 @@ namespace kr::game {
 
     void EditorScreen::applyChange(const mapdoc::Change& change) {
         m_display->mirror(m_document->data(), change);
+        if (change.resized) {
+            followResize(change.moved);
+            return;
+        }
         const bool recoloured = m_document->data().map.playerColors != m_teamColors;
         if (recoloured) {
             m_teamColors = m_document->data().map.playerColors;
@@ -623,6 +627,27 @@ namespace kr::game {
             m_context.terrain.setFieldGrounds(render::fieldGrounds(world.fields(), world.fieldStages()));
         }
         m_context.terrain.update(world.terrainView(), change.terrain);
+    }
+
+    // The camera stays over the same ground; whatever points at a tile of the old size is let go of.
+    void EditorScreen::followResize(sim::TilePos moved) {
+        const content::OriginalMap& map = m_document->data().map;
+        const sim::TerrainView terrain = m_display->world().terrainView();
+        m_context.terrain.clearPreview();
+        m_previewed.reset();
+        m_teamColors = map.playerColors;
+        uploadWorld(m_context.terrain, m_context.sprites, m_display->world(), map.look, m_context.mapSeed,
+                    m_teamColors);
+        m_cameraMap = cameraMap(terrain);
+        m_camera.centreX += static_cast<float>(moved.x);
+        m_camera.centreY += static_cast<float>(moved.y);
+        placeCamera(m_camera, m_cameraMap, m_mapRect.size);
+        m_hover.reset();
+        m_session->vertex = {std::clamp(m_session->vertex.x + moved.x, 0, terrain.width),
+                             std::clamp(m_session->vertex.y + moved.y, 0, terrain.height)};
+        m_pinnedTile.reset();
+        m_column->resized();
+        ++m_mapChanges;
     }
 
     void EditorScreen::endStroke() {

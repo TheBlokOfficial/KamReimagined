@@ -82,9 +82,9 @@ namespace kr::game {
     void SideColumn::preset(const EditorShow& show) noexcept {
         if (show.page) {
             // In EditorShow::Page's order.
-            constexpr std::array<int, 11> kTabOfPage{kTerrainTab, kTerrainTab, kTerrainTab,    kTownTab,
+            constexpr std::array<int, 12> kTabOfPage{kTerrainTab, kTerrainTab, kTerrainTab,    kTownTab,
                                                      kTownTab,    kPlayersTab, kEditorMenuTab, kPlayersTab,
-                                                     kPlayersTab, kPlayersTab, kTerrainTab};
+                                                     kPlayersTab, kPlayersTab, kTerrainTab, kEditorMenuTab};
             m_pages.select(kTabOfPage[static_cast<std::size_t>(*show.page)]);
             if (*show.page == EditorShow::Page::Problems) {
                 m_checks.list().open();
@@ -93,6 +93,10 @@ namespace kr::game {
         m_terrain.preset(show);
         m_town.preset(show);
         m_players.preset(show);
+        if (show.page == EditorShow::Page::Resize) {
+            const std::array<std::int32_t, 4>& sides = show.sides;
+            m_menu.openResize({.left = sides[0], .top = sides[1], .right = sides[2], .bottom = sides[3]});
+        }
     }
 
     void SideColumn::show(ui::UiTree& tree, bool shown) {
@@ -144,7 +148,8 @@ namespace kr::game {
             m_selection.close(); // else the selection would hide the list the player asked for
         }
         m_layers.handle(frame);
-        m_minimap.handle(frame, m_layers.minimapTint(frame.session), m_layers.revision(), showsStarts());
+        m_minimap.handle(frame, m_layers.minimapTint(frame.session), m_layers.revision(), showsStarts(),
+                         m_pages.shown() == &m_menu ? m_menu.resizeEntered() : mapdoc::MapResize{});
 
         // Ctrl+Z takes a stroke back; Ctrl+Y and Ctrl+Shift+Z repeat it.
         const platform::Input& input = frame.input;
@@ -196,6 +201,11 @@ namespace kr::game {
         if (frame.session.player >= players) {
             frame.session.player = static_cast<std::uint8_t>(players - 1);
         }
+    }
+
+    void SideColumn::resized() noexcept {
+        // What was selected is elsewhere now, or gone.
+        m_selection.close();
     }
 
     void SideColumn::select(EditorSession& session, sim::TilePos tile) {

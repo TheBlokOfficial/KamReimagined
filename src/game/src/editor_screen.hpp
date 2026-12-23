@@ -81,6 +81,8 @@ namespace kr::game {
         [[nodiscard]] bool overSelectable() const;
         // Shows what the document changed.
         void applyChange(const mapdoc::Change& change);
+        // Shows the map at its new size, everything on it `moved` tiles from where it was.
+        void followResize(sim::TilePos moved);
         void endStroke();
         void cancelStroke();
         [[nodiscard]] mapdoc::EditRules editRules() const noexcept;

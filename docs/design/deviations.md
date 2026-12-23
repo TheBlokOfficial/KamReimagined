@@ -143,6 +143,9 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d119"></a>
 - **#119 Przesuwając jednostkę w edytorze, wybiera się kierunek:** przytrzymany PPM pokazuje kursor kierunku z gry i ustawia, w którą stronę patrzy przesunięty oddział lub cywil (kliknięcie zachowuje kierunek). Remake w edytorze tylko przenosi. Faza 10. Decyzja właściciela.
 
+<a id="d121"></a>
+- **#121 Zmianę rozmiaru mapy w edytorze można cofnąć:** strona „Rozmiar mapy” przyjmuje kafle na każdy bok, pokazuje nową ramkę na minimapie i przed zastosowaniem wylicza usuwane domy, jednostki i pozycje startowe; całość cofa jedno cofnięcie, a plik zmienia dopiero zapis. Remake po potwierdzeniu zapisuje mapę i wczytuje ją od nowa (bez cofania, niedostępne dla mapy jeszcze niezapisanej), a obcinany obszar pokazuje ramką na mapie. Faza 10.
+
 ## Gospodarka
 
 <a id="d31"></a>
