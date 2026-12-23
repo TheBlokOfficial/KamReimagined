@@ -44,7 +44,7 @@ ServerList calls `remember()` on Esc only (`:273`), Lobby's leave logic sits inl
 (`load_page.hpp:77-78`), the three server list windows (`server_windows.hpp:35`), the lobby's Room settings
 (`lobby_page.hpp:136`) and the chat's pop-up menu (`chat_panel.cpp:142-165`, per the 7.1b-9 map). All are opened and
 closed inside their page; the navigation only asks `popupOpen()` before Esc, on two pages (`menu.cpp:166,272`). The
-7.1b-9a player menu is one more in-page `PopUpMenu` (`docs/recon/mp-menu-recon/7.1b-9-map.md:41-53`) and 9b's download
+7.1b-9a player menu is one more in-page `PopUpMenu` (`docs/recon/mp-menu-recon/7.1b-9-map.md:41-53` in git at `2672b98a`) and 9b's download
 button and bars are widgets of the lobby's setup and players panels (`7.1b-9-map.md:61-69`); neither adds a page or a
 menu-level transition, and 9b's download request fits the existing `LobbyRequest` queue (inference: the map lists the
 hook as unread, `7.1b-9-map.md:299`).

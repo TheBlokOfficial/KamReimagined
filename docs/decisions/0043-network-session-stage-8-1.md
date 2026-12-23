@@ -5,7 +5,7 @@
 - **Date:** 2026-12-14
 - **Decided by:** owner, 2026-12-14
 - **Design:** [network-session.md](../design/network-session.md) (sections 1-9; review in
-  [network-session-review.md](../design/reviews/network-session-review.md))
+  `docs/design/reviews/network-session-review.md` in git at `2672b98a`)
 
 ## Context
 [ADR-0041](0041-match-loop-and-multiplayer.md) fixed the host, the lockstep model and the module split. The stage 8.1

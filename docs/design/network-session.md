@@ -4,7 +4,7 @@ Design note for the thin end-to-end network path: two machines, join by IP, netw
 input delay D, each peer ticking only when turn k is present. It feeds the addendum to
 [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md) (section 9) and the slices (section 10). Written at main
 `50a4190c` (2026-12-14) and revised twice the same day after the design review
-[network-session-review.md](reviews/network-session-review.md) ("Review": M1-M5, m1-m10; second pass S-M1, S-M2,
+`docs/design/reviews/network-session-review.md` in git at `2672b98a` ("Review": M1-M5, m1-m10; second pass S-M1, S-M2,
 S-m1-S-m8). Stage 8.1 is built; the text now describes the code of main `a9d0385f` (2026-12-16): where it says what
 a type "does", that is the implementation, and the review reasoning stays where it still explains a choice.
 "Design" = [multiplayer.md](multiplayer.md); "Recon" = the readiness note `readiness.md` (removed at the close of phase 8, kept in git history). Backlog
@@ -463,7 +463,7 @@ All within overview.md (`docs/architecture/overview.md:46-58`): `data` deps `cor
 
 The code slices of 8.1 (ENet and transport, wire v5, snapshot, router and join check, pacing, start, menu, host
 listening, joiner, networked start and match) are built; the stage's status lives in `docs/status.md`, the code maps of
-each slice in `docs/recon/net8-recon/`. Still open from this plan, outside the stage: a `chore` that makes
+each slice in `docs/recon/net8-recon/` in git at `2672b98a`. Still open from this plan, outside the stage: a `chore` that makes
 `tools/package.ps1` refuse a dirty tree (section 3), and the update of overview.md (`net`, `host`, `data`, `game`) and
 Design's Lobby section, which do not yet describe this code.
 

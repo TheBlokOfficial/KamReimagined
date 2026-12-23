@@ -4,7 +4,7 @@
 - **Date:** 2026-12-20
 - **Decided by:** user (owner, 2026-12-20)
 - **Design:** [match-chat.md](../design/match-chat.md) (variants, chosen design; review in
-  [match-chat-review.md](../design/reviews/match-chat-review.md))
+  `docs/design/reviews/match-chat-review.md` in git at `2672b98a`)
 
 ## Context
 

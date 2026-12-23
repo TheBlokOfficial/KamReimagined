@@ -6,7 +6,7 @@ Pinned to `2672b98a`, read on 2026-12-23. Nothing was built or run. "Checked" me
 ## 1. Backlog review
 
 55 items; the limit is about 40 ([documents.md](../../documents.md):36). How many reviews an item has survived cannot be
-told from the files. Known: [triage.md](../backlog-triage-recon/triage.md) (2026-12-08) already covered B-002, 003, 027,
+told from the files. Known: `docs/recon/backlog-triage-recon/triage.md` in git at `2672b98a` (2026-12-08) already covered B-002, 003, 027,
 040, 043, 044, 052, 053, 058, 062, 068, 069; whether the phase 7-9 closes reviewed the list is not recorded. Under the
 two-review rule these are the first deletion candidates.
 

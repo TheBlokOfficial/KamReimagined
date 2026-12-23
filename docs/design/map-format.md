@@ -1,10 +1,11 @@
 # Own map format and terrain layers
 
-Design note, 2026-12-22. Reviewed; decided in [ADR-0055](../decisions/0055-own-map-format.md). Sources: [format research](../recon/editor-recon/map-format.md),
-[brush research](../recon/editor-recon/brushes-undo.md), [editor-generator.md](editor-generator.md),
+Design note, 2026-12-22. Reviewed; decided in [ADR-0055](../decisions/0055-own-map-format.md). Sources: format research
+(`docs/recon/editor-recon/map-format.md`) and brush research (`docs/recon/editor-recon/brushes-undo.md`), both in git at
+`2672b98a`, [editor-generator.md](editor-generator.md),
 [saves.md](../architecture/saves.md). The editor document, brushes, undo and UI are in [editor.md](editor.md).
 The two files, their reader, writer and checks and the mine-site function are built in `content`; the sim layers and the
-game's use of the format are design.
+game's use of the format are built too.
 
 ## Goals
 

@@ -92,3 +92,40 @@ our terrain (`docs/recon/phase9-recon/terrain-and-closure.md` at commit `3e5e003
   - the owner's idea B: set the parameters and run all layers at once;
   - recommended to the owner, not yet accepted: B first, then any layer can be opened and changed, and the later ones
     are recomputed instead of cleared; brush work that no longer fits the new ground stays and the map check reports it.
+
+### What the editor's code gives and lacks
+
+Facts as of `2672b98a`, and what the generator's design has to settle.
+
+1. **Writing layers into `sim::Terrain`.** Its setters have three traps: kinds must be written before the tile base and
+   the mine sites; the setters do not maintain the ground and target layers; the write journals must be cleared at the
+   end. Open: one composite "layers to terrain" function that hides all three. The generator knows both layers, so it
+   writes ground, target and height itself instead of the importer's `deriveGround`, which is a guess and leaves iron and
+   gold on rock.
+2. **Replacing the map in the open editor.** Only `EditorDocument::resize` swaps the whole map as one undoable step
+   (`Edit::mapBefore` and `mapAfter`). Missing: a `replaceMap` on the same mechanism, which also recomputes the teams
+   and restores them on undo.
+3. **Measuring.** The measures (walking distance, buildable area, slopes, kind adjacency, forest patches) are
+   `kr::map_stats::measureMap` in `tools/map_stats`, and a `src` module must not link a tool: they move to `src/` with
+   the generator's module. The tool lists only Remake's `.map` files of an installation, so it cannot measure a `.krmap`
+   yet, although `loadMapFile` reads one; "the same numbers check generated maps" needs that.
+4. **Resources per player.** `mapdoc::depositVeins` gives whole veins, drops veins of one tile and knows no distance,
+   and the wares a dig yields are private to it. Nothing tells which ore no legal site reaches: from the tile the miner
+   stands on, the first ore stage reaches the mine's area shrunk by 2, the second the area shrunk by 1, the others the
+   full area. Open: the point "start" is measured from. The map preview and the editor minimap take the camera start,
+   else a stand-in (storehouse, house, unit); `map_stats` takes the storehouse first, then the camera, a house, a unit,
+   and its calibration numbers rest on that, so the recommendation is the storehouse, else the camera. A camera may lie
+   on the last vertex column or row, which is no tile, so the generator checks `containsTile` itself.
+5. **Acceptance rules.** `checkMap` is lenient on purpose, because good Remake maps break stricter rules (houses, roads
+   and trees on slopes pass), and it reports a player as cut off only when they reach nobody, so a 2v2 split by a river
+   without a bridge passes. `content::validateMap` checks only the format and overlaps. The generator needs its own
+   acceptance: houses placed by `mapdoc::canPlaceHouse`, all starts in one walk area, quotas per player, `checkMap` as
+   the last lenient check. Forests must close no path: the tree brush lacks two rules of the woodcutter, which plants
+   neither in the first column and row nor on a tile walkable only across the NW-SE diagonal. Open: the stricter rule,
+   or a connectivity check after the forest stage.
+6. **Kind transition graph.** A matter of looks, not of legality: every set of corner kinds is drawable through masks,
+   up to 4 kinds a tile. `TerrainTransitions::findCombo` says which pairs have ready tiles, and
+   `map_stats::kindAdjacency` which kinds touch on hand-made maps.
+7. **`sim::generateTerrain`.** It is the fallback of a match without a map, makes barren rock with rock as its ground
+   and no deposits, and is no base for this generator. Open: whether it goes or is renamed; it holds the only use of the
+   value noise and of `RngDomain::MapGen`.

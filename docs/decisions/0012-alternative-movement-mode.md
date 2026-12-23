@@ -12,7 +12,7 @@ są pchani, a kilku członków bez osiągalnego slotu staje na jednym kaflu. Zwi
 Użytkownik zdecydował, że lepszy ruch wchodzi jako tryb do wyboru, `standard` albo `alternatywny`, na start z argumentu
 uruchomienia, i oceni go w grze (odstępstwo #25 w [deviations.md](../design/deviations.md)).
 
-Projekt jest w [notatce](../design/alt-movement-mode.md) (E1–E10), a design review
+Projekt jest w notatce (`docs/design/alt-movement-mode.md` in git at `2672b98a`) (E1–E10), a design review
 go poprawił. Ten ADR jest wiążący tam, gdzie różni się od notatki. Miejsca w kodzie:
 code-map.md.
 

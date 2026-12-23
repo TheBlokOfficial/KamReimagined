@@ -14,7 +14,7 @@ drobnych zmianach reguł (raport sesji 33). Kierunek, wymagania
 1–5 i szkic są w raporcie sesji 33 (Decyzje użytkownika), a wymagania 6–9 (zamiany kafli, sloty dowolne poza
 dowódcą, przelanie przy 180°, marsz swobodny) w raporcie sesji 34.
 
-Projekt jest w [notatce](../design/alt-movement-v2.md) (V1–V12). Design review
+Projekt jest w notatce (`docs/design/alt-movement-v2.md` in git at `2672b98a`) (V1–V12). Design review
 poprawił V4–V8, V10 i V12 (ustalenia R1–R10). Ten ADR jest wiążący tam, gdzie różni się od notatki. Techniki:
 [group-movement-algorithms.md](../research/tech-stack/group-movement-algorithms.md).
 

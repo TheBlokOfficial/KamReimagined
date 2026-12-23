@@ -4,7 +4,7 @@
 - **Date:** 2026-12-19
 - **Decided by:** user (owner, 2026-12-19; every recommendation of the design note accepted)
 - **Design:** [mp-save-lobby.md](../design/mp-save-lobby.md) (variants, chosen design, slices; review in
-  [mp-save-lobby-review.md](../design/reviews/mp-save-lobby-review.md))
+  `docs/design/reviews/mp-save-lobby-review.md` in git at `2672b98a`)
 
 ## Context
 

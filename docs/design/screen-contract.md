@@ -1,6 +1,6 @@
 # Screen contract and `MatchLauncher` (phase 9, seams S1 and S3)
 
-Design note, 2026-12-21. Reviewed ([review](reviews/screen-contract-review.md), "adopt with fixes", all fixes applied
+Design note, 2026-12-21. Reviewed (review `docs/design/reviews/screen-contract-review.md` in git at `2672b98a`, "adopt with fixes", all fixes applied
 below); decided in [ADR-0051](../decisions/0051-screen-contract-and-match-launcher.md). Scope and order are in
 [core-split.md](core-split.md);
 code facts are pinned to `main` after `324396c4` (core-files recon (`docs/recon/phase9-recon/core-files.md` at commit `3e5e0036`)). What the

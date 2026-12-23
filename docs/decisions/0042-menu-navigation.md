@@ -4,7 +4,7 @@
 - **Date:** 2026-12-13
 - **Decided by:** user (owner, 2026-12-13; variant A chosen)
 - **Design:** [menu-navigation.md](../design/menu-navigation.md) (counts, Remake behaviour, variants; review in
-  [menu-navigation-review.md](../design/reviews/menu-navigation-review.md))
+  `docs/design/reviews/menu-navigation-review.md` in git at `2672b98a`)
 
 ## Context
 `Menu::update` in `src/menu/src/menu.cpp` is a nested `switch` (page, then the page's action enum) over 11 pages. It

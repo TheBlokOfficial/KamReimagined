@@ -2,12 +2,11 @@
 
 Design note; decisions are recorded in [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md). Scope: phase 7 "Match loop" and phase 8 "Lockstep multiplayer" of
 [ADR-0034](../decisions/0034-roadmap-to-1-0.md) (`:21-22`), designed as one whole. Fact base, cited rather than repeated:
-recon [current-state.md](../recon/match-loop-recon/current-state.md), [ai-player.md](../recon/match-loop-recon/ai-player.md),
-[sim-core.md](../recon/match-loop-recon/sim-core.md) (which corrects ai-player.md: commands apply mid-tick N+1),
-[server-build.md](../recon/match-loop-recon/server-build.md); Remake research [match-lobby.md](../research/kam-remake/match-lobby.md),
+recon `current-state.md`, `ai-player.md`, `sim-core.md` (which corrects ai-player.md: commands apply mid-tick N+1) and
+`server-build.md`, from `docs/recon/match-loop-recon/` in git at `2672b98a`; Remake research [match-lobby.md](../research/kam-remake/match-lobby.md),
 [match-end.md](../research/kam-remake/match-end.md), [match-network.md](../research/kam-remake/match-network.md); tech note
 [multiplayer-networking.md](../research/tech-stack/multiplayer-networking.md); review
-[multiplayer-review.md](reviews/multiplayer-review.md) (M = major, m = minor finding). Citations are `path:line` at main
+`docs/design/reviews/multiplayer-review.md` in git at `2672b98a` (M = major, m = minor finding). Citations are `path:line` at main
 `a739466c`; `ref:` points into the Remake reference copy; "recon X §n" points into a recon note. Statements marked
 *unverified* were not checked in code.
 

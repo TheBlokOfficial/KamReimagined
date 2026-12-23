@@ -7,7 +7,7 @@
 - **Decided by:** user (owner, 2026-12-10; every recommendation of the note's open questions accepted, plus the host-leave
   auto-save and the AI observation rule below)
 - **Design:** [multiplayer.md](../design/multiplayer.md) (facts, architecture, command path, slices; review in
-  [multiplayer-review.md](../design/reviews/multiplayer-review.md))
+  `docs/design/reviews/multiplayer-review.md` in git at `2672b98a`)
 
 ## Context
 [ADR-0034](0034-roadmap-to-1-0.md) puts the match loop in phase 7 and lockstep multiplayer in phase 8. The simulation is

@@ -1,6 +1,6 @@
 # TerrainState (phase 9, seam W1)
 
-Design note, 2026-12-21. Reviewed ([review](reviews/terrain-state-review.md), "adopt with fixes", all fixes applied below);
+Design note, 2026-12-21. Reviewed (review `docs/design/reviews/terrain-state-review.md` in git at `2672b98a`, "adopt with fixes", all fixes applied below);
 decided in [ADR-0052](../decisions/0052-terrain-state.md). Seam W1 of [core-split.md](core-split.md): terrain gets one owner, an
 explicit API and one dirty-rect rule before the editor (phase 10) and generator (phase 11) mutate it. Facts:
 core-files recon (`docs/recon/phase9-recon/core-files.md` at commit `3e5e0036`), terrain recon (`docs/recon/phase9-recon/terrain-and-closure.md` at commit `3e5e0036`),

@@ -1,7 +1,7 @@
 # Gizmo: debug layers over the map
 
 Design note, 2026-12-22. Reviewed; decided in [ADR-0056](../decisions/0056-gizmo-module.md). Sources:
-research (`docs/recon/editor-recon/overlays.md`, code at commit `d03b9000`), [editor-generator.md](editor-generator.md)
+research (`docs/recon/editor-recon/overlays.md` in git at `2672b98a`), [editor-generator.md](editor-generator.md)
 "Overlays (gizmo)". The interfaces below are proposals; the existing code they name was checked against the sources.
 
 ## Decisions
@@ -178,8 +178,9 @@ feeds `UiUpdate` to `handle`, draws it with `GameUi::drawTree`, and must not pas
 match; the editor's are in [editor.md](editor.md#input).
 ## Match host
 
-- **Flag**: `--gizmo` or `--gizmo=id,id`, parsed next to `--terrain-editor` in `command_line.cpp`, added to
-  `kCommandLineUsage`; new `ApplicationOptions` members hold the flag and the ids. An unknown id is a warning.
+- **Flag**: `--gizmo` or `--gizmo=id,id`, parsed in `command_line.cpp`, added to
+  `kCommandLineUsage`; new `ApplicationOptions` members hold the flag and the ids. An unknown id is an error that names
+  the known ones.
 - **Drawing** in `GameSession::draw`: `drawGround` after `TerrainRenderer::draw`, `drawTop` after the tile outlines and
   before the hover highlight. Labels are projected per frame and drawn with the UI glyphs.
 - **Minimap**: one layer alone tints it, because several mix into colours that say nothing: of the enabled layers with a
@@ -191,7 +192,7 @@ match; the editor's are in [editor.md](editor.md#input).
 
 ## Never in multiplayer
 
-1. The match creates gizmo objects only if a pure function allows it, like `terrainEditorAllowed`
+1. The match creates gizmo objects only if a pure function allows it
    (`match_launcher.cpp`): `bool gizmoAllowed(bool flag, bool playerBuild, bool guest, std::size_t startSlots)`, true
    for `flag && !playerBuild && !guest && startSlots <= 1`. Otherwise no registry, panel or renderer exists, so no input
    can turn it on.

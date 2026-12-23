@@ -4,7 +4,7 @@ Design note, 2026-12-22. Reviewed; decided in [ADR-0057](../decisions/0057-mapdo
 [ADR-0054](../decisions/0054-scope-of-1-0.md). Binding ideas: [editor-generator.md](editor-generator.md). Hosting:
 [screen-contract.md](screen-contract.md). File format and the new sim layers (ground under a deposit, post-mountain
 heights): [map-format.md](map-format.md). Layers over the map: [gizmo.md](gizmo.md). Code facts: the recon notes
-`docs/recon/editor-recon/{editor-host,brushes-undo,feature-scope,edit-gaps}.md` at commit `d03b9000`. Interfaces are
+`docs/recon/editor-recon/{editor-host,brushes-undo,feature-scope,edit-gaps}.md` in git at `2672b98a`. Interfaces are
 proposals.
 
 ## User and scope
@@ -41,7 +41,7 @@ The order is the order of work wherever the slices leave a choice.
 
 | Function | Until | Reason |
 |---|---|---|
-| Copy, paste and flip a region | later in phase 10, if missed | speeds work up, not needed to make a map |
+| Copy, paste and flip a region | later, if missed (B-122) | speeds work up, not needed to make a map |
 | Random map generator window | phase 11 | the generator is its own phase |
 | Economic or tactical map mode | with a use for tactical maps | skirmish maps are economic |
 | Goals, alliances matrix | after 1.0 | a skirmish uses the default victory rule and teams |

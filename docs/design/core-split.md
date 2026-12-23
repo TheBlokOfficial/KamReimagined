@@ -6,7 +6,7 @@ before the map editor. Designs, reviews and ADRs: S1 and S3 in [screen-contract.
 ([ADR-0052](../decisions/0052-terrain-state.md)); A1 and W3 are decided below.
 
 Facts and risks: core-files recon (`docs/recon/phase9-recon/core-files.md` at commit `3e5e0036`) (seams S1-S3, A1-A3, W1-W3, sizes). Earlier
-full World split plan: [world-split assessment](../recon/world-split-recon/assessment.md), with
+full World split plan: world-split assessment (`docs/recon/world-split-recon/assessment.md` in git at `2672b98a`), with
 [sim.md](../architecture/sim.md). Current screen rules: [ADR-0024](../decisions/0024-main-menu.md). Overlay module:
 [debug tools research](../research/kam-remake/debug-tools.md).
 
