@@ -32,6 +32,7 @@ namespace kr::mapgen::detail {
         Ground,
         Groves,
         Sketch,
+        Scenes,
     };
 
     // Lattice cells at least this wide are also warped: cut at a level, their squares would show.
@@ -173,10 +174,11 @@ namespace kr::mapgen::detail {
 
     inline constexpr std::int32_t kShoreStep = 6; // the shore steps down to the water by about this much
 
-    // What Masks::stamped holds where something is laid: a mine's free front or coal, which are walked
-    // over, or a mountain or outcrop.
+    // What Masks::stamped holds where something is laid: coal, which is walked over, a mountain or
+    // outcrop, or a mine's free front, which is walked over too and is the one stamp coal may cover.
     inline constexpr std::uint8_t kWalked = 1;
     inline constexpr std::uint8_t kBlocking = 2;
+    inline constexpr std::uint8_t kFront = 3;
 
     // Tiles from a start location within which a deposit counts as that player's.
     inline constexpr std::int32_t kNearby = 45;
@@ -249,6 +251,20 @@ namespace kr::mapgen::detail {
     // Evens out the ground under the surfaces until neighbouring vertices, diagonal ones too, differ by
     // at most the numbers' step, leaving the pinned vertices where they are.
     void limitSlopes(const Context& context, Content& content);
+    // How the coal of one map lies, the same for all its players. Walks are in tiles from a player's
+    // nearest iron or gold mine.
+    struct CoalTendency {
+        std::int32_t nearest = 0; // no coal lies closer than this
+        std::int32_t target = 0;  // fields are sought about this far off
+        std::int32_t reach = 0;   // the farthest a field may begin
+        std::int32_t parts = 1;   // fields of one player where the ground has room: 1 to 3
+        std::array<std::int32_t, 2>
+            share{}; // of the first and second field, percent; the last takes the rest
+    };
+
+    // Depends on the seed and the numbers alone, not on the attempt.
+    [[nodiscard]] CoalTendency coalTendency(const Context& context);
+
     // Raises every stone outcrop that is neither a ridge nor part of a mine massif into a hill over the
     // ground under it, its outermost vertices left on that ground. Takes the final vertex kinds.
     void raiseStone(const Context& context, const Masks& masks, Content& content);

@@ -29,6 +29,21 @@ namespace kr::mapgen {
         const GeneratorNumbers& numbers;
     };
 
+    // Coal tiles of one player that lie together.
+    struct CoalField {
+        std::int32_t tiles = 0;
+        // Walking tiles from the player's nearest mine of each metal to the field; -1 without one.
+        std::int32_t ironWalk = -1;
+        std::int32_t goldWalk = -1;
+    };
+
+    // The coal of one player: what is theirs, being nearer their start on foot than anyone's.
+    struct CoalHolding {
+        std::int32_t tiles = 0;
+        std::int32_t units = 0;          // wares the tiles hold
+        std::vector<CoalField> fields{}; // those of 10 tiles or more
+    };
+
     struct Report {
         std::int32_t size = 0;
         std::int32_t teams = 0; // the number of sides, one per player in a free for all
@@ -39,6 +54,8 @@ namespace kr::mapgen {
         std::int32_t buildable = 0;
         std::int32_t water = 0;
         std::int32_t trees = 0;
+        std::int32_t coalReach = 0;          // walking tiles from a mine within which this map's fields begin
+        std::vector<CoalHolding> coal{};     // by player
         std::vector<std::string> failures{}; // the conditions of play the returned map does not meet
     };
 
