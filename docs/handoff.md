@@ -24,9 +24,3 @@ examples, never templates.
   string in `accept.cpp` loses its translation.
 - A layer stroke that leaves the flat map unchanged is dropped; the layers panel (11.5c) must widen this, or painting
   under a covering layer does nothing.
-
-**Open decisions** (owner).
-
-- The owner sees only about ten maps in our game, while the installation holds 412; which screen it is was not said.
-  Ask, then treat a short list as a bug.
-- Shape of a map as an option (square, wide, tall, left to chance): recommended, not yet confirmed.

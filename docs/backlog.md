@@ -38,6 +38,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-122** (2026-12-23) Editor: cut, copy, paste, move and flip a region of the map, as Remake's editor can. It speeds work up and is not needed to make a map; the owner wants it noted, without a date. [editor.md](design/editor.md)
 - **B-123** (2026-12-23) Open points of the match's gizmo box: the Ground layer can draw purple marks that its legend does not name, a legend's last row sits close to the next checkbox, and folding by a click on a heading was not tried with a mouse. [gizmo.md](design/gizmo.md)
 - **B-124** (2026-12-23) A map's teams, colours and places edited in place reach the lobby only after the map list is rescanned.
+- **B-139** (2026-12-23) The owner sees only a few maps in our game (The River among them), while Remake's editor lists dozens from the same installation; find out whether they are not imported or not listed. Low priority.
 - **B-125** (2026-12-23) Small gaps left by the phase 10 audit, details in git at `efcae56b` under `docs/recon/phase10-audit-recon/` (`map-format.md`, `map-import.md`).
   - Before maps above 256: about a million field entries pass the checker but exceed the 16 MB JSON limit, so such a map cannot be saved.
   - `--map` with a non-ASCII name fails; a map file is not flushed to disk before its rename; `defaultHuman` may name a place no person can take.
