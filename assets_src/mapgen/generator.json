@@ -14,9 +14,9 @@
     "bumps": 18,
     "grain": 5,
     "valleyReach": 11,
-    "valleyDepth": 20,
+    "valleyDepth": 23,
     "footReach": 14,
-    "footRise": 13,
+    "footRise": 16,
     "homeBlend": 14,
     "maxStep": 13
   },
