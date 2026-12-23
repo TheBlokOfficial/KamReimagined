@@ -10,16 +10,20 @@
   "home": {"radius": 33, "coreRadius": 8, "minSpacing": 50, "buildableTiles": 1300, "soilTiles": 500},
   "relief": {
     "broad": 14,
-    "hills": 30,
-    "bumps": 30,
-    "grain": 18,
+    "hills": 40,
+    "bumps": 44,
+    "grain": 13,
     "calm": 100,
     "valleyReach": 11,
     "valleyDepth": 23,
     "footReach": 14,
     "footRise": 0,
     "homeBlend": 14,
-    "maxStep": 16
+    "maxStep": 16,
+    "foldStretch": [130, 280],
+    "foldDirections": [32, 39, 60, 4, 6, 7, 15, 21],
+    "stoneLift": [24, 34, 40],
+    "stoneNoise": 7
   },
   "barrier": {"riverWidth": [4, 6], "ridgeWidth": [5, 9], "bend": 8},
   "chains": {"mainRiverWidth": [9, 13], "mainRidgeWidth": [13, 17], "waterPerMille": [35, 95]},
@@ -37,6 +41,6 @@
   },
   "folds": {"noise": 61, "lift": [22, 32, 38], "hollow": 8},
   "ore": {"richPercent": 8, "poorPercent": 17, "poorWeights": [7, 10, 12], "patch": [3, 8]},
-  "trees": {"woodThreshold": 172, "woodPercent": 45, "strayPerMille": 3, "timber": 24},
+  "trees": {"woodThreshold": 150, "woodPercent": 50, "strayPerMille": 3, "timber": 24},
   "attempts": {"candidates": 48, "maps": 8, "keepCharacter": 5}
 }
