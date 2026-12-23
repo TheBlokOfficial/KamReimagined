@@ -94,6 +94,10 @@ already has a built town. The generator does not touch buildings; it only knows 
   but nobody stands alone among enemies, and help can reach the player in front.
 - **Teams.** Two to four teams or free for all; two teams need not face each other as two halves. Proposed for three
   or more teams: a shared middle, so each team watches one side.
+- **Equal means, not equal looks.** By default every player starts with about the same amount of each ore and about the
+  same number of places where a mine really fits, iron above all, because not every shape of mountain takes one. The
+  arrangement differs freely. A setting loosens this from competitive to uneven; the conditions of play hold at any
+  value. Coal follows from what the gold and iron at a start need to be used up.
 - **Fairness** is judged between teams, not between players. For an even map the plan is mirrored or rotated and the
   terrain made separately, because mine sites and slopes do not survive a mirror; equal amounts in a different
   arrangement are the model. Symmetry is an option of the generator, not of editing by hand. Uneven maps are welcome,
