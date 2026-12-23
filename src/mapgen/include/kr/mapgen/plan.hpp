@@ -28,7 +28,8 @@ namespace kr::mapgen {
         std::int32_t middle = 0;       // size of a shared middle; below 400 there is none
     };
 
-    enum class RegionKind : std::uint8_t { Home, Field, Middle };
+    // Element is the ground of the map's main feature: nobody's, with no borders against it.
+    enum class RegionKind : std::uint8_t { Home, Field, Middle, Element };
 
     struct Region {
         RegionKind kind = RegionKind::Home;
@@ -122,6 +123,14 @@ namespace kr::mapgen {
         std::int32_t b = 0;
     };
 
+    // The map's main feature: a stretch of water or rock that towns and regions stay out of.
+    struct Element {
+        Material material = Material::Rock;
+        std::vector<Point> spine{}; // the line it grew from
+        // Per vertex, the sketch's width + 1 per row: 1 inside. Empty when the map has no main feature.
+        std::vector<std::uint8_t> area{};
+    };
+
     // What composes the map as a whole, drawn before any terrain.
     struct Sketch {
         std::int32_t width = 0;   // in tiles
@@ -129,6 +138,7 @@ namespace kr::mapgen {
         std::int32_t spacing = 0; // tiles between two places, at least
         std::vector<Place> places{};
         std::vector<Link> links{};
+        Element element{};
         // The places' values blended at every vertex, row-major, width + 1 per row.
         std::vector<std::uint8_t> stone{};
         std::vector<std::uint8_t> rough{};

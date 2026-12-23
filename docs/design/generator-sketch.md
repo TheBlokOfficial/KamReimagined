@@ -167,6 +167,13 @@ Lines read / written are estimates; each ends with a picture and leaves `main` g
 
 The first version has one element per map and no secondary elements or showpiece.
 
+Slice 2 as built differs in four places. The element is stamped into `masks.barrier` after `rasterise`, outside what
+is kept open. It is water or rock, grown from a stretch of the outline or a bent line inside, and it is missing when
+it would take under 4 % of the map (mostly from 11 players). Exposure and Solitude are judged on the homes alone, by
+straight lines: a home needs three of sixteen directions in a row with no near enemy (the element shelters), and the
+nearest ally may be at most a quarter farther than the nearest enemy, with no enemy nearer the way than its ends.
+Values do not yet spread from the element over links; a rocky one only raises the places beside it.
+
 ## Risks
 
 - Blending averages everything into sameness: the very scatter to be cured. Falloff must be narrow, the element strong.

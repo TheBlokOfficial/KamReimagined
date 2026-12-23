@@ -8,21 +8,9 @@ namespace kr::mapgen::detail {
 
     namespace {
 
-        // A point on the square outline `inset` tiles inside the map, `along` tiles from its top left corner.
-        Point onOutline(std::int32_t size, std::int32_t inset, std::int32_t along) {
-            const std::int32_t edge = size - 2 * inset;
-            const std::int32_t t = along % edge;
-            switch ((along / edge) % 4) {
-            case 0:
-                return {inset + t, inset};
-            case 1:
-                return {size - inset, inset + t};
-            case 2:
-                return {size - inset - t, size - inset};
-            default:
-                return {inset, size - inset - t};
-            }
-        }
+        constexpr std::int32_t kSearchStep = 4; // tiles between the spots a home is sought at
+        // Tiles a town keeps from the main feature, past its core: its deposits need the ground.
+        constexpr std::int32_t kElementRoom = 12;
 
         std::int32_t distance(Point a, Point b) {
             const std::int64_t dx = a.x - b.x;
@@ -30,56 +18,239 @@ namespace kr::mapgen::detail {
             return static_cast<std::int32_t>(core::isqrt(static_cast<std::uint64_t>(dx * dx + dy * dy)));
         }
 
+        // Whether the sketch's main feature covers the vertex at tile (x, y).
+        bool inElement(const Sketch& sketch, std::int32_t x, std::int32_t y) {
+            return !sketch.element.area.empty() && x >= 0 && y >= 0 && x <= sketch.width &&
+                   y <= sketch.height && sketch.element.area[cell(sketch.width + 1, x, y)] != 0;
+        }
+
+        bool nearElement(const Sketch& sketch, Point tile, std::int32_t reach) {
+            for (std::int32_t dy = -reach; dy <= reach; dy += 3) {
+                for (std::int32_t dx = -reach; dx <= reach; dx += 3) {
+                    if (dx * dx + dy * dy <= reach * reach && inElement(sketch, tile.x + dx, tile.y + dy)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        // Picks the homes, in tiles, one by one, each drawn among the spots nearly as far from those
+        // picked as any spot is.
+        std::vector<Point> seekHomes(const Context& context, const Plan& plan, core::RandomStream& random) {
+            const std::int32_t size = context.size;
+            // A margin of its own for each search, or the homes beside the edges would lie on the same rows
+            // of every map. Many towns need the ground beside the edges too.
+            const std::int32_t crowd = std::max(context.players - 6, 0);
+            const std::int32_t low = std::max(size * (random.between(13, 21) - crowd) / 100, 18);
+            // Spots on a bare lattice would line the towns up.
+            const std::int32_t offsetX = random.below(kSearchStep);
+            const std::int32_t offsetY = random.below(kSearchStep);
+            std::vector<Point> spots;
+            std::vector<Point> crowded; // beside the main feature, for a map without other room
+            for (std::int32_t y = low + offsetY; y <= size - low; y += kSearchStep) {
+                for (std::int32_t x = low + offsetX; x <= size - low; x += kSearchStep) {
+                    const Point spot{std::min(x + random.below(3), size - low),
+                                     std::min(y + random.below(3), size - low)};
+                    const std::int32_t room = context.numbers.coreRadius + kElementRoom;
+                    (nearElement(plan.sketch, spot, room) ? crowded : spots).push_back(spot);
+                }
+            }
+            if (static_cast<std::int32_t>(spots.size()) < context.players) {
+                spots.insert(spots.end(), crowded.begin(), crowded.end());
+            }
+            // Per mille of the largest distance at which a spot may still be drawn: the more uneven the
+            // character, the less often two towns face each other from corner to corner.
+            const std::int32_t enough = 950 - plan.character.unevenness * 3 / 10;
+            std::vector<std::int32_t> nearest(spots.size(), size * 2);
+            std::vector<Point> homes{spots[at(random.below(static_cast<std::int32_t>(spots.size())))]};
+            std::vector<std::size_t> far;
+            while (static_cast<std::int32_t>(homes.size()) < context.players) {
+                std::int32_t best = 0;
+                for (std::size_t s = 0; s < spots.size(); ++s) {
+                    nearest[s] = std::min(nearest[s], distance(spots[s], homes.back()));
+                    best = std::max(best, nearest[s]);
+                }
+                far.clear();
+                for (std::size_t s = 0; s < spots.size(); ++s) {
+                    if (nearest[s] * 1000 >= best * enough) {
+                        far.push_back(s);
+                    }
+                }
+                homes.push_back(spots[far[at(random.below(static_cast<std::int32_t>(far.size())))]]);
+            }
+            return homes;
+        }
+
+        // Orders the homes by player so that teammates, who are consecutive, stand together: each team
+        // grows from the outermost home still free by the free homes nearest to it.
+        void groupTeams(const Context& context, std::vector<Point>& homes) {
+            if (context.teams >= context.players) {
+                return;
+            }
+            Point middle{};
+            for (const Point& home : homes) {
+                middle.x += home.x;
+                middle.y += home.y;
+            }
+            middle = {middle.x / context.players, middle.y / context.players};
+            std::vector<Point> free = homes;
+            homes.clear();
+            for (std::int32_t p = 0; p < context.players; ++p) {
+                const bool first = p == 0 || context.teamOf(p) != context.teamOf(p - 1);
+                auto next = free.begin();
+                if (first) {
+                    next = std::ranges::max_element(
+                        free, {}, [&](const Point& home) { return distance(home, middle); });
+                } else {
+                    // Nearest to the team as a whole, so that it does not trail off in a line.
+                    const auto away = [&](const Point& home) {
+                        std::int32_t sum = 0;
+                        for (std::int32_t mate = p - 1;
+                             mate >= 0 && context.teamOf(mate) == context.teamOf(p); --mate) {
+                            sum += distance(home, homes[at(mate)]);
+                        }
+                        return sum;
+                    };
+                    next = std::ranges::min_element(free, {}, away);
+                }
+                homes.push_back(*next);
+                free.erase(next);
+            }
+        }
+
+        // Whether the straight line between two tiles runs over the main feature.
+        bool parted(const Sketch& sketch, Point a, Point b) {
+            const std::int32_t steps = distance(a, b) / 4;
+            for (std::int32_t s = 1; s < steps; ++s) {
+                if (inElement(sketch, a.x + (b.x - a.x) * s / steps, a.y + (b.y - a.y) * s / steps)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // A home needs a back: some quarter or so of its horizon from which no enemy near it comes. The
+        // main feature shelters from those beyond it.
+        bool exposed(const Context& context, const Sketch& sketch, const std::vector<Point>& homes,
+                     std::int32_t player) {
+            // Sixteen directions round the horizon, in thousandths.
+            constexpr std::array<std::array<std::int32_t, 2>, 16> kTurn{{{1000, 0},
+                                                                         {924, 383},
+                                                                         {707, 707},
+                                                                         {383, 924},
+                                                                         {0, 1000},
+                                                                         {-383, 924},
+                                                                         {-707, 707},
+                                                                         {-924, 383},
+                                                                         {-1000, 0},
+                                                                         {-924, -383},
+                                                                         {-707, -707},
+                                                                         {-383, -924},
+                                                                         {0, -1000},
+                                                                         {383, -924},
+                                                                         {707, -707},
+                                                                         {924, -383}}};
+            constexpr std::int32_t kBack = 3; // directions in a row
+            const Point home = homes[at(player)];
+            std::int32_t closest = context.size * 2;
+            for (std::int32_t p = 0; p < context.players; ++p) {
+                if (context.teamOf(p) != context.teamOf(player)) {
+                    closest = std::min(closest, distance(home, homes[at(p)]));
+                }
+            }
+            std::array<bool, 16> threatened{};
+            for (std::int32_t p = 0; p < context.players; ++p) {
+                const Point enemy = homes[at(p)];
+                // One twice as far as the nearest stands behind others.
+                if (context.teamOf(p) == context.teamOf(player) || distance(home, enemy) > 2 * closest ||
+                    parted(sketch, home, enemy)) {
+                    continue;
+                }
+                std::size_t towards = 0;
+                std::int32_t best = 0;
+                for (std::size_t d = 0; d < kTurn.size(); ++d) {
+                    const std::int32_t along =
+                        kTurn[d][0] * (enemy.x - home.x) + kTurn[d][1] * (enemy.y - home.y);
+                    if (d == 0 || along > best) {
+                        best = along;
+                        towards = d;
+                    }
+                }
+                for (const std::size_t beside : {towards + 15, towards, towards + 1}) {
+                    threatened[beside % 16] = true;
+                }
+            }
+            std::int32_t run = 0;
+            for (std::size_t d = 0; d < 16 + kBack; ++d) {
+                run = threatened[d % 16] ? 0 : run + 1;
+                if (run == kBack) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // A player with allies stands alone when the nearest of them is much farther than the nearest
+        // enemy, or when the way to them leads past an enemy's door.
+        bool alone(const Context& context, const std::vector<Point>& homes, std::int32_t player) {
+            const Point home = homes[at(player)];
+            std::int32_t ally = -1;
+            std::int32_t enemy = context.size * 2;
+            for (std::int32_t p = 0; p < context.players; ++p) {
+                const std::int32_t away = distance(home, homes[at(p)]);
+                if (context.teamOf(p) != context.teamOf(player)) {
+                    enemy = std::min(enemy, away);
+                } else if (p != player && (ally < 0 || away < distance(home, homes[at(ally)]))) {
+                    ally = p;
+                }
+            }
+            if (ally < 0) {
+                return false;
+            }
+            const Point mate = homes[at(ally)];
+            if (distance(home, mate) * 100 > enemy * 125) {
+                return true;
+            }
+            for (std::int32_t quarter = 1; quarter < 4; ++quarter) {
+                const Point on{home.x + (mate.x - home.x) * quarter / 4,
+                               home.y + (mate.y - home.y) * quarter / 4};
+                const std::int32_t own = std::min(distance(on, home), distance(on, mate));
+                for (std::int32_t p = 0; p < context.players; ++p) {
+                    if (context.teamOf(p) != context.teamOf(player) && distance(on, homes[at(p)]) < own) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
     }
 
     bool layoutHomes(const Context& context, Plan& plan, std::int32_t& spacing) {
-        const std::int32_t size = context.size;
-        const std::int32_t players = context.players;
         core::RandomStream random = context.random(Pass::Layout, 0);
-        // Many homes need a longer outline to stand on, so it moves out towards the edge and they stray
-        // less from it.
-        const std::int32_t crowd = std::max(players - 6, 0);
-        const std::int32_t inset =
-            random.between(size * (14 - crowd / 2) / 100, size * (22 - crowd) / 100) + 6;
-        const std::int32_t perimeter = 4 * (size - 2 * inset);
+        std::vector<Point> homes = seekHomes(context, plan, random);
+        groupTeams(context, homes);
 
-        // The gaps along the outline between consecutive players; sides stand a little farther apart.
-        std::vector<std::int32_t> gaps;
-        std::int32_t total = 0;
-        const bool grouped = context.teams < players;
-        for (std::int32_t p = 0; p < players; ++p) {
-            // A crowded outline has no room for one home to stand much closer than the rest.
-            std::int32_t gap =
-                100 + random.signedRange(plan.character.unevenness * 45 / 1000 * 6 / (6 + crowd));
-            if (grouped && context.teamOf(p) != context.teamOf((p + 1) % players)) {
-                gap += (30 + random.below(40)) * 6 / (6 + crowd);
+        spacing = context.size * 2;
+        for (std::size_t i = 0; i < homes.size(); ++i) {
+            for (std::size_t j = i + 1; j < homes.size(); ++j) {
+                spacing = std::min(spacing, distance(homes[i], homes[j]));
             }
-            gaps.push_back(gap);
-            total += gap;
         }
-        const std::int32_t offset = random.below(perimeter);
-        const std::int32_t jitter = size / (14 + 2 * crowd);
-        const std::int32_t low = std::max(size / 9, 18);
-        std::int32_t passed = 0;
+        bool fits = spacing >= context.numbers.minHomeSpacing;
+        for (std::int32_t p = 0; p < context.players && fits; ++p) {
+            if (exposed(context, plan.sketch, homes, p) || alone(context, homes, p)) {
+                fits = false;
+                spacing = context.numbers.minHomeSpacing - 1;
+            }
+        }
         plan.homes.clear();
-        for (std::int32_t p = 0; p < players; ++p) {
-            const auto along = static_cast<std::int32_t>(std::int64_t{perimeter} * passed / total);
-            Point home = onOutline(size, inset, (offset + along) % perimeter);
-            home.x = std::clamp(home.x + random.signedRange(jitter), low, size - low);
-            home.y = std::clamp(home.y + random.signedRange(jitter), low, size - low);
+        for (const Point& home : homes) {
             plan.homes.push_back({home.x * kSub, home.y * kSub});
-            passed += gaps[at(p)];
         }
-
-        spacing = size * 2;
-        for (std::size_t i = 0; i < plan.homes.size(); ++i) {
-            for (std::size_t j = i + 1; j < plan.homes.size(); ++j) {
-                spacing = std::min(spacing, distance(plan.homes[i], plan.homes[j]) / kSub);
-            }
-        }
-        return spacing >= context.numbers.minHomeSpacing;
+        return fits;
     }
-
     namespace {
 
         struct Source {
@@ -92,8 +263,9 @@ namespace kr::mapgen::detail {
         // shared by vertices i-1..i, j-1..j, and a lattice edge separates two vertices.
         class Tracer {
         public:
-            Tracer(const Context& context, Plan& plan)
-                : m_plan(plan), m_n(context.side()), m_points(context.side() + 1),
+            // No border is traced against region `outside`; -1 when every region has borders.
+            Tracer(const Context& context, Plan& plan, std::int32_t outside)
+                : m_plan(plan), m_n(context.side()), m_points(context.side() + 1), m_outside(outside),
                   m_used(at(m_points) * at(m_points) * 2, false) {}
 
             void run() {
@@ -143,7 +315,7 @@ namespace kr::mapgen::detail {
                     a = region(i - 1, j);
                     b = region(i, j);
                 }
-                if (a == b) {
+                if (a == b || a == m_outside || b == m_outside) {
                     return {-1, -1};
                 }
                 return {std::min(a, b), std::max(a, b)};
@@ -211,6 +383,7 @@ namespace kr::mapgen::detail {
             Plan& m_plan;
             std::int32_t m_n;
             std::int32_t m_points;
+            std::int32_t m_outside;
             std::vector<bool> m_used;
         };
 
@@ -227,6 +400,9 @@ namespace kr::mapgen::detail {
         plan.regions.clear();
         const auto addSource = [&](std::int32_t region, std::int32_t x, std::int32_t y, std::int32_t cost) {
             const Point vertex{std::clamp(x, 2, size - 2), std::clamp(y, 2, size - 2)};
+            if (inElement(plan.sketch, vertex.x, vertex.y)) {
+                return;
+            }
             plan.regions[at(region)].seeds.push_back(vertex);
             sources.push_back({vertex, region, cost});
         };
@@ -234,35 +410,37 @@ namespace kr::mapgen::detail {
             plan.regions.push_back({.kind = RegionKind::Home, .player = p, .team = context.teamOf(p)});
             addSource(p, plan.homes[at(p)].x / kSub, plan.homes[at(p)].y / kSub, 0);
         }
-        // Each side's field grows from a seed between each of its homes and the middle of the map, some of
-        // them from a second one aside, which gives lobes and side valleys.
-        const std::int32_t lateSides = context.teams;
-        for (std::int32_t team = 0; team < lateSides; ++team) {
+        // Each side's field grows from the free places nearer to its homes than to any enemy's.
+        for (std::int32_t team = 0; team < context.teams; ++team) {
             plan.regions.push_back({.kind = RegionKind::Field, .team = team});
         }
-        for (std::int32_t p = 0; p < players; ++p) {
-            const std::int32_t region = players + context.teamOf(p);
-            const std::int32_t hx = plan.homes[at(p)].x / kSub;
-            const std::int32_t hy = plan.homes[at(p)].y / kSub;
-            const std::int32_t inward = random.between(45, 75);
-            const std::int32_t x = hx + (size / 2 - hx) * inward / 100 + random.signedRange(size / 10);
-            const std::int32_t y = hy + (size / 2 - hy) * inward / 100 + random.signedRange(size / 10);
-            // The head start keeps a field off the ground a town needs, however close its seed falls.
-            addSource(region, x, y, budget * 4 / 5 + random.below(budget / 3));
-            if (random.chance(1, 2)) {
-                const std::int32_t swing = random.chance(1, 2) ? 1 : -1;
-                addSource(region, hx - swing * (size / 2 - hy) / 2 + random.signedRange(size / 12),
-                          hy + swing * (size / 2 - hx) / 2 + random.signedRange(size / 12),
-                          budget * 3 / 4 + random.below(budget / 3));
+        for (const Place& place : plan.sketch.places) {
+            const Point tile{place.centre.x / kSub, place.centre.y / kSub};
+            if (place.player >= 0 || tile.x < 0 || tile.y < 0 || tile.x > size || tile.y > size) {
+                continue;
             }
+            const auto owner = std::ranges::min_element(
+                plan.homes, {}, [&](const Point& home) { return distance(home, place.centre); });
+            const auto player = static_cast<std::int32_t>(owner - plan.homes.begin());
+            // The head start keeps a field off the ground a town needs, however close its seed falls.
+            addSource(players + context.teamOf(player), tile.x, tile.y,
+                      budget * 4 / 5 + random.below(budget / 3));
         }
-        if (plan.character.middle >= 400) {
+        const Point centre{size / 2 * kSub, size / 2 * kSub};
+        const bool centreFree = std::ranges::all_of(plan.homes, [&](const Point& home) {
+            return distance(home, centre) > context.numbers.homeRadius * kSub;
+        });
+        if (plan.character.middle >= 400 && centreFree) {
             plan.regions.push_back({.kind = RegionKind::Middle});
             addSource(static_cast<std::int32_t>(plan.regions.size()) - 1,
                       size / 2 + random.signedRange(size / 10), size / 2 + random.signedRange(size / 10),
                       std::max(budget - budget * plan.character.middle / 1000, budget / 2));
         }
-
+        std::int32_t outside = -1;
+        if (!plan.sketch.element.area.empty()) {
+            outside = static_cast<std::int32_t>(plan.regions.size());
+            plan.regions.push_back({.kind = RegionKind::Element});
+        }
         std::vector<std::int32_t> cost(at(side) * at(side), kUnreached);
         plan.regionOf.assign(cost.size(), 0);
         for (const Source& source : sources) {
@@ -289,6 +467,9 @@ namespace kr::mapgen::detail {
         flood(
             side, cost,
             [&](std::int32_t from, std::int32_t to, std::int32_t dx, std::int32_t dy) {
+                if (outside >= 0 && plan.sketch.element.area[at(to)] != 0) {
+                    return -1;
+                }
                 const std::int32_t region = plan.regionOf[at(from)];
                 // Ground runs along the NW-SE diagonal of the tiles, so regions stretch that way.
                 const std::int32_t length = dx == 0 || dy == 0 ? 100 : (dx == dy ? 122 : 150);
@@ -297,11 +478,29 @@ namespace kr::mapgen::detail {
                 return capped && cost[at(from)] + step > budget ? -1 : step;
             },
             [&](std::int32_t from, std::int32_t to) { plan.regionOf[at(to)] = plan.regionOf[at(from)]; });
+        // Ground past every town's reach with no field beside it goes to whatever region is nearest, or
+        // it would be a way between enemies with no border on it.
+        const std::vector<std::int32_t> first = cost;
+        flood(
+            side, cost,
+            [&](std::int32_t, std::int32_t to, std::int32_t dx, std::int32_t dy) {
+                if (first[at(to)] != kUnreached || (outside >= 0 && plan.sketch.element.area[at(to)] != 0)) {
+                    return -1;
+                }
+                return dx == 0 || dy == 0 ? 10 : 14;
+            },
+            [&](std::int32_t from, std::int32_t to) { plan.regionOf[at(to)] = plan.regionOf[at(from)]; });
+        // What is left is the main feature and whatever it shuts in.
+        for (std::size_t i = 0; outside >= 0 && i < cost.size(); ++i) {
+            if (cost[i] == kUnreached) {
+                plan.regionOf[i] = static_cast<std::uint8_t>(outside);
+            }
+        }
         for (const std::uint8_t region : plan.regionOf) {
             ++plan.regions[region].vertices;
         }
         plan.borders.clear();
-        Tracer(context, plan).run();
+        Tracer(context, plan, outside).run();
     }
 
 }

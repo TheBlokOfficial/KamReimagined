@@ -170,6 +170,144 @@ namespace kr::mapgen {
             }
         }
 
+        // A point on the square outline of the map, `along` tiles from its top left corner.
+        Point onOutline(std::int32_t width, std::int32_t height, std::int32_t along) {
+            std::int32_t t = along % (2 * (width + height));
+            if (t < width) {
+                return {t * kSub, 0};
+            }
+            t -= width;
+            if (t < height) {
+                return {width * kSub, t * kSub};
+            }
+            t -= height;
+            if (t < width) {
+                return {(width - t) * kSub, height * kSub};
+            }
+            return {0, (height - (t - width)) * kSub};
+        }
+
+        // The line the element grows from: a stretch of the map's outline, or a bent line from a place.
+        std::vector<Point> spine(const Sketch& sketch, bool atEdge, core::RandomStream& random) {
+            const std::int32_t size = std::min(sketch.width, sketch.height);
+            std::vector<Point> points;
+            if (atEdge) {
+                const std::int32_t from = random.below(2 * (sketch.width + sketch.height));
+                const std::int32_t length = random.between(size / 4, size);
+                for (std::int32_t along = 0; along < length; along += 8) {
+                    points.push_back(onOutline(sketch.width, sketch.height, from + along));
+                }
+                return points;
+            }
+            const auto inside = [&](Point p) {
+                return Point{std::clamp(p.x, 0, sketch.width * kSub),
+                             std::clamp(p.y, 0, sketch.height * kSub)};
+            };
+            std::vector<Point> centres;
+            for (const Place& place : sketch.places) {
+                if (place.centre == inside(place.centre)) {
+                    centres.push_back(place.centre);
+                }
+            }
+            if (centres.empty()) {
+                return {{sketch.width * kSub / 2, sketch.height * kSub / 2}};
+            }
+            const Point start = centres[at(random.below(static_cast<std::int32_t>(centres.size())))];
+            const std::int32_t dx = random.signedRange(size / 4) * kSub;
+            const std::int32_t dy = random.signedRange(size / 4) * kSub;
+            const std::int32_t bend = random.signedRange(50);
+            const Point end = inside({start.x + dx, start.y + dy});
+            const Point middle =
+                inside({start.x + dx / 2 - dy * bend / 100, start.y + dy / 2 + dx * bend / 100});
+            return {start, middle, end};
+        }
+
+        // The `count` vertices nearest to the line by a cost that noise makes uneven, so the outline has
+        // bays and tongues and stays in one piece.
+        std::vector<std::uint8_t> grow(const Sketch& sketch, std::uint64_t seed, std::uint32_t nonce,
+                                       const std::vector<Point>& line, std::int32_t count) {
+            const std::int32_t side = sketch.width + 1;
+            const std::int32_t rows = sketch.height + 1;
+            std::vector<std::int32_t> cost(at(side) * at(rows), detail::kUnreached);
+            for (std::size_t p = 0; p < line.size(); ++p) {
+                const Point a = line[p];
+                const Point b = line[std::min(p + 1, line.size() - 1)];
+                const std::int32_t dx = b.x - a.x;
+                const std::int32_t dy = b.y - a.y;
+                // A stretch of the outline that turns a corner would cut across it.
+                const bool cuts = a.x != b.x && a.y != b.y && (a.x == 0 || a.x == sketch.width * kSub);
+                const std::int32_t steps = cuts ? 0 : std::max(std::abs(dx), std::abs(dy)) / kSub;
+                for (std::int32_t s = 0; s <= steps; ++s) {
+                    const std::int32_t x = (a.x + (steps == 0 ? 0 : dx * s / steps)) / kSub;
+                    const std::int32_t y = (a.y + (steps == 0 ? 0 : dy * s / steps)) / kSub;
+                    cost[detail::cell(side, x, y)] = 0;
+                }
+            }
+            const core::ValueNoise broad = detail::fieldNoise(seed, nonce, Pass::Sketch, 4, 19, side, rows);
+            const core::ValueNoise fine = detail::fieldNoise(seed, nonce, Pass::Sketch, 5, 7, side, rows);
+            detail::flood(
+                side, cost,
+                [&](std::int32_t, std::int32_t to, std::int32_t dx, std::int32_t dy) {
+                    const std::int32_t x = to % side;
+                    const std::int32_t y = to / side;
+                    // Squared, so that dear ground stands far above cheap and the outline breaks into
+                    // bays and tongues instead of a round blot.
+                    const std::int32_t swell = broad.sample(x, y).toInt();
+                    const std::int32_t grain =
+                        10 + swell * swell * 300 / (255 * 255) + fine.sample(x, y).toInt() * 120 / 255;
+                    return (dx == 0 || dy == 0 ? 10 : 14) * grain / 100;
+                },
+                [](std::int32_t, std::int32_t) {});
+            std::vector<std::int32_t> sorted = cost;
+            const auto last = sorted.begin() +
+                              std::min<std::ptrdiff_t>(count, static_cast<std::ptrdiff_t>(sorted.size()) - 1);
+            std::nth_element(sorted.begin(), last, sorted.end());
+            std::vector<std::uint8_t> area(cost.size(), 0);
+            for (std::size_t i = 0; i < cost.size(); ++i) {
+                area[i] = cost[i] <= *last ? 1 : 0;
+            }
+            return area;
+        }
+
+    }
+
+    void drawElement(Sketch& sketch, std::uint64_t seed, std::uint32_t kindNonce, std::uint32_t nonce,
+                     std::int32_t players, std::int32_t wetness, std::int32_t percent) {
+        core::RandomStream kind = stream(seed, kindNonce, 2);
+        core::RandomStream shape = stream(seed, nonce, 3);
+        Element& element = sketch.element;
+        element = {};
+        element.material = kind.chance(200 + wetness * 6 / 10, 1000) ? Material::Water : Material::Rock;
+        const bool atEdge = element.material == Material::Water ? kind.chance(3, 5) : kind.chance(2, 5);
+
+        // Towns come first: the feature takes what the players can spare.
+        constexpr std::int32_t kTownsNeed = 2500; // tiles per player
+        const std::int32_t room = sketch.width * sketch.height / std::max(players, 1);
+        std::int32_t share = shape.between(100, 230); // per mille of the map
+        share = share * std::clamp(room - kTownsNeed, 0, kTownsNeed) / kTownsNeed;
+        share = share * std::clamp(13 - players, 0, 5) / 5 * percent / 100;
+        if (share < 40) {
+            return;
+        }
+        element.spine = spine(sketch, atEdge, shape);
+        const std::int32_t vertices = (sketch.width + 1) * (sketch.height + 1);
+        element.area = grow(sketch, seed, nonce, element.spine, vertices * share / 1000);
+
+        if (element.material != Material::Rock) {
+            return;
+        }
+        const std::int64_t reach = std::int64_t{sketch.spacing} * kSub;
+        for (Place& place : sketch.places) {
+            for (std::size_t i = 0; i < element.area.size(); i += 3) {
+                const auto x = static_cast<std::int32_t>(i) % (sketch.width + 1);
+                const auto y = static_cast<std::int32_t>(i) / (sketch.width + 1);
+                if (element.area[i] != 0 && squared(place.centre, {x * kSub, y * kSub}) <= reach * reach) {
+                    place.stone = std::max(place.stone, 200);
+                    place.rough = std::max(place.rough, 180);
+                    break;
+                }
+            }
+        }
     }
 
     Sketch drawSketch(std::uint64_t seed, std::uint32_t nonce, std::int32_t width, std::int32_t height) {
@@ -184,7 +322,7 @@ namespace kr::mapgen {
     }
 
     void settleTowns(Sketch& sketch, std::span<const Point> homes) {
-        const std::int64_t reach = std::int64_t{sketch.spacing} * kSub * 3 / 4;
+        const std::int64_t reach = std::int64_t{sketch.spacing} * kSub;
         for (std::size_t player = 0; player < homes.size(); ++player) {
             const Point home = homes[player];
             const auto nearest = std::ranges::min_element(
@@ -252,6 +390,15 @@ namespace kr::mapgen {
     }
 
     namespace detail {
+
+        void stampElement(const mapgen::Sketch& sketch, Masks& masks) {
+            const std::uint8_t value = sketch.element.material == Material::Water ? kWater : kRock;
+            for (std::size_t i = 0; i < sketch.element.area.size(); ++i) {
+                if (sketch.element.area[i] != 0 && masks.keepOpen.values[i] == 0) {
+                    masks.barrier.values[i] = value;
+                }
+            }
+        }
 
         std::int32_t reliefScale(const mapgen::Sketch& sketch, std::size_t vertex) {
             const std::int32_t wild =

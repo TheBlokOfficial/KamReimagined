@@ -209,8 +209,12 @@ namespace kr::mapgen::detail {
     [[nodiscard]] std::int32_t woodBias(const mapgen::Sketch& sketch, std::size_t vertex);
     [[nodiscard]] std::int32_t strayPercent(const mapgen::Sketch& sketch, std::size_t vertex);
 
-    // Character, home centres, regions and borders. False when the homes of this candidate stand too close;
-    // `spacing` is then the nearest distance between two, and the plan has its homes only.
+    // Closes the area of the sketch's main feature in the barrier mask, outside what is kept open.
+    void stampElement(const mapgen::Sketch& sketch, Masks& masks);
+
+    // Home centres, round the sketch's main feature, by player. False when the homes of this candidate
+    // stand too close, one is open to enemies all round or stands alone among them; `spacing` is then the
+    // nearest distance between two homes, held below the least allowed. The plan has its homes only.
     bool layoutHomes(const Context& context, Plan& plan, std::int32_t& spacing);
     void partition(const Context& context, Plan& plan);
     // The long rivers and ridges over the plan's borders, whose paths and relations must be final.

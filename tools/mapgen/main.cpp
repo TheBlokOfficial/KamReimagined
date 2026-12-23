@@ -249,6 +249,10 @@ namespace {
                     color = {170 + (team.r - 170) * mix / 100, 170 + (team.g - 170) * mix / 100,
                              170 + (team.b - 170) * mix / 100};
                 }
+                if (region.kind == mapgen::RegionKind::Element) {
+                    color = plan.sketch.element.material == mapgen::Material::Water ? Color{30, 70, 190}
+                                                                                    : Color{100, 62, 30};
+                }
                 image.fill(x * kScale, y * kScale, kScale, kScale, color);
             }
         }
@@ -310,8 +314,12 @@ namespace {
             for (int x = 0; x < sketch.width; ++x) {
                 const auto i = static_cast<std::size_t>(y * (sketch.width + 1) + x);
                 const Color rough = mix({104, 160, 70}, {160, 100, 40}, sketch.rough[i]);
-                image.fill(x * kScale, y * kScale, kScale, kScale,
-                           mix(rough, {150, 150, 160}, sketch.stone[i]));
+                Color color = mix(rough, {150, 150, 160}, sketch.stone[i]);
+                if (!sketch.element.area.empty() && sketch.element.area[i] != 0) {
+                    color = sketch.element.material == mapgen::Material::Water ? Color{52, 96, 156}
+                                                                               : Color{90, 70, 60};
+                }
+                image.fill(x * kScale, y * kScale, kScale, kScale, color);
             }
         }
         for (const mapgen::Link& link : sketch.links) {
@@ -380,6 +388,18 @@ namespace {
                             " water " + number(crossing.water) + " skew " + number(crossing.skew) + ";";
                 }
             }
+        }
+        const mapgen::Element& element = result.plan.sketch.element;
+        text += "\nelement: ";
+        if (element.area.empty()) {
+            text += "none";
+        } else {
+            text += element.material == mapgen::Material::Water ? "water, " : "rock, ";
+            text += number(std::ranges::count(element.area, std::uint8_t{1})) + " vertices";
+        }
+        text += "\nhomes:";
+        for (const mapgen::Point& home : result.plan.homes) {
+            text += " " + number(home.x / mapgen::kSub) + "," + number(home.y / mapgen::kSub);
         }
         text += "\n";
         for (const std::string& failure : report.failures) {
