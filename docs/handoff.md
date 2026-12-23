@@ -20,9 +20,14 @@ fixing it. In order of strength, with the owner's remarks:
 7. Stone lying as flat patches, or fused by chance with an iron ridge into a two-coloured mountain.
 8. Few reeds, boulders, bushes; tracks that end at the crossing.
 
+**Order.** Coal, then rivers, then stone bridges as the usual crossing, because good maps cross rivers by bridges and
+  rarely by bare land; the causeway stays as a rare second form. Then the rest of the list. One fault at a time: fix it,
+  photograph the same element beside hand-made ones, let a fresh judge look, and only then take the next.
+
 **How to judge.** Pattern book: `screenshots/inspiration/README.md` and `catalog.csv` (search by tag); `capture.py` there
 photographs any map or place in the game. Next blind test: several fresh judges with about 8 pictures each, counting
-only what more than one of them sees.
+only what more than one of them sees, on hand-made places without walls, bridges or ruins. The key of the first test,
+the measuring scripts and before/after sheets are in `screenshots/generator/`.
 
 **In flight.** `feat/mapgen-sketch` (pushed, `54a52622`): slice 1 of the composition sketch, green on its own, not merged
 with `main`; `relief.cpp` will conflict. It waits for the owner to look at `screenshots/generator/sketch.png`;

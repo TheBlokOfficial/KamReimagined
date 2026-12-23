@@ -167,7 +167,7 @@ crossing, ornament), components offer to fill it, and a map must work with any o
 | Stage | Components |
 |---|---|
 | 1 | Composition, relief, rivers with gaps and fords, small streams one can walk through, lakes and ponds, beaches, ridges and scarps, deposits, forests, swamps |
-| 2 | Bridges, dirt roads |
+| 2 | Stone bridges (the usual river crossing, next after coal and rivers), dirt roads |
 | 3 | Waterfalls, walls, castles, ruins (few and good) |
 | 4 | Rare showpieces (a lava gorge, a harbour) |
 
