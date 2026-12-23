@@ -8,6 +8,11 @@ document is deleted, not archived. Language follows CLAUDE.md: everything is Eng
 **Style.** Documents are concise prose with bold run-in titles, like this one. Tables only for data that really is
 tabular, bullets only for real lists.
 
+**Finding a document.** Never list a directory of `docs/`: the names alone cost thousands of tokens. Search
+[decisions/README.md](decisions/README.md) for a word of the topic to find an ADR,
+[research/kam-remake/README.md](research/kam-remake/README.md) for Remake research, and use a content search with a
+result limit for the rest. `CHANGELOG.md` is for players: it is not a source, and nobody reads it outside a release.
+
 **Session start.** Read `status.md`, take the first queue item, read its sources and `handoff.md` if it exists. No
 `handoff.md` means nothing carries over: start from the queue.
 
@@ -44,7 +49,7 @@ Places are relative to `docs/` unless marked otherwise.
 | Remake research | `research/kam-remake/<topic>.md` | What Remake does, with `path:line` citations; index in [research/kam-remake/README.md](research/kam-remake/README.md) | per research slice | when wrong; never for age | ≤ 10 KB per note |
 | Technology research | `research/tech-stack/<topic>.md` | Comparison of libraries or techniques before an ADR | before a technology ADR | never | |
 | Workflow research | `research/agent-workflow/` | Measurements of agent work behind the workflow rules | when a workflow rule is measured | when the rule it backs is gone | |
-| Changelog | `/CHANGELOG.md` (repo root) | Player-visible changes per release | exists once; a line under `[Unreleased]` with each merged player-visible change, and the section gets its version and date when the tag is made | never; entries stay | one short line per change |
+| Changelog | `/CHANGELOG.md` (repo root) | Player-visible changes per release | exists once; the entry of a version is written at its release from the git history since the last tag, and nobody adds lines before that | never; entries stay | per version ~15 short lines under New, Changed and Fixed: what a player gains or notices, one line per feature, no intermediate states, no internals |
 | Strategy | `design/strategy.md` | The owner's knowledge of how to play (counters, habits, mistakes), in Polish; each rule points to the fact it rests on; input to AI heuristics and map evaluation | exists once | never | |
 | Handover note | `handoff.md` | Only what the next session will need and `status.md` does not hold; no session history, no recap of done work | at the end of a session that leaves work in flight, a trap or an open decision; otherwise no note at all | by the next session at its end | ~30 lines |
 

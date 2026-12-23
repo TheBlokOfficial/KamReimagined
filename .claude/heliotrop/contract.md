@@ -88,7 +88,8 @@ ahead on the next slices. A timing measurement that needs an idle machine is lef
 ## Documents
 
 Types, places, templates and rules, including session start and end, are in
-[docs/documents.md](../../docs/documents.md). Owner in-game checks go in no document: the end report says what to
+[docs/documents.md](../../docs/documents.md). No agent lists the directories of `docs/` or touches or reads
+`CHANGELOG.md` outside a release; how to find a document is in documents.md, "Finding a document". Owner in-game checks go in no document: the end report says what to
 check, and silence means acceptance. Only a brief changes an ADR's status.
 
 **Intent, not wording.** Conversation explains what is meant; it is not text for the record. This holds for documents,
