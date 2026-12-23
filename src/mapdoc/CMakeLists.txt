@@ -4,10 +4,12 @@ kr_add_module(mapdoc
         src/brush_height.cpp
         src/brush_kind.cpp
         src/brush_objects.cpp
+        src/compose.cpp
         src/deposit_veins.cpp
         src/display_world.cpp
         src/document.cpp
         src/history.cpp
+        src/layers.cpp
         src/locks.cpp
         src/map_file.cpp
         src/new_map.cpp
