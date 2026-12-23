@@ -34,6 +34,8 @@ The order is the order of work wherever the slices leave a choice.
 | 12 | Layers over the map: passability, grid | yes | C3b |
 | 13 | New map with a chosen size: grass with rare grass variants and slightly uneven ground, one player, nothing else | partly (generator window) | C1 |
 | 14 | Resize a map: tiles added or cut on each of the four sides, shown as a frame on the minimap and applied by a button as one undo step; not live, because a cut also removes houses and units | yes (live) | C5 |
+| 15 | Fog reveal markers: an area of the map a player knows from the start; under dynamic fog it is explored but not watched | yes | C6 |
+| 16 | Dynamic fog as a setting of the map: on or off by default, and optionally locked so the lobby cannot change it; the test match uses it | no | C7 |
 
 ### From Remake, put off
 
@@ -43,7 +45,6 @@ The order is the order of work wherever the slices leave a choice.
 | Random map generator window | phase 11 | the generator is its own phase |
 | Economic or tactical map mode | with a use for tactical maps | skirmish maps are economic |
 | Goals, alliances matrix | after 1.0 | a skirmish uses the default victory rule and teams |
-| Fog reveal markers | after 1.0 | campaign missions |
 | Mission texts, difficulties, scripts | after 1.0 | campaign missions |
 
 ### From Remake, rejected
@@ -630,6 +631,8 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 | C3b | Minimap with houses and units; [the floating box](#the-floating-box) with header, legend and remembered state; L and G | game, data | `minimap.{hpp,cpp}`, `ed/{minimap_view,layers}.cpp`, `data` settings | 600/300 | S2a, C3a |
 | C4 | The left panel of [editor-panel.md](editor-panel.md) | game | `ed/side_column.cpp`, pages | 400/300 | C3b, A1 |
 | C5 | Resize a map on a page of Options: tiles added or cut per side, frame on the minimap, what a cut removes named before applying, one undo step | mapdoc, game | `mapdoc/src/resize.cpp`, `ed/menu_page.cpp` | 800/400 | C2 |
+| C6 | Fog reveal markers on the player's settings page, with their size; the start marker and the reveal markers are drawn for the chosen player only, because their pictures carry no player colour | mapdoc, game | `mapdoc/src/players.cpp`, `ed/players_page.cpp` | ? | C2 |
+| C7 | The map's fog setting (default and lock) in the format, on a page of Options, in the lobby and in the test match | content, game, menu | unmapped | ? | C2 |
 
 **Notes for the next slices.**
 
