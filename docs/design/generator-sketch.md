@@ -105,7 +105,7 @@ Rock and water otherwise stand only on borders between regions, so the element h
 | Passes, valleys (rivers-ridges 6, 7) | a pass where a way must cross a belt; a valley at a calm place ringed by stone places |
 | Relief | `rough` and `stone` set local amplitude; calm places stay level. The base stays level: no large terraces |
 | Ground, groves | dirt and woods follow `rough` and `stone` |
-| Deposit scenes | a home's coal shelf faces its highest-stone neighbour: raised dirt closed by a half ring of ore rock; mine massifs and stone lean on the same side |
+| Deposit scenes | a home's coal lies at the foot of ore rock on the side of its highest-stone neighbour: a long patch in a ring of dirt, sheltered by rock on one or two sides, open at an end; mine massifs and stone lean on the same side |
 
 The sketch proposes and the plan disposes: conditions of play win. The report counts elements asked for and built, so a
 sketch that is regularly ignored is seen.
@@ -160,7 +160,7 @@ Lines read / written are estimates; each ends with a picture and leaves `main` g
 | 1 | Places, `stone` and `rough`, lookup; relief, ground, groves read it; noise helper; tool picture; grid test with control | 900 / 500 | Calm and wild country | none |
 | 2 | One dominant area blocked in the partition; free town search, teams by nearness, Exposure and Solitude | 900 / 500 (may split) | A dominant feature, homes round it | 1 |
 | 3 | Belt and river spines as forced borders, handed to the chains | 800 / 350 | The sketched river or ridge | 2; rivers-ridges 1, 3, 5 |
-| 4 | Coal shelf facing the highest-stone neighbour | 700 / 250 | Coal in a half ring | 2 |
+| 4 | Coal at the foot of rock, towards the highest-stone neighbour | 700 / 250 | Coal sheltered by rock | 2 |
 | 5 | Rectangular maps through plan, masks, passes, tool (row 11.8) | 900 / 500 (may split) | Wide and tall maps | 1 |
 
 The first version has one element per map and no secondary elements or showpiece.
