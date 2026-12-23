@@ -11,4 +11,4 @@ kr_add_module(net
         src/loopback.cpp
         src/message.cpp)
 
-target_link_libraries(kr_net PRIVATE thirdparty::enet)
+target_link_libraries(kr_net PRIVATE thirdparty::enet iphlpapi)

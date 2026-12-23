@@ -26,7 +26,9 @@ namespace kr::game {
         if (!unpacked) {
             return fail(net::StartFailedReason::Decode, "the snapshot names no mission mode");
         }
-        if ((unpacked->mode == content::MissionMode::Fight) != start.fightMode) {
+        // The start's flag only forces fight mode: a tactic map is played as a fight without it, so only a
+        // forced fight that the world lacks is a mismatch.
+        if (start.fightMode && unpacked->mode != content::MissionMode::Fight) {
             return fail(net::StartFailedReason::Decode, "the snapshot's mode differs from the start's");
         }
         if (snapshot.inputDelay != start.inputDelay) {

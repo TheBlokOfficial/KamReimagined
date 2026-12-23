@@ -4,6 +4,7 @@ kr_add_module(mapgen
         src/accept.cpp
         src/barriers.cpp
         src/chains.cpp
+        src/crossings.cpp
         src/document.cpp
         src/generate.cpp
         src/ground.cpp

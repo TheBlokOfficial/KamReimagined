@@ -23,7 +23,9 @@ namespace kr::net {
     public:
         virtual ~BeaconSocket() = default;
 
-        // True if sent in full to the IPv4 broadcast address and broadcast permission cleared.
+        // Sends to the IPv4 limited broadcast address and to the broadcast address of every local IPv4
+        // subnet, so a listener may hear one call more than once and under several source addresses. True if
+        // sent in full to at least one of them and broadcast permission cleared.
         virtual bool broadcast(std::span<const std::byte> bytes) = 0;
 
         // Only numeric unicast destinations with a nonzero port. False on failure.

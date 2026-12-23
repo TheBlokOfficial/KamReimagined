@@ -94,10 +94,16 @@ already has a built town. The generator does not touch buildings; it only knows 
   but nobody stands alone among enemies, and help can reach the player in front.
 - **Teams.** Two to four teams or free for all; two teams need not face each other as two halves. Proposed for three
   or more teams: a shared middle, so each team watches one side.
+- **Equal means, not equal looks.** By default every player starts with about the same amount of each ore and about the
+  same number of places where a mine really fits, iron above all, because not every shape of mountain takes one. The
+  arrangement differs freely. A setting loosens this from competitive to uneven; the conditions of play hold at any
+  value. Coal follows from what the gold and iron at a start need to be used up.
+- **A map without iron** is valid when no player has any: everybody then fights with leather and wood, without the
+  highest tier. Iron missing for only some of the players is a fault, on an uneven map too.
 - **Fairness** is judged between teams, not between players. For an even map the plan is mirrored or rotated and the
   terrain made separately, because mine sites and slopes do not survive a mirror; equal amounts in a different
   arrangement are the model. Symmetry is an option of the generator, not of editing by hand. Uneven maps are welcome,
-  but every player always keeps the full set of deposits, room for a town and a connection.
+  but every player always keeps the full set of deposits the map offers, room for a town and a connection.
 
 ### Look
 
@@ -109,11 +115,12 @@ already has a built town. The generator does not touch buildings; it only knows 
   and ends in a sea, in a swamp, or by spreading into smaller streams. The animated water tiles flow along its course.
   Rivers run mostly down the screen, because the camera shows a drop only from the front, so a waterfall cannot flow
   upwards.
-- **A crossing does not end the river.** It is a causeway of land laid straight across the flow, like a bridge: a narrow,
-  nearly rectangular strip with even edges, and water of the same width and direction on both sides, so the eye joins
-  the river under it. An irregular gap reads as two separate rivers. The other
-  form is a shallow: the river turns marshy for a few tiles and flows on. Open swamp and grassy water cannot be walked, only
-  the swamp's grass shores can, so the marsh must leave a connected way over such shores and grass.
+- **A crossing does not end the river.** It is a causeway of land laid across the flow, like a bridge, always along a row
+  or a column of tiles, never on a diagonal. Only the strip is regular: its two sides are filled in evenly, and its
+  ground is raised a little along one side. The river on both sides keeps its own irregular banks, width and direction, so
+  the eye joins it under the strip; it is never straightened into a rectangle to fit the crossing. A second form, a
+  marshy shallow, is open: open swamp and grassy water cannot be walked, only the swamp's grass shores can, and the
+  first tries read as a gap.
 - **Trees stand on dry ground.** None at a point touched by a tile that shows water or a shore, even where it is legal.
 - **Frame of the map.** A map can be composed as one slope of land: mountains with waterfalls along the top, rivers
   running down from them, and a sea or a large lake at the bottom or in a corner that they flow into. Both ends also
@@ -137,8 +144,9 @@ already has a built town. The generator does not touch buildings; it only knows 
   water in jagged, fractal teeth, snow is soft, rock furrowed, a beach follows the bank, dirt frays into the grass.
 - **Every patch has a reason.** Dirt is worn meadow: at crossings and ways, behind a rock, under a scarp, round coal. No
   ground kind or deposit lies somewhere only because noise put it there.
-- **Deposits are scenes.** They grow out of ridges instead of lying as separate lumps on a meadow. Coal, for example,
-  lies on a slightly raised shelf of dirt, closed by a half ring of scarp or ore rock.
+- **Deposits are scenes.** A deposit is composed with what surrounds it, not dropped where there was
+  room. Coal may lie at the foot of an iron mountain in a ring of dirt, sheltered by rock and open at an end, or in the
+  middle of a meadow framed by groves with hills behind them.
 - **Foot of a mountain.** The tile where soft ground meets rock is a transition and stays at the level of the ground; the
   climb begins on the first tile that is rock at all corners. Only a scarp lets the ground itself rise to the edge.
 - **Calm base, local relief.** A map has no large areas at different levels. Mountains, scarps and waterfalls are
@@ -161,7 +169,7 @@ crossing, ornament), components offer to fill it, and a map must work with any o
 | Stage | Components |
 |---|---|
 | 1 | Composition, relief, rivers with gaps and fords, small streams one can walk through, lakes and ponds, beaches, ridges and scarps, deposits, forests, swamps |
-| 2 | Bridges, dirt roads |
+| 2 | Stone bridges (the usual river crossing, next after coal and rivers), dirt roads |
 | 3 | Waterfalls, walls, castles, ruins (few and good) |
 | 4 | Rare showpieces (a lava gorge, a harbour) |
 

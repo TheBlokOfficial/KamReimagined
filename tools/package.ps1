@@ -53,7 +53,19 @@ try {
         $source = "$MainCheckout/build/debug/_deps/$($_.ToLower())-src"
         if (Test-Path $source) { "-DFETCHCONTENT_SOURCE_DIR_$_=$source" }
     }
-    cmake -S . -B $BuildDir -G Ninja -DCMAKE_BUILD_TYPE=Release -DKR_BUILD_TESTS=OFF -DKR_PLAYER_BUILD=ON @deps | Select-Object -Last 1
+    # CMake keeps the compiler a build directory was first configured with, whatever PATH says, and an IDE that opened
+    # the directory leaves its own there. Its libraries do not link with this build, so such a directory starts afresh.
+    $fresh = @()
+    $cache = Join-Path $BuildDir "CMakeCache.txt"
+    if (Test-Path $cache) {
+        $cached = Select-String -Path $cache -Pattern '^CMAKE_CXX_COMPILER:\w+=(.+)$' | Select-Object -First 1
+        $wanted = $krBin["g++.exe"].Replace("\", "/")
+        if ($cached -and (Split-Path $cached.Matches[0].Groups[1].Value).Replace("\", "/") -ne $wanted) {
+            Write-Host "package: $BuildDir was configured with another compiler, configuring it afresh"
+            $fresh = @("--fresh")
+        }
+    }
+    cmake @fresh -S . -B $BuildDir -G Ninja -DCMAKE_BUILD_TYPE=Release -DKR_BUILD_TESTS=OFF -DKR_PLAYER_BUILD=ON @deps | Select-Object -Last 1
     if ($LASTEXITCODE -ne 0) { throw "configure failed" }
 
     cmake --build $BuildDir

@@ -131,6 +131,7 @@ Notes on the behaviour of the reference [KaM Remake](https://github.com/reyandme
 | [terrain-tiles.md](terrain-tiles.md) | Terrain | Tile identity: `tiles.json` flags, terrain kinds, editor brushes, stone mining, role of height, random map generator |
 | [terrain-resources.md](terrain-resources.md) | Terrain | Deposits, fields and terrain flattening under a house (Q1, Q2, Q7) |
 | [map-composition.md](map-composition.md) | Terrain | Composition of 18 hand-made multiplayer maps: starts, separators, crossings, landmarks |
+| [mountain-shape.md](mountain-shape.md) | Terrain | Folds, outline and ore stages of hand-made mountains, with a generator recipe |
 | [bridges-waterfalls.md](bridges-waterfalls.md) | Terrain | Tiles, sizes and heights of hand-made bridges, waterfalls and walls |
 | [water-flow.md](water-flow.md) | Terrain | Water flow direction: tile rotation and animation, carrying a direction from the generator, waterfall, swamp and sea |
 | [editor-panels.md](editor-panels.md) | Editor | What the pages of Remake's map editor show, from the owner's screenshots; what is worth taking |
