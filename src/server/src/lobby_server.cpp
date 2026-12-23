@@ -171,23 +171,12 @@ namespace kr::server {
         if (map == nullptr) {
             return std::nullopt;
         }
-        const std::optional<std::uint32_t> hash = mapHash(*map);
+        // Read at every call: a map's files can be changed in place while the server runs.
+        const std::optional<std::uint32_t> hash = content::mapContentHash(*map);
         if (!hash) {
             return std::nullopt;
         }
         return host::lobbyMap(*map, *hash);
-    }
-
-    std::optional<std::uint32_t> LobbyServer::mapHash(const content::MapEntry& map) {
-        auto cached = m_mapHashes.find(map.name);
-        if (cached == m_mapHashes.end()) {
-            const std::optional<std::uint32_t> hash = content::mapContentHash(map);
-            if (!hash) {
-                return std::nullopt;
-            }
-            cached = m_mapHashes.emplace(map.name, *hash).first;
-        }
-        return cached->second;
     }
 
     void LobbyServer::step(std::uint64_t nowMs) {
@@ -266,8 +255,8 @@ namespace kr::server {
             saved = SavedStartSource{.path = savePath(description->name), .description = *description};
         }
         MatchBuild build = ServerMatch::build(
-            start, m_maps, [this](const content::MapEntry& map) { return mapHash(map); }, m_data, m_log,
-            saved ? &*saved : nullptr);
+            start, m_maps, [](const content::MapEntry& map) { return content::mapContentHash(map); }, m_data,
+            m_log, saved ? &*saved : nullptr);
         if (!build.match) {
             abort(build.failure, "build", build.detail);
             return;

@@ -28,7 +28,8 @@ namespace kr::host {
         std::optional<content::MapFog> fog{};
     };
 
-    // Finds a map by the key a SetMap request names; none for an unknown key.
+    // Finds a map by the key a SetMap request names; none for an unknown key. The room asks again at Start,
+    // so the answer has to follow the map's files as they are at the call.
     using LobbyMapLookup = std::function<std::optional<LobbyMap>(std::string_view key)>;
 
     // Parsed network save metadata supplied by the caller, with the original match seed, speed in tenths
@@ -95,6 +96,8 @@ namespace kr::host {
     // holds (none on a map that blocks colours: each shows the map's own). Owner only: map, options, slot
     // kinds (Open or Closed, never Human: the room has no computer slots), kick, ban, promote, start. A new
     // map or new options take back every guest's ready, a new map puts every location back to Random.
+    // A Start on a map whose hash changed since it was chosen starts nothing: the room takes the changed
+    // map as a new one and broadcasts it.
     // In save mode the save fixes the setup and the room seats humans on saved hands; Start needs every
     // seated human on a saved hand and ready, but no saved hand has to be taken. Chat:
     // All to every joined peer, Team to the sender's team (team 0: the sender only), Whisper to the target
@@ -297,6 +300,8 @@ namespace kr::host {
         [[nodiscard]] bool startSaved();
         [[nodiscard]] bool sendStart(net::MatchStart matchStart);
         void seatOnNamedHand(std::size_t row);
+        // Takes `map` (none: no map) as the room's: its hash and fog, every location Random, no guest ready.
+        void adoptMap(std::optional<LobbyMap> map);
         [[nodiscard]] bool relay(net::PeerId peer, const net::LobbyChatPost& post);
         // The delivery shared by both phases; a null `reachable` means every seated human.
         [[nodiscard]] bool deliver(net::PeerId peer, const net::LobbyChatPost& post,

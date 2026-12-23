@@ -516,19 +516,8 @@ namespace kr::host {
                 }
             }
             m_saveRequest.reset();
-            m_map = std::move(map);
-            m_state.fog = m_map && m_map->fog ? m_map->fog->dynamic : m_ownerFog;
             m_state.mapKey = request.text;
-            m_state.mapHash = m_map ? m_map->hash : 0;
-            for (LobbySlotState& slot : m_state.slots) {
-                slot.location = net::kRandomLocation;
-                slot.mapBytesDone = 0;
-                slot.mapBytesTotal = 0;
-                if (!m_map || m_map->blockTeams) {
-                    slot.team = 0;
-                }
-            }
-            unreadyGuests();
+            adoptMap(std::move(map));
             return true;
         }
         case net::LobbyRequestKind::SetOptions: {
@@ -606,6 +595,16 @@ namespace kr::host {
         }
         if (!m_map) {
             return false;
+        }
+        std::optional<LobbyMap> current = m_lookup(m_state.mapKey);
+        if (!current) {
+            return false;
+        }
+        // The map's files changed since it was chosen. The players checked the old ones, so instead of
+        // starting, the room shows the new hash and they check and ready again.
+        if (current->hash != m_state.mapHash) {
+            adoptMap(std::move(current));
+            return true;
         }
         std::vector<std::uint8_t> free = m_map->humanLocations;
         std::ranges::sort(free);
@@ -877,6 +876,21 @@ namespace kr::host {
         send(peer,
              net::JoinRefused{.reason = reason, .hostLabel = m_policy ? m_policy->label : std::string{}});
         dropAndReport(peer, net::DisconnectReason::Closed);
+    }
+
+    void LobbyRoom::adoptMap(std::optional<LobbyMap> map) {
+        m_map = std::move(map);
+        m_state.fog = m_map && m_map->fog ? m_map->fog->dynamic : m_ownerFog;
+        m_state.mapHash = m_map ? m_map->hash : 0;
+        for (LobbySlotState& slot : m_state.slots) {
+            slot.location = net::kRandomLocation;
+            slot.mapBytesDone = 0;
+            slot.mapBytesTotal = 0;
+            if (!m_map || m_map->blockTeams) {
+                slot.team = 0;
+            }
+        }
+        unreadyGuests();
     }
 
     void LobbyRoom::unreadyGuests() {

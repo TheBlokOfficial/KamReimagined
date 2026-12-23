@@ -74,7 +74,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 
 ## Infrastructure
 
-- **B-118** (2026-12-23) `tools/kr.ps1 format -All` fails on Windows because the file list is longer than a command line; pass the files in batches.
 - **B-040** (2026-12-01) Phase 4 risk audit leftovers (session 139).
   - The pending-command view replays the queue in insertion order while `World::tick` stable-sorts by hand first, and computes `SetDeliveryMode` with the pre-tick `m_tick` (display only).
   - A match saved after it was decided does not reopen its results screen on load.
@@ -111,7 +110,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - `EnetTransport::disconnect` uses `enet_peer_disconnect_later`, so for an already lost peer the `Disconnected` event arrives only at ENet's timeout (30 s); only a delay in freeing the slot. `enet_peer_disconnect_now` raises no event, and callers wait for it (`PeerRouter` forgets the peer and reports the loss on it, the server logs `disconnect`), so the transport would have to queue a `Disconnected` entry of its own.
   - A scenario goal tree `All(Lost(h1), Lost(h2))` holds with only h1 absent (`World::updateGoals`); real missions name one other hand, so only hand-written scenario trees can hit it.
 - **B-103** (2026-12-22) The multiplayer plumbing stays in `Shell` until a multiplayer feature needs it moved (ADR-0054); the maps for a `MultiplayerSession`, with their known gaps, are `docs/recon/phase9-recon/mp-session-a.md` and `mp-session-b.md` at commit `958142af`.
-- **B-105** (2026-12-22) `tools/check.ps1` blames a missing Remake data directory for every skipped test, also when the test needs something else (`KR_TEST_LAN_IPV4` for the network test).
 - **B-104** (2026-12-22) Asset ids and UI sound clean-up, deferred by the owner: it changes nothing for the player. Do it when our own sounds, graphics or texts replace the originals; until then new texts and sounds get a named constant.
   - Sound: `Shell` loads the clips, holds the click sounds with their number in `sounds.dat` and drives the music; all of it belongs beside `SoundDirector`.
   - Texts: Remake text numbers are constants spread over about 30 files, plus about 108 bare numbers in `texts.text(N)`; one file of named ids, and a translation layer only if our own languages need it.

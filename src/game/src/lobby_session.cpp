@@ -255,7 +255,8 @@ namespace kr::game {
               kOwnerPeer,
               [this, maps](std::string_view key) -> std::optional<host::LobbyMap> {
                   if (const content::MapEntry* map = findLobbyMap(maps, key)) {
-                      if (const std::optional<std::uint32_t> hash = cachedMapHash(*map)) {
+                      // Read at every call: a map's files can be changed in place while the lobby is open.
+                      if (const std::optional<std::uint32_t> hash = content::mapContentHash(*map)) {
                           return lobbyMap(*map, *hash);
                       }
                   }
@@ -266,17 +267,6 @@ namespace kr::game {
         sendToRoom(net::LobbyJoin{.name = std::move(name), .flag = flag});
     }
 
-    std::optional<std::uint32_t> LobbySession::cachedMapHash(const content::MapEntry& map) {
-        if (const auto found = m_mapHashes.find(map.name); found != m_mapHashes.end()) {
-            return found->second;
-        }
-        const std::optional<std::uint32_t> hash = content::mapContentHash(map);
-        if (hash) {
-            m_mapHashes.emplace(map.name, *hash);
-        }
-        return hash;
-    }
-
     void LobbySession::sendToRoom(const net::Message& message) {
         static_cast<void>(m_link.second->send(kRoomPeer, net::encodeMessage(message)));
     }
@@ -284,7 +274,7 @@ namespace kr::game {
     void LobbySession::send(const menu::LobbyRequest& request) {
         for (const net::Message& message :
              wireRequests(request, m_state, m_maps,
-                          [this](const content::MapEntry& map) { return cachedMapHash(map); })) {
+                          [](const content::MapEntry& map) { return content::mapContentHash(map); })) {
             sendToRoom(message);
         }
     }
@@ -353,8 +343,8 @@ namespace kr::game {
                                               .target = line->target});
             } else if (const auto* start = std::get_if<net::MatchStart>(&*message)) {
                 if (std::optional<content::MatchRequest> request =
-                        lobbyMatchRequest(*start, kOwnerPeer, m_maps, [this](const content::MapEntry& map) {
-                            return cachedMapHash(map);
+                        lobbyMatchRequest(*start, kOwnerPeer, m_maps, [](const content::MapEntry& map) {
+                            return content::mapContentHash(map);
                         })) {
                     events.emplace_back(std::move(*request));
                 } else {

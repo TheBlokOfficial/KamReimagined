@@ -147,7 +147,10 @@ try {
         $skipped = @(Select-String -Path $log -Pattern "\*\*\*Skipped" | ForEach-Object { $_.Line }).Count
         Write-Host "check: $skipped test(s) skipped"
         if ($skipped -gt 0) {
-            Write-Warning "$skipped test(s) skipped, they never ran. Data dir: $dataDir $(if ($dataDirMissing) { '(MISSING)' } else { '(exists)' }). Set KR_KAM_REMAKE_DIR or -RemakeDir to the Remake installation."
+            $why = if ($dataDirMissing) {
+                " Data dir $dataDir is MISSING: set KR_KAM_REMAKE_DIR or -RemakeDir to the Remake installation."
+            } else { " The reason of each is in the log." }
+            Write-Warning "$skipped test(s) skipped, they never ran.$why"
         }
         if ($code -ne 0) { throw "tests failed" }
     }
