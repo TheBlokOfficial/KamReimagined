@@ -13,8 +13,8 @@ namespace kr::game {
         // The tabs' pictures (GUI.rxx) and hints: Terrain, Town, Players, Menu. The menu's is the match's.
         constexpr std::array<std::int32_t, kEditorTabCount> kTabSprites{381, 589, 392,
                                                                         kTabIconSprite + kTabCount - 1};
-        constexpr std::array<std::uint32_t, kEditorTabCount> kTabHints{891, data::kTextEditorTownPlanning,
-                                                                       data::kTextEditorTitlePlayer, 397};
+        constexpr std::array<std::uint32_t, kEditorTabCount> kTabHints{
+            891, data::kTextEditorTownPlanning, data::kTextEditorTitlePlayer, kTabHintText + 3};
         constexpr std::uint32_t kUndoText = 783;
         constexpr std::uint32_t kRedoText = 782;
 

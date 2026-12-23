@@ -26,6 +26,7 @@ namespace kr::mapdoc {
         std::uint8_t tileBase = sim::kTileBaseNone;
         std::uint8_t mineSite = 0;
         std::uint8_t deposit = sim::kDepositNone;
+        std::uint8_t style = 0; // data::makeTileStyle
         // The saved look; default and never written on a map without one.
         data::TileLook look{};
 

@@ -69,6 +69,11 @@ namespace kr::render {
         // kind's tile or one of its random-tiling variants. False for Custom or an unknown kind.
         [[nodiscard]] bool isPlainLookOf(const data::TileLook& look, std::uint8_t kind) const noexcept;
 
+        // For a two-kind ready tile with an opposite animation (data::ComboTile::reversedTileId): the one of
+        // the pair whose water runs with the water beside it turned by `turn` quarter turns. Every other
+        // look is returned as it is.
+        [[nodiscard]] data::TileLook alignedWithFlow(data::TileLook look, std::uint8_t turn) const noexcept;
+
     private:
         // The Remake's mask types other than tmtNone, in its enum order; index into m_maskImages.
         static constexpr std::size_t kMaskLayoutCount = 7;
@@ -93,6 +98,8 @@ namespace kr::render {
         std::array<std::array<std::uint8_t, 2>, kMaskLayoutCount> m_maskImages{};
         bool m_hasMasks = false;
         std::uint8_t m_blendingLvl = 0;
+        // The combo tiles with an opposite animation: {tile, reversed}.
+        std::vector<std::array<std::uint16_t, 2>> m_reversed;
     };
 
     // True when both arrays of `saved` have the sizes of `view`; a saved look of another size is ignored.
@@ -115,7 +122,11 @@ namespace kr::render {
     // computed: it keeps its saved look whatever the corners, and without one shows tile 0. A saved look that
     // does not fit the view counts as none. A tile with a deposit takes its look from the deposit, never from
     // its corners: the saved look while it shows the same deposit state, else a variant picked by a hash of
-    // (x, y, mapSeed, deposit). Same precondition as computedTileLook.
+    // (x, y, mapSeed, deposit). The tile's style (saved.styles) is applied on top: a fixed turn rotates a
+    // tile of one kind, a deposit and the base under transition layers, and picks the matching one of a
+    // pair of opposite shore animations; "plain" shows the kind's base tile, or the first tile of the same
+    // deposit state, instead of a variant. A tile with a Custom corner takes no style. Same precondition as
+    // computedTileLook.
     [[nodiscard]] data::TileLook tileLook(const sim::TerrainView& view, const TerrainStyle& style,
                                           const data::SavedTerrainLook& saved, std::int32_t x, std::int32_t y,
                                           std::uint64_t mapSeed) noexcept;

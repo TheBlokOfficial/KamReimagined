@@ -145,8 +145,18 @@ namespace kr::game {
         void setMasked(bool masked) noexcept { m_masked = masked; }
         // Whether a left press picks the kind under the pointer; read at the press.
         void setPicking(bool picking) noexcept { m_picking = picking; }
+        // Whether the painted tiles may take variants of the kind's picture.
+        [[nodiscard]] bool variants() const noexcept { return m_variants; }
+        void setVariants(bool variants) noexcept { m_variants = variants; }
+        // Whether each tile painted with `kind` is turned by its place; remembered for every kind.
+        [[nodiscard]] bool randomTurn(sim::TerrainKind kind) const noexcept;
+        void setRandomTurn(sim::TerrainKind kind, bool random) noexcept;
+        // Turns by a quarter clockwise the direction tiles are laid in while the turn is not random.
+        void turn() noexcept { m_turn = static_cast<std::uint8_t>((m_turn + 1U) % 4U); }
 
     private:
+        // The style a stroke of the chosen kind lays. Precondition: a kind is chosen.
+        [[nodiscard]] std::uint8_t style() const noexcept;
         // Whether the brush is centred on a vertex, which an even size is; else on a tile.
         [[nodiscard]] bool onVertex() const noexcept { return m_area.size % 2 == 0; }
         [[nodiscard]] sim::TilePos centreOf(const EditorSession& session, sim::TilePos tile) const noexcept;
@@ -162,6 +172,13 @@ namespace kr::game {
         bool m_painting = false; // the running stroke paints; not the one that picks
         bool m_masked = false;
         std::optional<sim::TerrainKind> m_mask; // of the running stroke
+        bool m_variants = true;
+        // Bit n: the kind of number n is laid in one direction. Water starts so, so that a river flows one
+        // way without the author doing anything.
+        std::uint32_t m_fixedTurns = 1U << static_cast<unsigned>(sim::TerrainKind::Water) |
+                                     1U << static_cast<unsigned>(sim::TerrainKind::FastWater) |
+                                     1U << static_cast<unsigned>(sim::TerrainKind::GrassyWater);
+        std::uint8_t m_turn = 0; // quarter turns clockwise
         std::uint8_t m_slope = mapdoc::kMaxDepositSlope;
         std::optional<sim::TilePos> m_lastSample; // the centre the drag painted last
         bool m_lastOnVertex = false;              // whether m_lastSample is a vertex
@@ -271,6 +288,8 @@ namespace kr::game {
         ui::ControlId m_square = ui::kNoControl;
         ui::ControlId m_kindControls = ui::kNoControl; // the panel of the kind tool's own controls
         ui::ControlId m_kindSlope = ui::kNoControl;
+        ui::ControlId m_variants = ui::kNoControl;
+        ui::ControlId m_randomTurn = ui::kNoControl;
         ui::ControlId m_mask = ui::kNoControl;
         std::vector<Swatch> m_swatches;
         ui::ControlId m_heightControls = ui::kNoControl; // the panel of the height tool's own controls

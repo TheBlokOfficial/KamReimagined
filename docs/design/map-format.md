@@ -113,6 +113,9 @@ written in the table's order. A 64x64 map stores `height` as `rawSize` 4225.
 | `look` | tile, 16 | `TileLook`: `u16` base, rotation, blending, 3 x (kind, mask, rotation, corners) | no, only with `lookKinds` |
 | `lookKinds` | vertex, 1 | `SavedTerrainLook::kindSnapshot` | with `look` |
 | `roadOwner` | tile, 1 | player who owns the tile's road, 255 for none; only the colour depends on it | no: absent, every road is neutral |
+| `tileStyle` | tile, 1 | the author's choice for the picture: bits 0-2 rotation (0 by place, 1..4 quarter turns 0..3), bit 3 the kind's base picture instead of a variant; only drawing reads it | no: absent or 0, no choice |
+
+A save carries the tile styles with the look in its session (save container version 11); they are not world state.
 
 `lookKinds` keeps the snapshot the look was made for, so a tile whose corners were repainted draws from its kinds
 instead of its stale saved tile. Painted maps omit both layers. A `look` entry with base 0xFFFF is legal and means "no
@@ -142,6 +145,7 @@ are measured (passability relabel 24 ms at 1024, [terrain-state.md](terrain-stat
   one unit per tile. `perRow` is 1 to the member count; stock 0 to 65 535; stage, condition and fish count within the
   ranges of the import. Title and author are at most 200 and description at most 4000 bytes, UTF-8, without control
   characters other than line breaks.
+- Tile style: rotation field at most 4, no bit above 3.
 - Look: rotation below 4, layer kind valid, tile and mask numbers inside the tables. Kind `Custom` is legal only on a
   map with `look`, because nothing else can draw it.
 - The map list reads only the JSON, never the layers.

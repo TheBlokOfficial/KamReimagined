@@ -273,6 +273,8 @@ namespace {
                          .blendingLvl = 15,
                          .layers = {{{.kind = 2, .maskImage = 19, .rotation = 3, .corners = 15}}}};
         look.kindSnapshot.assign((kWidth + 1) * (kHeight + 1), 4);
+        look.styles.assign(kWidth * kHeight, 0);
+        look.styles[1] = kr::data::makeTileStyle(3, false);
         addContent(document);
         return document;
     }
@@ -295,6 +297,7 @@ namespace {
         CHECK(std::ranges::equal(left.deposits(), right.deposits()));
         CHECK(a.map.look.looks == b.map.look.looks);
         CHECK(a.map.look.kindSnapshot == b.map.look.kindSnapshot);
+        CHECK(a.map.look.styles == b.map.look.styles);
         checkSameContent(a, b);
         CHECK(right.tileWrites().empty());
         CHECK(right.vertexWrites().empty());
@@ -484,6 +487,21 @@ TEST_CASE("a map without the road owner layer reads with neutral roads", "[conte
     const auto read = kr::content::readKrMap(parts.write(dir), rules());
     REQUIRE(read.ok());
     checkSame(document, *read.document);
+}
+
+TEST_CASE("a map without tile styles has no layer for them and reads as having none", "[content][kr_map]") {
+    const fs::path dir = freshDir("kr_map_no_styles");
+    MapDocument document = makeDocument();
+    document.map.look.styles.assign(kWidth * kHeight, 0);
+    REQUIRE(kr::content::writeKrMap(dir, "m", document, rules()).empty());
+    Parts parts = takeApart(dir);
+    CHECK(std::ranges::none_of(parts.layers, [](const Layer& layer) { return layer.name == "tileStyle"; }));
+    const auto read = kr::content::readKrMap(dir / "m.krmap", rules());
+    REQUIRE(read.ok());
+    CHECK(read.document->map.look.styles.empty());
+
+    document.map.look.styles[0] = 5; // a turn past the last one
+    CHECK_FALSE(kr::content::writeKrMap(dir, "m", document, rules()).empty());
 }
 
 TEST_CASE("a broken map file is refused with its error", "[content][kr_map]") {

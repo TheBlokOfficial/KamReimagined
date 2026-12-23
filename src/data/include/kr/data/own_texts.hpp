@@ -115,6 +115,11 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorDepositSlopeHint = kOwnTextBase + 280;
     inline constexpr std::uint32_t kTextEditorMask = kOwnTextBase + 281;
     inline constexpr std::uint32_t kTextEditorMaskHint = kOwnTextBase + 282;
+    // The ground brush's checkboxes for picture variants and for the rotation of the tiles, with hints.
+    inline constexpr std::uint32_t kTextEditorVariants = kOwnTextBase + 290;
+    inline constexpr std::uint32_t kTextEditorVariantsHint = kOwnTextBase + 291;
+    inline constexpr std::uint32_t kTextEditorRandomTurn = kOwnTextBase + 292;
+    inline constexpr std::uint32_t kTextEditorRandomTurnHint = kOwnTextBase + 293;
     // The map editor's object page: the categories, what the chosen category's hint adds (%d its density),
     // the replace checkbox, the tree ages, and the ground page's checkbox that scatters objects.
     inline constexpr std::uint32_t kTextEditorTrees = kOwnTextBase + 300;

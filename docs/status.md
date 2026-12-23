@@ -33,9 +33,9 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Format mapy | [0055](decisions/0055-own-map-format.md) | 9/9 | ✓ |
 | Nakładki | [0056](decisions/0056-gizmo-module.md) | 6/6 | ✓ |
 | Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 7/7 | ✓ |
-| Edytor: teren | | 2/4 | w toku |
+| Edytor: teren | | 4/4 | ✓ |
 | Edytor: baza i gracze | | 8/8 | ✓ |
-| Edytor: menu i sprawdzanie | | 4/5 | w toku |
+| Edytor: menu i sprawdzanie | | 4/6 | w toku |
 
 ## Plasterki
 
@@ -47,9 +47,8 @@ Opis każdego plasterka jest w tabeli jego projektu: F w [map-format.md](design/
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| A3 | Edytor: teren | Strona obiektów: kamienie, ruiny i reszta obok drzew; przy okazji złoże kładzione pędzlem usuwa zapisany obrazek kafla, a malowanie może rozsiewać pasujące obiekty ([opcje pędzla](research/kam-remake/editor-brush-options.md)) | 400/250 | | | |
-| A5 | Edytor: teren | Usunięcie starego pędzla `--terrain-editor` | 500/-400 | | | |
 | C2 | Edytor: menu i sprawdzanie | Sprawdzanie błędów mapy (co nie pozwala jej ruszyć lub straciło miejsce po malowaniu), lista i F3 | 250/200 | | | |
+| C5 | Edytor: menu i sprawdzanie | Zmiana rozmiaru mapy: ile kafli dodać lub uciąć z każdej strony, ramka na minimapie, zastosowanie przyciskiem, cofane jednym krokiem | 800/400 | | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
 [ADR-0054](decisions/0054-scope-of-1-0.md).

@@ -189,6 +189,14 @@ namespace kr::render {
                     static_cast<std::int16_t>(i);
             }
         }
+        m_reversed.clear();
+        for (const data::ComboTransition& combo : m_transitions.combos) {
+            for (const std::optional<data::ComboTile>& tile : combo.byUpperCorners) {
+                if (tile && tile->reversedTileId) {
+                    m_reversed.push_back({tile->tileId, *tile->reversedTileId});
+                }
+            }
+        }
         m_randomTilingIndex.assign(kindCount, -1);
         m_randomTilingWeight.assign(m_transitions.randomTiling.size(), 0);
         for (std::size_t i = 0; i < m_transitions.randomTiling.size(); ++i) {
@@ -314,6 +322,24 @@ namespace kr::render {
         const data::RandomTiling& tiling = m_transitions.randomTiling[static_cast<std::size_t>(tilingIndex)];
         return std::any_of(tiling.variants.begin(), tiling.variants.end(),
                            [&](const data::RandomTileVariant& v) { return v.tileId == look.baseTile; });
+    }
+
+    data::TileLook TerrainStyle::alignedWithFlow(data::TileLook look, std::uint8_t turn) const noexcept {
+        for (const auto& [tile, reversed] : m_reversed) {
+            if (look.baseTile != tile && look.baseTile != reversed) {
+                continue;
+            }
+            // Water flows the way its tile is turned. The first of the pair fits a flow one quarter turn
+            // past the shore's own rotation, the second one a quarter turn short of it.
+            const unsigned relative = (static_cast<unsigned>(turn) - look.rotation) & 3U;
+            if (relative == 1U) {
+                look.baseTile = tile;
+            } else if (relative == 3U) {
+                look.baseTile = reversed;
+            }
+            break;
+        }
+        return look;
     }
 
     data::TileLook TerrainStyle::solidLook(std::uint8_t kind, std::uint32_t variantHash) const noexcept {
@@ -458,8 +484,8 @@ namespace kr::render {
         // Look of a tile with a deposit; nullopt when it has none or the table cannot draw it.
         std::optional<data::TileLook> depositTileLook(const sim::TerrainView& view, const TerrainStyle& style,
                                                       const data::SavedTerrainLook& saved, bool hasSaved,
-                                                      std::int32_t x, std::int32_t y,
-                                                      std::uint64_t mapSeed) noexcept {
+                                                      std::int32_t x, std::int32_t y, std::uint64_t mapSeed,
+                                                      bool plain) noexcept {
             const std::size_t index = tileIndex(view, x, y);
             if (index >= view.deposits.size()) {
                 return std::nullopt;
@@ -467,14 +493,6 @@ namespace kr::render {
             const std::optional<data::Deposit> deposit = sim::decodeDeposit(view.deposits[index]);
             if (!deposit) {
                 return std::nullopt;
-            }
-            // A freshly loaded map keeps its saved look; only a changed deposit state gets a new one.
-            if (hasSaved) {
-                const std::optional<data::Deposit> shown =
-                    style.deposits().fromTile(saved.looks[index].baseTile);
-                if (shown == deposit) {
-                    return saved.looks[index];
-                }
             }
             // The last stone piece lies on the ground its tile is left with, so the piece and the spent tile
             // agree.
@@ -486,11 +504,50 @@ namespace kr::render {
                 ground = static_cast<std::uint8_t>(sim::stoneGroundOfCorners(
                     under(x, y + 1), under(x + 1, y + 1), under(x, y), under(x + 1, y)));
             }
+            // The first tile of the same deposit state, so a plain picture shows the same amount.
+            const auto withStyle = [&](data::TileLook look) {
+                const std::span<const std::uint16_t> tiles = style.deposits().tiles(*deposit, ground);
+                if (plain && !tiles.empty()) {
+                    look.baseTile = tiles.front();
+                }
+                return look;
+            };
+            // A freshly loaded map keeps its saved look; only a changed deposit state gets a new one.
+            if (hasSaved && style.deposits().fromTile(saved.looks[index].baseTile) == deposit) {
+                return withStyle(saved.looks[index]);
+            }
             // Own salt per deposit state, so the pick is independent of the corner-based hash of the tile.
             const std::uint64_t salt = (static_cast<std::uint64_t>(deposit->resource) * 8U +
                                         (deposit->exhausted ? 7U : deposit->stage) + 1U) *
                                        0xD6E8FEB86659FD93ULL;
-            return style.depositLook(*deposit, ground, tileVariantHash(x, y, mapSeed ^ salt));
+            const std::optional<data::TileLook> look =
+                style.depositLook(*deposit, ground, tileVariantHash(x, y, mapSeed ^ salt));
+            return look ? std::optional(withStyle(*look)) : std::nullopt;
+        }
+
+        // The look of a tile without a deposit, before its style.
+        data::TileLook groundLook(const sim::TerrainView& view, const TerrainStyle& style,
+                                  const data::SavedTerrainLook& saved, bool hasSaved, std::int32_t x,
+                                  std::int32_t y, std::uint64_t mapSeed) noexcept {
+            const std::array<std::uint8_t, 4> corners = cornerKinds(view, x, y);
+            if (std::find(corners.begin(), corners.end(), kCustom) != corners.end()) {
+                return hasSaved ? saved.looks[tileIndex(view, x, y)] : data::TileLook{};
+            }
+            // Comparing with the snapshot instead of invalidating on change events cannot miss a change,
+            // and a corner painted back to its original kind gets the original look back (ADR-0004,
+            // point 8).
+            if (hasSaved && corners == snapshotKinds(view, saved, x, y)) {
+                return saved.looks[tileIndex(view, x, y)];
+            }
+            // A tile the map draws as one plain ground stays as the map has it while all its corners are
+            // still that ground, even when only the snapshot differs (a neighbour of a spent stone tile;
+            // ADR-0004, point 8).
+            if (hasSaved && style.isPlainLookOf(saved.looks[tileIndex(view, x, y)], corners[0]) &&
+                std::all_of(corners.begin(), corners.end(),
+                            [&](std::uint8_t kind) { return kind == corners[0]; })) {
+                return saved.looks[tileIndex(view, x, y)];
+            }
+            return computedTileLook(view, style, x, y, mapSeed);
         }
 
     }
@@ -498,30 +555,36 @@ namespace kr::render {
     data::TileLook tileLook(const sim::TerrainView& view, const TerrainStyle& style,
                             const data::SavedTerrainLook& saved, std::int32_t x, std::int32_t y,
                             std::uint64_t mapSeed) noexcept {
+        const std::size_t index = tileIndex(view, x, y);
         const bool hasSaved =
-            terrainLookFits(saved, view) && saved.looks[tileIndex(view, x, y)].baseTile != data::kNoSavedLook;
-        if (const std::optional<data::TileLook> deposit =
-                depositTileLook(view, style, saved, hasSaved, x, y, mapSeed)) {
+            terrainLookFits(saved, view) && saved.looks[index].baseTile != data::kNoSavedLook;
+        const std::uint8_t chosen = index < saved.styles.size() ? saved.styles[index] : 0;
+        const std::optional<std::uint8_t> turn = data::tileStyleTurn(chosen);
+        const bool plain = (chosen & data::kTileStylePlain) != 0;
+        if (std::optional<data::TileLook> deposit =
+                depositTileLook(view, style, saved, hasSaved, x, y, mapSeed, plain)) {
+            deposit->rotation = turn.value_or(deposit->rotation);
             return *deposit;
         }
+        data::TileLook look = groundLook(view, style, saved, hasSaved, x, y, mapSeed);
         const std::array<std::uint8_t, 4> corners = cornerKinds(view, x, y);
-        if (std::find(corners.begin(), corners.end(), kCustom) != corners.end()) {
-            return hasSaved ? saved.looks[tileIndex(view, x, y)] : data::TileLook{};
+        if (chosen == 0 || std::find(corners.begin(), corners.end(), kCustom) != corners.end()) {
+            return look;
         }
-        // Comparing with the snapshot instead of invalidating on change events cannot miss a change, and a
-        // corner painted back to its original kind gets the original look back (ADR-0004, point 8).
-        if (hasSaved && corners == snapshotKinds(view, saved, x, y)) {
-            return saved.looks[tileIndex(view, x, y)];
+        const bool oneKind = std::all_of(corners.begin(), corners.end(),
+                                         [&](std::uint8_t kind) { return kind == corners[0]; });
+        if (plain && oneKind && style.isPlainLookOf(look, corners[0])) {
+            look.baseTile = style.baseTile(corners[0]);
         }
-        // A tile the map draws as one plain ground stays as the map has it while all its corners are still
-        // that ground, even when only the snapshot differs (a neighbour of a spent stone tile; ADR-0004,
-        // point 8).
-        if (hasSaved && style.isPlainLookOf(saved.looks[tileIndex(view, x, y)], corners[0]) &&
-            std::all_of(corners.begin(), corners.end(),
-                        [&](std::uint8_t kind) { return kind == corners[0]; })) {
-            return saved.looks[tileIndex(view, x, y)];
+        if (turn) {
+            // A ready transition tile is turned as its corners demand; only its animation can be chosen.
+            if (oneKind || look.layers[0].kind != 0) {
+                look.rotation = *turn;
+            } else {
+                look = style.alignedWithFlow(look, *turn);
+            }
         }
-        return computedTileLook(view, style, x, y, mapSeed);
+        return look;
     }
 
     void computeTileLooks(const sim::TerrainView& view, const TerrainStyle& style,

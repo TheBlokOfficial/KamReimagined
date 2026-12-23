@@ -81,6 +81,9 @@ namespace kr::mapdoc {
     // With `mask` set, only vertices whose kind was `mask` before the stroke are painted, and only tiles
     // whose four corners were all of it before the stroke lose, get or change a deposit or take a
     // scattered object. What the stroke itself has painted does not count.
+    // Every tile around a painted vertex whose lowest corner kind, in the order the kinds are drawn over
+    // each other, is `kind` takes `style`, also when nothing else of it changes: the tiles of the kind
+    // alone and the transitions it lies under, its shores with water.
     // Erasing changes nothing.
     struct KindBrush {
         sim::TerrainKind kind = sim::TerrainKind::Grass;
@@ -88,6 +91,7 @@ namespace kr::mapdoc {
         std::optional<KindScatter> scatter = {};
         std::uint8_t slope = kMaxDepositSlope; // clamped to kMaxDepositSlope
         std::optional<sim::TerrainKind> mask = {};
+        std::uint8_t style = 0; // data::makeTileStyle; 0: rotation by place and variants
     };
 
     // Trees of the species that suit the ground, at `stage`. `densityPercent` of the tiles are chosen by
@@ -214,12 +218,14 @@ namespace kr::mapdoc {
     void paint(Stroke& stroke, const sim::World& display, const Brush& brush, BrushArea area,
                sim::TilePos centre, std::int32_t elapsedMs, bool erase);
 
-    // Calls `show` once with the terrain as one KindBrush sample around `centre` would leave it and with
-    // what that sample wrote, then takes the sample back: the document, its history, revision and saved
-    // state stay as they were. `show` must not keep the view or use the document. `display` as for paint().
-    // Precondition: no stroke is open.
+    // Calls `show` once with the terrain as one KindBrush sample around `centre` would leave it, with
+    // what that sample wrote and the tile styles it would leave (data::SavedTerrainLook::styles), then takes
+    // the sample back: the document, its history, revision and saved state stay as they were. `show` must not
+    // keep the view or the styles or use the document. `display` as for paint(). Precondition: no stroke is
+    // open.
     void previewPaint(EditorDocument& document, const sim::World& display, const KindBrush& brush,
                       BrushArea area, sim::TilePos centre,
-                      const std::function<void(const sim::TerrainView&, const sim::TerrainDirty&)>& show);
+                      const std::function<void(const sim::TerrainView&, const sim::TerrainDirty&,
+                                               std::span<const std::uint8_t> styles)>& show);
 
 }

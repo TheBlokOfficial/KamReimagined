@@ -55,6 +55,47 @@ namespace kr::mapdoc {
             }
         }
 
+        // Whether no corner of `tile` has a kind drawn under `kind`. Kinds of one order are told apart by
+        // their number, as the transitions are drawn.
+        bool lowestOn(const Stroke& stroke, sim::TilePos tile, sim::TerrainKind kind) {
+            const sim::Terrain& terrain = stroke.data().map.terrain;
+            const auto& kinds = stroke.rules().sim.terrainKinds.kinds;
+            const auto rank = [&kinds](sim::TerrainKind of) {
+                const auto number = static_cast<std::size_t>(of);
+                return std::pair(number < kinds.size() ? kinds[number].base.order : std::int16_t{0}, number);
+            };
+            bool found = false;
+            for (std::int32_t dy = 0; dy <= 1; ++dy) {
+                for (std::int32_t dx = 0; dx <= 1; ++dx) {
+                    const sim::TerrainKind corner = terrain.kindAt(tile.x + dx, tile.y + dy);
+                    if (rank(corner) < rank(kind)) {
+                        return false;
+                    }
+                    found = found || corner == kind;
+                }
+            }
+            return found;
+        }
+
+        // The tiles around a vertex the mask lets the stroke paint, where the brush's ground is what a
+        // transition is drawn over: a river's banks turn with its water and keep their turn when land is
+        // painted beside them.
+        void applyStyle(Stroke& stroke, const KindBrush& brush, sim::TilePos vertex) {
+            if (brush.mask && stroke.kindBefore(vertex.x, vertex.y) != *brush.mask) {
+                return;
+            }
+            const sim::Terrain& terrain = stroke.data().map.terrain;
+            for (std::int32_t y = vertex.y - 1; y <= vertex.y; ++y) {
+                for (std::int32_t x = vertex.x - 1; x <= vertex.x; ++x) {
+                    if (terrain.containsTile(x, y) && lowestOn(stroke, {x, y}, brush.kind)) {
+                        TileState state = stroke.tile(x, y);
+                        state.style = brush.style;
+                        stroke.setTile(x, y, state);
+                    }
+                }
+            }
+        }
+
         // Whether painting the kind lays ore to mine; the bare gold and iron mountain kinds hold none.
         bool isOre(sim::TerrainKind kind) {
             return kind == sim::TerrainKind::Stone || kind == sim::TerrainKind::Coal ||
@@ -178,8 +219,14 @@ namespace kr::mapdoc {
 
     void paintKind(Stroke& stroke, const sim::World& display, const KindBrush& brush, BrushArea area,
                    sim::TilePos centre) {
-        for (const sim::TilePos vertex : brushVertices(stroke.data().map.terrain.view(), area, centre)) {
+        const std::vector<sim::TilePos> vertices =
+            brushVertices(stroke.data().map.terrain.view(), area, centre);
+        for (const sim::TilePos vertex : vertices) {
             paintVertex(stroke, brush, vertex);
+        }
+        // Only once every vertex has its new kind, which decides whose style a tile takes.
+        for (const sim::TilePos vertex : vertices) {
+            applyStyle(stroke, brush, vertex);
         }
         const std::uint8_t full = std::clamp(brush.amount, kMinDepositAmount, kMaxDepositAmount);
         if (area.size > 0) {

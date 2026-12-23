@@ -41,6 +41,7 @@ namespace kr::content {
             kLook,
             kLookKinds,
             kRoadOwner,
+            kTileStyle,
             kLayerCount
         };
 
@@ -64,6 +65,7 @@ namespace kr::content {
             {"look", false, kLookBytes, false},
             {"lookKinds", true, 1, false},
             {"roadOwner", false, 1, false}, // absent: no road has an owner
+            {"tileStyle", false, 1, false}, // absent: no tile has a style
         }};
 
         // Uncompressed; an absent layer is empty.
@@ -141,6 +143,8 @@ namespace kr::content {
                 return (value & ~sim::kMineSiteMask) == 0;
             case kRoadOwner:
                 return value == sim::kRoadOwnerNone || value < kMaxPlayers;
+            case kTileStyle:
+                return data::isValidTileStyle(value);
             case kLook:
                 return isValidLook(cell, rules.tiles.size());
             default:
@@ -215,6 +219,9 @@ namespace kr::content {
                                     [](std::uint8_t owner) { return owner != sim::kRoadOwnerNone; })) {
                 layers[kRoadOwner] = toBytes(terrain.roadOwners());
             }
+            if (std::ranges::any_of(map.look.styles, [](std::uint8_t style) { return style != 0; })) {
+                layers[kTileStyle] = toBytes(map.look.styles);
+            }
             return layers;
         }
 
@@ -267,6 +274,9 @@ namespace kr::content {
             look.kindSnapshot.reserve(layers[kLookKinds].size());
             for (const std::byte kind : layers[kLookKinds]) {
                 look.kindSnapshot.push_back(toByte(kind));
+            }
+            for (const std::byte style : layers[kTileStyle]) {
+                look.styles.push_back(toByte(style));
             }
             document.map.terrain = std::move(terrain);
             document.map.look = std::move(look);
@@ -616,6 +626,10 @@ namespace kr::content {
         if (!noLook && (layers[kLook].size() != size.layerBytes(kLayers[kLook]) ||
                         layers[kLookKinds].size() != size.layerBytes(kLayers[kLookKinds]))) {
             issues.push_back({MapError::BadValue, layerWhere(kLook), "the look does not cover the map"});
+        }
+        if (!layers[kTileStyle].empty() &&
+            layers[kTileStyle].size() != size.layerBytes(kLayers[kTileStyle])) {
+            issues.push_back({MapError::BadValue, layerWhere(kTileStyle), "the styles do not cover the map"});
         }
         checkValues(layers, rules, issues);
         detail::checkContent(document, rules, issues);

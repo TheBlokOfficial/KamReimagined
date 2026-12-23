@@ -443,6 +443,45 @@ TEST_CASE("tileLook keeps a saved look showing the same deposit and replaces ano
     CHECK(table.fromTile(look.baseTile) == gold3);
 }
 
+TEST_CASE("a tile style turns what is free to turn and keeps a deposit's amount", "[render][terrain]") {
+    const TerrainStyle style = realStyle();
+    constexpr std::uint16_t kShore = 127;
+    constexpr std::uint16_t kShoreReversed = 126;
+    Terrain terrain(2, 1);
+    // Tile (0, 0) is water; tile (1, 0) has grass at one corner, a shore.
+    for (std::int32_t y = 0; y <= 1; ++y) {
+        for (std::int32_t x = 0; x <= 2; ++x) {
+            terrain.setVertexKind(x, y,
+                                  static_cast<kr::sim::TerrainKind>(x == 2 && y == 0 ? kGrass : kWater));
+        }
+    }
+    SavedTerrainLook saved;
+    const TileLook shore = tileLook(terrain.view(), style, saved, 1, 0, 5);
+    REQUIRE(shore.baseTile == kShore);
+    for (std::uint8_t turn = 0; turn < 4; ++turn) {
+        saved.styles.assign(2, kr::data::makeTileStyle(turn, false));
+        CHECK(tileLook(terrain.view(), style, saved, 0, 0, 5) == plainLook(kWaterTile, turn));
+        const TileLook turned = tileLook(terrain.view(), style, saved, 1, 0, 5);
+        CHECK(turned.rotation == shore.rotation);
+        CHECK(turned.baseTile == (((turn - shore.rotation) & 3) == 3 ? kShoreReversed : kShore));
+    }
+
+    // Three kinds of corner: the base under the layers turns.
+    terrain.setVertexKind(2, 1, static_cast<kr::sim::TerrainKind>(kMoss));
+    saved.styles.assign(2, kr::data::makeTileStyle(2, true));
+    CHECK(tileLook(terrain.view(), style, saved, 1, 0, 5).rotation == 2);
+
+    const kr::data::DepositTable table = realDeposits();
+    const TerrainStyle ores(std::vector<kr::data::TerrainBaseTile>{{100, 0}}, {}, table);
+    const kr::data::Deposit stone3{kr::data::DepositResource::Stone, 3, false};
+    Terrain mine(1, 1);
+    mine.setDeposit(0, 0, kr::sim::encodeDeposit(stone3));
+    saved.styles.assign(1, kr::data::makeTileStyle(1, false));
+    for (std::uint64_t seed = 0; seed < 8; ++seed) {
+        CHECK(tileLook(mine.view(), ores, saved, 0, 0, seed) == plainLook(table.tiles(stone3)[0], 1));
+    }
+}
+
 TEST_CASE("tileLook never computes a tile with a Custom corner", "[render][terrain]") {
     const TerrainStyle style = testStyle();
     Terrain terrain(2, 1);

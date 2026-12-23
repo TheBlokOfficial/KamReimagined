@@ -41,6 +41,7 @@ namespace kr::game {
         std::uint8_t amount = mapdoc::kMaxDepositAmount;
         std::uint8_t slope = mapdoc::kMaxDepositSlope;
         std::optional<sim::TerrainKind> mask{};
+        std::uint8_t style = 0; // data::makeTileStyle
         mapdoc::Shape shape = mapdoc::Shape::Circle;
         std::int32_t size = 0;
         sim::TilePos centre{};

@@ -109,6 +109,10 @@ namespace kr::render {
         // recomputes the tile's look. Ignored off the map and on a map set without a saved look.
         void setSavedLook(std::int32_t x, std::int32_t y, const data::TileLook& look);
 
+        // Replaces the style of tile (x, y) (data::SavedTerrainLook::styles); it shows from the next
+        // update() whose dirty rectangle recomputes the tile's look. Ignored off the map.
+        void setStyle(std::int32_t x, std::int32_t y, std::uint8_t style);
+
         // The fields' grounds (fieldGrounds()), drawn over the tiles' looks from the next setTerrain or the
         // next update whose dirty rectangle covers them (TerrainDirtyMask::Field).
         void setFieldGrounds(std::vector<FieldGround> grounds);
@@ -121,11 +125,13 @@ namespace kr::render {
         // drops the saved look).
         void update(const sim::TerrainView& view, const sim::TerrainDirty& dirty);
 
-        // Draws the tiles around the vertices of `dirty` with the looks they have in `view`, in place of the
+        // Draws the tiles around the vertices of `dirty` with the looks they have in `view` and `styles`
+        // (as SavedTerrainLook::styles; empty: no tile has one), in place of the
         // uploaded ones, until clearPreview(), the next setTerrain() or the next update() with changes; a
         // further call replaces the preview. Looks only: heights, overlays and looks() stay as uploaded.
         // Ignored when `view` is not the size of the uploaded terrain.
-        void setPreview(const sim::TerrainView& view, const sim::TerrainDirty& dirty);
+        void setPreview(const sim::TerrainView& view, const sim::TerrainDirty& dirty,
+                        std::span<const std::uint8_t> styles = {});
         void clearPreview();
 
         // GL name of the vertex heights texture (R8UI, one texel per vertex), 0 before setTerrain(); for
