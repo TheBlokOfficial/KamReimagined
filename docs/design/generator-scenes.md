@@ -21,6 +21,9 @@ Examples of craft, not rules ([idea](generator-idea.md)).
   unravels at its ends, so it reads as grown from it.
 - **The mountain rules the view.** A broad body with arms and bays, often the ore mountain itself. Coal in front of it is
   as usual as coal in a bay or along a flank; the direction of an arc comes from the host or a free draw.
+- **Hollow mountains.** A mountain may rise only where a mine stands and sink into a pit behind or beside it, with an
+  irregular outline and ore in only part of its rock
+  (`screenshots/generator/owner-hollow-mountain.webp`, kept out of git). One form among several for S3.
 - **An opening.** At least one side or end of the coal stays open. Tall rock south of coal hides part of it, so such a
   side takes a wider belt or lower, shorter rock.
 - **Hierarchy.** One large form, a clear step down to one or two middle ones (coal, a wood), then small ones near them,
