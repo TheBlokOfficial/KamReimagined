@@ -456,8 +456,9 @@ namespace kr::host {
             slot.team = static_cast<std::uint8_t>(value);
             return true;
         default:
+            // A map that fixes the colours refuses random (0) too: there is nothing to choose.
             if ((m_map && m_map->blockColors) || value > net::kMaxLobbyColor || slot.color == value ||
-                (value != 0 && colorHeld(m_state, row, value))) {
+                (value != 0 && (colorHeld(m_state, row, value) || !mapAllowsColor(value)))) {
                 return false;
             }
             slot.color = static_cast<std::uint8_t>(value);
@@ -630,7 +631,8 @@ namespace kr::host {
         // Keyed by the state version, so the same room history draws the same locations and seed. The draws
         // come in a fixed order, because reordering them changes every match's seed and layout: the free
         // locations, the team shuffles (team 1 up to the last, members in row order), the colours of the
-        // players who chose none (rows in order, from the palette entries no player holds), the seed.
+        // players who chose none (rows in order, from the palette entries nobody holds, the map's computer
+        // places included), the seed.
         core::RandomStream rng(
             {.seed = m_entropy, .domain = 0, .salt = 0, .subject = 0, .nonce = m_state.version});
         const auto shuffle = [&rng](auto& values) {
@@ -672,13 +674,14 @@ namespace kr::host {
         for (std::uint8_t color = 1; color <= net::kMaxLobbyColor; ++color) {
             const bool taken = std::ranges::any_of(
                 humans, [&](std::size_t row) { return m_state.slots[row].color == color; });
-            if (!taken) {
+            if (!taken && mapAllowsColor(color)) {
                 freeColors.push_back(color);
             }
         }
         for (const std::size_t row : humans) {
             colors[row] = m_state.slots[row].color;
-            // A map that blocks colours keeps 0: each player then shows the map's own colour of his location.
+            // A map that blocks colours keeps 0: each player then shows the map's own colour of their
+            // location.
             if (colors[row] == 0 && !(m_map->blockColors) && !freeColors.empty()) {
                 const auto pick =
                     static_cast<std::size_t>(rng.below(static_cast<std::int32_t>(freeColors.size())));
@@ -889,8 +892,17 @@ namespace kr::host {
             if (!m_map || m_map->blockTeams) {
                 slot.team = 0;
             }
+            // A choice made on another map would otherwise override this map's colours at Start.
+            if (slot.color != 0 && !mapAllowsColor(slot.color)) {
+                slot.color = 0;
+            }
         }
         unreadyGuests();
+    }
+
+    bool LobbyRoom::mapAllowsColor(std::uint32_t color) const noexcept {
+        return !m_map || (!m_map->blockColors &&
+                          std::ranges::find(m_map->takenColors, color) == m_map->takenColors.end());
     }
 
     void LobbyRoom::unreadyGuests() {

@@ -482,7 +482,10 @@ namespace kr::menu {
         colors.addRow(0, {""}, {tree.guiMain(kRandomColorSprite)}, {}, {kWhite});
         for (std::size_t k = 0; k < kMpColorCount; ++k) {
             const int index = static_cast<int>(k) + 1;
-            const bool free = unused || index == colorIndex || !colorUsedByOther(players, row, kMpColors[k]);
+            const bool taken =
+                std::ranges::find(players.takenColors, kMpColors[k]) != players.takenColors.end();
+            const bool free =
+                unused || index == colorIndex || (!taken && !colorUsedByOther(players, row, kMpColors[k]));
             colors.addRow(index, {""}, {tree.guiMain(kColorSprite)}, {}, {kMpColors[k]}, {free},
                           {rgbOf(kMpColors[k])});
         }

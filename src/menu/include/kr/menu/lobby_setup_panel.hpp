@@ -131,7 +131,8 @@ namespace kr::menu {
         std::optional<data::Palette> m_palette;
         content::MapPreviewRules m_previewRules;
         std::optional<content::MapPreviewImage> m_pendingPreview;
-        content::MapPreviewImage m_preview; // the shown preview with its current markers; empty: none
+        content::MapPreviewImage m_preview;       // the shown preview with its current markers; empty: none
+        std::vector<data::Rgb8> m_locationColors; // the map's own flag colours of the shown preview
         LobbySetup m_setup;
         int m_sortColumn = static_cast<int>(LobbySortColumn::Name);
         bool m_sortDescending = false;

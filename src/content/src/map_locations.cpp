@@ -28,6 +28,36 @@ namespace kr::content {
         return result;
     }
 
+    data::Rgb8 locationColor(const LocationColor& color, std::size_t loc,
+                             std::span<const data::Rgb8> defaults,
+                             const std::optional<data::Palette>& palette) {
+        switch (color.kind) {
+        case LocationColor::Kind::Rgb:
+            return color.rgb;
+        case LocationColor::Kind::Palette:
+            if (palette) {
+                return (*palette)[static_cast<std::size_t>(color.paletteIndex) & 0xFF];
+            }
+            break;
+        case LocationColor::Kind::Default:
+            break;
+        }
+        return loc < defaults.size() ? defaults[loc] : data::Rgb8{};
+    }
+
+    std::vector<data::Rgb8> selectableColors(const MapLocations& map, std::span<const data::Rgb8> choices,
+                                             std::span<const data::Rgb8> defaults,
+                                             const std::optional<data::Palette>& palette) {
+        std::vector<data::Rgb8> aiColors;
+        for (std::size_t loc = 0; loc < map.locations.size(); ++loc) {
+            const LocationInfo& info = map.locations[loc];
+            if (!info.canBeHuman && (info.canBeClassicAI || info.canBeAdvancedAI)) {
+                aiColors.push_back(locationColor(info.color, loc, defaults, palette));
+            }
+        }
+        return colorsAwayFrom(choices, aiColors);
+    }
+
     MapLocations readMapLocations(std::span<const data::MissionCommand> commands, int locCount) {
         const auto count = static_cast<std::size_t>(locCount > 0 ? locCount : 0);
         MapLocations result;

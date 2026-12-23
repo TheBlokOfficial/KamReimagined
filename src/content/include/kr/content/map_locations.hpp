@@ -2,8 +2,11 @@
 
 #include <kr/data/color.hpp>
 #include <kr/data/mission_script.hpp>
+#include <kr/data/palette.hpp>
 
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -44,6 +47,19 @@ namespace kr::content {
     // Remake's IsColorCloseToColors) are dropped. Keeps the palette's order.
     [[nodiscard]] std::vector<data::Rgb8> colorsAwayFrom(std::span<const data::Rgb8> palette,
                                                          std::span<const data::Rgb8> fixedColors);
+
+    // A location's flag colour: its .dat colour, else the default of its index `loc` (black past the end of
+    // `defaults`). A palette index is resolved through `palette` when there is one.
+    [[nodiscard]] data::Rgb8 locationColor(const LocationColor& color, std::size_t loc,
+                                           std::span<const data::Rgb8> defaults,
+                                           const std::optional<data::Palette>& palette);
+
+    // The colours of `choices` a player may take on `map`, in their order: all but those colorsAwayFrom drops
+    // for the flag colours (locationColor with `defaults` and `palette`) of the locations only an AI plays.
+    [[nodiscard]] std::vector<data::Rgb8> selectableColors(const MapLocations& map,
+                                                           std::span<const data::Rgb8> choices,
+                                                           std::span<const data::Rgb8> defaults,
+                                                           const std::optional<data::Palette>& palette);
 
     // Commands naming a location outside 0..locCount-1 are ignored.
     [[nodiscard]] MapLocations readMapLocations(std::span<const data::MissionCommand> commands, int locCount);

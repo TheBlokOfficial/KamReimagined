@@ -1,3 +1,4 @@
+#include <kr/content/match_assembly.hpp>
 #include <kr/content/mp_colors.hpp>
 #include <kr/host/lobby_maps.hpp>
 #include <kr/net/message.hpp>
@@ -27,12 +28,29 @@ namespace kr::host {
         return result;
     }
 
-    LobbyMap lobbyMap(const content::MapEntry& map, std::uint32_t contentHash) {
+    std::vector<std::uint8_t> takenColors(const content::MapEntry& map,
+                                          const content::ImportData& importData) {
+        const auto defaults = content::defaultPlayerColors(importData);
+        std::vector<std::uint8_t> result;
+        for (std::uint8_t number = 1; number <= content::kMpColorCount; ++number) {
+            const data::Rgb8 color = *content::mpColor(number);
+            const std::span<const data::Rgb8> choice{&color, 1};
+            if (content::selectableColors(map.locations, choice, defaults, importData.palette).empty()) {
+                result.push_back(number);
+            }
+        }
+        return result;
+    }
+
+    LobbyMap lobbyMap(const content::MapEntry& map, std::uint32_t contentHash,
+                      const content::ImportData* importData) {
         return {.hash = contentHash,
                 .humanLocations = humanLocations(map),
                 .blockTeams = map.texts.blockTeamSelection,
                 .blockColors = map.texts.blockColorSelection,
-                .fog = map.texts.fog};
+                .fog = map.texts.fog,
+                .takenColors =
+                    importData != nullptr ? takenColors(map, *importData) : std::vector<std::uint8_t>{}};
     }
 
     std::optional<content::MatchRequest> lobbyMatchRequest(const net::MatchStart& start, net::PeerId self,

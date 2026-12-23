@@ -599,7 +599,8 @@ namespace kr::game {
             const menu::LobbyPlayers& players = m_menu->lobbyPlayers();
             const menu::LobbySlot& own = players.slots[static_cast<std::size_t>(players.myRow)];
             m_lobby.emplace(m_mpMaps.maps(), m_ui->texts().text(kLocationText), roomEntropy(), own.name,
-                            static_cast<std::uint32_t>(own.flagSprite), drawPlatformEntropy);
+                            static_cast<std::uint32_t>(own.flagSprite), drawPlatformEntropy,
+                            &m_assets.importData);
             if (const std::optional<std::string> failure = startHosting(request.port, request.serverName)) {
                 m_log.log(core::LogLevel::Warning, "cannot host the lobby: {}", *failure);
                 dropLobby();
@@ -1065,8 +1066,10 @@ namespace kr::game {
             m_join.reset();
             m_passwordShown = false;
             m_chatLog.clear();
-            m_remote.emplace(std::move(link), m_mpMaps.maps(), m_ui->texts().text(kLocationText),
-                             [](const content::MapEntry& map) { return content::mapContentHash(map); });
+            m_remote.emplace(
+                std::move(link), m_mpMaps.maps(), m_ui->texts().text(kLocationText),
+                [](const content::MapEntry& map) { return content::mapContentHash(map); },
+                &m_assets.importData);
             const std::string address = m_joinTarget.address;
             m_menu->showLobby(menu::LobbyRole::Guest,
                               {.serverName = address + ":" + std::to_string(m_joinTarget.port),

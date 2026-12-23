@@ -28,8 +28,10 @@ namespace kr::game {
     public:
         // `maps` and `mapHash` give the guest's own maps and their content hashes; `maps` must outlive the
         // lobby. `link` is a JoinFlow's JoinedLink; its first state is shown by the first poll().
+        // `importData` resolves the flag colours of a map's computer places for the panel; it must outlive
+        // the lobby, and without it no colour shows as taken.
         RemoteLobby(JoinedLink link, std::span<const content::MapEntry> maps, std::string locationFormat,
-                    MapHashLookup mapHash);
+                    MapHashLookup mapHash, const content::ImportData* importData = nullptr);
 
         // Sends `request` of the lobby page to the host; the answer comes with a later poll().
         void send(const menu::LobbyRequest& request);
@@ -146,6 +148,7 @@ namespace kr::game {
         std::span<const content::MapEntry> m_maps;
         std::string m_locationFormat;
         MapHashLookup m_mapHash;
+        const content::ImportData* m_importData;
         JoinedLink m_link;
         net::LobbyState m_state; // the last state received
         bool m_showFirst = true;

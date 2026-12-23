@@ -251,9 +251,10 @@ namespace kr::menu {
         showColors(tree);
     }
 
-    // Remake's Color dropdown: the map author's colour of the chosen location, a black separator, then the
-    // palette without the colours too close to a location only the AI plays. The row index survives a map
-    // change; the dropdown is off for a map that blocks colour selection or with a single row.
+    // The Color dropdown: the map author's colour of the chosen location, a black separator, then the palette
+    // without the colours a location only the AI plays takes, so no player looks like the computer. The row
+    // index survives a map change; the dropdown is off for a map that blocks colour selection or with a
+    // single row.
     void SingleMapPage::showColors(ui::UiTree& tree) {
         std::vector<ui::DropItem> items;
         bool blocked = true;
@@ -264,14 +265,8 @@ namespace kr::menu {
             blocked = entry.texts.blockColorSelection;
             items.push_back({"", locationColor(map.locations[*hand].color, *hand), true});
             items.push_back({"", data::Rgb8{}, false});
-            std::vector<data::Rgb8> aiColors;
-            for (std::size_t loc = 0; loc < map.locations.size(); ++loc) {
-                const content::LocationInfo& info = map.locations[loc];
-                if (!info.canBeHuman && (info.canBeClassicAI || info.canBeAdvancedAI)) {
-                    aiColors.push_back(locationColor(info.color, loc));
-                }
-            }
-            for (const data::Rgb8& color : content::colorsAwayFrom(m_mpColors, aiColors)) {
+            for (const data::Rgb8& color :
+                 content::selectableColors(map, m_mpColors, m_defaultColors, m_palette)) {
                 items.push_back({"", color, true});
             }
         }

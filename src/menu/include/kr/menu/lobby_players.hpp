@@ -46,7 +46,10 @@ namespace kr::menu {
         bool hostDoesSetup = false;
         bool randomizeTeamLocations = false;
         bool passwordSet = false;
-        bool mapSelected = false; // a map that allows teams is chosen: enables the team boxes
+        bool mapSelected = false;   // a map that allows teams is chosen: enables the team boxes
+        bool colorsBlocked = false; // the chosen map fixes the colours: disables the colour boxes
+        // The colours of kMpColors the chosen map's computer places have: no player can pick them.
+        std::vector<std::uint32_t> takenColors;
         // The 1-based map location numbers and their labels, or in save mode the 1-based hand numbers
         // and their saved owners' names. The vectors have the same size; slot.location holds a number.
         std::vector<int> locationNumbers;

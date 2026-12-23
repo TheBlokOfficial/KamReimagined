@@ -5,6 +5,8 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- In the network lobby, a map that blocks colour choice now drops a colour picked earlier, greys out the colour box and shows the map's colours on the preview.
+- In the network lobby, players can no longer pick or be given the colour of a computer-only player of the map.
 - Closing the window (or Alt+F4) while the map editor holds unsaved changes asks about them first.
 - In the map editor a failed save or test is shown also when another page, view or question was open, a map opened without its mission says so, and the number keys do not switch the player while the mouse is painting.
 - A map made in the editor says whether dynamic fog of war is on or off and may lock it, on the new "Map settings" page; single player, the lobby and the test match follow it.
