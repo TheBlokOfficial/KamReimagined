@@ -1,5 +1,6 @@
 #pragma once
 
+#include <kr/core/isqrt.hpp>
 #include <kr/core/random.hpp>
 #include <kr/core/value_noise.hpp>
 #include <kr/mapgen/generate.hpp>
@@ -63,6 +64,20 @@ namespace kr::mapgen::detail {
     }
     [[nodiscard]] inline std::size_t at(std::int32_t i) noexcept {
         return static_cast<std::size_t>(i);
+    }
+
+    [[nodiscard]] inline std::int32_t length(std::int32_t dx, std::int32_t dy) {
+        return static_cast<std::int32_t>(
+            core::isqrt(static_cast<std::uint64_t>(std::int64_t{dx} * dx + std::int64_t{dy} * dy)));
+    }
+
+    // Distance along the path to each of its points, in sub-units.
+    [[nodiscard]] inline std::vector<std::int32_t> arcs(const std::vector<Point>& path) {
+        std::vector<std::int32_t> result{0};
+        for (std::size_t i = 1; i < path.size(); ++i) {
+            result.push_back(result.back() + length(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
+        }
+        return result;
     }
 
     // Cheapest costs over a square grid with 8 neighbours. `cost` holds a value of 0 or more at every seed
@@ -157,7 +172,9 @@ namespace kr::mapgen::detail {
     // `spacing` is then the nearest distance between two, and the plan has its homes only.
     bool layoutHomes(const Context& context, Plan& plan, std::int32_t& spacing);
     void partition(const Context& context, Plan& plan);
-    // Closed stretches, openings and materials of the borders.
+    // The long rivers and ridges over the plan's borders, whose paths and relations must be final.
+    [[nodiscard]] std::vector<Chain> chooseChains(const Context& context, const Plan& plan);
+    // Chains, closed stretches, openings and materials of the borders.
     void closeBorders(const Context& context, Plan& plan);
     // The barrier mask, and the keep-open mask of openings and home cores.
     void rasterise(const Context& context, Plan& plan, Masks& masks);
