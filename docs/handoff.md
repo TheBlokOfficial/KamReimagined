@@ -7,9 +7,10 @@ look is still far off. Report: `screenshots/generator/blind-1/report.md` (kept o
 that saw every picture at once and knew some commit titles: have a fresh agent confirm a tell on a few pictures before
 fixing it. In order of strength, with the owner's remarks:
 
-1. Coal in a chequerboard, scattered without a scene.
+1. Coal in a chequerboard: full black tiles, square holes and a stepped rim, where hand-made coal thins out gradually
+   into the soil. Its place in the scene comes second.
 2. Rivers like canals beside crossings. Only the strip is regular; the river must stay irregular. Rows and columns only,
-   never a diagonal. The strip is raised along one side; measure which on hand-made maps.
+   never a diagonal (the report's advice of a ragged ford does not hold). The strip is raised along one side; measure which on hand-made maps.
 3. Crossings and dirt drawn with a ruler; dirt in parallel ribbons and halos.
 4. Flat plains: grass steps are 2/6 (median/p90) against 4/11.
 5. Mountain outlines like stamped hexagons, straight as a ruler: they need deep bays and enclosed meadows
