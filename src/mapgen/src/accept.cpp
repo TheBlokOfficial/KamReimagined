@@ -212,6 +212,18 @@ namespace kr::mapgen::detail {
 
     }
 
+    std::uint8_t tileBaseOf(const content::ImportData& import, const data::TileLook& look) {
+        if (look.baseTile >= import.tileDefinitions.size()) {
+            return sim::kTileBaseNone;
+        }
+        const data::TileDefinition& tile = import.tileDefinitions[look.baseTile];
+        const auto flags = static_cast<sim::KindFlags>(
+            (tile.walkable ? sim::kKindWalkable : 0U) | (tile.water ? sim::kKindWater : 0U) |
+            (tile.sand ? sim::kKindSand : 0U) | (tile.soil ? sim::kKindSoil : 0U) |
+            (tile.roadable ? sim::kKindRoadable : 0U));
+        return sim::encodeTileBase({false, flags});
+    }
+
     sim::Terrain toTerrain(const Context& context, const Content& content) {
         const std::int32_t size = context.size;
         const std::int32_t side = context.side();
@@ -229,6 +241,11 @@ namespace kr::mapgen::detail {
             for (std::int32_t x = 0; x < size; ++x) {
                 terrain.setTileObject(x, y, content.object[cell(size, x, y)]);
                 terrain.setDeposit(x, y, content.deposit[cell(size, x, y)]);
+                // After the vertices: writing a kind drops the tiles' own bases round it.
+                if (!content.looks.empty()) {
+                    terrain.setTileBase(x, y,
+                                        tileBaseOf(context.rules.import, content.looks[cell(size, x, y)]));
+                }
             }
         }
         return terrain;

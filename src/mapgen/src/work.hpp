@@ -3,6 +3,7 @@
 #include <kr/core/isqrt.hpp>
 #include <kr/core/random.hpp>
 #include <kr/core/value_noise.hpp>
+#include <kr/data/tile_look.hpp>
 #include <kr/mapgen/generate.hpp>
 #include <kr/sim/rng_domain.hpp>
 #include <kr/sim/terrain.hpp>
@@ -196,6 +197,9 @@ namespace kr::mapgen::detail {
         std::vector<std::uint8_t> pinned; // per vertex: 1 where limitSlopes() must not move the ground
         std::vector<std::uint8_t> object; // per tile
         std::vector<std::uint8_t> deposit;
+        // Per tile: its own picture, which also decides who walks and builds there; baseTile
+        // data::kNoSavedLook where the tile follows its corner kinds. Empty until the crossings are paved.
+        std::vector<data::TileLook> looks;
     };
 
     // What the sketch asks of the passes at vertex `vertex` of its grid. The relief's scale of local rise
@@ -216,11 +220,13 @@ namespace kr::mapgen::detail {
     void closeBorders(const Context& context, Plan& plan);
     // The barrier mask, and the keep-open mask of openings and home cores.
     void rasterise(const Context& context, Plan& plan, Masks& masks);
-    // Finds for every river opening a place nearby where a strip along a row or a column crosses the
-    // water, cuts that strip into the barrier mask and moves the opening onto it. The water mask must be
-    // final.
+    // Finds for every river opening a place along its river where a bridge along a row or a column fits,
+    // narrowing the water there if none does, and a strip of bare land where not even that works. Cuts
+    // the crossing into the barrier mask and moves the opening onto it, possibly to another border of the
+    // same river. The water mask must be final but for this.
     void layCrossings(const Context& context, Plan& plan, Masks& masks);
-    // The ground of the river crossings: a level causeway with its worn track.
+    // The ground and tiles of the river crossings: a bridge with its paved ends, or a level causeway,
+    // each with a worn track.
     void paveCrossings(const Context& context, const Plan& plan, Content& content);
     // Per vertex near a river, 1 + the quarter turn that makes water drift down its course; 0 elsewhere.
     [[nodiscard]] VertexMask flowTurns(const Context& context, const Plan& plan);
@@ -249,6 +255,8 @@ namespace kr::mapgen::detail {
     void settleMountains(const Context& context, const Masks& masks, Content& content);
     void buildGroves(const Context& context, const Plan& plan, const Masks& masks, Content& content);
 
+    // The base a tile with its own look gives the simulation; sim::kTileBaseNone without one.
+    [[nodiscard]] std::uint8_t tileBaseOf(const content::ImportData& import, const data::TileLook& look);
     [[nodiscard]] sim::Terrain toTerrain(const Context& context, const Content& content);
     // The unmet conditions of play; also fills the report's shares.
     [[nodiscard]] std::vector<std::string> accept(const Context& context, const Plan& plan,

@@ -3,6 +3,8 @@
 #include <kr/data/saved_terrain_look.hpp>
 #include <kr/mapdoc/editor_document.hpp>
 
+#include <algorithm>
+
 namespace kr::mapgen::detail {
 
     content::MapDocument toDocument(const Context& context, const Plan& plan, const Content& content) {
@@ -40,6 +42,11 @@ namespace kr::mapgen::detail {
         const VertexMask turns = flowTurns(context, plan);
         for (std::int32_t y = 0; y < size; ++y) {
             for (std::int32_t x = 0; x < size; ++x) {
+                // A turn would spin a bridge piece.
+                const std::uint16_t own = content.looks[cell(size, x, y)].baseTile;
+                if (own != data::kNoSavedLook) {
+                    continue;
+                }
                 for (const auto [vx, vy] :
                      {std::pair{x, y}, std::pair{x + 1, y}, std::pair{x, y + 1}, std::pair{x + 1, y + 1}}) {
                     if (content.kind[cell(side, vx, vy)] ==
@@ -70,6 +77,20 @@ namespace kr::mapgen::detail {
         }
         (void)stroke.takeChange(); // empties the terrain's write journals before the copy
         content::MapDocument document = flat.data();
+        // A saved look is drawn only beside the vertex kinds it was made over, so both go in together.
+        if (std::ranges::any_of(content.looks, [](const data::TileLook& look) {
+                return look.baseTile != data::kNoSavedLook;
+            })) {
+            sim::Terrain& terrain = document.map.terrain;
+            document.map.look.looks = content.looks;
+            document.map.look.kindSnapshot.assign(terrain.kinds().begin(), terrain.kinds().end());
+            for (std::int32_t y = 0; y < size; ++y) {
+                for (std::int32_t x = 0; x < size; ++x) {
+                    terrain.setTileBase(x, y,
+                                        tileBaseOf(context.rules.import, content.looks[cell(size, x, y)]));
+                }
+            }
+        }
         document.meta.fog = content::MapFog{};
         document.meta.title = "Generated " + std::to_string(context.seed);
         return document;

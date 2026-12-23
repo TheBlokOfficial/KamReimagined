@@ -375,8 +375,9 @@ namespace {
             for (const mapgen::Opening& opening : border.openings) {
                 const mapgen::Crossing& crossing = opening.crossing;
                 if (crossing.water > 0) {
-                    text += std::string(crossing.northSouth ? " ns " : " we ") + number(crossing.firstLine) +
-                            "," + number(crossing.from) + " length " + number(crossing.to - crossing.from) +
+                    text += std::string(crossing.bridge ? " bridge " : " causeway ") +
+                            (crossing.northSouth ? "ns " : "we ") + number(crossing.firstLine) + "," +
+                            number(crossing.from) + " length " + number(crossing.to - crossing.from) +
                             " water " + number(crossing.water) + " skew " + number(crossing.skew) + ";";
                 }
             }

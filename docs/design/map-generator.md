@@ -153,6 +153,13 @@ enabled components: a stretch across the grain becomes a river, not a jagged rid
 
 - **River**: reads as one when it enters at a map edge or a ridge, bends at a scale of tens of tiles, narrows at its
   openings and does not break into ponds. Water lies at any height; the shore steps down.
+- **River crossings**: stone bridges are the rule, a causeway of bare land a marginal exception (at most about one
+  crossing in twenty). A bridge runs along a row or a column, 5-6 walkable tiles wide, parapets included, over at most
+  11 water vertices. Where none fits on the planned border, the generator looks along the same river on borders with the
+  same relation, then draws the river in square to the axis near the crossing, easing back to its own banks, and only
+  then lays a causeway. A bridge is saved tile looks over corner kinds, with the tiles' own walk and road flags; water
+  is sunk only near it, so that the faces show; north-south bridges have both faces, west-east ones a south face with
+  piers by length and a slightly higher south side. Paving runs 1-4 tiles past each end, then a worn track.
 - **Ridge**: reads as one when its height rises to a crest line and its width varies by at least a third. Within mine
   reach of a home it is Stone kind without a deposit, because a south foot of IronMount or GoldMount offers a mine with
   no ore. Farther out it is barren mountain with uneven south edges.
@@ -341,7 +348,7 @@ limit.
 ## Left for later
 
 - Building templates that the author places at a start, a feature of the editor of its own.
-- Bridges, roads, waterfalls, ruins, lakes, fords, swamps, scarps; snow and desert climates.
+- Roads, waterfalls, ruins, lakes, fords, swamps, scarps; snow and desert climates.
 - Rebuilding single passes, and a list of passes on the generator's page. The mask of a pass is drawn only while that
   pass is selected there, so the overlays panel needs no switch for it.
 - Mask layers by hand: a painted mask and a seed run through `fill`.

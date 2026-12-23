@@ -49,9 +49,12 @@ namespace kr::mapgen {
         std::int32_t endRadius = 0; // the same at `last`; between the two it changes evenly
     };
 
-    // The straight strip of land across a river, along columns or rows of vertices. "Lines" lie side by
-    // side across the strip's width, "ends" along its length; all are vertex coordinates, inclusive.
+    // The straight way across a river, along columns or rows of vertices: a stone bridge, or a strip of
+    // bare land where no bridge fits. "Lines" lie side by side across its width, "ends" along its length;
+    // all are vertex coordinates, inclusive. A bridge's parapets are walkable and count into its width;
+    // its faces stand one tile outside `firstLine` and `lastLine`.
     struct Crossing {
+        bool bridge = false;        // stone bridge; false: bare land
         bool northSouth = false;    // the strip runs north-south: lines are columns, ends are rows
         std::int32_t firstLine = 0; // last - first walkable tiles lie between the lines
         std::int32_t lastLine = 0;  //
