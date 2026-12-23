@@ -137,9 +137,9 @@ already has a built town. The generator does not touch buildings; it only knows 
   water in jagged, fractal teeth, snow is soft, rock furrowed, a beach follows the bank, dirt frays into the grass.
 - **Every patch has a reason.** Dirt is worn meadow: at crossings and ways, behind a rock, under a scarp, round coal. No
   ground kind or deposit lies somewhere only because noise put it there.
-- **Deposits are scenes.** They grow out of ridges instead of lying as separate lumps on a meadow. Coal, for example,
-  lies at the foot of a mountain, such as an iron one: a long patch in a ring of dirt, sheltered by rock on one or two
-  sides and open at an end. It never lies alone in the open.
+- **Deposits are scenes.** A deposit is composed with what surrounds it, not dropped where there was
+  room. Coal may lie at the foot of an iron mountain in a ring of dirt, sheltered by rock and open at an end, or in the
+  middle of a meadow framed by groves with hills behind them.
 - **Foot of a mountain.** The tile where soft ground meets rock is a transition and stays at the level of the ground; the
   climb begins on the first tile that is rock at all corners. Only a scarp lets the ground itself rise to the edge.
 - **Calm base, local relief.** A map has no large areas at different levels. Mountains, scarps and waterfalls are
