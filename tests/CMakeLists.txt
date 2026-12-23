@@ -470,3 +470,10 @@ target_sources(kr_sim_tests PRIVATE
     sim/combat_melee_anchor_test.cpp
     sim/combat_life_anchor_test.cpp
     sim/projectile_anchor_test.cpp)
+
+kr_add_tests(mapgen
+    SOURCES
+        mapgen/generate_test.cpp)
+target_compile_definitions(kr_mapgen_tests PRIVATE KR_GAME_DATA_DIR="${kr_game_data}")
+target_include_directories(kr_mapgen_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/content)
+add_dependencies(kr_mapgen_tests kam_reimagined_data)

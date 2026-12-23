@@ -1,0 +1,121 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+// The plan of a generated map: what each part of it is for, decided before any terrain.
+namespace kr::mapgen {
+
+    // Sub-units per vertex spacing of the plan's points.
+    inline constexpr std::int32_t kSub = 16;
+
+    // A point of the plan in 1/kSub of a tile; vertex (x, y) is at (x * kSub, y * kSub).
+    struct Point {
+        std::int32_t x = 0;
+        std::int32_t y = 0;
+
+        friend bool operator==(const Point&, const Point&) = default;
+    };
+
+    // Per mille values drawn by the seed; they divide one budget of the map's ground.
+    struct Character {
+        std::int32_t openness = 500;   // width and frequency of openings, closed share of borders
+        std::int32_t wetness = 500;    // share of the barriers that is water
+        std::int32_t ruggedness = 500; // breadth of barriers and bend of borders
+        std::int32_t unevenness = 0;   // difference in home spacing
+        std::int32_t middle = 0;       // size of a shared middle; below 400 there is none
+    };
+
+    enum class RegionKind : std::uint8_t { Home, Field, Middle };
+
+    struct Region {
+        RegionKind kind = RegionKind::Home;
+        std::int32_t player = -1;   // homes only
+        std::int32_t team = -1;     // homes and fields; -1 for the middle
+        std::vector<Point> seeds{}; // the vertices the region grew from
+        std::int32_t vertices = 0;
+    };
+
+    enum class Material : std::uint8_t { Water, Rock };
+
+    // A part of a border that a barrier closes: path points `first`..`last` of the border.
+    struct ClosedStretch {
+        std::size_t first = 0;
+        std::size_t last = 0;
+        Material material = Material::Rock;
+        std::int32_t radius = 0; // of the barrier's core, in sub-units
+    };
+
+    // A stretch of a border left open for passage.
+    struct Opening {
+        Point centre;
+        std::size_t index = 0;  // the path point at the centre
+        std::int32_t width = 0; // walkable tiles
+        std::int32_t gap = 0;   // half the length of the path left without barrier, in sub-units
+    };
+
+    enum class Relation : std::uint8_t { Enemy, Ally, Neutral };
+
+    // The ordered path shared by two regions. A path ends at the map edge or where borders meet.
+    struct Border {
+        std::int32_t regionA = 0;
+        std::int32_t regionB = 0;
+        Relation relation = Relation::Enemy;
+        std::vector<Point> path{};
+        std::vector<ClosedStretch> closed{};
+        std::vector<Opening> openings{};
+    };
+
+    // A polyline from a region's centre to one of its openings, on which nothing blocking is written
+    // within `width` tiles.
+    struct Way {
+        std::int32_t region = 0;
+        std::vector<Point> points{};
+        std::int32_t width = 0;
+    };
+
+    struct Plan {
+        std::int32_t size = 0; // map edge in tiles
+        Character character;
+        std::vector<Point> homes; // by player, vertex aligned
+        std::vector<Region> regions;
+        std::vector<Border> borders;
+        std::vector<Way> ways;
+        std::vector<std::uint8_t> regionOf; // row-major, (size + 1) per row
+    };
+
+    // A square field of one byte per vertex, row-major.
+    struct VertexMask {
+        std::int32_t side = 0; // vertices per row
+        std::vector<std::uint8_t> values;
+
+        VertexMask() = default;
+        explicit VertexMask(std::int32_t vertices)
+            : side(vertices),
+              values(static_cast<std::size_t>(vertices) * static_cast<std::size_t>(vertices), 0) {}
+
+        [[nodiscard]] bool contains(std::int32_t x, std::int32_t y) const noexcept {
+            return x >= 0 && y >= 0 && x < side && y < side;
+        }
+        // Precondition: contains(x, y).
+        [[nodiscard]] std::uint8_t& at(std::int32_t x, std::int32_t y) noexcept {
+            return values[static_cast<std::size_t>(y) * static_cast<std::size_t>(side) +
+                          static_cast<std::size_t>(x)];
+        }
+        [[nodiscard]] std::uint8_t at(std::int32_t x, std::int32_t y) const noexcept {
+            return values[static_cast<std::size_t>(y) * static_cast<std::size_t>(side) +
+                          static_cast<std::size_t>(x)];
+        }
+    };
+
+    // Writes `value` to every vertex within `radius` sub-units of the segment from `a` to `b`. With a
+    // radius of kSub * 3 / 2 or more along a connected path the marked vertices leave no way across, along
+    // the diagonals too, when they are water. Rock closes two tiles less, so it needs 2 * kSub or more.
+    void stampSegment(VertexMask& mask, Point a, Point b, std::int32_t radius, std::uint8_t value);
+
+    // stampSegment along every segment of `path`; a single point is a disc.
+    void stampPath(VertexMask& mask, std::span<const Point> path, std::int32_t radius, std::uint8_t value);
+
+}

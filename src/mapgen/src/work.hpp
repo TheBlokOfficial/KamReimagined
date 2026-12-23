@@ -1,0 +1,153 @@
+#pragma once
+
+#include <kr/core/random.hpp>
+#include <kr/core/value_noise.hpp>
+#include <kr/mapgen/generate.hpp>
+#include <kr/sim/rng_domain.hpp>
+#include <kr/sim/terrain.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <queue>
+#include <string>
+#include <utility>
+#include <vector>
+
+// What the passes of one run share. All grids are row-major; vertex grids have size + 1 vertices per row,
+// tile grids size tiles.
+namespace kr::mapgen::detail {
+
+    // The salt of each pass's random draws, so that a change of one pass leaves the others' draws alone.
+    enum class Pass : std::uint16_t { Character = 1, Layout, Relief, Space, Barriers, Homes, Ground, Groves };
+
+    struct Context {
+        const GeneratorRules& rules;
+        const GeneratorNumbers& numbers;
+        std::uint64_t seed = 0;
+        std::int32_t size = 0;
+        std::int32_t players = 0;
+        std::int32_t teams = 0; // sides; players in a free for all
+        std::int32_t attempt = 0;
+        std::int32_t candidate = 0;
+
+        [[nodiscard]] std::int32_t side() const noexcept { return size + 1; }
+        [[nodiscard]] std::int32_t teamOf(std::int32_t player) const noexcept {
+            return player * teams / players;
+        }
+        [[nodiscard]] std::uint32_t nonce() const noexcept {
+            return static_cast<std::uint32_t>(attempt * 256 + candidate);
+        }
+        [[nodiscard]] core::RandomStream random(Pass pass, std::int32_t subject) const noexcept {
+            return core::RandomStream({.seed = seed,
+                                       .domain = static_cast<std::uint16_t>(sim::RngDomain::MapGen),
+                                       .salt = static_cast<std::uint16_t>(pass),
+                                       .subject = static_cast<std::uint32_t>(subject),
+                                       .nonce = nonce()});
+        }
+        // Noise over the vertex grid; `channel` tells the fields of one pass apart.
+        [[nodiscard]] core::ValueNoise noise(Pass pass, std::int32_t channel, std::int32_t cell) const {
+            return {{.seed = seed,
+                     .domain = static_cast<std::uint16_t>(sim::RngDomain::MapGen),
+                     .salt = static_cast<std::uint16_t>((static_cast<std::int32_t>(pass) << 8) | channel),
+                     .nonce = nonce()},
+                    cell,
+                    side(),
+                    side()};
+        }
+    };
+
+    [[nodiscard]] inline std::size_t cell(std::int32_t side, std::int32_t x, std::int32_t y) noexcept {
+        return static_cast<std::size_t>(y) * static_cast<std::size_t>(side) + static_cast<std::size_t>(x);
+    }
+    [[nodiscard]] inline std::size_t at(std::int32_t i) noexcept {
+        return static_cast<std::size_t>(i);
+    }
+
+    // Cheapest costs over a square grid with 8 neighbours. `cost` holds a value of 0 or more at every seed
+    // and kUnreached elsewhere. `step(from, to, dx, dy)` gives the cost of one step, negative where it may
+    // not be taken; `taken(from, to)` is told of every improvement.
+    inline constexpr std::int32_t kUnreached = -1;
+
+    template <typename Step, typename Taken>
+    void flood(std::int32_t side, std::vector<std::int32_t>& cost, const Step& step, const Taken& taken) {
+        using Entry = std::pair<std::int32_t, std::int32_t>;
+        std::priority_queue<Entry, std::vector<Entry>, std::greater<>> open;
+        for (std::size_t i = 0; i < cost.size(); ++i) {
+            if (cost[i] != kUnreached) {
+                open.emplace(cost[i], static_cast<std::int32_t>(i));
+            }
+        }
+        while (!open.empty()) {
+            const auto [reached, from] = open.top();
+            open.pop();
+            if (reached != cost[at(from)]) {
+                continue;
+            }
+            const std::int32_t x = from % side;
+            const std::int32_t y = from / side;
+            for (std::int32_t dy = -1; dy <= 1; ++dy) {
+                for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                    const std::int32_t nx = x + dx;
+                    const std::int32_t ny = y + dy;
+                    if ((dx == 0 && dy == 0) || nx < 0 || ny < 0 || nx >= side || ny >= side) {
+                        continue;
+                    }
+                    const std::int32_t to = ny * side + nx;
+                    const std::int32_t add = step(from, to, dx, dy);
+                    if (add < 0) {
+                        continue;
+                    }
+                    if (cost[at(to)] == kUnreached || reached + add < cost[at(to)]) {
+                        cost[at(to)] = reached + add;
+                        open.emplace(reached + add, to);
+                        taken(from, to);
+                    }
+                }
+            }
+        }
+    }
+
+    inline constexpr std::uint8_t kNoBarrier = 0;
+    inline constexpr std::uint8_t kWater = 1;
+    inline constexpr std::uint8_t kRock = 2;
+
+    // Vertex masks the later passes read.
+    struct Masks {
+        VertexMask barrier;  // kNoBarrier, kWater or kRock
+        VertexMask keepOpen; // openings, ways and home cores: nothing blocking
+        VertexMask stamped;  // deposits and mine feet with their room: no other stamp, no tree
+    };
+
+    // The terrain of a map before it is written to a document. Heights are in KaM Remake units (0..100).
+    struct Content {
+        std::vector<std::uint8_t> kind;   // per vertex: sim::TerrainKind of the surface
+        std::vector<std::uint8_t> ground; // per vertex: the plain kind under it
+        std::vector<std::uint8_t> height; // per vertex
+        std::vector<std::uint8_t> under;  // per vertex: height under a mountain, else `height`
+        std::vector<std::uint8_t> object; // per tile
+        std::vector<std::uint8_t> deposit;
+    };
+
+    // Character, home centres, regions and borders. False when the homes of this candidate stand too close;
+    // `spacing` is then the nearest distance between two, and the plan has its homes only.
+    bool layoutHomes(const Context& context, Plan& plan, std::int32_t& spacing);
+    void partition(const Context& context, Plan& plan);
+    // Closed stretches, openings and materials of the borders.
+    void closeBorders(const Context& context, Plan& plan);
+    // The barrier and keep-open masks, and the ways.
+    void rasterise(const Context& context, Plan& plan, Masks& masks);
+    // Relief, barrier terrain, start cores and every player's deposits.
+    void buildHomes(const Context& context, const Plan& plan, Masks& masks, Content& content);
+    void buildGround(const Context& context, const Plan& plan, const Masks& masks, Content& content);
+    void buildGroves(const Context& context, const Plan& plan, const Masks& masks, Content& content);
+
+    [[nodiscard]] sim::Terrain toTerrain(const Context& context, const Content& content);
+    // The unmet conditions of play; also fills the report's shares.
+    [[nodiscard]] std::vector<std::string> accept(const Context& context, const Plan& plan,
+                                                  const Content& content, Report& report);
+    [[nodiscard]] content::MapDocument toDocument(const Context& context, const Plan& plan,
+                                                  const Content& content);
+
+}
