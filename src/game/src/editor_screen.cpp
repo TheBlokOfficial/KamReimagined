@@ -625,6 +625,10 @@ namespace kr::game {
             followResize(change.moved);
             return;
         }
+        if (change.replaced) {
+            followReplacement();
+            return;
+        }
         const bool recoloured = m_document->data().map.playerColors != m_teamColors;
         if (recoloured) {
             m_teamColors = m_document->data().map.playerColors;
@@ -667,25 +671,47 @@ namespace kr::game {
         m_context.terrain.update(world.terrainView(), change.terrain);
     }
 
-    // The camera stays over the same ground; whatever points at a tile of the old size is let go of.
-    void EditorScreen::followResize(sim::TilePos moved) {
+    // Uploads the whole map anew and lets go of whatever points at a tile of the one shown before.
+    void EditorScreen::reloadMap() {
         const content::OriginalMap& map = m_document->data().map;
-        const sim::TerrainView terrain = m_display->world().terrainView();
         m_context.terrain.clearPreview();
         m_previewed.reset();
         m_teamColors = map.playerColors;
         uploadWorld(m_context.terrain, m_context.sprites, m_display->world(), map.look, m_context.mapSeed,
                     m_teamColors);
-        m_cameraMap = cameraMap(terrain);
+        m_cameraMap = cameraMap(m_display->world().terrainView());
+        m_hover.reset();
+        m_pinnedTile.reset();
+        m_column->mapReloaded();
+        ++m_mapChanges;
+    }
+
+    // The camera stays over the same ground.
+    void EditorScreen::followResize(sim::TilePos moved) {
+        reloadMap();
         m_camera.centreX += static_cast<float>(moved.x);
         m_camera.centreY += static_cast<float>(moved.y);
         placeCamera(m_camera, m_cameraMap, m_mapRect.size);
-        m_hover.reset();
+        const sim::TerrainView terrain = m_display->world().terrainView();
         m_session->vertex = {std::clamp(m_session->vertex.x + moved.x, 0, terrain.width),
                              std::clamp(m_session->vertex.y + moved.y, 0, terrain.height)};
-        m_pinnedTile.reset();
-        m_column->resized();
-        ++m_mapChanges;
+    }
+
+    // The camera goes to the start of the first player who has one, and stays put when nobody has.
+    void EditorScreen::followReplacement() {
+        reloadMap();
+        for (std::size_t player = 0; player < m_document->playerCount(); ++player) {
+            if (const auto start = m_document->player(static_cast<std::uint8_t>(player)).start) {
+                const Camera target = cameraOnTile(*start);
+                m_camera.centreX = target.centreX;
+                m_camera.centreY = target.centreY;
+                break;
+            }
+        }
+        placeCamera(m_camera, m_cameraMap, m_mapRect.size);
+        const sim::TerrainView terrain = m_display->world().terrainView();
+        m_session->vertex = {std::clamp(m_session->vertex.x, 0, terrain.width),
+                             std::clamp(m_session->vertex.y, 0, terrain.height)};
     }
 
     void EditorScreen::endStroke() {

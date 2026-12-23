@@ -64,8 +64,8 @@ namespace kr::game {
                 m_menu.home(); // as a click on its tab does
             }
         }
-        // The map changed its size.
-        void resized() noexcept;
+        // The map changed its size or gave way to another.
+        void mapReloaded() noexcept;
         // A left click on `tile` while no tool works.
         void select(EditorSession& session, sim::TilePos tile);
         // As SelectionPage::endEdit and SelectionPage::flaggedHouse.
@@ -110,8 +110,8 @@ namespace kr::game {
         }
 
     private:
-        // Whether what the player settings place is marked, on the map and the starts on the minimap: only
-        // while those settings are up.
+        // Whether what the player settings place is marked, on the map and every player's start on the
+        // minimap: only while those settings are up.
         [[nodiscard]] bool showsStarts() const noexcept {
             return m_pages.shown() == &m_players && m_players.showsSettings();
         }

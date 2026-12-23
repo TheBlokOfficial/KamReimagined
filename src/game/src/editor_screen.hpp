@@ -87,6 +87,9 @@ namespace kr::game {
         void applyChange(const mapdoc::Change& change);
         // Shows the map at its new size, everything on it `moved` tiles from where it was.
         void followResize(sim::TilePos moved);
+        // Shows the other map that took the place of the one shown, from its first start.
+        void followReplacement();
+        void reloadMap();
         void endStroke();
         void cancelStroke();
         [[nodiscard]] mapdoc::EditRules editRules() const noexcept;

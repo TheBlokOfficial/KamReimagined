@@ -28,8 +28,8 @@ namespace kr::mapdoc {
                    listBytes(document.map.units) + listBytes(document.map.fields);
         }
 
-        // A step's `before` is the step before's `after`, so only `after` is counted. A change of size
-        // shares neither map.
+        // A step's `before` is the step before's `after`, so only `after` is counted. A step that swaps the
+        // whole map shares neither map.
         std::size_t bytesOf(const Edit& edit) noexcept {
             return listBytes(edit.vertices) + listBytes(edit.tiles) +
                    (edit.after ? bytesOf(*edit.after) : 0) +
@@ -64,7 +64,28 @@ namespace kr::mapdoc {
         Edit edit;
         edit.mapBefore = std::make_shared<const content::MapDocument>(m_data);
         edit.mapAfter = std::make_shared<const content::MapDocument>(resizedMap(m_data, by, m_rules));
+        edit.teamsBefore = m_teams;
+        edit.teamsAfter = m_teams;
         edit.moved = {by.left, by.top};
+        push(edit);
+        return replay(edit, true);
+    }
+
+    std::optional<Change> EditorDocument::replaceMap(content::MapDocument map) {
+        if (m_stroke) {
+            return std::nullopt;
+        }
+        map.meta.title = m_data.meta.title;
+        map.meta.author = m_data.meta.author;
+        map.meta.description = m_data.meta.description;
+        // Built as a document of its own, so it gets the player and the teams an opened map would.
+        EditorDocument next(std::move(map), m_rules);
+        Edit edit;
+        edit.mapBefore = std::make_shared<const content::MapDocument>(m_data);
+        edit.mapAfter = std::make_shared<const content::MapDocument>(std::move(next.m_data));
+        edit.teamsBefore = m_teams;
+        edit.teamsAfter = next.m_teams;
+        edit.replaced = true;
         push(edit);
         return replay(edit, true);
     }
@@ -105,14 +126,16 @@ namespace kr::mapdoc {
     Change EditorDocument::replay(const Edit& edit, bool redo) {
         if (edit.mapAfter) {
             m_data = redo ? *edit.mapAfter : *edit.mapBefore;
-            // The cached entities are those of the other size.
+            m_teams = redo ? edit.teamsAfter : edit.teamsBefore;
+            // The cached entities are those of the other map.
             m_entities.reset();
             ++m_revision;
             return {.terrain = {},
                     .rebuild = true,
                     .players = true,
-                    .resized = true,
-                    .moved = redo ? edit.moved : sim::TilePos{-edit.moved.x, -edit.moved.y}};
+                    .resized = !edit.replaced,
+                    .moved = redo ? edit.moved : sim::TilePos{-edit.moved.x, -edit.moved.y},
+                    .replaced = edit.replaced};
         }
         Stroke stroke(m_data, m_rules, m_teams, m_entities);
         stroke.apply(edit, redo);

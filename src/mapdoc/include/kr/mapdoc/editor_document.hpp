@@ -48,6 +48,11 @@ namespace kr::mapdoc {
         // that changed. Nothing and no value while a stroke is open, when `by` is all zeros or when a new
         // side would be outside 1..sim::Terrain::kMaxEdge.
         [[nodiscard]] std::optional<Change> resize(const MapResize& by);
+        // Puts `map`, of any size, in place of the whole map as one step of the history and returns what
+        // that changed. The title, author and description stay those of the map replaced; all else is
+        // taken from `map`, the teams from its alliances, and a `map` without players gets the first one.
+        // Undo and redo give back either map with its teams. Nothing and no value while a stroke is open.
+        [[nodiscard]] std::optional<Change> replaceMap(content::MapDocument map);
         // Takes back the last step, or repeats the last one taken back, and returns what that changed.
         // Nothing happens and the result is empty while a stroke is open or when there is no such step.
         [[nodiscard]] std::optional<Change> undo();

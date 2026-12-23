@@ -144,7 +144,7 @@ namespace kr::mapdoc {
     };
 
     // One undoable step: what one stroke changed, each vertex and tile once, or the whole map before and
-    // after a change of its size.
+    // after a change of its size or its replacement by another.
     struct Edit {
         std::vector<VertexChange> vertices;
         std::vector<TileChange> tiles;
@@ -153,10 +153,14 @@ namespace kr::mapdoc {
         std::shared_ptr<const Entities> after;
         bool rebuild = false;    // the entity change needs a display world built anew
         std::uint64_t state = 0; // names the map's content after this step; the history sets it
-        // Both set by a change of size, which has no other entries; null for a stroke.
+        // Both set by a step that swaps the whole map, which has no other entries; null for a stroke.
         std::shared_ptr<const content::MapDocument> mapBefore{};
         std::shared_ptr<const content::MapDocument> mapAfter{};
-        sim::TilePos moved{}; // by how many tiles that change moved everything on the map
+        // The players' teams with each of those maps. Kept because the alliances do not hold them all.
+        TeamNumbers teamsBefore{};
+        TeamNumbers teamsAfter{};
+        bool replaced = false; // the maps are two different ones, not one map at two sizes
+        sim::TilePos moved{};  // by how many tiles a change of size moved everything on the map
     };
 
     // One thing placed on a map.
@@ -178,6 +182,9 @@ namespace kr::mapdoc {
         // `rebuild` is set too and the other lists are empty.
         bool resized = false;
         sim::TilePos moved{};
+        // The map is another one, maybe of the same size, so nothing of what was shown can be kept.
+        // `rebuild` is set too and the other lists are empty.
+        bool replaced = false;
     };
 
     // What the height brush carries from one sample of a stroke to the next.

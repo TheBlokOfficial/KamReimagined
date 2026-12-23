@@ -203,7 +203,7 @@ namespace kr::game {
         }
     }
 
-    void SideColumn::resized() noexcept {
+    void SideColumn::mapReloaded() noexcept {
         // What was selected is elsewhere now, or gone.
         m_selection.close();
     }
