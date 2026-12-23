@@ -162,16 +162,25 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorAllowed = kOwnTextBase + 256;
     inline constexpr std::uint32_t kTextEditorInBarracks = kOwnTextBase + 257;
     inline constexpr std::uint32_t kTextEditorInTownHall = kOwnTextBase + 258;
+    // The ground uncovered for a player from the start: the button's hint, the bar's caption (%d is the
+    // radius) and the checkbox for the whole map.
+    inline constexpr std::uint32_t kTextEditorRevealedArea = kOwnTextBase + 390;
+    inline constexpr std::uint32_t kTextEditorRadius = kOwnTextBase + 391;
+    inline constexpr std::uint32_t kTextEditorRevealAll = kOwnTextBase + 392;
 
     // The list of the map's problems: its text when there are none, then the name of each kind of problem
     // at kTextEditorProblemBase + the kind's number.
     inline constexpr std::uint32_t kTextEditorNoProblems = kOwnTextBase + 330;
     inline constexpr std::uint32_t kTextEditorProblemBase = kOwnTextBase + 331;
 
-    // The map editor's map settings page: its title, which the menu's button to it shows too, and the
-    // checkbox that locks the fog of war.
+    // The map editor's map settings page: its title, which the menu's button to it shows too, then the fog of
+    // war's section: its caption, its checkboxes and their hints.
     inline constexpr std::uint32_t kTextEditorMapSettings = kOwnTextBase + 410;
     inline constexpr std::uint32_t kTextEditorFogLocked = kOwnTextBase + 411;
+    inline constexpr std::uint32_t kTextEditorFog = kOwnTextBase + 412;
+    inline constexpr std::uint32_t kTextEditorFogDynamic = kOwnTextBase + 413;
+    inline constexpr std::uint32_t kTextEditorFogDynamicHint = kOwnTextBase + 414;
+    inline constexpr std::uint32_t kTextEditorFogLockedHint = kOwnTextBase + 415;
 
     // The box of the map's debug layers: group titles, layer names, then the words of their legends.
     inline constexpr std::uint32_t kTextGizmoMovement = kOwnTextBase + 100;
@@ -215,6 +224,21 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextGizmoSwamp = kOwnTextBase + 143;
     inline constexpr std::uint32_t kTextGizmoLava = kOwnTextBase + 144;
     inline constexpr std::uint32_t kTextGizmoOres = kOwnTextBase + 145;
+
+    // The map editor's page that changes the size of the map. The texts with %s take a number or a range.
+    inline constexpr std::uint32_t kTextEditorResize = kOwnTextBase + 360;
+    inline constexpr std::uint32_t kTextEditorResizeLeft = kOwnTextBase + 361;
+    inline constexpr std::uint32_t kTextEditorResizeTop = kOwnTextBase + 362;
+    inline constexpr std::uint32_t kTextEditorResizeRight = kOwnTextBase + 363;
+    inline constexpr std::uint32_t kTextEditorResizeBottom = kOwnTextBase + 364;
+    inline constexpr std::uint32_t kTextEditorResizeSize = kOwnTextBase + 365;
+    inline constexpr std::uint32_t kTextEditorResizeLimits = kOwnTextBase + 366;
+    inline constexpr std::uint32_t kTextEditorResizeRemoves = kOwnTextBase + 367;
+    inline constexpr std::uint32_t kTextEditorResizeHouses = kOwnTextBase + 368;
+    inline constexpr std::uint32_t kTextEditorResizeUnits = kOwnTextBase + 369;
+    inline constexpr std::uint32_t kTextEditorResizeStarts = kOwnTextBase + 370;
+    inline constexpr std::uint32_t kTextEditorResizeApply = kOwnTextBase + 371;
+    inline constexpr std::uint32_t kTextEditorResizeHint = kOwnTextBase + 372;
 
     struct OwnTextsResult {
         // One library per code of the requested chain, in that order; meaningful only when ok().

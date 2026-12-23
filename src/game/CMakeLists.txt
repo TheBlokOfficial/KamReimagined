@@ -19,10 +19,12 @@ kr_add_module(game
         src/editor/lock_pages.cpp
         src/editor/map_settings_page.cpp
         src/editor/menu_page.cpp
+        src/editor/resize_view.cpp
         src/editor/minimap_view.cpp
         src/editor/name_entry.cpp
         src/editor/player_selector.cpp
         src/editor/players_page.cpp
+        src/editor/vein_labels.cpp
         src/editor/selection.cpp
         src/editor/side_column.cpp
         src/editor/terrain_page.cpp

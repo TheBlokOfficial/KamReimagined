@@ -273,23 +273,32 @@ widget, a picture with an optional mark (`picture_field.hpp`), shared with the U
 | Houses | normal, locked, granted from the start (only the required house is skipped) | next in that order | previous |
 | Units, trade | allowed, locked | the other one | the other one |
 
-### Players: settings (ends 278)
+### Players: settings (ends 336)
 
-The first sub-tab of Players, so y0 is T+104. The start marker and the minimap's circles show only here.
+The first sub-tab of Players, so y0 is T+104. The start marker, the reveal markers and the minimap's circles show only
+here. On the map, the start marker (GUI 391) is that of the chosen player only; the reveal markers (GUI 394) and their
+areas are those of every player, in the owner's colour. An area is a circle of the marker's radius around the middle of
+its tile, 48 segments laid on the ground: a one-pixel line and a tint of alpha 32. While the reveal
+button is down, a left click places a marker of the bar's radius (replacing one on that tile), the right button, pressed
+or dragged, removes those under the pointer, Ctrl with the wheel steps the radius and a circle in the
+chosen player's colour, tinted half as strongly, shows the area under the pointer. Picking a start and placing markers end each other; Esc and changing the sub-tab end both.
 
 | Element | x | y | w x h | Notes |
 |---|---|---|---|---|
 | Checkboxes "Człowiek", "SI" | 9 | 0; 22 | | |
 | "Drużyna"; fields -, 1 to 7 | 9; the eight colour columns | 46; 66 | 21x21 | flat field, Grey caption |
 | "Kolor"; 26 colours (the lobby's list, `content::kMpColors`) | 9; spread over 9..189 | 95; 115 + 23r | 21x21 | 8 per row, four rows; the hint is the colour's name; a map's own colour outside the list marks none |
-| "Ustaw start"; "Usuń gracza" | 9 | 212; 248 | 180x30 | stone, Metal; the match's menu buttons. Hints: "Start: (x, y)"; "Usuwa też: 6 domów, 14 ludzi" |
+| "Ustaw start"; "Usuń gracza" | 9 | 212; 306 | 180x30 | stone, Metal; the match's menu buttons. Hints: "Start: (x, y)"; "Usuwa też: 6 domów, 14 ludzi" |
+| Reveal markers | 9 | 244 | 33x33 | flat button, GUI 394, down while placing; hint "Odsłonięty obszar" |
+| "Promień: N" | 46 | 244 | 143x40 | track bar, radius 1..64 tiles, 8 at first; what the next click places |
+| "Cała mapa" | 9 | 284 | 180x20 | checkbox: the whole map is revealed for the player |
 
 TODO: the control for the default human has no place yet.
 
 ### Menu and pages without a tab
 
 **Menu:** the match's menu page cut to what belongs in the editor, with the same widgets, sizes, spacing and positions
-under the tabs, without a title: "Zapisz mapę", "Test mapy", "Ustawienia mapy", "Ustawienia" and, after the larger gap, "Zamknij edytor". Opening and creating maps
+under the tabs, without a title: "Zapisz mapę", "Test mapy", "Rozmiar mapy", "Ustawienia mapy", "Ustawienia" and, after the larger gap, "Zamknij edytor". Opening and creating maps
 belongs to the main menu's editor page. Music and the map's name do not belong here; the name already stands over the
 map. A save or test failure shows under the buttons. Settings opens the match's settings form.
 
@@ -297,9 +306,16 @@ map. A save or test failure shows under the buttons. Settings opens the match's 
 confirming that name saves in place; another name writes a copy, which the editor goes on with. Closing with unsaved
 changes first asks on the match's page for leaving. Esc and the Menu tab lead back.
 
-"Ustawienia mapy" replaces the menu with a view under its own title: the checkboxes "Dynamiczna mgła" (checked for a
-map that says nothing) and "Zablokowana w lobby", and "Wróć"; Esc and the Menu tab lead back too. Each change is one
-undo step.
+**Map size** (under its own title): four rows, one per side (left, top, right, bottom), each a minus, a number field and
+a plus (left click 1, right or Shift 10; a number below 0 cuts), then the new size, a message, "Zastosuj" and "Powrót".
+The message is a hint while all sides are 0, the allowed sides (32 to 256) when a new side is outside them, otherwise
+the houses, units and start positions a cut removes. "Zastosuj" is disabled in the first two cases. While the page
+shows, the minimap draws the new bounds as a frame, shrinking the picture if they reach past the map. Enter in a field
+only leaves it, so no stray key cuts the map; Esc leads back.
+
+"Ustawienia mapy" replaces the menu with a view under its own title, one section per kind of setting. The fog's section: the
+caption "Mgła wojny", the checkboxes "Dynamiczna" (checked for a map that says nothing) and "Zablokuj w lobby", each with a
+hint naming the fog of war in full. "Wróć" follows; Esc and the Menu tab lead back too. Each change is one undo step.
 
 **Pages without a tab.** The validation list and the selected house or group replace the content, keep the chosen tab,
 show no sub-tabs and use the title line for their title.

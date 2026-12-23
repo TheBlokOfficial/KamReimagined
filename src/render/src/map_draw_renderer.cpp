@@ -164,7 +164,8 @@ void main() {
 
         GlProgram topProgram;
         GlVertexArray topArray;
-        GlBuffer topVertices; // the lines' vertices, then the marks'
+        GlBuffer topVertices; // the triangles' vertices, then the lines', then the marks'
+        GLsizei triangleVertices = 0;
         GLsizei lineVertices = 0;
         GLsizei markVertices = 0;
         GLint topOrigin = -1;
@@ -227,14 +228,21 @@ void main() {
     void MapDrawRenderer::upload(const MapDrawList& list) {
         Impl& impl = *m_impl;
         impl.staging.clear();
+        for (const MapTriangle& triangle : list.triangles) {
+            for (const MapPoint corner : triangle.corners) {
+                impl.staging.push_back({corner, {}, triangle.colour});
+            }
+        }
+        impl.triangleVertices = static_cast<GLsizei>(impl.staging.size());
         for (const MapLine& line : list.lines) {
             appendLine(line, impl.cuts, impl.staging);
         }
-        impl.lineVertices = static_cast<GLsizei>(impl.staging.size());
+        impl.lineVertices = static_cast<GLsizei>(impl.staging.size()) - impl.triangleVertices;
         for (const MapMark& mark : list.marks) {
             appendMark(mark, impl.staging);
         }
-        impl.markVertices = static_cast<GLsizei>(impl.staging.size()) - impl.lineVertices;
+        impl.markVertices =
+            static_cast<GLsizei>(impl.staging.size()) - impl.triangleVertices - impl.lineVertices;
         if (!impl.staging.empty()) {
             glNamedBufferData(impl.topVertices.get(),
                               static_cast<GLsizeiptr>(impl.staging.size() * sizeof(TopVertex)),
@@ -296,7 +304,7 @@ void main() {
     void MapDrawRenderer::drawTop(const TerrainCamera& camera, Viewport viewport,
                                   std::uint32_t heightsTexture) const {
         const Impl& impl = *m_impl;
-        if (heightsTexture == 0 || impl.lineVertices + impl.markVertices == 0) {
+        if (heightsTexture == 0 || impl.triangleVertices + impl.lineVertices + impl.markVertices == 0) {
             return;
         }
         const ScreenPoint origin = terrainOrigin(camera, viewport);
@@ -313,8 +321,9 @@ void main() {
         glBindTextureUnit(0, heightsTexture);
         glUseProgram(program);
         glBindVertexArray(impl.topArray.get());
-        glDrawArrays(GL_LINES, 0, impl.lineVertices);
-        glDrawArrays(GL_TRIANGLES, impl.lineVertices, impl.markVertices);
+        glDrawArrays(GL_TRIANGLES, 0, impl.triangleVertices);
+        glDrawArrays(GL_LINES, impl.triangleVertices, impl.lineVertices);
+        glDrawArrays(GL_TRIANGLES, impl.triangleVertices + impl.lineVertices, impl.markVertices);
         glBindVertexArray(0);
         glUseProgram(0);
         glDisable(GL_BLEND);

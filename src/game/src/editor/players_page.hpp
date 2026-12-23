@@ -32,8 +32,32 @@ namespace kr::game {
         bool* m_picking;
     };
 
+    // While chosen, a left press gives the active player a disc uncovered from the start on the tile, and
+    // the right button, pressed or dragged, removes their discs under the pointer.
+    class RevealTool final : public MapTool {
+    public:
+        // In tiles; kept within 1..mapdoc::kMaxRevealRadius.
+        void setRadius(std::int32_t radius) noexcept;
+        [[nodiscard]] std::int32_t radius() const noexcept { return m_radius; }
+
+        void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) override;
+        void drag(EditorSession& session, sim::TilePos tile, std::int32_t) override;
+        void release(EditorSession&) override {}
+        [[nodiscard]] bool takesWheel() const noexcept override { return true; }
+        void drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
+                        const render::TerrainCamera& camera, render::Viewport view, sim::TilePos tile,
+                        render::MapDrawList&) const override;
+        void cursorSprites(const EditorSession& session, sim::TilePos tile, bool stroking,
+                           render::WorldSpriteLayer& sprites) const override;
+
+    private:
+        std::int32_t m_radius = mapdoc::kDefaultRevealRadius;
+        platform::MouseButton m_button = platform::MouseButton::Left; // of the running stroke
+    };
+
     // The Players tab, for the active player: the sub-tabs of their settings (who may take them, team,
-    // colour, start and their removal) and of their house, unit and trade locks, under a title.
+    // colour, start, what is uncovered for them and their removal) and of their house, unit and trade
+    // locks, under a title.
     class PlayersPage final : public EditorPage {
     public:
         static constexpr int kTeams = 7;
@@ -51,20 +75,31 @@ namespace kr::game {
         void handle(const ui::UiUpdate& update, const platform::Input& input,
                     EditorSession& session) override;
         void refresh(ui::UiTree& tree, const EditorSession& session) override;
-        // The tool only while a start is being picked.
-        [[nodiscard]] MapTool* tool() noexcept override { return m_picking ? &m_startTool : nullptr; }
-        // Gives up picking a start.
+        // A tool only while a start is being picked or discs are being placed.
+        [[nodiscard]] MapTool* tool() noexcept override {
+            if (m_picking) {
+                return &m_startTool;
+            }
+            return m_revealing ? &m_revealTool : nullptr;
+        }
+        // Gives up picking a start or placing discs.
         bool escape() override;
 
-        // Adds to the sprites of the frame a house in each player's colour on their start tile, over the
-        // world; players without a start have none. While a start is being picked, the active player's house
-        // is drawn on `pointed` too, the tile under the pointer.
-        void addStartMarks(const EditorSession& session, const sim::TerrainView& terrain,
-                           std::optional<sim::TilePos> pointed, render::WorldSpriteLayer& sprites) const;
+        // Adds to the sprites of the frame, over the world, a house on the active player's start tile, if
+        // they have one, and a sun in its owner's colour on the centre of every player's discs. While a
+        // start is being picked, the house is drawn on `pointed` too, the tile under the pointer.
+        void addMarks(const EditorSession& session, const sim::TerrainView& terrain,
+                      std::optional<sim::TilePos> pointed, render::WorldSpriteLayer& sprites) const;
+        // Appends to `overlay`, to be drawn on the ground, a circle of its radius for every player's disc,
+        // tinted and outlined in the owner's colour.
+        void drawRevealAreas(const EditorSession& session, render::MapDrawList& overlay) const;
 
     private:
         // The sub-tabs, left to right: the settings, then the locks in LockKind's order.
         enum class Sub : std::uint8_t { Settings, HouseLocks, UnitLocks, TradeLocks };
+
+        // Puts the reveal tool's radius on its bar.
+        void showRadius(ui::UiTree& tree) const;
 
         ui::ControlId m_title = ui::kNoControl;
         std::array<ui::ControlId, kSubCount> m_subButtons{};
@@ -77,10 +112,17 @@ namespace kr::game {
         std::array<ui::ControlId, kTeams + 1> m_teams{}; // index = team number, 0 for none
         std::array<ui::ControlId, kColors> m_colors{};
         ui::ControlId m_start = ui::kNoControl;
+        ui::ControlId m_reveal = ui::kNoControl;
+        ui::ControlId m_radius = ui::kNoControl;
+        ui::ControlId m_revealAll = ui::kNoControl;
         ui::ControlId m_remove = ui::kNoControl;
         bool m_picking = false;
+        bool m_revealing = false; // never together with m_picking
         StartTool m_startTool{m_picking};
+        RevealTool m_revealTool;
+        float m_wheel = 0.0F; // wheel travel short of a whole step
 
+        std::string m_radiusText;  // with %d for the radius
         std::string m_startAt;     // with %d for x, then y
         std::string m_also;        // with %s for what goes too
         std::string m_houseForms;  // "one;few;many"

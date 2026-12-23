@@ -354,6 +354,7 @@ set_source_files_properties(content/scenario_files_test.cpp PROPERTIES OBJECT_DE
 kr_add_tests(mapdoc
     SOURCES
         mapdoc/brush_test.cpp
+        mapdoc/deposit_veins_test.cpp
         mapdoc/display_world_test.cpp
         mapdoc/height_brush_test.cpp
         mapdoc/history_test.cpp
@@ -364,8 +365,9 @@ kr_add_tests(mapdoc
         mapdoc/players_test.cpp
         mapdoc/rebuild_measure_test.cpp
         mapdoc/remake_copy_test.cpp
-        mapdoc/units_test.cpp
-        mapdoc/validate_test.cpp)
+    mapdoc/resize_test.cpp
+    mapdoc/units_test.cpp
+    mapdoc/validate_test.cpp)
 target_compile_definitions(kr_mapdoc_tests PRIVATE
     KR_GAME_DATA_DIR="${kr_game_data}")
 target_include_directories(kr_mapdoc_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/content)

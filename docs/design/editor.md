@@ -34,7 +34,7 @@ The order is the order of work wherever the slices leave a choice.
 | 12 | Layers over the map: passability, grid | yes | C3b |
 | 13 | New map with a chosen size: grass with rare grass variants and slightly uneven ground, one player, nothing else | partly (generator window) | C1 |
 | 14 | Resize a map: tiles added or cut on each of the four sides, shown as a frame on the minimap and applied by a button as one undo step; not live, because a cut also removes houses and units | yes (live) | C5 |
-| 15 | Fog reveal markers: an area of the map a player knows from the start; under dynamic fog it is explored but not watched | yes | C6 |
+| 15 | Fog reveal markers: discs of a chosen radius, or the whole map, that a player knows from the start; under dynamic fog they are explored but not watched, so enemy houses there show only once sighted; [the page](editor-panel.md#players-settings-ends-336) | yes | C6 |
 | 16 | Dynamic fog as a setting of the map: on or off by default, and optionally locked so the lobby cannot change it; the test match uses it | yes | C7 |
 
 ### From Remake, put off
@@ -113,6 +113,7 @@ snapshot shared between neighbouring steps, so a step costs one copy of a small 
 (houses, units and groups are placed in list order, and a march order names its group by index).
 Rejected: per-entity differences (they lose the place in the list); inverse commands (clamps and the cleared tile base and mine bits make them lossy); full snapshots (about
 8 bytes a tile, hundreds of MB over 100 steps at 1024); chunk copy-on-write (more bookkeeping, entities still apart).
+The exception is a change of the map's size: it moves every position, so its step holds the whole map before and after.
 
 **Placing obeys the game's placement rules; terrain painting is forgiving.** What a tool would place where the game
 could not is not written. The kind and height brushes write any vertex: a terrain stroke that invalidates something
@@ -481,6 +482,13 @@ passability and world, as one list without groups under a title row. It lists th
 place in the editor when the map cannot show the thing; height, the kind of ground and deposits are seen in the terrain
 picture itself.
 
+**Deposit amounts** are not a layer: the editor always writes over each vein the wares it yields
+(`mapdoc::depositVeins`), and over each water body its fish, as the original editor does. A vein is one resource's
+tiles touching by an edge or a corner; a tile yields its stage times the wares of one dig (three for stone), an
+exhausted one nothing; a single tile gets no label. The label is a half-dark box with white Metal digits and a 2 px rim
+in the resource's colour, at the mean of the tiles; one that would cover another moves below it. Counted again only
+after a history step. Not shown in a match or a test match.
+
 - **Place.** Top right of the map, 170 px wide, 8 px margin, as the match's gizmo panel. Closed by default.
 - **Pointer.** A press owns the pointer until release: one that starts on the box never reaches the map, and a stroke
   that starts on the map goes on across the box. While the pointer is over the box there is no brush outline and the
@@ -647,7 +655,7 @@ file, `editor_screen.cpp` or another track's files. `ed/` is `src/game/src/edito
 | C3a | The look of [the layer box and its layers](gizmo.md), with names and legends in English and Polish; no editor hosting | gizmo, data, game | `toggle_panel.*`, layer files, `match_gizmo.cpp`, `ui_texts.json` | 400/250 | G3, G4 |
 | C3b | Minimap with houses and units; [the floating box](#the-floating-box) with header, legend and remembered state; L and G | game, data | `minimap.{hpp,cpp}`, `ed/{minimap_view,layers}.cpp`, `data` settings | 600/300 | S2a, C3a |
 | C4 | The left panel of [editor-panel.md](editor-panel.md) | game | `ed/side_column.cpp`, pages | 400/300 | C3b, A1 |
-| C5 | Resize a map on a page of Options: tiles added or cut per side, frame on the minimap, what a cut removes named before applying, one undo step | mapdoc, game | `mapdoc/src/resize.cpp`, `ed/menu_page.cpp` | 800/400 | C2 |
+| C5 | Resize a map on a page of the Menu tab: tiles added or cut per side, frame on the minimap, what a cut removes named before applying, one undo step | mapdoc, game | `mapdoc/src/resize.cpp`, `ed/{menu_page,resize_view}.cpp` | 800/400 | C2 |
 | C6 | Fog reveal markers on the player's settings page, with their size; the start marker and the reveal markers are drawn for the chosen player only, because their pictures carry no player colour | mapdoc, game | `mapdoc/src/players.cpp`, `ed/players_page.cpp` | ? | C2 |
 | C7 | The map's fog setting (default and lock) in the format, on a page of Options, in the lobby and in the test match | content, game, menu | unmapped | ? | C2 |
 

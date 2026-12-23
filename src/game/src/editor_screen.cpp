@@ -155,6 +155,7 @@ namespace kr::game {
         }
         const content::OriginalMap& map = m_document->data().map;
         m_display.emplace(m_document->data(), m_context.assets.sim, m_context.log);
+        m_veinLabels.emplace(m_context.ui.assets());
         const sim::TerrainView terrain = m_display->world().terrainView();
         m_cameraMap = cameraMap(terrain);
         // Not the first hand without a computer script: on a map whose players all have one, that is a hand
@@ -374,6 +375,8 @@ namespace kr::game {
         if (size.width > 0 && size.height > 0) {
             if (m_view == View::Editing) {
                 drawWorld(nowNs);
+                m_veinLabels->draw(m_context.ui, m_display->world(), m_document->revision(),
+                                   m_camera.terrainCamera(), m_mapRect, scale, {size.width, size.height});
             }
             m_context.ui.drawTree(m_tree, {size.width, size.height});
             if (const std::optional<MarchImage> image = m_choice.image()) {
@@ -584,6 +587,10 @@ namespace kr::game {
 
     void EditorScreen::applyChange(const mapdoc::Change& change) {
         m_display->mirror(m_document->data(), change);
+        if (change.resized) {
+            followResize(change.moved);
+            return;
+        }
         const bool recoloured = m_document->data().map.playerColors != m_teamColors;
         if (recoloured) {
             m_teamColors = m_document->data().map.playerColors;
@@ -624,6 +631,27 @@ namespace kr::game {
             m_context.terrain.setFieldGrounds(render::fieldGrounds(world.fields(), world.fieldStages()));
         }
         m_context.terrain.update(world.terrainView(), change.terrain);
+    }
+
+    // The camera stays over the same ground; whatever points at a tile of the old size is let go of.
+    void EditorScreen::followResize(sim::TilePos moved) {
+        const content::OriginalMap& map = m_document->data().map;
+        const sim::TerrainView terrain = m_display->world().terrainView();
+        m_context.terrain.clearPreview();
+        m_previewed.reset();
+        m_teamColors = map.playerColors;
+        uploadWorld(m_context.terrain, m_context.sprites, m_display->world(), map.look, m_context.mapSeed,
+                    m_teamColors);
+        m_cameraMap = cameraMap(terrain);
+        m_camera.centreX += static_cast<float>(moved.x);
+        m_camera.centreY += static_cast<float>(moved.y);
+        placeCamera(m_camera, m_cameraMap, m_mapRect.size);
+        m_hover.reset();
+        m_session->vertex = {std::clamp(m_session->vertex.x + moved.x, 0, terrain.width),
+                             std::clamp(m_session->vertex.y + moved.y, 0, terrain.height)};
+        m_pinnedTile.reset();
+        m_column->resized();
+        ++m_mapChanges;
     }
 
     void EditorScreen::endStroke() {
@@ -726,7 +754,13 @@ namespace kr::game {
         scene.filter.redTiles = redTiles;
         WorldLayers layers;
         layers.onGround = [&] {
-            m_column->drawOnGround(*m_session, m_context.terrain, camera, view, m_mapChanges);
+            m_groundOverlay.clear();
+            m_column->drawOnGround(*m_session, m_context.terrain, camera, view, m_mapChanges,
+                                   m_groundOverlay);
+            if (m_cursorRenderer) {
+                m_cursorRenderer->upload(m_groundOverlay);
+                m_cursorRenderer->drawTop(camera, view, m_context.terrain.heightsTexture());
+            }
             if (const sim::House* house = m_column->flaggedHouse(world);
                 house != nullptr && house->owner < m_teamColors.size()) {
                 drawRallyLine(m_context.terrain, camera, view, world, *house, m_teamColors[house->owner]);

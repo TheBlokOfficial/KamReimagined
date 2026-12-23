@@ -12,9 +12,11 @@ namespace kr::game {
     namespace {
 
         constexpr int kCheckHeight = 20;
-        constexpr int kLockedY = 22;
+        // The fog's section: its caption, then its checkboxes.
+        constexpr int kDynamicY = 22;
+        constexpr int kLockedY = 44;
         constexpr int kLockedHeight = 2 * kCheckHeight; // its caption takes two lines in some languages
-        constexpr int kBackY = 70;
+        constexpr int kBackY = 92;
 
         content::MapFog shownFog(const EditorSession& session) {
             return session.document.data().meta.fog.value_or(content::MapFog{});
@@ -34,8 +36,12 @@ namespace kr::game {
             tree.control(id).wrap = true;
             return id;
         };
-        m_dynamic = addCheck(0, kCheckHeight, data::kTextDynamicFog);
+        tree.addLabel({0, 0, kMenuPageWidth, ui::kSidePageLabelHeight}, texts.text(data::kTextEditorFog),
+                      ui::FontId::Metal, m_body);
+        m_dynamic = addCheck(kDynamicY, kCheckHeight, data::kTextEditorFogDynamic);
+        tree.control(m_dynamic).hint = texts.text(data::kTextEditorFogDynamicHint);
         m_locked = addCheck(kLockedY, kLockedHeight, data::kTextEditorFogLocked);
+        tree.control(m_locked).hint = texts.text(data::kTextEditorFogLockedHint);
         m_back = tree.addGameButton({0, kBackY, kMenuPageWidth, kMenuButtonHeight},
                                     texts.text(kMenuGoBackText), m_body);
         showView(tree);

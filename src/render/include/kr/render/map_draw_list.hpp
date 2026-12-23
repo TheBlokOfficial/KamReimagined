@@ -2,6 +2,7 @@
 
 #include <kr/render/terrain_appearance.hpp>
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -51,12 +52,21 @@ namespace kr::render {
         Rgba8 colour;
     };
 
-    // What is drawn over the map, as plain data without GL objects. Lines and marks lie on the map (their
-    // points within it); later ones cover earlier ones, and all marks cover all lines.
+    // A filled triangle. It is flat between its corners, so one that follows the ground lies within one
+    // of the two triangles a tile is split into along its NW-SE diagonal.
+    struct MapTriangle {
+        std::array<MapPoint, 3> corners;
+        Rgba8 colour;
+    };
+
+    // What is drawn over the map, as plain data without GL objects. Triangles, lines and marks lie on the
+    // map (their points within it); later ones cover earlier ones, all lines cover all triangles and all
+    // marks cover all lines.
     struct MapDrawList {
         TileColourField field;
         std::vector<MapLine> lines;
         std::vector<MapMark> marks;
+        std::vector<MapTriangle> triangles;
 
         // Empties the list and keeps its allocations for the next frame.
         void clear() noexcept {
@@ -64,6 +74,7 @@ namespace kr::render {
             field.colours.clear();
             lines.clear();
             marks.clear();
+            triangles.clear();
         }
     };
 

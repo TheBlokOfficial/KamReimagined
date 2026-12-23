@@ -47,6 +47,8 @@ namespace kr::game {
         [[nodiscard]] MapTool* tool() const noexcept { return m_pages.tool(); }
         // Esc with no stroke running.
         void escape() { m_pages.escape(); }
+        // The map changed its size.
+        void resized() noexcept;
         // A left click on `tile` while no tool works.
         void select(EditorSession& session, sim::TilePos tile);
         // As SelectionPage::endEdit and SelectionPage::flaggedHouse.
@@ -72,15 +74,18 @@ namespace kr::game {
         // after the world. `mapChanges` differs whenever the shown map does.
         void drawOnGround(const EditorSession& session, render::TerrainRenderer& terrain,
                           const render::TerrainCamera& camera, render::Viewport view,
-                          std::uint64_t mapChanges) {
+                          std::uint64_t mapChanges, render::MapDrawList& overlay) {
             m_layers.drawGround(session, terrain, camera, view, mapChanges);
+            if (showsStarts()) {
+                m_players.drawRevealAreas(session, overlay);
+            }
         }
         // Adds the shown page's marks to the sprites of the frame. `pointed` is the tile a press on the map
         // would act on; none when the pointer is off the map or a stroke is running.
         void addMapSprites(const EditorSession& session, const sim::TerrainView& terrain,
                            std::optional<sim::TilePos> pointed, render::WorldSpriteLayer& sprites) const {
             if (showsStarts()) {
-                m_players.addStartMarks(session, terrain, pointed, sprites);
+                m_players.addMarks(session, terrain, pointed, sprites);
             }
         }
         void drawOnTop(const render::TerrainRenderer& terrain, const render::TerrainCamera& camera,
@@ -89,8 +94,8 @@ namespace kr::game {
         }
 
     private:
-        // Whether the players' starts are marked, on the map and on the minimap: only while the player
-        // settings are up.
+        // Whether what the player settings place is marked, on the map and the starts on the minimap: only
+        // while those settings are up.
         [[nodiscard]] bool showsStarts() const noexcept {
             return m_pages.shown() == &m_players && m_players.showsSettings();
         }

@@ -143,6 +143,9 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d119"></a>
 - **#119 Przesuwając jednostkę w edytorze, wybiera się kierunek:** przytrzymany PPM pokazuje kursor kierunku z gry i ustawia, w którą stronę patrzy przesunięty oddział lub cywil (kliknięcie zachowuje kierunek). Remake w edytorze tylko przenosi. Faza 10. Decyzja właściciela.
 
+<a id="d121"></a>
+- **#121 Zmianę rozmiaru mapy w edytorze można cofnąć:** strona „Rozmiar mapy” przyjmuje kafle na każdy bok, pokazuje nową ramkę na minimapie i przed zastosowaniem wylicza usuwane domy, jednostki i pozycje startowe; całość cofa jedno cofnięcie, a plik zmienia dopiero zapis. Remake po potwierdzeniu zapisuje mapę i wczytuje ją od nowa (bez cofania, niedostępne dla mapy jeszcze niezapisanej), a obcinany obszar pokazuje ramką na mapie. Faza 10.
+
 <a id="d122"></a>
 - **#122 Mapa ustawia mgłę wojny:** autor wybiera w edytorze ("Ustawienia mapy"), czy mgła dynamiczna jest domyślnie włączona i czy jest zablokowana. Wybór mapy zawsze ustawia checkbox na wartość mapy (także przy powrocie do niej), klik gracza obowiązuje do wyboru innej mapy, blokada wyłącza checkbox i serwer odrzuca zmianę. Mapa bez ustawienia zachowuje się jak dotąd. Remake nie ma takiego ustawienia mapy. Faza 10. Decyzja właściciela.
 
@@ -239,6 +242,7 @@ Nie są różnicami w grze dziś; wpisane, żeby nie zginęły.
 - **#114 Góra kamienia osiada stopniowo:** z każdym uderzeniem kamieniarza góra obniża się po trochu, aż do wysokości gruntu pod nią, i po wydobyciu całego kamienia teren ma dokładnie tę wysokość. Kształt w trakcie i na końcu różni się trochę od Remake'a, także na mapach z Remake'a. Decyzja właściciela 22.12 ([ADR-0059](../decisions/0059-mining-reveals-the-ground.md)).
 <a id="d115"></a>
 - **#115 Po węglu odsłania się grunt spod niego:** wydobyty węgiel odsłania rodzaj gruntu namalowany pod nim w edytorze (w Remake'u zawsze ziemia); na mapach z Remake'a zostaje ziemia, poza miejscami, gdzie węgiel styka się z kamieniem: tam róg ma grunt spod kamienia albo, dopóki kamień leży, pozostaje kamienny. Decyzja właściciela 22.12 ([ADR-0059](../decisions/0059-mining-reveals-the-ground.md)).
+- **#123 Edytor: etykiety zasobów złóż:** widać je zawsze, bez przełącznika (w Remake to domyślnie włączone pole „pokaż złoża” w oknie dodatków); etykieta, która przykryłaby inną, zsuwa się pod nią. Liczenie, wygląd i pomijanie pojedynczych kafli jak w Remake. Decyzja właściciela 23.12.
 
 ## Propozycje jeszcze nierozstrzygnięte
 
