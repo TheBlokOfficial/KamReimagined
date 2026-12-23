@@ -188,7 +188,11 @@ namespace kr::game {
         if (EditorPage* page = m_pages.shown()) {
             page->handle(frame.update, input, frame.session);
         }
-        if (const std::optional<sim::TilePos> tile = m_selection.takeCentre()) {
+        std::optional<sim::TilePos> tile = m_selection.takeCentre();
+        if (!tile) {
+            tile = m_players.takeCentre();
+        }
+        if (tile) {
             const Camera before = frame.camera;
             const Camera target = cameraOnTile(*tile);
             frame.camera.centreX = target.centreX;

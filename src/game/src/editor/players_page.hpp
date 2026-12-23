@@ -11,22 +11,23 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace kr::game {
 
-    // Sets the active player's start to the tile the left button goes down on, which ends the pick. A right
-    // click ends it and leaves the start as it was.
+    // While chosen, a left press sets the active player's start to the tile under it. A right click lets
+    // the tool go and leaves the start as it was.
     class StartTool final : public MapTool {
     public:
-        // `picking` must outlive the tool; release() and rightClick() clear it.
+        // `picking` must outlive the tool; rightClick() clears it.
         explicit StartTool(bool& picking) noexcept : m_picking(&picking) {}
 
         [[nodiscard]] bool usesRightButton() const noexcept override { return false; }
         void rightClick() override { *m_picking = false; }
         void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) override;
         void drag(EditorSession&, sim::TilePos, std::int32_t) override {}
-        void release(EditorSession&) override { *m_picking = false; }
+        void release(EditorSession&) override {}
 
     private:
         bool* m_picking;
@@ -84,14 +85,18 @@ namespace kr::game {
         }
         // Gives up picking a start or placing discs.
         bool escape() override;
+        // The tile to centre the camera on after a click on the start's coordinates; once per click.
+        [[nodiscard]] std::optional<sim::TilePos> takeCentre() noexcept {
+            return std::exchange(m_centre, std::nullopt);
+        }
 
         // Adds to the sprites of the frame, over the world, a house on the active player's start tile, if
-        // they have one, and a sun in its owner's colour on the centre of every player's discs. While a
-        // start is being picked, the house is drawn on `pointed` too, the tile under the pointer.
+        // they have one, and a sun in their colour on the centre of each of their discs. While a start is
+        // being picked, the house is drawn on `pointed` too, the tile under the pointer.
         void addMarks(const EditorSession& session, const sim::TerrainView& terrain,
                       std::optional<sim::TilePos> pointed, render::WorldSpriteLayer& sprites) const;
-        // Appends to `overlay`, to be drawn on the ground, a circle of its radius for every player's disc,
-        // tinted and outlined in the owner's colour.
+        // Appends to `overlay`, to be drawn on the ground, a circle of its radius for each of the active
+        // player's discs, tinted and outlined in their colour.
         void drawRevealAreas(const EditorSession& session, render::MapDrawList& overlay) const;
 
     private:
@@ -112,6 +117,8 @@ namespace kr::game {
         std::array<ui::ControlId, kTeams + 1> m_teams{}; // index = team number, 0 for none
         std::array<ui::ControlId, kColors> m_colors{};
         ui::ControlId m_start = ui::kNoControl;
+        ui::ControlId m_jump = ui::kNoControl; // the start's coordinates
+        std::optional<sim::TilePos> m_centre;
         ui::ControlId m_reveal = ui::kNoControl;
         ui::ControlId m_radius = ui::kNoControl;
         ui::ControlId m_revealAll = ui::kNoControl;
@@ -122,8 +129,6 @@ namespace kr::game {
         RevealTool m_revealTool;
         float m_wheel = 0.0F; // wheel travel short of a whole step
 
-        std::string m_radiusText;  // with %d for the radius
-        std::string m_startAt;     // with %d for x, then y
         std::string m_also;        // with %s for what goes too
         std::string m_houseForms;  // "one;few;many"
         std::string m_peopleForms; // as m_houseForms
