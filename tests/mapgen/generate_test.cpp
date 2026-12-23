@@ -159,6 +159,47 @@ TEST_CASE("A generated map saved from the editor loads as the same map", "[mapge
     std::filesystem::remove_all(folder);
 }
 
+TEST_CASE("Nearly every seed gives an accepted map", "[mapgen][slow]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    struct Case {
+        std::int32_t players;
+        std::int32_t size; // 0: recommended
+    };
+    constexpr std::int32_t kSeeds = 6;
+    std::int32_t accepted = 0;
+    std::int32_t runs = 0;
+    std::string failed;
+    for (const Case& wanted :
+         {Case{2, 0}, Case{3, 0}, Case{4, 0}, Case{5, 0}, Case{6, 0}, Case{7, 0}, Case{8, 0}, Case{9, 0},
+          Case{10, 0}, Case{11, 0}, Case{12, 0}, Case{2, 192}, Case{4, 256}, Case{8, 256}}) {
+        std::int32_t ofCase = 0;
+        for (std::int32_t seed = 0; seed < kSeeds; ++seed) {
+            // Free for all and two teams by turns.
+            const GeneratorSettings settings{.seed =
+                                                 static_cast<std::uint64_t>(500 + wanted.players * 10 + seed),
+                                             .players = wanted.players,
+                                             .teams = wanted.players > 2 && seed % 2 == 1 ? 2 : 0,
+                                             .size = wanted.size};
+            const GenerateResult result = generate(settings, gameData().rules());
+            ofCase += result.accepted ? 1 : 0;
+            for (const std::string& failure : result.report.failures) {
+                failed += "\n" + std::to_string(wanted.players) + " players, seed " +
+                          std::to_string(settings.seed) + ": " + failure;
+            }
+        }
+        CAPTURE(wanted.players, wanted.size, failed);
+        CHECK(ofCase >= kSeeds - 2);
+        accepted += ofCase;
+        runs += kSeeds;
+    }
+    WARN("accepted " << accepted << " of " << runs << failed);
+    // Over hundreds of seeds about 99 in 100 are accepted; the floor leaves room for the few seeds here to be
+    // unluckier than that.
+    CHECK(accepted * 100 >= runs * 92);
+}
+
 TEST_CASE("Generated maps meet the conditions of play and take mines on their feet", "[mapgen]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");

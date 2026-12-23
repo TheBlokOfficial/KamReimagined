@@ -36,7 +36,11 @@ namespace kr::mapgen::detail {
         const std::int32_t size = context.size;
         const std::int32_t players = context.players;
         core::RandomStream random = context.random(Pass::Layout, 0);
-        const std::int32_t inset = random.between(size * 14 / 100, size * 22 / 100) + 6;
+        // Many homes need a longer outline to stand on, so it moves out towards the edge and they stray
+        // less from it.
+        const std::int32_t crowd = std::max(players - 6, 0);
+        const std::int32_t inset =
+            random.between(size * (14 - crowd / 2) / 100, size * (22 - crowd) / 100) + 6;
         const std::int32_t perimeter = 4 * (size - 2 * inset);
 
         // The gaps along the outline between consecutive players; sides stand a little farther apart.
@@ -44,15 +48,17 @@ namespace kr::mapgen::detail {
         std::int32_t total = 0;
         const bool grouped = context.teams < players;
         for (std::int32_t p = 0; p < players; ++p) {
-            std::int32_t gap = 100 + random.signedRange(plan.character.unevenness * 45 / 1000);
+            // A crowded outline has no room for one home to stand much closer than the rest.
+            std::int32_t gap =
+                100 + random.signedRange(plan.character.unevenness * 45 / 1000 * 6 / (6 + crowd));
             if (grouped && context.teamOf(p) != context.teamOf((p + 1) % players)) {
-                gap += 30 + random.below(40);
+                gap += (30 + random.below(40)) * 6 / (6 + crowd);
             }
             gaps.push_back(gap);
             total += gap;
         }
         const std::int32_t offset = random.below(perimeter);
-        const std::int32_t jitter = size / 14;
+        const std::int32_t jitter = size / (14 + 2 * crowd);
         const std::int32_t low = std::max(size / 9, 18);
         std::int32_t passed = 0;
         plan.homes.clear();
@@ -241,19 +247,20 @@ namespace kr::mapgen::detail {
             const std::int32_t inward = random.between(45, 75);
             const std::int32_t x = hx + (size / 2 - hx) * inward / 100 + random.signedRange(size / 10);
             const std::int32_t y = hy + (size / 2 - hy) * inward / 100 + random.signedRange(size / 10);
-            addSource(region, x, y, budget / 4 + random.below(budget / 2));
+            // The head start keeps a field off the ground a town needs, however close its seed falls.
+            addSource(region, x, y, budget * 4 / 5 + random.below(budget / 3));
             if (random.chance(1, 2)) {
                 const std::int32_t swing = random.chance(1, 2) ? 1 : -1;
                 addSource(region, hx - swing * (size / 2 - hy) / 2 + random.signedRange(size / 12),
                           hy + swing * (size / 2 - hx) / 2 + random.signedRange(size / 12),
-                          budget / 2 + random.below(budget / 2));
+                          budget * 3 / 4 + random.below(budget / 3));
             }
         }
         if (plan.character.middle >= 400) {
             plan.regions.push_back({.kind = RegionKind::Middle});
             addSource(static_cast<std::int32_t>(plan.regions.size()) - 1,
                       size / 2 + random.signedRange(size / 10), size / 2 + random.signedRange(size / 10),
-                      budget - budget * plan.character.middle / 1000);
+                      std::max(budget - budget * plan.character.middle / 1000, budget / 2));
         }
 
         std::vector<std::int32_t> cost(at(side) * at(side), kUnreached);

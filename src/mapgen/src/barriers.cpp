@@ -256,57 +256,76 @@ namespace kr::mapgen::detail {
             }
         }
 
-        void routeWays(const Context& context, Plan& plan, Masks& masks) {
-            const std::int32_t side = context.side();
-            const core::ValueNoise noise = context.noise(Pass::Space, 0, 14);
-            VertexMask ways(side);
-            plan.ways.clear();
-            for (std::size_t r = 0; r < plan.regions.size(); ++r) {
-                std::vector<Point> targets;
-                for (const Border& border : plan.borders) {
-                    if (at(border.regionA) == r || at(border.regionB) == r) {
-                        for (const Opening& opening : border.openings) {
-                            targets.push_back(opening.centre);
-                        }
-                    }
-                }
-                if (targets.empty() || plan.regions[r].seeds.empty()) {
+    }
+
+    void routeWays(const Context& context, Plan& plan, Masks& masks) {
+        const std::int32_t side = context.side();
+        const core::ValueNoise noise = context.noise(Pass::Space, 0, 14);
+        // A way keeps its width off the mountains and outcrops already laid, so its line is priced by what
+        // lies that close to it.
+        std::vector<std::uint8_t> crowded(masks.stamped.values.size(), 0);
+        for (std::int32_t y = 0; y < side; ++y) {
+            for (std::int32_t x = 0; x < side; ++x) {
+                if (masks.stamped.at(x, y) != kBlocking) {
                     continue;
                 }
-                std::vector<std::int32_t> cost(at(side) * at(side), kUnreached);
-                std::vector<std::int32_t> parent(cost.size(), -1);
-                const Point seed = plan.regions[r].seeds.front();
-                cost[cell(side, seed.x, seed.y)] = 0;
-                flood(
-                    side, cost,
-                    [&](std::int32_t, std::int32_t to, std::int32_t dx, std::int32_t dy) {
-                        if (masks.barrier.values[at(to)] != kNoBarrier) {
-                            return -1;
+                for (std::int32_t dy = -2; dy <= 2; ++dy) {
+                    for (std::int32_t dx = -2; dx <= 2; ++dx) {
+                        if (masks.stamped.contains(x + dx, y + dy)) {
+                            crowded[cell(side, x + dx, y + dy)] = 1;
                         }
-                        const std::int32_t straight = dx == 0 || dy == 0 ? 10 : 14;
-                        return straight * (60 + noise.sample(to % side, to / side).toInt()) / 100;
-                    },
-                    [&](std::int32_t from, std::int32_t to) { parent[at(to)] = from; });
-                for (const Point& target : targets) {
-                    Way way{.region = static_cast<std::int32_t>(r), .width = 2};
-                    auto tile = static_cast<std::int32_t>(
-                        cell(side, (target.x + kSub / 2) / kSub, (target.y + kSub / 2) / kSub));
-                    for (std::int32_t step = 0; tile >= 0; ++step) {
-                        if (step % 3 == 0 || parent[at(tile)] < 0) {
-                            way.points.push_back({tile % side * kSub, tile / side * kSub});
-                        }
-                        tile = parent[at(tile)];
                     }
-                    std::reverse(way.points.begin(), way.points.end());
-                    stampPath(ways, way.points, way.width * kSub, 1);
-                    plan.ways.push_back(std::move(way));
                 }
             }
-            for (std::size_t i = 0; i < ways.values.size(); ++i) {
-                masks.keepOpen.values[i] |= ways.values[i];
+        }
+        VertexMask ways(side);
+        plan.ways.clear();
+        for (std::size_t r = 0; r < plan.regions.size(); ++r) {
+            std::vector<Point> targets;
+            for (const Border& border : plan.borders) {
+                if (at(border.regionA) == r || at(border.regionB) == r) {
+                    for (const Opening& opening : border.openings) {
+                        targets.push_back(opening.centre);
+                    }
+                }
+            }
+            if (targets.empty() || plan.regions[r].seeds.empty()) {
+                continue;
+            }
+            std::vector<std::int32_t> cost(at(side) * at(side), kUnreached);
+            std::vector<std::int32_t> parent(cost.size(), -1);
+            const Point seed = plan.regions[r].seeds.front();
+            cost[cell(side, seed.x, seed.y)] = 0;
+            flood(
+                side, cost,
+                [&](std::int32_t, std::int32_t to, std::int32_t dx, std::int32_t dy) {
+                    if (masks.barrier.values[at(to)] != kNoBarrier) {
+                        return -1;
+                    }
+                    const std::int32_t straight = dx == 0 || dy == 0 ? 10 : 14;
+                    const std::int32_t price =
+                        straight * (60 + noise.sample(to % side, to / side).toInt()) / 100;
+                    return crowded[at(to)] != 0 ? price * 12 : price;
+                },
+                [&](std::int32_t from, std::int32_t to) { parent[at(to)] = from; });
+            for (const Point& target : targets) {
+                Way way{.region = static_cast<std::int32_t>(r), .width = 2};
+                auto tile = static_cast<std::int32_t>(
+                    cell(side, (target.x + kSub / 2) / kSub, (target.y + kSub / 2) / kSub));
+                for (std::int32_t step = 0; tile >= 0; ++step) {
+                    if (step % 3 == 0 || parent[at(tile)] < 0) {
+                        way.points.push_back({tile % side * kSub, tile / side * kSub});
+                    }
+                    tile = parent[at(tile)];
+                }
+                std::reverse(way.points.begin(), way.points.end());
+                stampPath(ways, way.points, way.width * kSub, 1);
+                plan.ways.push_back(std::move(way));
             }
         }
-
+        for (std::size_t i = 0; i < ways.values.size(); ++i) {
+            masks.keepOpen.values[i] |= ways.values[i];
+        }
     }
 
     void closeBorders(const Context& context, Plan& plan) {
@@ -395,7 +414,6 @@ namespace kr::mapgen::detail {
                 masks.barrier.values[i] = kNoBarrier;
             }
         }
-        routeWays(context, plan, masks);
     }
 
 }

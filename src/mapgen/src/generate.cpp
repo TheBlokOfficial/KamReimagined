@@ -116,6 +116,7 @@ namespace kr::mapgen {
             detail::rasterise(context, plan, masks);
             detail::Content content;
             detail::buildHomes(context, plan, masks, content);
+            detail::routeWays(context, plan, masks);
             detail::buildGround(context, plan, masks, content);
             detail::buildGroves(context, plan, masks, content);
             Report report{.size = size, .teams = context.teams, .attempt = attempt};

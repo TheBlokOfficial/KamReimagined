@@ -15,7 +15,6 @@ namespace kr::mapgen::detail {
     namespace {
 
         constexpr std::int32_t kMineSlope = 25;  // Remake height units, as a mine's placement asks
-        constexpr std::int32_t kNearby = 45;     // tiles from the start within which deposits count
         constexpr std::int32_t kTownRadius = 18; // for the storehouse, school and inn
 
         struct Check {
@@ -308,6 +307,15 @@ namespace kr::mapgen::detail {
                 if (plug.at(x, y) != 0) {
                     terrain.setVertexKind(x, y, sim::TerrainKind::Water);
                     terrain.setVertexHeight(x, y, 0);
+                }
+            }
+        }
+        // A deposit keeps its tile walkable whatever its corners are, so coal in an opening goes with it.
+        for (std::int32_t y = 0; y < size; ++y) {
+            for (std::int32_t x = 0; x < size; ++x) {
+                if (plug.at(x, y) != 0 || plug.at(x + 1, y) != 0 || plug.at(x, y + 1) != 0 ||
+                    plug.at(x + 1, y + 1) != 0) {
+                    terrain.setDeposit(x, y, sim::kDepositNone);
                 }
             }
         }
