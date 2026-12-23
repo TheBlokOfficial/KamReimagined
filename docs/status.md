@@ -28,7 +28,8 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 ## Plasterki
 
 Kolejka: sesja bierze pierwszy niezrobiony. Zrobiony plasterek od razu wychodzi z tabeli (historia w gicie,
-zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie`; `?` to plasterek niezmapowany.
+zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie`; `?` to plasterek niezmapowany. W kolejce są
+tylko plasterki bieżącej fazy; drobiazgi do późniejszych faz czekają w [backlogu](backlog.md).
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
@@ -36,18 +37,8 @@ zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie`; `?` to plasterek niezma
 | 11.5 | Generator: warstwy | Podstawowy system warstw w edytorze: stos, panel, ręczne szlify na wierzchu | ? | | | |
 | 11.6 | Generator: podstawa | Podstawowy generator od planu do grywalnej mapy, komponenty etapu 1 | ? | | | |
 | 11.7 | Generator: wzorce | Zrzuty z gry (`--screenshot`, `--camera`) z map Remake'a: bajorka, plaże, morza, góry, skarpy, kępy, bagna, potoki, wulkany, mosty, wodospady i ich zestawienia; drugi agent wybiera najlepsze bez nazw map, właściciel ogląda finalistów | ? | | | |
-| 11.2 | Generator: grunt | Pomiar kosztu przeliczania przejść przy wzroście drzew na mapie 1024x1024 z wieloma drzewami, przed generowanymi lasami | ? | | | |
 | 11.3 | Generator: grunt | Limity nachylenia z kodu do plików danych, pierwszy z trzech plasterków stałych reguł ([mapa](recon/data-rules-recon/map.md)) | ? | | | |
 | 11.4 | Generator: grunt | Wygląd malowanego terenu: twarda krawędź piasku i wody przy skale, powtarzalna siatka kafli na dużej skale | ? | | | |
-| 12.1 | Autonomiczne AI | Gracz komputerowy na mapie z edytora: ustawienia komputera i mapy do 24 graczy przy 12 miejscach w lobby | ? | | | |
-| 12.2 | Autonomiczne AI | Bieg samych komputerów z `--map`, dziś człowiek dostaje domyślne miejsce mapy; potrzebne do turniejów | ? | | | |
-| 12.3 | Autonomiczne AI | Nazwa stanu jednostki (zadanie, faza, akcja) do diagnozy, razem z nakładką G5 | ? | | | |
-| 12.4 | Autonomiczne AI | Klucze `"serf"`, `"builder"`, `"timber"`, `"stone"` z `sim/src/world.cpp` jako role w danych ([mapa](recon/data-rules-recon/map.md)) | 900/190 | | | |
-| K1 | Kandydat | Łucznicy strzelają przy odwrocie: najpierw dwa scenariusze z mostem, poprawka, gdy któryś padnie ([diagnoza](recon/archer-retreat-recon/diagnosis.md)) | 900/160 | | | |
-| K2 | Kandydat | Czarna klatka przy starcie, zanim pojawi się ekran ładowania ([mapa](recon/ui-pack-recon/map.md)) | 250/35 | | | |
-| K3 | Kandydat | Pytanie przy zamykaniu okna w trakcie meczu, także próbnego z edytora, gdzie giną niezapisane zmiany mapy | ? | | | |
-| K4 | Kandydat | Werbunek w ratuszu z blokadami jednostek (`World::unitLocked`, `World::townHallMilitiaLocked`); samego werbunku jeszcze nie ma | ? | | | |
-| K5 | Kandydat | Wersja zgodności sieci (protokół, symulacja, skrót danych) zamiast dokładnej etykiety buildu | ? | | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
 [ADR-0054](decisions/0054-scope-of-1-0.md).

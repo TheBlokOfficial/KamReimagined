@@ -16,6 +16,9 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Related known bug: B-002.
 - **B-088** (2026-12-10) Peacetime left out of phase 7 by the owner: Remake's version (no troop training, armies frozen) is unpleasant. Later, after our own map format and editor: a barrier from the map metadata that no unit can cross until peacetime ends, units move freely meanwhile (like "The Walls" minigames). [match-lobby.md](research/kam-remake/match-lobby.md)
 
+- **B-126** (2026-12-23) Release candidate: archers keep shooting on a retreat order. First two scenarios with a bridge, a fix only if one fails (900/160). [diagnosis](recon/archer-retreat-recon/diagnosis.md)
+- **B-127** (2026-12-23) Release candidate: recruiting in the town hall with unit locks (`World::unitLocked`, `World::townHallMilitiaLocked`); the recruiting itself does not exist yet.
+
 ## Look and UI
 
 - **B-008** (2026-12-03) Fog transition animation: the owner picks the explore and visible/grey variants late, after people have played.
@@ -39,11 +42,16 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Before maps above 256: about a million field entries pass the checker but exceed the 16 MB JSON limit, so such a map cannot be saved.
   - `--map` with a non-ASCII name fails; a map file is not flushed to disk before its rename; `defaultHuman` may name a place no person can take.
 
+- **B-128** (2026-12-23) Release candidate: a black frame at startup before the loading page appears (250/35). [map](recon/ui-pack-recon/map.md)
+- **B-129** (2026-12-23) Release candidate: ask before the window closes during a match, a test match from the editor included, where unsaved map changes are lost.
+
 ## Economy
 
 - **B-108** (2026-12-22) A sinking stone mountain more often leaves stone that no mason can stand beside. [ADR-0059](decisions/0059-mining-reveals-the-ground.md)
   - In a sample of 32 maps and 3 mining orders: 64 stand tiles unwalkable with stone left, 25 before the rule. Nobody gets trapped.
   - Whether later mining opens such places again is not checked. Keeping the last stand tile walkable would change the ADR.
+
+- **B-130** (2026-12-23) The cost of recomputing passability as trees grow on a 1024x1024 map with many trees is not measured; matters once generated maps get that large.
 
 ## Infrastructure
 
@@ -62,6 +70,15 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Sound: `Shell` loads the clips, holds the click sounds with their number in `sounds.dat` and drives the music; all of it belongs beside `SoundDirector`.
   - Texts: Remake text numbers are constants spread over about 30 files, plus about 108 bare numbers in `texts.text(N)`; one file of named ids, and a translation layer only if our own languages need it.
   - Sprites: about 24 bare sprite numbers in the UI code need names; the atlas itself is fine.
+
+- **B-131** (2026-12-23) Release candidate: a network compatibility version (protocol, simulation, data hash) instead of the exact build label.
+
+## Autonomous AI
+
+- **B-132** (2026-12-23) A computer player on a map from the editor: its settings, and maps for up to 24 players against 12 lobby places.
+- **B-133** (2026-12-23) A run of computer players only with `--map`; today a human gets the map's default place. Needed for tournaments.
+- **B-134** (2026-12-23) A readable unit state (task, phase, action) for diagnosis, together with overlay G5.
+- **B-135** (2026-12-23) The keys `"serf"`, `"builder"`, `"timber"`, `"stone"` in `sim/src/world.cpp` become roles in the data (900/190). [map](recon/data-rules-recon/map.md)
 
 ## Campaigns and events
 
