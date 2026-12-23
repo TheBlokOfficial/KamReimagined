@@ -1,8 +1,8 @@
 # ADR-0063: Starting deposits are planned as scenes with the landscape
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-23
-- **Decided by:** awaiting the owner's word; drawn up from the owner's wishes for a scene
+- **Decided by:** user (see [contract](../../.claude/heliotrop/contract.md), section User decisions)
 
 ## Context
 
@@ -17,6 +17,9 @@ range that runs there anyway or in a mountain made for the player; the coal foll
 mountain, as a ribbon on earth within walking reach of the mines; rivers and ridges keep off the ground the scene claims.
 
 **Every home gets the same coal** whatever its form; the number and size of fields follow from the ground.
+
+**How near the coal lies to the mines and whether it is one field or several** is a character drawn per map and shared
+by its homes. How far homes may differ is the balance setting.
 
 **The conditions of play win over the look:** a scene gives up accent, added rock and shape before it gives up quota,
 distance to the mines, mine sites or openings.

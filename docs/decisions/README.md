@@ -89,4 +89,4 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0060](0060-editor-layers.md) | Warstwy w edytorze map: stos krajobrazu w pliku `.kredit`, gra czyta mapę jak dotąd | Accepted (2026-12-23) |
 | [0061](0061-map-generator.md) | Generator map, pierwsza wersja: najpierw plan regionów z barierami, moduł `mapgen`, podzakładka terenu | Accepted (2026-12-23) |
 | [0062](0062-generator-composition-sketch.md) | Szkic kompozycji przed planem generatora: rozrzucone miejsca z grafem sąsiedztwa, najpierw duży element, bez rozpoznawalnej siatki | Accepted (2026-12-23) |
-| [0063](0063-generator-scenes.md) | Sceny generatora: złoża startowe planowane razem z krajobrazem przed terenem, węgiel wstęgą na ziemi przy kopalniach, ta sama ilość w każdym domu | Proposed (2026-12-23) |
+| [0063](0063-generator-scenes.md) | Sceny generatora: złoża startowe planowane razem z krajobrazem przed terenem, węgiel wstęgą na ziemi przy kopalniach, ta sama ilość w każdym domu | Accepted (2026-12-23) |

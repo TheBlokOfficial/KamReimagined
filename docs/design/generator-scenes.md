@@ -37,14 +37,27 @@ Examples of craft, not rules ([idea](generator-idea.md)).
 | Earth | Coal touches only earth: every corner of a tile holding coal, and of the eight tiles round it, is coal or dirt |
 | Belt at rock | Between coal and rock at least one tile of earth, usually 1 to 3 (drawn). Where an iron or gold mountain is within 4 tiles of coal, the straight line between them is all coal or dirt |
 | Mine front | Its level rows are earth. Coal starts at least 3 vertices below the foot row, at a distance varied by noise, and leaves every mine site it must legal |
-| Rim | The rim of an iron or gold mountain that a scene touches is earth, with worn grass beyond it |
-| Distance to mines | Every field's nearest tile is within L = 12 walking tiles of an iron or gold mine site of its home (measured: 90 % of hand-made fields) |
+| Rim | Earth lies between a mountain and its coal and at the mine front, never as a ring drawn round a mountain that stands in a meadow |
+| Distance to mines | Every field's nearest tile is within the map's reach L of an iron or gold mine site of its home, on foot. L belongs to the [map's character](#character-of-the-map) |
 | Amount | One coal quota per map, the same for every home whatever its form. Each home has at least 340 of its 370 tiles, its own and reachable on foot; homes differ by at most 5 %, by trimming the others to the least |
 | Accent | At most one per scene, never needed for the scene to stand |
 
 The quota follows from the metals and, once it exists, the start setting (steps in
 [coal-scenes](../recon/generator-recon/coal-scenes.md), section 4); the floor is then 92 % of it. A home's coal units
 cover its gold plus twice its iron.
+
+## Character of the map
+
+Drawn once per map and shared by all its homes, so that players are treated alike without their places being copies:
+
+- **Reach of the coal** (L): often near, sometimes further off. Most hand-made fields lie within 12 walking tiles of the
+  mines, with a tail beyond; the data file bounds it.
+- **Form of the coal:** a leaning towards one large field or several small ones, bent by the free ground.
+- **Shelter:** how enclosed or open the deposits tend to lie.
+
+Coal on the far side of the start from the mines means long hauls through the town, so such a place scores lower but is
+not forbidden. How far homes may differ in reach, form and shelter is the balance
+[setting](editor-generator.md#generator); until it exists they follow the map's character alike.
 
 ## A scene as data
 
@@ -97,8 +110,8 @@ works rejects the plan, as other measures do. No barrier is thinned or opened to
 - The first host tried is the home's iron or gold mountain, front included; then standing rock or water; then open
   ground. Any side of the host will do within L; a side north of tall rock gets the wider belt.
 - A field grows as a ribbon along its host, keeping its belt, and frays at the ends. It grows while the ground near the
-  seed has room; what does not fit starts the next field. One large field or several small ones follows from the free
-  ground, tilted by a draw, and from the walk to the mines. No field is started for less than 40 tiles (proposed);
+  seed has room; what does not fit starts the next field. One large field or several small ones follows from the
+  map's character and the free ground. No field is started for less than 40 tiles (proposed);
   stray lumps aside.
 
 **Body.** The mountain's rows and flanks become a body round the exact ore core and foot by the
@@ -192,9 +205,8 @@ The mountain keeps today's shape and placement; only the coal and the ground rou
 **Done when.**
 
 - The tests pass.
-- Over the sample of [coal-scenes](../recon/generator-recon/coal-scenes.md), section 1, the walk from a start's nearer
-  best mine site to coal has a median of at most 4 tiles (proposed; hand-made 1 to 2, today 8). The other metal is
-  reported (hand-made worse metal 6, today 15), not gated.
+- Over the sample of [coal-scenes](../recon/generator-recon/coal-scenes.md), section 1, the spread of the walk from the
+  mines to coal resembles the hand-made one, and on maps with a near reach the coal lies at the mountain's foot.
 - The sheet is accepted by eye.
 
 **Leaves for later.** Planning before barriers (S2), the mountain's shape (S3), groves (S4), accents (S5), other hosts
@@ -215,6 +227,5 @@ The mountain keeps today's shape and placement; only the coal and the ground rou
 ## Not covered
 
 - Water meeting rock with no strip of ground: the tile passes open ground along such a contact beside soft ground.
-- Fairness of shelter: quota and walk are equal, shelter is not measured, so one player's coal may sit in a sheltered bay
-  and another's in the open.
+- Fairness of shelter: it follows the map's character but is not measured, so homes may still differ.
 - Calm ground: the sketch's calm places cover it.
