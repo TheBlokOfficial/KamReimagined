@@ -378,7 +378,8 @@ namespace kr::game {
         if (const int delta = m_condition->steps(*m_tree, update, input); delta != 0) {
             const std::int32_t most = world.unitDefinitions().types.rules.maxCondition;
             changeUnit(session, [&](std::int32_t& condition, std::uint8_t&) {
-                condition = stepped(condition, delta, most);
+                // A unit placed with no condition starves as soon as the match starts.
+                condition = std::max(stepped(condition, delta, most), 1);
             });
         }
         if (const int delta = m_amount->steps(*m_tree, update, input); delta != 0) {
@@ -522,11 +523,13 @@ namespace kr::game {
             }
             return;
         }
+        const std::int32_t condition = group ? document.map.groups[index].members.front().condition
+                                             : document.map.units[index].condition;
         model.editCondition = true;
+        model.conditionCaption = std::to_string(condition) + "/" + std::to_string(rules.maxCondition);
         model.defaultText = data::kTextEditorDefault;
         model.atDefault =
-            group ? document.map.groups[index].members.front().condition == mapdoc::groupStartCondition(rules)
-                  : document.map.units[index].condition == mapdoc::citizenStartCondition(rules);
+            condition == (group ? mapdoc::groupStartCondition(rules) : mapdoc::citizenStartCondition(rules));
         if (group) {
             model.editFormation = true;
             model.amount = static_cast<std::int32_t>(document.map.groups[index].members.size());

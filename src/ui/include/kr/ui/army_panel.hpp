@@ -45,8 +45,9 @@ namespace kr::ui {
         std::uint32_t unitNameText = 0;      // type of the shown member
         std::int32_t scrollSprite = 0;       // GUI.rxx number of that type's scroll; 0: no picture
         std::uint32_t activityText = 0;
-        std::string ownerName;  // composed by the caller; the flag's hint is "Owner: <ownerName>"
-        float condition = 0.0F; // 0..1 of the shown member
+        std::string ownerName;        // composed by the caller; the flag's hint is "Owner: <ownerName>"
+        float condition = 0.0F;       // 0..1 of the shown member
+        std::string conditionCaption; // written in the condition bar, none when empty
         std::int32_t memberCount = 0;
         std::int32_t unitsPerRow = 1;
         // The group belongs to the local hand and takes the player's orders (acceptsGroupOrder).

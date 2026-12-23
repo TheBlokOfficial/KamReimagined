@@ -277,9 +277,10 @@ its outputs as such rows. A storehouse and barracks have one minus and plus unde
 also have the flag point button, after which a left click on the map sets the point.
 
 The unit panel is packed from the top: the flag beside the centred name; the picture with the condition bar, minus and plus,
-and "Domyślne" beside it; for a group the two turn buttons, the formation between the column buttons, and the member count
-with its minus and plus. An animal shows its name only, without flag, picture or condition; a shoal also its fish under the
-name. The panel's name line stands on the title line. On the map a selected group's flag is highlighted, as in a match;
+and "Domyślne" beside it. The bar carries the value over the maximum, as the house panel's health bar does; the condition
+steps down to 1, and "Domyślne" is disabled while the value is the default. For a group the two turn buttons, the
+formation between the column buttons, and the member count with its minus and plus. An animal
+shows its name only, without flag, picture or condition; a shoal also its fish under the name. The panel's name line stands on the title line. On the map a selected group's flag is highlighted, as in a match;
 houses, citizens and animals get no mark.
 
 ## Foot
