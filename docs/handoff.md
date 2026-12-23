@@ -2,7 +2,8 @@
 
 Resume phrase: "generator: rdzeń".
 
-**Start with.** 11.6m, the design of a new core. The owner's verdict: the generator looks after openings, balance and
+**Start with.** 11.6n, small objects: independent of the core, and the owner finds the maps empty from close up. Then
+11.6m, the design of a new core. The owner's verdict: the generator looks after openings, balance and
 distances, but nobody designs what a player meets on the way, and mending details will not cure it, so the design must
 say plainly what is thrown away. The orchestrator's proposal, accepted: replace the plan, the sketch, the placing of
 mountains and rivers and the painting of ground; keep tiles and transitions, bridges, relief and water, the rules of
