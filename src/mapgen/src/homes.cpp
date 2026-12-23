@@ -13,7 +13,6 @@ namespace kr::mapgen::detail {
         using data::DepositResource;
         using sim::TerrainKind;
 
-        constexpr std::int32_t kBaseHeight = 32;
         constexpr std::int32_t kShoreStep = 6; // the shore steps down to the water by about this much
         constexpr std::int32_t kMassifRows = 10;
         constexpr std::int32_t kFootRoom = 4; // flat, free rows south of a mine foot
@@ -30,9 +29,11 @@ namespace kr::mapgen::detail {
             return static_cast<std::int32_t>(core::isqrt(static_cast<std::uint64_t>(dx * dx + dy * dy)));
         }
 
-        // How far a mountain rises `depth` vertices in from its outline.
+        // How far a mountain rises at a vertex `depth` steps from the nearest one that is not mountain. The
+        // first ring stays on the ground: a tile it shares with grass is only painted as the passage into
+        // rock, so it would look like grass running up the mountain.
         std::int32_t climb(std::int32_t depth) {
-            constexpr std::array<std::int32_t, 6> kClimb{0, 3, 13, 23, 31, 36};
+            constexpr std::array<std::int32_t, 6> kClimb{0, 0, 11, 22, 31, 36};
             return kClimb[at(std::min(depth, 5))];
         }
 
@@ -51,45 +52,6 @@ namespace kr::mapgen::detail {
                 },
                 [](std::int32_t, std::int32_t) {});
             return depth;
-        }
-
-        void buildRelief(const Context& context, const Plan& plan, Content& content) {
-            const std::int32_t side = context.side();
-            const core::ValueNoise broad = context.noise(Pass::Relief, 0, 36);
-            const core::ValueNoise hills = context.noise(Pass::Relief, 1, 12);
-            core::RandomStream grain = context.random(Pass::Relief, 0);
-            const std::size_t vertices = at(side) * at(side);
-            content.kind.assign(vertices, kindByte(TerrainKind::Grass));
-            content.ground = content.kind;
-            content.height.assign(vertices, 0);
-            for (std::int32_t y = 0; y < side; ++y) {
-                for (std::int32_t x = 0; x < side; ++x) {
-                    content.height[cell(side, x, y)] =
-                        byte(kBaseHeight + (broad.sample(x, y).toInt() - 128) * 16 / 128 +
-                             (hills.sample(x, y).toInt() - 128) * 7 / 128 + grain.below(3) - 1);
-                }
-            }
-            const std::int32_t core = context.numbers.coreRadius + 2;
-            constexpr std::int32_t kBlend = 10;
-            for (const Point& home : plan.homes) {
-                const std::int32_t hx = home.x / kSub;
-                const std::int32_t hy = home.y / kSub;
-                const std::int32_t level = content.height[cell(side, hx, hy)];
-                const std::int32_t reach = core + kBlend;
-                for (std::int32_t y = std::max(hy - reach, 0); y <= std::min(hy + reach, side - 1); ++y) {
-                    for (std::int32_t x = std::max(hx - reach, 0); x <= std::min(hx + reach, side - 1); ++x) {
-                        const std::int32_t d = distance(x - hx, y - hy);
-                        if (d < reach) {
-                            const std::int32_t weight = std::min(reach - d, kBlend);
-                            std::uint8_t& height = content.height[cell(side, x, y)];
-                            height = byte((level * weight + height * (kBlend - weight)) / kBlend);
-                        }
-                    }
-                }
-            }
-            content.under = content.height;
-            content.object.assign(at(context.size) * at(context.size), sim::Terrain::kNoObject);
-            content.deposit.assign(content.object.size(), sim::kDepositNone);
         }
 
         void buildBarriers(const Context& context, const Plan& plan, const Masks& masks, Content& content) {
@@ -118,6 +80,30 @@ namespace kr::mapgen::detail {
                         content.height[i] =
                             byte(content.under[i] + climb(depth[i]) + (depth[i] >= 2 ? swell : 0));
                     }
+                }
+            }
+        }
+
+        bool mountain(std::uint8_t kind) {
+            const auto of = static_cast<TerrainKind>(kind);
+            return of == TerrainKind::Stone || of == TerrainKind::IronMount || of == TerrainKind::GoldMount ||
+                   of == TerrainKind::Iron || of == TerrainKind::Gold;
+        }
+
+        // Settles the heights where ridges, massifs and outcrops have joined: whatever shares a tile with
+        // soft ground lies on the ground, and a ridge or massif rises from where the whole rock begins,
+        // across the seam between the two as well.
+        void settleMountains(const Context& context, const Masks& masks, Content& content) {
+            std::vector<std::uint8_t> rock(content.kind.size(), 0);
+            for (std::size_t i = 0; i < rock.size(); ++i) {
+                rock[i] = mountain(content.kind[i]) ? 1 : 0;
+            }
+            const std::vector<std::int32_t> depth = depths(context.side(), rock);
+            for (std::size_t i = 0; i < rock.size(); ++i) {
+                if (depth[i] == 1) {
+                    content.height[i] = content.under[i];
+                } else if (depth[i] > 1 && (masks.barrier.values[i] == kRock || content.pinned[i] != 0)) {
+                    content.height[i] = std::max(content.height[i], byte(content.under[i] + climb(depth[i])));
                 }
             }
         }
@@ -258,7 +244,14 @@ namespace kr::mapgen::detail {
                         }
                     }
                 }
-                const std::vector<std::int32_t> depth = depths(m_side, inside);
+                // A ridge the massif leans on is the same mountain, so no outline runs between them.
+                std::vector<std::uint8_t> whole = inside;
+                for (std::size_t i = 0; i < whole.size(); ++i) {
+                    if (m_masks.barrier.values[i] == kRock) {
+                        whole[i] = 1;
+                    }
+                }
+                const std::vector<std::int32_t> depth = depths(m_side, whole);
                 for (std::int32_t y = std::max(spot->y - rows, 0); y <= spot->y; ++y) {
                     for (std::int32_t x = 0; x < m_side; ++x) {
                         const std::size_t i = cell(m_side, x, y);
@@ -275,7 +268,8 @@ namespace kr::mapgen::detail {
                         m_content.ground[i] = kindByte(TerrainKind::Grass);
                         m_content.under[i] = byte(level);
                         // The first row rises less than a mine's slope limit.
-                        m_content.height[i] = byte(level + std::min(row * 8, climb(depth[i] + 2)));
+                        m_content.height[i] = byte(level + std::min(row * 8, climb(depth[i] + 1)));
+                        m_content.pinned[i] = 1;
                         m_masks.stamped.values[i] = kBlocking;
                     }
                 }
@@ -293,6 +287,7 @@ namespace kr::mapgen::detail {
                         if (y > spot->y || x < spot->x || x > spot->x + foot) {
                             m_content.kind[i] = m_content.ground[i] = kindByte(TerrainKind::Grass);
                             m_content.under[i] = m_content.height[i] = byte(level);
+                            m_content.pinned[i] = 1;
                         }
                         if (y > spot->y) {
                             m_masks.stamped.values[i] = kWalked;
@@ -537,7 +532,9 @@ namespace kr::mapgen::detail {
 
     void buildHomes(const Context& context, const Plan& plan, Masks& masks, Content& content) {
         const GeneratorNumbers& numbers = context.numbers;
-        buildRelief(context, plan, content);
+        buildRelief(context, plan, masks, content);
+        // Before the mountains stand on it, so that their feet and the mine fronts take gentle levels.
+        limitSlopes(context, content);
         buildBarriers(context, plan, masks, content);
 
         const auto& [stone, coal, iron, gold] = numbers.deposits;
@@ -559,6 +556,9 @@ namespace kr::mapgen::detail {
             depositor.patch(p, DepositResource::Coal, first, coal.walk, p * 8 + 3);
             depositor.patch(p, DepositResource::Coal, coal.tiles - first, coal.walk + 4, p * 8 + 4);
         }
+        // The level mine fronts and mountain bases cut into the slopes round them.
+        limitSlopes(context, content);
+        settleMountains(context, masks, content);
     }
 
 }

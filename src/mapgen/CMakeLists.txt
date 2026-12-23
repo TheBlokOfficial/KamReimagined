@@ -8,4 +8,5 @@ kr_add_module(mapgen
         src/ground.cpp
         src/homes.cpp
         src/layout.cpp
-        src/numbers.cpp)
+        src/numbers.cpp
+        src/relief.cpp)
