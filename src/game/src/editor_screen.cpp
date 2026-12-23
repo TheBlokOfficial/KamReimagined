@@ -155,6 +155,7 @@ namespace kr::game {
         }
         const content::OriginalMap& map = m_document->data().map;
         m_display.emplace(m_document->data(), m_context.assets.sim, m_context.log);
+        m_veinLabels.emplace(m_context.ui.assets());
         const sim::TerrainView terrain = m_display->world().terrainView();
         m_cameraMap = cameraMap(terrain);
         // Not the first hand without a computer script: on a map whose players all have one, that is a hand
@@ -374,6 +375,8 @@ namespace kr::game {
         if (size.width > 0 && size.height > 0) {
             if (m_view == View::Editing) {
                 drawWorld(nowNs);
+                m_veinLabels->draw(m_context.ui, m_display->world(), m_document->revision(),
+                                   m_camera.terrainCamera(), m_mapRect, scale, {size.width, size.height});
             }
             m_context.ui.drawTree(m_tree, {size.width, size.height});
             if (const std::optional<MarchImage> image = m_choice.image()) {

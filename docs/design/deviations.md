@@ -236,6 +236,7 @@ Nie są różnicami w grze dziś; wpisane, żeby nie zginęły.
 - **#114 Góra kamienia osiada stopniowo:** z każdym uderzeniem kamieniarza góra obniża się po trochu, aż do wysokości gruntu pod nią, i po wydobyciu całego kamienia teren ma dokładnie tę wysokość. Kształt w trakcie i na końcu różni się trochę od Remake'a, także na mapach z Remake'a. Decyzja właściciela 22.12 ([ADR-0059](../decisions/0059-mining-reveals-the-ground.md)).
 <a id="d115"></a>
 - **#115 Po węglu odsłania się grunt spod niego:** wydobyty węgiel odsłania rodzaj gruntu namalowany pod nim w edytorze (w Remake'u zawsze ziemia); na mapach z Remake'a zostaje ziemia, poza miejscami, gdzie węgiel styka się z kamieniem: tam róg ma grunt spod kamienia albo, dopóki kamień leży, pozostaje kamienny. Decyzja właściciela 22.12 ([ADR-0059](../decisions/0059-mining-reveals-the-ground.md)).
+- **#123 Edytor: etykiety zasobów złóż:** widać je zawsze, bez przełącznika (w Remake to domyślnie włączone pole „pokaż złoża” w oknie dodatków); etykieta, która przykryłaby inną, zsuwa się pod nią. Liczenie, wygląd i pomijanie pojedynczych kafli jak w Remake. Decyzja właściciela 23.12.
 
 ## Propozycje jeszcze nierozstrzygnięte
 
