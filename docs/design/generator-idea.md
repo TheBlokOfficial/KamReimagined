@@ -11,6 +11,9 @@ design in [map-generator.md](map-generator.md).
   ways through, the ground decides the plants. The result looks like a landscape someone could have made by hand, with
   calm ground for towns, visible rises and valleys in between and usually a dominant feature, which may be small or
   missing with many players.
+- **Deposits and landscape never clash.** A player's starting deposits are settled together with the landscape, neither
+  before it nor squeezed in after it. Sometimes a range of the landscape carries the mines, sometimes a small mountain
+  stands there just for the player; either is right when it looks as if it belonged there.
 - **Few hard rules.** Only the conditions of play are rules: room for a town, a full set of deposits (iron for
   everybody or for nobody), a way to everybody. Everything else is a quality measured on the finished plan, the same way
   for any number of players. There is no table of cases, map type or whole-map template: a river in the middle is one
