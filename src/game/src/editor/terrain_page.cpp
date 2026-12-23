@@ -153,7 +153,7 @@ namespace kr::game {
             return;
         }
         const sim::TilePos to = centreOf(session, tile);
-        const mapdoc::Brush brush{mapdoc::KindBrush{.kind = *m_kind}};
+        const mapdoc::Brush brush{mapdoc::KindBrush{.kind = *m_kind, .amount = amount(*m_kind)}};
         // The wheel may resize the brush mid-stroke; a line cannot run from a tile to a vertex.
         if (m_lastOnVertex != onVertex()) {
             m_lastSample.reset();
@@ -170,9 +170,31 @@ namespace kr::game {
         if (m_picking || !m_kind) {
             return std::nullopt;
         }
-        return PaintAim{
-            .kind = *m_kind, .shape = m_area.shape, .size = m_area.size, .centre = centreOf(session, tile)};
+        return PaintAim{.kind = *m_kind,
+                        .amount = amount(*m_kind),
+                        .shape = m_area.shape,
+                        .size = m_area.size,
+                        .centre = centreOf(session, tile)};
     }
+
+    std::uint8_t KindTool::amount(sim::TerrainKind kind) const noexcept {
+        const auto ore = std::ranges::find(kOreKinds, kind);
+        return ore == kOreKinds.end() ? mapdoc::kMaxDepositAmount
+                                      : m_amounts[static_cast<std::size_t>(ore - kOreKinds.begin())];
+    }
+
+    void KindTool::stepAmount(sim::TerrainKind kind, int steps) noexcept {
+        const auto ore = std::ranges::find(kOreKinds, kind);
+        if (ore == kOreKinds.end()) {
+            return;
+        }
+        std::uint8_t& amount = m_amounts[static_cast<std::size_t>(ore - kOreKinds.begin())];
+        constexpr int count = mapdoc::kMaxDepositAmount - mapdoc::kMinDepositAmount + 1;
+        const int from = amount - mapdoc::kMinDepositAmount;
+        amount =
+            static_cast<std::uint8_t>(mapdoc::kMinDepositAmount + ((from + steps) % count + count) % count);
+    }
+
     void HeightTool::setSlope(std::int32_t slope) noexcept {
         m_brush.slope = std::clamp(slope, mapdoc::kMinHeightSlope, mapdoc::kMaxHeightSlope);
     }
@@ -273,6 +295,7 @@ namespace kr::game {
 
     TerrainPage::TerrainPage(ui::UiTree& tree, const data::LocalizedTexts& texts) : EditorPage(tree) {
         m_noToolTitle = texts.text(kTitleText);
+        m_amountNote = texts.text(data::kTextEditorDepositAmount);
         m_title = addTitle(tree, m_noToolTitle);
         // With no tool in hand the page is empty, so a title too long for a line may take two.
         tree.control(m_title).wrap = true;
@@ -310,6 +333,15 @@ namespace kr::game {
                     {kSwatchX + column * kSwatchStep, kSwatchY + row * kSwatchStep, kSwatchSize, kSwatchSize},
                     tree.picture(number), m_kindControls);
                 tree.control(swatch.button).hint = texts.text(data::kTextEditorKindBase + number);
+                if (std::ranges::find(kOreKinds, kind) != kOreKinds.end()) {
+                    // The amount sits in the button's lower right, over it.
+                    swatch.number =
+                        tree.addLabel({kSwatchX + column * kSwatchStep,
+                                       kSwatchY + row * kSwatchStep + kSwatchSize - ui::kSidePageTitleHeight,
+                                       kSwatchSize - 3, ui::kSidePageTitleHeight},
+                                      {}, ui::FontId::Outline, m_kindControls, ui::TextAlign::Right);
+                    swatch.name = texts.text(data::kTextEditorKindBase + number);
+                }
                 m_swatches.push_back(swatch);
             }
         }
@@ -351,7 +383,18 @@ namespace kr::game {
 
     void TerrainPage::handle(const ui::UiUpdate& update, const platform::Input& input, EditorSession&) {
         for (const ui::UiClick& click : update.clicks) {
-            if (click.button != platform::MouseButton::Left) {
+            const bool left = click.button == platform::MouseButton::Left;
+            const auto swatch = std::ranges::find(m_swatches, click.control, &Swatch::button);
+            if (swatch != m_swatches.end() && swatch->number != ui::kNoControl) {
+                // The first click takes the kind; later ones step the amount it lays.
+                if (swatch->kind == m_kinds.kind()) {
+                    m_kinds.stepAmount(swatch->kind, left ? 1 : -1);
+                } else {
+                    m_kinds.setKind(swatch->kind);
+                }
+                continue;
+            }
+            if (!left) {
                 continue;
             }
             const auto picked = std::ranges::find(m_toolButtons, click.control);
@@ -362,14 +405,11 @@ namespace kr::game {
                 m_area.shape = mapdoc::Shape::Circle;
             } else if (click.control == m_square) {
                 m_area.shape = mapdoc::Shape::Square;
-            } else {
-                const auto swatch = std::ranges::find(m_swatches, click.control, &Swatch::button);
-                if (swatch != m_swatches.end()) {
-                    if (swatch->kind == m_kinds.kind()) {
-                        m_kinds.letGo();
-                    } else {
-                        m_kinds.setKind(swatch->kind);
-                    }
+            } else if (swatch != m_swatches.end()) {
+                if (swatch->kind == m_kinds.kind()) {
+                    m_kinds.letGo();
+                } else {
+                    m_kinds.setKind(swatch->kind);
                 }
             }
         }
@@ -448,6 +488,19 @@ namespace kr::game {
         tree.control(m_level).enabled = heights.mode == mapdoc::HeightMode::Constant;
         for (const Swatch& swatch : m_swatches) {
             tree.control(swatch.button).down = swatch.kind == m_kinds.kind();
+            if (swatch.number == ui::kNoControl) {
+                continue;
+            }
+            const std::string amount = std::to_string(m_kinds.amount(swatch.kind));
+            tree.control(swatch.number).text = amount;
+            std::string note = m_amountNote;
+            // The amount comes first in every language, then the largest one.
+            for (const std::string& value : {amount, std::to_string(mapdoc::kMaxDepositAmount)}) {
+                if (const std::size_t at = note.find("%d"); at != std::string::npos) {
+                    note.replace(at, 2, value);
+                }
+            }
+            tree.control(swatch.button).hint = swatch.name + note;
         }
     }
 

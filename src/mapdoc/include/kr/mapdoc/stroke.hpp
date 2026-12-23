@@ -32,6 +32,13 @@ namespace kr::mapdoc {
         friend bool operator==(const TileState&, const TileState&) = default;
     };
 
+    // Drops the tile's saved picture and base override, so that the tile is drawn from what lies on it: an
+    // imported picture would go on showing a field or ore that is gone, or hide ore that was added.
+    inline void forgetLook(TileState& state) noexcept {
+        state.look = data::TileLook{.baseTile = data::kNoSavedLook};
+        state.tileBase = sim::kTileBaseNone;
+    }
+
     // The bytes of one vertex of the document's terrain, as sim::Terrain stores them.
     struct VertexState {
         std::uint8_t height = 0;

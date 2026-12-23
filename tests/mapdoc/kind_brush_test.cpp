@@ -271,7 +271,80 @@ TEST_CASE("Painted ore is mineable, survives a save and goes with an undo", "[ma
     }
 }
 
-TEST_CASE("Painted ore replaces a spent deposit and keeps an amount of its own", "[mapdoc]") {
+TEST_CASE("Painted ore is richest in the middle of a round and of a square brush", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    for (const Shape shape : {Shape::Square, Shape::Circle}) {
+        INFO("shape " << static_cast<int>(shape));
+        EditorDocument document = EditorDocument::flat(32, 32, testing::rules());
+        DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+        Stroke& stroke = document.beginStroke();
+        sample(document, display, stroke, Kind::Coal, shape, 9, {16, 16});
+        document.endStroke();
+        const auto stageAt = [&](std::int32_t dx, std::int32_t dy) {
+            const auto deposit = sim::decodeDeposit(document.data().map.terrain.depositAt(16 + dx, 16 + dy));
+            return deposit ? static_cast<int>(deposit->stage) : 0;
+        };
+        for (std::int32_t ring = 0; ring <= 4; ++ring) {
+            INFO("ring " << ring);
+            CHECK(stageAt(ring, 0) == 5 - ring);
+            CHECK(stageAt(0, -ring) == 5 - ring);
+        }
+        // Off the axes a square counts the larger distance, a circle the straight one.
+        CHECK(stageAt(2, 2) == 3);
+        CHECK(stageAt(3, 3) == (shape == Shape::Square ? 2 : 1));
+        CHECK(stageAt(4, 4) == (shape == Shape::Square ? 1 : 0));
+    }
+}
+
+TEST_CASE("Only the middle of the ore brush thins a vein, and undo brings back the tile's picture",
+          "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    using Resource = data::DepositResource;
+    content::MapDocument map = convertedMap();
+    sim::Terrain& furnished = map.map.terrain;
+    // The middle tile is iron already, so that no kind write clears its picture: only the deposit does.
+    for (std::int32_t y = 16; y <= 17; ++y) {
+        for (std::int32_t x = 16; x <= 17; ++x) {
+            furnished.setVertexKind(x, y, Kind::Iron);
+        }
+    }
+    // Rich ore under the middle and the rim of the brush, and poor ore between them.
+    for (const std::int32_t x : {16, 18}) {
+        furnished.setDeposit(x, 16, sim::encodeDeposit({Resource::Iron, 5, false}));
+    }
+    furnished.setDeposit(15, 16, sim::encodeDeposit({Resource::Iron, 1, false}));
+    const auto middle = static_cast<std::size_t>(16 * kEdge + 16);
+    map.map.look.looks[middle] = {.baseTile = 7};
+    furnished.setTileBase(16, 16, sim::kTileBaseSet | 3);
+    EditorDocument document(std::move(map), testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    const sim::Terrain& terrain = document.data().map.terrain;
+    const std::string start = fileBytes(document);
+    const auto stageAt = [&](std::int32_t x) {
+        const auto deposit = sim::decodeDeposit(terrain.depositAt(x, 16));
+        return deposit ? static_cast<int>(deposit->stage) : 0;
+    };
+
+    Stroke& stroke = document.beginStroke();
+    paint(stroke, display.world(), KindBrush{Kind::Iron, 3}, {.shape = Shape::Square, .size = 5}, {16, 16},
+          16, false);
+    document.endStroke();
+
+    CHECK(stageAt(16) == 3); // the middle overwrites downwards
+    CHECK(stageAt(15) == 2); // the ring around it raises
+    CHECK(stageAt(18) == 5); // the rim leaves richer ore
+    CHECK(document.data().map.look.looks[middle].baseTile == data::kNoSavedLook);
+    CHECK(terrain.tileBaseAt(16, 16) == sim::kTileBaseNone);
+
+    REQUIRE(document.undo());
+    CHECK(fileBytes(document) == start);
+}
+
+TEST_CASE("Painted ore replaces a spent deposit and overwrites one in the middle", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
     }
@@ -302,7 +375,7 @@ TEST_CASE("Painted ore replaces a spent deposit and keeps an amount of its own",
     CHECK(terrain.objectAt(15, 15) == 0);
     const auto kept = depositAt(16, 16);
     REQUIRE(kept);
-    CHECK(kept->stage == 2);
+    CHECK(kept->stage == 5); // the brush's middle tile
 
     sample(document, display, stroke, Kind::IronMount, Shape::Square, 5, {16, 16});
     const auto bare = depositAt(16, 16);

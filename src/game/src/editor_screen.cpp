@@ -631,7 +631,7 @@ namespace kr::game {
             return;
         }
         const PaintAim& aim = wanted->first;
-        mapdoc::previewPaint(*m_document, m_display->world(), mapdoc::KindBrush{aim.kind},
+        mapdoc::previewPaint(*m_document, m_display->world(), mapdoc::KindBrush{aim.kind, aim.amount},
                              {.shape = aim.shape, .size = aim.size}, aim.centre,
                              [&](const sim::TerrainView& painted, const sim::TerrainDirty& changed) {
                                  m_context.terrain.setPreview(painted, changed);

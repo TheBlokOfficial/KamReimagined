@@ -182,9 +182,10 @@ lets go of the kind: no swatch is marked, nothing is previewed and a drag paints
 
 All 24 kinds and three ores stand at once (ends 296): one family per row r, x 10 + 36i, y 46 + 36r, with no captions.
 The last row is coal, iron ore and gold ore; stone is among the kinds. Stone and the three ores lay their deposit with
-the ground, with the brush, preview and undo of any kind. The amount in a tile is fixed by the tile, drawn from the mix
-of the original's terrain brush (stone stages 2 to 5; coal, iron and gold 1 to 5, mostly 3 and 4). A name is the hint
-over its swatch.
+the ground, with the brush, preview and undo of any kind. Each of these four shows the amount it lays, 1 to 5 (5 at
+first, one for each), as the field button shows its stage: the first click takes the kind, further left and right
+clicks step the amount, wrapping, so a second click does not let go of these. A name is the hint over its swatch, for
+these four with the amount after it.
 Rejected: choosing the family first and then its kind, because the second row did not read as depending on the first.
 
 ### Town

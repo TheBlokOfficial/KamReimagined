@@ -16,6 +16,10 @@
 
 namespace kr::game {
 
+    // The ground kinds that lay ore, each with an amount of its own.
+    inline constexpr std::array<sim::TerrainKind, 4> kOreKinds{
+        sim::TerrainKind::Stone, sim::TerrainKind::Coal, sim::TerrainKind::Iron, sim::TerrainKind::Gold};
+
     // Paints a terrain kind along the drag with the left button; the right one lets go of the kind, and with
     // none the tool shows and paints nothing. A press while picking takes the kind under the pointer instead
     // of painting.
@@ -38,6 +42,10 @@ namespace kr::game {
         [[nodiscard]] std::optional<sim::TerrainKind> kind() const noexcept { return m_kind; }
         void setKind(sim::TerrainKind kind) noexcept { m_kind = kind; }
         void letGo() noexcept { m_kind.reset(); }
+        // The ore the brush lays in its middle with `kind`; the largest for a kind outside kOreKinds.
+        [[nodiscard]] std::uint8_t amount(sim::TerrainKind kind) const noexcept;
+        // Moves that amount by `steps`, wrapping; nothing for a kind outside kOreKinds.
+        void stepAmount(sim::TerrainKind kind, int steps) noexcept;
         // Whether a left press picks the kind under the pointer; read at the press.
         void setPicking(bool picking) noexcept { m_picking = picking; }
 
@@ -52,6 +60,10 @@ namespace kr::game {
         bool m_painting = false;                  // the running stroke paints; not the one that picks
         std::optional<sim::TilePos> m_lastSample; // the centre the drag painted last
         bool m_lastOnVertex = false;              // whether m_lastSample is a vertex
+        // In the order of kOreKinds.
+        std::array<std::uint8_t, kOreKinds.size()> m_amounts{
+            mapdoc::kMaxDepositAmount, mapdoc::kMaxDepositAmount, mapdoc::kMaxDepositAmount,
+            mapdoc::kMaxDepositAmount};
     };
 
     // Shapes the ground around the vertex nearest the pointer for as long as a button is held; the right
@@ -138,6 +150,8 @@ namespace kr::game {
         struct Swatch {
             sim::TerrainKind kind = sim::TerrainKind::Grass;
             ui::ControlId button = ui::kNoControl;
+            ui::ControlId number = ui::kNoControl; // the amount on the button; only for an ore kind
+            std::string name{};                    // its hint without the amount, for an ore kind
         };
 
         // The size of the chosen tool's brush, which the slider and the wheel change: the radius of the
@@ -151,6 +165,7 @@ namespace kr::game {
         std::array<ui::ControlId, 3> m_toolButtons{};
         std::array<std::string, 3> m_toolTitles;
         std::string m_noToolTitle;
+        std::string m_amountNote; // what an ore button's hint adds after the name, before filling in
         ui::ControlId m_brushControls = ui::kNoControl; // size and shape, for every tool that has them
         ui::ControlId m_size = ui::kNoControl;
         ui::ControlId m_circle = ui::kNoControl;
