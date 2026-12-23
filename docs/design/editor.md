@@ -356,9 +356,10 @@ no computer plays it in a test match. The file stores alliances only: teams are 
 when a map opens, so a team of one is forgotten on closing. Changing a team rewrites the alliances of the player and of
 the members of the old and new team.
 
-**Map defaults and the lobby.** The map gives default values (teams, colours, starting places, later the computer
-player's settings). The lobby opens with them and may override what it shows itself; what it does not show stays as the
-map says.
+**Map defaults and the lobby.** The map's teams, colours, starting place and computer players' settings are defaults for
+single player, where one person finds the opponents and alliances ready. The multiplayer lobby imposes none of them on
+people: a row starts with no team, a random colour and a random place, and the players set what they want. Only a map
+that blocks the choice of teams or colours keeps its own there, and computer-only places keep their settings.
 
 The map's fog setting (dynamic or classic, optionally locked) is applied whenever a map is chosen, on the single map
 page and in the lobby; the player's or host's click holds until another map is chosen, and a locked setting is shown
