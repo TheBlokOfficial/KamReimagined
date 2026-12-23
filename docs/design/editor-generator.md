@@ -237,6 +237,14 @@ crossing, ornament), components offer to fill it, and a map must work with any o
 
 ### Player's settings
 
+**Gate.** A setting exists only when all three answers are yes; otherwise the generator decides.
+
+1. Would a player ask for it in their own words before a match, and choose differently for different evenings?
+2. Does each step change how the match plays or feels so clearly that the player can tell which one was chosen?
+3. Would leaving it to chance sometimes spoil the match the player wanted?
+
+A wish about how a map is built (number of rivers, height of mountains, amount of forest) fails the first question.
+
 Three preferences, each with a few named steps and "random", as in the map setup of Civilization VI: **start** (modest,
 normal, rich), **balance** (symmetric, fair, varied, see [Play](#play)) and **climate** (cold, temperate, warm). Size
 follows from the number of players. Proposed beside them: hiding the map before the match. What the map is like is never
