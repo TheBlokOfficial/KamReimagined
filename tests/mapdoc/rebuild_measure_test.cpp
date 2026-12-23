@@ -111,7 +111,7 @@ namespace {
 
 }
 
-TEST_CASE("Display world rebuild time with many entities", "[mapdoc][slow]") {
+TEST_CASE("Display world rebuild time with many entities", "[mapdoc][.measure]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
     }
@@ -129,7 +129,7 @@ TEST_CASE("Display world rebuild time with many entities", "[mapdoc][slow]") {
     }
 }
 
-TEST_CASE("Kind brush sample time on a 256 map", "[mapdoc][slow]") {
+TEST_CASE("Kind brush sample time on a 256 map", "[mapdoc][.measure]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
     }
@@ -151,7 +151,7 @@ TEST_CASE("Kind brush sample time on a 256 map", "[mapdoc][slow]") {
     CHECK(document.data().map.terrain.kindAt(220, 220) == sim::TerrainKind::Iron);
 }
 
-TEST_CASE("Height brush sample time on a 256 map", "[mapdoc][slow]") {
+TEST_CASE("Height brush sample time on a 256 map", "[mapdoc][.measure]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
     }
@@ -177,7 +177,7 @@ TEST_CASE("Height brush sample time on a 256 map", "[mapdoc][slow]") {
     CHECK(document.data().map.terrain.heightAt(220, 220) != 0);
 }
 
-TEST_CASE("Display world rebuild time on the largest installed map", "[mapdoc][slow]") {
+TEST_CASE("Display world rebuild time on the largest installed map", "[mapdoc][.measure]") {
     const char* dir = std::getenv("KR_KAM_REMAKE_DIR");
     if (dir == nullptr || content::testing::gamePackDir().empty()) {
         SKIP("needs the game data packs and KR_KAM_REMAKE_DIR");
