@@ -124,6 +124,37 @@ TEST_CASE("Player edits undo to the start and redo to the end byte for byte", "[
     CHECK_FALSE(document.canRedo());
 }
 
+TEST_CASE("Reveal edits undo to the start and redo to the end byte for byte", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    EditorDocument document = EditorDocument::flat(32, 32, testing::rules());
+    std::vector<std::string> steps{testing::fileBytes(document)};
+    const auto edit = [&](const auto& change) {
+        REQUIRE(change(document.beginStroke()));
+        document.endStroke();
+        steps.push_back(testing::fileBytes(document));
+    };
+
+    edit([](Stroke& stroke) { return stroke.setReveal(0, {5, 6}, 4); });
+    edit([](Stroke& stroke) { return stroke.setRevealAll(0, true); });
+    edit([](Stroke& stroke) { return stroke.setReveal(0, {5, 6}, 9); }); // in place of the first
+    REQUIRE(document.data().map.clearUps.size() == 2);
+    edit([](Stroke& stroke) { return stroke.removeReveal(0, {5, 6}); });
+    edit([](Stroke& stroke) { return stroke.setRevealAll(0, false); });
+    CHECK(document.data().map.clearUps.empty());
+
+    for (std::size_t i = steps.size() - 1; i-- > 0;) {
+        REQUIRE(document.undo());
+        CHECK(testing::fileBytes(document) == steps[i]);
+    }
+    CHECK_FALSE(document.canUndo());
+    for (std::size_t i = 1; i < steps.size(); ++i) {
+        REQUIRE(document.redo());
+        CHECK(testing::fileBytes(document) == steps[i]);
+    }
+}
+
 TEST_CASE("Removing a middle player leaves a valid map with the later players moved down", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");

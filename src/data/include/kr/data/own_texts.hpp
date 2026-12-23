@@ -162,6 +162,11 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorAllowed = kOwnTextBase + 256;
     inline constexpr std::uint32_t kTextEditorInBarracks = kOwnTextBase + 257;
     inline constexpr std::uint32_t kTextEditorInTownHall = kOwnTextBase + 258;
+    // The ground uncovered for a player from the start: the button's hint, the bar's caption (%d is the
+    // radius) and the checkbox for the whole map.
+    inline constexpr std::uint32_t kTextEditorRevealedArea = kOwnTextBase + 390;
+    inline constexpr std::uint32_t kTextEditorRadius = kOwnTextBase + 391;
+    inline constexpr std::uint32_t kTextEditorRevealAll = kOwnTextBase + 392;
 
     // The box of the map's debug layers: group titles, layer names, then the words of their legends.
     inline constexpr std::uint32_t kTextGizmoMovement = kOwnTextBase + 100;

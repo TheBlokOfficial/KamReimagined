@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "description": "Ground uncovered for a hand from the start is known to it under dynamic fog but not watched: with no unit or house of theirs near, the tile is explored and not visible, from the first tick on.",
+  "seed": 1,
+  "fog": "dynamic",
+  "explored": "all",
+  "terrain": {
+    "legend": { ".": "grass" },
+    "rows": [
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................",
+      "........................................"
+    ]
+  },
+  "players": [ { "hand": 0 } ],
+  "groups": [
+    { "id": "watch", "type": "militia", "owner": 0, "at": [2, 3], "count": 1, "columns": 1, "facing": "W" }
+  ],
+  "expect": [
+    { "at": 1, "tile": [37, 3], "explored": true, "visible": false },
+    { "at": 100, "tile": [37, 3], "explored": true, "visible": false }
+  ]
+}

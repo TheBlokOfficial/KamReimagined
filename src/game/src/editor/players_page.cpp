@@ -8,6 +8,7 @@
 #include <kr/mapdoc/editor_document.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <string_view>
 
@@ -26,8 +27,72 @@ namespace kr::game {
         constexpr int kColorSize = 21; // a team field's too
         constexpr int kColorColumns = 8;
         constexpr int kStartY = 212;
-        constexpr int kRemoveY = 248;
+        constexpr int kRevealY = 244;
+        constexpr int kRevealAllY = 284;
+        constexpr int kRemoveY = 306;
         constexpr int kButtonHeight = 30;
+        constexpr int kRevealSize = 33;
+        constexpr int kRadiusX = 37;
+        constexpr int kRadiusHeight = 40;       // the caption strip over the bar
+        constexpr int kRadiusThumb = 30;        // two digits
+        constexpr std::size_t kHouseMark = 391; // GUI.rxx
+        constexpr std::size_t kSunMark = 394;   // GUI.rxx
+        constexpr std::array<float, 4> kWhite{1.0F, 1.0F, 1.0F, 1.0F};
+
+        // Adds GUI picture `number` standing on the middle of `tile`, in `player`'s colour where the picture
+        // has a part for it.
+        void addMark(std::vector<render::SpriteInstance>& marks, const sim::TerrainView& terrain,
+                     const render::WorldSpriteLayer& sprites, std::size_t number, sim::TilePos tile,
+                     std::size_t player) {
+            constexpr std::int32_t kTile = render::kSpritePixelsPerTile;
+            constexpr std::int32_t kScale = render::kSortKeyScale;
+            const std::span<const render::SpriteGeometry> geometry =
+                sprites.geometry(render::WorldArchive::Gui);
+            if (number > geometry.size()) {
+                return;
+            }
+            const render::SpriteGeometry& picture = geometry[number - 1];
+            const std::uint32_t slot =
+                sprites.archiveBase(render::WorldArchive::Gui) + static_cast<std::uint32_t>(number - 1);
+            const std::int32_t anchorY = liftedPixelY(terrain, (tile.x * kTile + kTile / 2) * kScale,
+                                                      (tile.y * kTile + kTile / 2) * kScale);
+            marks.push_back({.x = tile.x * kTile + kTile / 2 + picture.pivotX,
+                             .y = anchorY + picture.pivotY,
+                             .sprite = render::spriteWithTeam(slot, static_cast<std::uint8_t>(player + 1)),
+                             .sortKey = std::numeric_limits<std::int32_t>::max()});
+        }
+
+        // Outlines the tiles a disc around `at` uncovers: those of the map with any corner within `radius`
+        // of the vertex at the lower right of `at`, as the start of a match counts them.
+        void drawDisc(render::TerrainRenderer& terrain, const render::TerrainCamera& camera,
+                      render::Viewport view, const sim::Terrain& map, sim::TilePos at, std::int32_t radius,
+                      const std::array<float, 4>& colour) {
+            const sim::TilePos centre{at.x + 1, at.y + 1};
+            const auto gap = [](std::int32_t tile, std::int32_t vertex) {
+                return std::int64_t{tile > vertex       ? tile - vertex
+                                    : tile + 1 < vertex ? vertex - tile - 1
+                                                        : 0};
+            };
+            std::vector<sim::TilePos> tiles;
+            for (std::int32_t y = std::max(centre.y - radius - 1, 0);
+                 y <= std::min(centre.y + radius, map.height() - 1); ++y) {
+                for (std::int32_t x = std::max(centre.x - radius - 1, 0);
+                     x <= std::min(centre.x + radius, map.width() - 1); ++x) {
+                    const std::int64_t gx = gap(x, centre.x);
+                    const std::int64_t gy = gap(y, centre.y);
+                    if (gx * gx + gy * gy <= std::int64_t{radius} * radius) {
+                        tiles.push_back({x, y});
+                    }
+                }
+            }
+            terrain.drawTileOutlines(camera, view, tiles, colour, false);
+        }
+
+        std::array<float, 4> playerColour(const EditorSession& session) {
+            const data::Rgb8 colour = session.document.player(session.player).color;
+            return {static_cast<float>(colour.r) / 255.0F, static_cast<float>(colour.g) / 255.0F,
+                    static_cast<float>(colour.b) / 255.0F, 1.0F};
+        }
 
         ui::Box fieldBox(int column, int y) {
             // The columns spread from one margin of the page to the other.
@@ -78,6 +143,40 @@ namespace kr::game {
         mapdoc::PlayerSettings settings = session.document.player(session.player);
         settings.start = tile;
         session.document.openStroke().setPlayer(session.player, settings);
+    }
+
+    void RevealTool::setRadius(std::int32_t radius) noexcept {
+        m_radius = std::clamp(radius, 1, mapdoc::kMaxRevealRadius);
+    }
+
+    void RevealTool::press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) {
+        m_button = button;
+        if (button == platform::MouseButton::Left) {
+            session.document.openStroke().setReveal(session.player, tile, m_radius);
+        } else {
+            session.document.openStroke().removeReveal(session.player, tile);
+        }
+    }
+
+    void RevealTool::drag(EditorSession& session, sim::TilePos tile, std::int32_t) {
+        if (m_button == platform::MouseButton::Right) {
+            session.document.openStroke().removeReveal(session.player, tile);
+        }
+    }
+
+    void RevealTool::drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
+                                const render::TerrainCamera& camera, render::Viewport view, sim::TilePos tile,
+                                render::MapDrawList&) const {
+        if (session.player < session.document.playerCount()) {
+            drawDisc(terrain, camera, view, session.document.data().map.terrain, tile, m_radius, kWhite);
+        }
+    }
+
+    void RevealTool::cursorSprites(const EditorSession& session, sim::TilePos tile, bool,
+                                   render::WorldSpriteLayer& sprites) const {
+        std::vector<render::SpriteInstance> marks;
+        addMark(marks, session.display.world().terrainView(), sprites, kSunMark, tile, session.player);
+        sprites.addSprites(marks);
     }
 
     PlayersPage::PlayersPage(ui::UiTree& tree, const data::LocalizedTexts& texts, const LockData& locks)
@@ -134,8 +233,27 @@ namespace kr::game {
 
         m_start = tree.addGameButton({0, kStartY, ui::kSidePageWidth, kButtonHeight},
                                      texts.text(data::kTextEditorSetStart), m_body);
+        m_reveal = tree.addFlatButton({0, kRevealY, kRevealSize, kRevealSize}, tree.gui(kSunMark), m_body);
+        tree.control(m_reveal).hint = texts.text(data::kTextEditorRevealedArea);
+        m_radiusText = texts.text(data::kTextEditorRadius);
+        m_radius = tree.addTrackBar({kRadiusX, kRevealY, ui::kSidePageWidth - kRadiusX, kRadiusHeight},
+                                    mapdoc::kMaxRevealRadius - 1, m_body);
+        tree.control(m_radius).thumbWidth = kRadiusThumb;
+        showRadius(tree);
+        m_revealAll = tree.addCheckbox({0, kRevealAllY, ui::kSidePageWidth, kCheckHeight},
+                                       texts.text(data::kTextEditorRevealAll), m_body);
+
         m_remove = tree.addGameButton({0, kRemoveY, ui::kSidePageWidth, kButtonHeight},
                                       texts.text(data::kTextEditorRemovePlayer), m_body);
+    }
+
+    void PlayersPage::showRadius(ui::UiTree& tree) const {
+        // The bar counts from 0, the radius from 1.
+        const std::string radius = std::to_string(m_revealTool.radius());
+        ui::Control& bar = tree.control(m_radius);
+        bar.value = m_revealTool.radius() - 1;
+        bar.thumbText = radius;
+        bar.text = filled(m_radiusText, "%d", radius);
     }
 
     void PlayersPage::preset(const EditorShow& show) noexcept {
@@ -151,12 +269,14 @@ namespace kr::game {
         }
     }
 
-    void PlayersPage::handle(const ui::UiUpdate& update, const platform::Input&, EditorSession& session) {
+    void PlayersPage::handle(const ui::UiUpdate& update, const platform::Input& input,
+                             EditorSession& session) {
         for (const ui::UiClick& click : update.clicks) {
             const auto picked = std::ranges::find(m_subButtons, click.control);
             if (click.button == platform::MouseButton::Left && picked != m_subButtons.end()) {
                 m_chosen = static_cast<Sub>(picked - m_subButtons.begin());
                 m_picking = false;
+                m_revealing = false;
             }
         }
         // An undo of this frame may have taken the active player away.
@@ -172,7 +292,25 @@ namespace kr::game {
                 editPlayer(session, [&](mapdoc::PlayerSettings& s) { s.human = change.checked; });
             } else if (change.control == m_computer) {
                 editPlayer(session, [&](mapdoc::PlayerSettings& s) { s.ai = change.checked; });
+            } else if (change.control == m_revealAll) {
+                editStep(session, [&](mapdoc::Stroke& stroke) {
+                    stroke.setRevealAll(session.player, change.checked);
+                });
             }
+        }
+        for (const ui::UiChange& change : update.changes) {
+            if (change.control == m_radius) {
+                m_revealTool.setRadius(change.value + 1);
+            }
+        }
+        // Over the map only: the wheel over the panel or a box over the map is theirs.
+        if (m_revealing && !update.captured && input.isDown(platform::Key::Ctrl)) {
+            m_wheel += input.scroll().y;
+            const float steps = std::trunc(m_wheel);
+            m_wheel -= steps;
+            m_revealTool.setRadius(m_revealTool.radius() + static_cast<std::int32_t>(steps));
+        } else {
+            m_wheel = 0.0F;
         }
         for (const ui::UiClick& click : update.clicks) {
             if (click.button != platform::MouseButton::Left) {
@@ -191,11 +329,16 @@ namespace kr::game {
                 });
             } else if (click.control == m_start) {
                 m_picking = !m_picking;
+                m_revealing = false;
+            } else if (click.control == m_reveal) {
+                m_revealing = !m_revealing;
+                m_picking = false;
             } else if (click.control == m_remove && session.document.playerCount() > 1) {
                 const std::uint8_t removed = session.player;
                 editStep(session, [&](mapdoc::Stroke& stroke) { stroke.removePlayer(removed); });
                 session.player = removed == 0 ? std::uint8_t{0} : static_cast<std::uint8_t>(removed - 1);
                 m_picking = false;
+                m_revealing = false;
             }
         }
     }
@@ -236,6 +379,15 @@ namespace kr::game {
         remove.enabled = count > 1;
 
         const content::OriginalMap& map = session.document.data().map;
+        tree.control(m_reveal).down = m_revealing;
+        showRadius(tree);
+        tree.control(m_revealAll).value =
+            std::ranges::any_of(map.clearUps,
+                                [&](const content::MissionClearUp& clearUp) {
+                                    return clearUp.all && clearUp.hand == session.player;
+                                })
+                ? 1
+                : 0;
         const auto theirs = [&](const auto& entity) { return entity.owner == session.player; };
         const auto houses = static_cast<std::size_t>(std::ranges::count_if(map.houses, theirs));
         auto people = static_cast<std::size_t>(std::ranges::count_if(map.units, theirs));
@@ -251,45 +403,45 @@ namespace kr::game {
     }
 
     bool PlayersPage::escape() {
-        const bool was = m_picking;
+        const bool was = m_picking || m_revealing;
         m_picking = false;
+        m_revealing = false;
         return was;
     }
 
-    void PlayersPage::addStartMarks(const EditorSession& session, const sim::TerrainView& terrain,
-                                    std::optional<sim::TilePos> pointed,
-                                    render::WorldSpriteLayer& sprites) const {
-        // The house that stands for a player's start, which takes their colour.
-        constexpr std::size_t kHouseNumber = 391;
-        constexpr std::int32_t kTile = render::kSpritePixelsPerTile;
-        constexpr std::int32_t kScale = render::kSortKeyScale;
-        const std::span<const render::SpriteGeometry> geometry = sprites.geometry(render::WorldArchive::Gui);
-        if (kHouseNumber > geometry.size()) {
+    void PlayersPage::addMarks(const EditorSession& session, const sim::TerrainView& terrain,
+                               std::optional<sim::TilePos> pointed, render::WorldSpriteLayer& sprites) const {
+        if (session.player >= session.document.playerCount()) {
             return;
         }
-        const render::SpriteGeometry& house = geometry[kHouseNumber - 1];
-        const std::uint32_t slot =
-            sprites.archiveBase(render::WorldArchive::Gui) + static_cast<std::uint32_t>(kHouseNumber - 1);
+        const content::OriginalMap& map = session.document.data().map;
         std::vector<render::SpriteInstance> marks;
-        const auto add = [&](sim::TilePos tile, std::size_t player) {
-            const std::int32_t anchorY = liftedPixelY(terrain, (tile.x * kTile + kTile / 2) * kScale,
-                                                      (tile.y * kTile + kTile / 2) * kScale);
-            marks.push_back({.x = tile.x * kTile + kTile / 2 + house.pivotX,
-                             .y = anchorY + house.pivotY,
-                             .sprite = render::spriteWithTeam(slot, static_cast<std::uint8_t>(player + 1)),
-                             .sortKey = std::numeric_limits<std::int32_t>::max()});
-        };
-        const auto& starts = session.document.data().map.centerScreens;
-        for (std::size_t player = 0; player < session.document.playerCount() && player < starts.size();
-             ++player) {
-            if (starts[player]) {
-                add(*starts[player], player);
+        for (const content::MissionClearUp& clearUp : map.clearUps) {
+            if (!clearUp.all && clearUp.hand == session.player) {
+                addMark(marks, terrain, sprites, kSunMark, clearUp.at, session.player);
             }
         }
+        if (const auto& start = map.centerScreens[session.player]) {
+            addMark(marks, terrain, sprites, kHouseMark, *start, session.player);
+        }
         if (m_picking && pointed) {
-            add(*pointed, session.player);
+            addMark(marks, terrain, sprites, kHouseMark, *pointed, session.player);
         }
         sprites.addSprites(marks);
+    }
+
+    void PlayersPage::drawRevealAreas(const EditorSession& session, render::TerrainRenderer& terrain,
+                                      const render::TerrainCamera& camera, render::Viewport view) const {
+        if (session.player >= session.document.playerCount()) {
+            return;
+        }
+        const content::OriginalMap& map = session.document.data().map;
+        const std::array<float, 4> colour = playerColour(session);
+        for (const content::MissionClearUp& clearUp : map.clearUps) {
+            if (!clearUp.all && clearUp.hand == session.player) {
+                drawDisc(terrain, camera, view, map.terrain, clearUp.at, clearUp.radius, colour);
+            }
+        }
     }
 
 }

@@ -209,5 +209,8 @@
     "10315": { "eng": "Big", "pol": "Duże" },
     "10316": { "eng": "Full-grown", "pol": "Dorosłe" },
     "10317": { "eng": "Mixed", "pol": "Różne" },
-    "10318": { "eng": "Add objects", "pol": "Dodaj obiekty" }
+    "10318": { "eng": "Add objects", "pol": "Dodaj obiekty" },
+    "10390": { "eng": "Revealed area", "pol": "Odsłonięty obszar" },
+    "10391": { "eng": "Radius: %d", "pol": "Promień: %d" },
+    "10392": { "eng": "Whole map", "pol": "Cała mapa" }
 }
