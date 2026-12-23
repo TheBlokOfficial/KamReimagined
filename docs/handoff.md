@@ -16,8 +16,13 @@ fixing it. In order of strength, with the owner's remarks:
 5. Mountain outlines like stamped hexagons, straight as a ruler: they need deep bays and enclosed meadows
    ([recipe](research/kam-remake/mountain-shape.md)); the foot stays straight only where mines go.
 6. An even grey collar one tile wide round barren iron mountains. Hand-made ones meet brown earth instead (picture
-   0188). Suspected: the kinds pass in `tiles.cpp` turns the rim to grass, whose transition to iron shows grey rubble.
-7. Stone lying as flat patches, or fused by chance with an iron ridge into a two-coloured mountain.
+   0188). Read in `tiles.cpp`, not yet reproduced: `unifyRims` gives the whole unbroken outline of a mountain one ground
+   kind that must pair with every hard kind it touches, and grass wins by votes or as the fallback. So one contact with
+   stone, coal or water can decide the rim of the whole mountain, and the grass-to-iron transition is drawn as grey
+   rubble. The same rubble makes grey threads and dots where iron is one vertex wide. Direction: earth round iron and
+   gold, chosen per stretch and not per outline, grass beyond it, and no strips of rock one vertex wide.
+7. Stone lying as flat patches, or fused by chance with an iron ridge into a two-coloured mountain. `separateHardTile`
+   lets barren ore eat into stone where they touch; keep the player's stone away from a ridge or compose the two.
 8. Few reeds, boulders, bushes; tracks that end at the crossing.
 
 **Order.** Coal, then rivers, then stone bridges as the usual crossing, because good maps cross rivers by bridges and
