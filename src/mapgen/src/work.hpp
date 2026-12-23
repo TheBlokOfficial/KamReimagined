@@ -142,6 +142,8 @@ namespace kr::mapgen::detail {
     inline constexpr std::uint8_t kWater = 1;
     inline constexpr std::uint8_t kRock = 2;
 
+    inline constexpr std::int32_t kShoreStep = 6; // the shore steps down to the water by about this much
+
     // What Masks::stamped holds where something is laid: a mine's free front or coal, which are walked
     // over, or a mountain or outcrop.
     inline constexpr std::uint8_t kWalked = 1;
@@ -178,6 +180,17 @@ namespace kr::mapgen::detail {
     void closeBorders(const Context& context, Plan& plan);
     // The barrier mask, and the keep-open mask of openings and home cores.
     void rasterise(const Context& context, Plan& plan, Masks& masks);
+    // Straightens the river's course round point `k` of `path`, `reach` sub-units to each side, along the
+    // axis or diagonal nearest to it, and returns that direction as one step downstream of the path's order.
+    // Point `k` lands on a vertex; the ends stay. Precondition: 0 < k < path.size() - 1.
+    [[nodiscard]] Point straighten(const Context& context, std::vector<Point>& path, std::size_t k,
+                                   std::int32_t reach);
+    // Cuts every river crossing into the barrier mask: even water up to a strip square to the course.
+    void layCrossings(const Plan& plan, Masks& masks);
+    // The ground of the river crossings: a level causeway with its worn track.
+    void paveCrossings(const Context& context, const Plan& plan, Content& content);
+    // Per vertex near a river, 1 + the quarter turn that makes water drift down its course; 0 elsewhere.
+    [[nodiscard]] VertexMask flowTurns(const Context& context, const Plan& plan);
     // Fills `content` with grass on the base ground: landforms, valleys along the water barriers, slopes
     // up to the rock barriers and level ground round every start.
     void buildRelief(const Context& context, const Plan& plan, const Masks& masks, Content& content);

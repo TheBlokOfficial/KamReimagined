@@ -1,5 +1,6 @@
 #include "work.hpp"
 
+#include <kr/data/saved_terrain_look.hpp>
 #include <kr/mapdoc/editor_document.hpp>
 
 namespace kr::mapgen::detail {
@@ -33,6 +34,23 @@ namespace kr::mapgen::detail {
                 state.object = content.object[i];
                 state.deposit = content.deposit[i];
                 stroke.setTile(x, y, state);
+            }
+        }
+        // Water drifts the way its tile is turned: down the course on a river, one turn for still water.
+        const VertexMask turns = flowTurns(context, plan);
+        for (std::int32_t y = 0; y < size; ++y) {
+            for (std::int32_t x = 0; x < size; ++x) {
+                for (const auto [vx, vy] :
+                     {std::pair{x, y}, std::pair{x + 1, y}, std::pair{x, y + 1}, std::pair{x + 1, y + 1}}) {
+                    if (content.kind[cell(side, vx, vy)] ==
+                        static_cast<std::uint8_t>(sim::TerrainKind::Water)) {
+                        const std::uint8_t turn = turns.at(vx, vy);
+                        stroke.setStyle(
+                            x, y,
+                            data::makeTileStyle(static_cast<std::uint8_t>(turn == 0 ? 0 : turn - 1), true));
+                        break;
+                    }
+                }
             }
         }
         for (std::int32_t p = 0; p < context.players; ++p) {

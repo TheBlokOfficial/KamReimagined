@@ -206,6 +206,56 @@ TEST_CASE("A generated map saved from the editor loads as the same map", "[mapge
     std::filesystem::remove_all(folder);
 }
 
+TEST_CASE("A river crossing is walkable between closed water, whose flow survives saving", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const GenerateResult result = generate({.seed = 11, .players = 4, .teams = 2}, gameData().rules());
+    REQUIRE(result.map);
+    const sim::Terrain& terrain = result.map->map.terrain;
+    const sim::PassabilityRules rules(gameData().sim.terrainKinds, gameData().sim.mapElements,
+                                      gameData().sim.deposits);
+    sim::PassabilityCache cache;
+    cache.rebuild(terrain, rules);
+    std::int32_t crossings = 0;
+    for (const Border& border : result.plan.borders) {
+        for (const Opening& opening : border.openings) {
+            if (opening.water == 0) {
+                continue;
+            }
+            ++crossings;
+            const std::int32_t x = opening.centre.x / kSub;
+            const std::int32_t y = opening.centre.y / kSub;
+            CHECK(cache.passable(x, y, sim::Passability::Walk));
+            // Past the strip the river goes on, both downstream and upstream.
+            const std::int32_t past = opening.width / 2 + 3;
+            for (const std::int32_t way : {-past, past}) {
+                CAPTURE(x, y, way);
+                CHECK_FALSE(cache.passable(x + way * opening.flow.x, y + way * opening.flow.y,
+                                           sim::Passability::Walk));
+            }
+        }
+    }
+    CHECK(crossings > 0);
+
+    const std::vector<std::uint8_t> styles = result.map->map.look.styles;
+    CHECK(std::ranges::any_of(styles, [](std::uint8_t style) { return style != 0; }));
+    const mapdoc::EditRules editRules{.sim = gameData().sim, .import = gameData().import};
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "kr_mapgen_flow";
+    std::filesystem::remove_all(folder);
+    const std::array dirs{folder};
+    const mapdoc::SaveResult saved = mapdoc::saveUnder(*result.map, {}, "flow", dirs, editRules);
+    REQUIRE(saved.status == mapdoc::SaveResult::Status::Written);
+    const content::MissionTerrainRules missionRules =
+        content::makeMissionRules(gameData().sim, gameData().import);
+    std::string missionNote;
+    const content::OriginalMapResult loaded =
+        content::loadMapFile(saved.path, gameData().import.transitions, &missionRules, missionNote);
+    REQUIRE(loaded.ok());
+    CHECK(loaded.map->look.styles == styles);
+    std::filesystem::remove_all(folder);
+}
+
 TEST_CASE("Tiles have their transitions, woods one tree family, and trees stand clear of water and rock",
           "[mapgen]") {
     if (content::testing::gamePackDir().empty()) {
