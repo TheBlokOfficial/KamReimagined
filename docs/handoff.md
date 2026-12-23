@@ -1,38 +1,30 @@
-# Handover: map generator, first step
+# Handover: map generator, relief first
 
-**Intent.** Remake's generator scatters noise, hills and deposits in one go, with no idea behind the map. Ours composes:
-it first decides who sits where, how one walks between them and what separates them, then builds terrain that serves
-this plan. It should give a different, natural looking map each time, playable with the dynamic fog, and the player only
-steers it. The full direction is in [editor-generator.md, "Generator"](design/editor-generator.md#generator); read that
-section whole before planning anything, the queue rows alone do not carry it.
+Resume phrase: "generator: relief".
 
-**Goal of the next session.** Something basic that works and can be built on, not the whole vision: a basic layer system
-in the editor and a basic generator. Fancy structures come later as components.
+**Intent.** The generator composes a map from a plan; it is not a table of cases. The owner rejected questions and rules
+of the kind "how many crossings in 4v4": only the conditions of play are hard, everything else is measured on the
+finished plan or follows from the terrain ([design](design/map-generator.md)). Settle look by contact sheets and
+pictures from the game, not by asking the owner for numbers.
 
-**Start with.** 11.1, a short design note for this step only, its review and an ADR; then 11.5 and 11.6. Recommended cut,
-thin and visible first:
+**Start with.** 11.6c, the owner's first remark on the prototype: the terrain is too flat. Give the base real relief
+(soft rises, valleys along rivers, slopes at the foot of ridges), flat only where towns stand, without breaking the
+conditions of play. The relief pass exists but is weak. Then show the owner a sheet and pictures from the editor.
 
-1. Layers: a generated part below, brush work on top, the flat composite as the played map, a small panel. This also
-   settles "layers to terrain" and replacing the map in the open editor (points 1 and 2 of "What the editor's code
-   gives and lacks" in the same document).
-2. Generator: one button in the editor that runs layout, movement space, barriers (rivers with gaps, ridges), homes with
-   deposits, ground and groves, then checks that everybody can live and reach the others. The composition is done
-   properly from the start; it is what sets us apart from Remake. No bridges, roads, waterfalls or ruins yet.
-3. Then masks per pass and rebuilding the later passes.
+**Known weaknesses of the look**, in the order they show on a sheet: gold and iron massifs are domes on a straight foot;
+crowded maps are an even scatter of deposits with the barriers lost between them; rivers break into short pieces, because
+the material is chosen per border and chains stop at the first dead end; large 1v1 maps have an empty middle; water is
+1-6 % against 7.
 
 **Traps.**
 
-- The owner's words show an intent, not a specification: a river in the middle or a number of bridges was an example. In
-  the document, "proposed" marks ideas the owner has not confirmed.
-- The older research notes recommend plan templates and rich deposits in contested zones. Both are rejected.
-- Statistics of all hand-made maps show the average, which the owner finds plain. Use them for sizes and distances, not
-  for beauty.
-- Row 11.7 was started and stopped. It does not block 11.1-11.6. The game itself can take the pictures from the installed
-  Remake maps, nothing needs importing.
+- The recon's width of a diagonal barrier is wrong for rock; the design's "Width" item holds.
+- `generate` always returns a map unless the settings are out of range, so the design's "no plan passes, nothing is
+  loaded" does not happen until the measures of slice 4 exist; the editor's text for it is untested in the game.
+- The editor's page recognises failed conditions by the generator's English strings (`generator_view.cpp`), so a changed
+  string in `accept.cpp` loses its translation.
+- A layer stroke that leaves the flat map unchanged is dropped. The layers panel (11.5c) must widen this, or painting
+  under a covering layer does nothing.
+- The slow test of the generator does not cover the extremes of the character ranges.
 
-**Open decisions.**
-
-- Brush work survives when an earlier pass is changed (recommended and recorded). The owner first assumed it would be
-  lost and has not answered the question.
-- One switch per layer, hidden means not played (recommended), or separate switches for view and effect.
-- The owner announced more overlays for the overlays panel and has not described them yet: ask.
+**Open.** The owner will describe more overlays for the overlays panel when they remember them.

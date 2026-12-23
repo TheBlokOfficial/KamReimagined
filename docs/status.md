@@ -33,10 +33,7 @@ tylko plasterki bieżącej fazy; drobiazgi do późniejszych faz czekają w [bac
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 11.6a | Generator: rdzeń | Moduł `mapgen`: plan, obszary, rzeki i grzbiety na granicach, złoża, grunt, trochę drzew; narzędzie bez okna z obrazkami i raportem ([projekt](design/map-generator.md)) | 1300/1500 | w toku | | |
-| 11.6b | Generator: przycisk | Podzakładka „Generator” w terenie, podmiana mapy z cofaniem, znacznik startu na minimapie | 800/500 | | | |
-| 11.6c | Generator: pogłębienie | Najpierw wyraźniejsza rzeźba terenu, bo mapy są za płaskie; potem Plasterki 3–8 z projektu: arkusze i odbiór, charakter i pomiary, drogi i skala, ładne rzeki i grzbiety, osady i zagajniki, zapis na warstwy | 3600/3000 | | | |
-| 11.5b | Warstwy: pędzle | Pędzle, cofanie i zmiana rozmiaru działają na jednej warstwie ([projekt](design/editor-layers.md)) | 1900/850 | w toku | | |
+| 11.6c | Generator: pogłębienie | Najpierw wyraźniejsza rzeźba terenu, bo mapy są za płaskie; potem plasterki 3–8 z projektu: arkusze i odbiór, charakter i pomiary, drogi i skala, ładne rzeki i grzbiety, osady i zagajniki, zapis na warstwy | 3600/3000 | | | |
 | 11.5c | Warstwy: edytor | Plasterki 3–5 z projektu: plik, panel, warstwy generatora | 2400/1350 | | | |
 | 11.7 | Generator: wzorce | Zrzuty z gry (`--screenshot`, `--camera`) z map Remake'a: bajorka, plaże, morza, góry, skarpy, kępy, bagna, potoki, wulkany, mosty, wodospady i ich zestawienia; drugi agent wybiera najlepsze bez nazw map, właściciel ogląda finalistów | ? | | | |
 | 11.3 | Generator: grunt | Limity nachylenia z kodu do plików danych, pierwszy z trzech plasterków stałych reguł ([mapa](recon/data-rules-recon/map.md)) | ? | | | |
@@ -47,5 +44,5 @@ G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres
 
 ## Audyt
 
-Marker: `efcae56b` (23.12, koniec fazy 10; poważne uwagi poprawione). Nieaudytowane od markera do `main`: nic poza
-dokumentami. Same poprawki po audycie mają zielone testy, ale osobnego przeglądu nie miały.
+Marker: `efcae56b` (23.12, koniec fazy 10; poważne uwagi poprawione). Nieaudytowane od markera do `main`: `mapgen`, `mapdoc`
+(warstwy, podmiana mapy), strona generatora w `game`, szum w `core`, mgła w `render`. Same poprawki po audycie mają zielone testy, ale osobnego przeglądu nie miały.
