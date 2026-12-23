@@ -60,8 +60,11 @@ namespace kr::game {
         constexpr int kSwatchColumns = 6;
         constexpr int kSwatchRows = 5;
         constexpr int kCheckHeight = 20;
-        constexpr int kChecksY = kSwatchY + kSwatchRows * kSwatchSize + ui::kSidePageGap;
-        constexpr int kMaskY = kChecksY + 2 * kCheckHeight;
+        constexpr int kChecksY = kSwatchY + kSwatchRows * kSwatchSize + 4;
+        // The first row is kept for another checkbox of the page.
+        constexpr int kVariantsY = kChecksY + kCheckHeight;
+        constexpr int kRandomTurnY = kChecksY + 2 * kCheckHeight;
+        constexpr int kMaskY = kChecksY + 3 * kCheckHeight;
         // The height tool's controls under the brush; the radio rows are in HeightMode's order, Raise and
         // Lower sharing the first.
         constexpr int kSlopeY = 46;
@@ -155,8 +158,8 @@ namespace kr::game {
             return;
         }
         const sim::TilePos to = centreOf(session, tile);
-        const mapdoc::Brush brush{
-            mapdoc::KindBrush{.kind = *m_kind, .amount = amount(*m_kind), .slope = m_slope, .mask = m_mask}};
+        const mapdoc::Brush brush{mapdoc::KindBrush{
+            .kind = *m_kind, .amount = amount(*m_kind), .slope = m_slope, .mask = m_mask, .style = style()}};
         // The wheel may resize the brush mid-stroke; a line cannot run from a tile to a vertex.
         if (m_lastOnVertex != onVertex()) {
             m_lastSample.reset();
@@ -177,6 +180,7 @@ namespace kr::game {
                         .amount = amount(*m_kind),
                         .slope = m_slope,
                         .mask = maskHere(session),
+                        .style = style(),
                         .shape = m_area.shape,
                         .size = m_area.size,
                         .centre = centreOf(session, tile)};
@@ -188,6 +192,19 @@ namespace kr::game {
         }
         const sim::TerrainView terrain = session.display.world().terrainView();
         return static_cast<Kind>(terrain.kinds[terrain.vertexIndex(session.vertex.x, session.vertex.y)]);
+    }
+
+    bool KindTool::randomTurn(sim::TerrainKind kind) const noexcept {
+        return (m_fixedTurns >> static_cast<unsigned>(kind) & 1U) == 0;
+    }
+
+    void KindTool::setRandomTurn(sim::TerrainKind kind, bool random) noexcept {
+        const std::uint32_t bit = 1U << static_cast<unsigned>(kind);
+        m_fixedTurns = random ? m_fixedTurns & ~bit : m_fixedTurns | bit;
+    }
+
+    std::uint8_t KindTool::style() const noexcept {
+        return data::makeTileStyle(randomTurn(*m_kind) ? std::nullopt : std::optional(m_turn), m_variants);
     }
 
     void KindTool::setSlope(std::int32_t slope) noexcept {
@@ -361,6 +378,14 @@ namespace kr::game {
             }
             m_swatches.push_back(swatch);
         }
+        const auto addCheck = [&](int y, std::uint32_t caption, std::uint32_t hint) {
+            const ui::ControlId box = tree.addCheckbox({0, y, ui::kSidePageWidth, kCheckHeight},
+                                                       texts.text(caption), m_kindControls);
+            tree.control(box).hint = texts.text(hint);
+            return box;
+        };
+        m_variants = addCheck(kVariantsY, data::kTextEditorVariants, data::kTextEditorVariantsHint);
+        m_randomTurn = addCheck(kRandomTurnY, data::kTextEditorRandomTurn, data::kTextEditorRandomTurnHint);
         m_mask = tree.addCheckbox({0, kMaskY, ui::kSidePageWidth, kCheckHeight},
                                   texts.text(data::kTextEditorMask), m_kindControls);
         tree.control(m_mask).hint = texts.text(data::kTextEditorMaskHint);
@@ -448,12 +473,20 @@ namespace kr::game {
         for (const ui::UiCheckChange& change : update.checkChanges) {
             if (change.control == m_mask) {
                 m_kinds.setMasked(change.checked);
+            } else if (change.control == m_variants) {
+                m_kinds.setVariants(change.checked);
+            } else if (change.control == m_randomTurn && m_kinds.kind()) {
+                m_kinds.setRandomTurn(*m_kinds.kind(), change.checked);
             }
         }
         for (const ui::UiRadioChange& change : update.radioChanges) {
             if (change.control == m_modes && change.index >= 0) {
                 m_heights.setMode(kModes[static_cast<std::size_t>(change.index)]);
             }
+        }
+        if (m_inHand && m_chosen == Tool::Kind && m_kinds.kind() && !m_kinds.randomTurn(*m_kinds.kind()) &&
+            input.wasPressed(platform::Key::R) && !input.isDown(platform::Key::Ctrl)) {
+            m_kinds.turn();
         }
         const bool picking = input.isDown(platform::Key::Alt);
         m_kinds.setPicking(picking);
@@ -507,6 +540,10 @@ namespace kr::game {
         tree.control(m_square).down = m_area.shape == mapdoc::Shape::Square;
         tree.control(m_kindSlope).value = m_kinds.slope();
         tree.control(m_mask).value = m_kinds.masked() ? 1 : 0;
+        tree.control(m_variants).value = m_kinds.variants() ? 1 : 0;
+        // With no kind in hand there is nothing to remember the choice for.
+        tree.control(m_randomTurn).enabled = m_kinds.kind().has_value();
+        tree.control(m_randomTurn).value = !m_kinds.kind() || m_kinds.randomTurn(*m_kinds.kind()) ? 1 : 0;
         const mapdoc::HeightBrush& heights = m_heights.brush();
         tree.control(m_slope).value = heights.slope;
         tree.control(m_speed).value = heights.unitsPerSecond;

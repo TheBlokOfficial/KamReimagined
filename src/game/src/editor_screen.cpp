@@ -573,12 +573,19 @@ namespace kr::game {
         }
         // The renderer holds its own copy of the saved look and of the fields' grounds.
         const std::vector<data::TileLook>& looks = m_document->data().map.look.looks;
-        if (!looks.empty() && sim::hasAny(change.terrain.mask, sim::TerrainDirtyMask::Deposit)) {
+        const std::vector<std::uint8_t>& styles = m_document->data().map.look.styles;
+        if ((!looks.empty() || !styles.empty()) &&
+            sim::hasAny(change.terrain.mask, sim::TerrainDirtyMask::Deposit)) {
             const sim::VertexRect& rect = change.terrain.rect;
             for (std::int32_t y = rect.y0; y < std::min(rect.y1, terrain.height); ++y) {
                 for (std::int32_t x = rect.x0; x < std::min(rect.x1, terrain.width); ++x) {
-                    m_context.terrain.setSavedLook(x, y,
-                                                   looks[static_cast<std::size_t>(y * terrain.width + x)]);
+                    const auto index = static_cast<std::size_t>(y * terrain.width + x);
+                    if (!looks.empty()) {
+                        m_context.terrain.setSavedLook(x, y, looks[index]);
+                    }
+                    if (!styles.empty()) {
+                        m_context.terrain.setStyle(x, y, styles[index]);
+                    }
                 }
             }
         }
@@ -631,13 +638,17 @@ namespace kr::game {
             return;
         }
         const PaintAim& aim = wanted->first;
-        mapdoc::previewPaint(
-            *m_document, m_display->world(),
-            mapdoc::KindBrush{.kind = aim.kind, .amount = aim.amount, .slope = aim.slope, .mask = aim.mask},
-            {.shape = aim.shape, .size = aim.size}, aim.centre,
-            [&](const sim::TerrainView& painted, const sim::TerrainDirty& changed) {
-                m_context.terrain.setPreview(painted, changed);
-            });
+        mapdoc::previewPaint(*m_document, m_display->world(),
+                             mapdoc::KindBrush{.kind = aim.kind,
+                                               .amount = aim.amount,
+                                               .slope = aim.slope,
+                                               .mask = aim.mask,
+                                               .style = aim.style},
+                             {.shape = aim.shape, .size = aim.size}, aim.centre,
+                             [&](const sim::TerrainView& painted, const sim::TerrainDirty& changed,
+                                 std::span<const std::uint8_t> styles) {
+                                 m_context.terrain.setPreview(painted, changed, styles);
+                             });
     }
 
     void EditorScreen::drawWorld(std::int64_t nowNs) {

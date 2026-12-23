@@ -167,7 +167,7 @@ page uses.
 
 | Page | Rows below the brush |
 |---|---|
-| Painting (ends 300) | track bar "Nachylenie" 0..4 (default 4) at 40, 180x40: how much the ore falls towards the rim, 0 not at all; [ground swatches](#ground-swatches) from 84; checkboxes from 240, a row of 20 each, in the order "Dodaj obiekty", "Losowy obrót", "Maska" |
+| Painting (ends 320) | track bar "Nachylenie" 0..4 (default 4) at 40, 180x40: how much the ore falls towards the rim, 0 not at all; [ground swatches](#ground-swatches) from 84; checkboxes from 240, a row of 20 each, the first left for "Dodaj obiekty", then "Losowe elementy", "Losowy obrót", "Maska" (ends 320) |
 | Objects | the tree brush, with no control; no density control in the first release. Planned: a flat 32x32 grid from 46, 5 columns, up to 6 rows, then paged; the first cell is "erase" |
 
 The Objects page has no brush size. TODO: which objects its grid offers and their pictures.
@@ -190,6 +190,16 @@ these four with the amount after it.
 Rejected: choosing the family first and then its kind, because the second row did not read as depending on the first.
 
 "Maska" keeps a stroke on the kind of ground it started on; its hint says so.
+
+"Losowe elementy" (on at first) lets the painted tiles take the variants of the kind's picture; off, they show the
+kind's one picture, and an ore tile the first picture of its amount. "Losowy obrót" turns each painted tile by its
+place; it is remembered for each kind while the editor runs, off at first for Water, FastWater and GrassyWater so that
+a river flows one way. Off, R turns by a quarter clockwise the direction of the tiles laid from then on, which the
+brush preview shows; the hint names the key. With no kind chosen the box is disabled. Painting a kind over itself
+applies the present choices, under the mask and in the stroke's undo step. A choice goes with the tiles around the
+painted vertices on which the kind lies lowest, so a river's shores turn with its water; a two-kind tile keeps the
+rotation its corners give, and the water and grass tile with three water corners takes the opposite animation where
+the direction asks for it.
 
 ### Town
 

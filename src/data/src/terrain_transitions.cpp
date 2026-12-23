@@ -75,11 +75,21 @@ namespace kr::data {
             }
 
             bool readComboTile(const JsonValue& value, ComboTile& out) {
-                return expectObject(value, "a combo variant", m_error) &&
-                       checkKeys(value, {"tile", "rotation"}, m_error) &&
-                       readIntegerMember(value, "tile", out.tileId, m_error) &&
-                       readIntegerMember(value, "rotation", out.rotation, m_error, std::uint8_t{0},
-                                         std::uint8_t{3});
+                if (!expectObject(value, "a combo variant", m_error) ||
+                    !checkKeys(value, {"tile", "rotation", "reversed"}, m_error) ||
+                    !readIntegerMember(value, "tile", out.tileId, m_error) ||
+                    !readIntegerMember(value, "rotation", out.rotation, m_error, std::uint8_t{0},
+                                       std::uint8_t{3})) {
+                    return false;
+                }
+                if (value.find("reversed").valid()) {
+                    std::uint16_t reversed = 0;
+                    if (!readIntegerMember(value, "reversed", reversed, m_error)) {
+                        return false;
+                    }
+                    out.reversedTileId = reversed;
+                }
+                return true;
             }
 
             bool readCombo(const JsonValue& entry, ComboTransition& out) {

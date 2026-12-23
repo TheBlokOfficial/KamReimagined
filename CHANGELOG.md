@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- In the map editor the ground brush has "Random elements" and "Random rotation" checkboxes; with random rotation off, as it is for water at first, the R key turns the tiles being laid, so a river can flow one way.
 - In the map editor the ground brush has a slope slider, which sets how much the ore falls towards the rim of the brush (0: not at all), and a "Mask" checkbox, which keeps a stroke on the kind of ground it started on; the ground swatches are smaller, six to a row.
 - In the map editor the ground brush paints everywhere, also under houses, roads and fields, which stay where they are.
 - In the map editor the stone, coal, iron and gold ground buttons show the amount of ore from 1 to 5, stepped with further left and right clicks; the brush lays it in its middle and less towards its rim.

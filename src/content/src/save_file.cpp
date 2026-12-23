@@ -206,6 +206,7 @@ namespace kr::content {
                 }
             }
             writer.writeBytes(std::as_bytes(std::span(session.look.kindSnapshot)));
+            writer.writeBytes(std::as_bytes(std::span(session.look.styles)));
             writer.writeU64(session.seed);
             writer.writeU8(session.localHand);
             writer.writeU8(static_cast<std::uint8_t>(session.mode));
@@ -260,6 +261,14 @@ namespace kr::content {
             session.look.kindSnapshot.resize(kinds.size());
             for (std::size_t i = 0; i < kinds.size(); ++i) {
                 session.look.kindSnapshot[i] = static_cast<std::uint8_t>(kinds[i]);
+            }
+            const auto styles = reader.readBytes();
+            session.look.styles.resize(styles.size());
+            for (std::size_t i = 0; i < styles.size(); ++i) {
+                session.look.styles[i] = static_cast<std::uint8_t>(styles[i]);
+                if (!data::isValidTileStyle(session.look.styles[i])) {
+                    return false;
+                }
             }
             session.seed = reader.readU64();
             session.localHand = readLocalHand(reader);

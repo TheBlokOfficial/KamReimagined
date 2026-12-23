@@ -27,7 +27,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 
 ## Look and UI
 
-- **B-117** (2026-12-23) Flowing water has a random direction per tile; look at a wide painted river and align it if it looks chaotic. [editor-brush-options.md](research/kam-remake/editor-brush-options.md)
 - **B-007** (2026-12-04) Minimap extras not in the ADR. [ADR-0032](decisions/0032-minimap.md)
   - Remake's alerts (fight pulses, a UI-side wall-clock wave), beacons (80 ticks, 5 per owner) and the own/ally/enemy colour mode.
   - Squad markers instead of unit dots wait for the owner's judgement of the simple minimap (#66).

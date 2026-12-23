@@ -439,7 +439,13 @@ namespace kr::render {
         impl.width = view.width;
         impl.height = view.height;
         impl.mapSeed = mapSeed;
+        // A map may have styles without saved pictures.
+        std::vector<std::uint8_t> styles = std::move(saved.styles);
         impl.saved = terrainLookFits(saved, view) ? std::move(saved) : data::SavedTerrainLook{};
+        impl.saved.styles.clear();
+        if (styles.size() == static_cast<std::size_t>(view.width) * static_cast<std::size_t>(view.height)) {
+            impl.saved.styles = std::move(styles);
+        }
         impl.heights = createDataTexture(GL_R8UI, view.vertexWidth(), view.vertexHeight());
         impl.vertexHeights.assign(
             static_cast<std::size_t>(view.vertexWidth()) * static_cast<std::size_t>(view.vertexHeight()), 0);
@@ -468,6 +474,17 @@ namespace kr::render {
         }
         impl.saved.looks[static_cast<std::size_t>(y) * static_cast<std::size_t>(impl.width) +
                          static_cast<std::size_t>(x)] = look;
+    }
+
+    void TerrainRenderer::setStyle(std::int32_t x, std::int32_t y, std::uint8_t style) {
+        Impl& impl = *m_impl;
+        if (x < 0 || y < 0 || x >= impl.width || y >= impl.height) {
+            return;
+        }
+        impl.saved.styles.resize(static_cast<std::size_t>(impl.width) *
+                                 static_cast<std::size_t>(impl.height));
+        impl.saved.styles[static_cast<std::size_t>(y) * static_cast<std::size_t>(impl.width) +
+                          static_cast<std::size_t>(x)] = style;
     }
 
     void TerrainRenderer::setFieldGrounds(std::vector<FieldGround> grounds) {
@@ -509,7 +526,8 @@ namespace kr::render {
         }
     }
 
-    void TerrainRenderer::setPreview(const sim::TerrainView& view, const sim::TerrainDirty& dirty) {
+    void TerrainRenderer::setPreview(const sim::TerrainView& view, const sim::TerrainDirty& dirty,
+                                     std::span<const std::uint8_t> styles) {
         clearPreview();
         Impl& impl = *m_impl;
         if (view.width != impl.width || view.height != impl.height || dirty.empty()) {
@@ -523,7 +541,10 @@ namespace kr::render {
         }
         impl.previewLooks.resize(impl.looks.size());
         impl.previewPacked.resize(impl.packed.size());
+        std::vector<std::uint8_t> uploaded(styles.begin(), styles.end());
+        impl.saved.styles.swap(uploaded);
         impl.computeAndUpload(view, rect, impl.previewLooks, impl.previewPacked);
+        impl.saved.styles.swap(uploaded);
         impl.previewRect = rect;
     }
 
