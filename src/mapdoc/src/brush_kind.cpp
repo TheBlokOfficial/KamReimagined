@@ -3,53 +3,13 @@
 #include "brush_objects.hpp"
 
 #include <kr/core/isqrt.hpp>
-#include <kr/sim/passability.hpp>
 
 #include <algorithm>
-#include <cstddef>
 #include <cstdlib>
 
 namespace kr::mapdoc {
 
     namespace {
-
-        // Whether writing `kind` at `vertex` takes from the road or field on `tile` the ground it needs.
-        // Something that already stands on wrong ground does not hold the brush back.
-        bool spoils(const sim::Terrain& terrain, const sim::World& display, sim::TilePos tile,
-                    sim::TilePos vertex, sim::TerrainKind kind) {
-            const sim::TileOverlay overlay = terrain.overlayAt(tile.x, tile.y);
-            const bool road = overlay == sim::TileOverlay::Dig4 || overlay == sim::TileOverlay::Road;
-            if (!road && !display.fieldAt(tile)) {
-                return false;
-            }
-            const auto fits = road ? sim::tileRoadable : sim::tileIsSoil;
-            const sim::PassabilityRules& rules = display.passabilityRules();
-            sim::TileSurroundings ground =
-                sim::tileSurroundings(terrain, tile.x, tile.y, sim::HeightScale::Terrain);
-            if (!fits(ground, rules)) {
-                return false;
-            }
-            // Corners go clockwise from the top left.
-            const std::int32_t dx = vertex.x - tile.x;
-            const std::int32_t dy = vertex.y - tile.y;
-            ground.cornerKinds[static_cast<std::size_t>(dy == 0 ? dx : 3 - dx)] =
-                static_cast<std::uint8_t>(kind);
-            ground.base.reset(); // a kind write clears the base override
-            return !fits(ground, rules);
-        }
-
-        bool mayWrite(const sim::Terrain& terrain, const sim::World& display, sim::TilePos vertex,
-                      sim::TerrainKind kind) {
-            for (std::int32_t y = vertex.y - 1; y <= vertex.y; ++y) {
-                for (std::int32_t x = vertex.x - 1; x <= vertex.x; ++x) {
-                    if (terrain.containsTile(x, y) && (!display.houseAt({x, y}).empty() ||
-                                                       spoils(terrain, display, {x, y}, vertex, kind))) {
-                        return false;
-                    }
-                }
-            }
-            return true;
-        }
 
         bool isGroundOf(sim::TerrainKind kind, data::DepositResource resource) {
             switch (resource) {
@@ -83,12 +43,8 @@ namespace kr::mapdoc {
             }
         }
 
-        void paintVertex(Stroke& stroke, const sim::World& display, sim::TilePos vertex,
-                         sim::TerrainKind kind) {
+        void paintVertex(Stroke& stroke, sim::TilePos vertex, sim::TerrainKind kind) {
             const sim::Terrain& terrain = stroke.data().map.terrain;
-            if (!mayWrite(terrain, display, vertex, kind)) {
-                return;
-            }
             const sim::TerrainKind before = terrain.kindAt(vertex.x, vertex.y);
             stroke.setKind(vertex.x, vertex.y, kind);
             if (terrain.kindAt(vertex.x, vertex.y) != before) {
@@ -200,7 +156,7 @@ namespace kr::mapdoc {
     void paintKind(Stroke& stroke, const sim::World& display, const KindBrush& brush, BrushArea area,
                    sim::TilePos centre) {
         for (const sim::TilePos vertex : brushVertices(stroke.data().map.terrain.view(), area, centre)) {
-            paintVertex(stroke, display, vertex, brush.kind);
+            paintVertex(stroke, vertex, brush.kind);
         }
         const std::uint8_t full = std::clamp(brush.amount, kMinDepositAmount, kMaxDepositAmount);
         if (area.size > 0) {

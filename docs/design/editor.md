@@ -113,13 +113,14 @@ snapshot shared between neighbouring steps, so a step costs one copy of a small 
 Rejected: per-entity differences (they lose the place in the list); inverse commands (clamps and the cleared tile base and mine bits make them lossy); full snapshots (about
 8 bytes a tile, hundreds of MB over 100 steps at 1024); chunk copy-on-write (more bookkeeping, entities still apart).
 
-**Painting obeys the game's placement rules**; what would be invalid is not written. A later terrain stroke that
-invalidates something already there leaves it in place and validation reports it. Rejected: silent deletion, except
-that a kind stroke removes a deposit whose ground it replaces.
+**Placing obeys the game's placement rules; terrain painting is forgiving.** What a tool would place where the game
+could not is not written. The kind and height brushes write any vertex: a terrain stroke that invalidates something
+already there leaves it in place and validation warns about it, because a nonsensical map is its author's matter.
+Rejected: silent deletion, except that a kind stroke removes a deposit whose ground it replaces; refusing the vertex.
 
 | Target | Valid when |
 |---|---|
-| Kind | not a vertex or tile under a house footprint, and never one that takes a road's footing or a field's soil |
+| Kind | every vertex, those under a house, road or field included; what stands there stays |
 | Height | every vertex, those under a house included; the house stays and is drawn on the new ground, as in the original's editor |
 | Deposit | painted with its ground kind (Stone, Coal, Iron, Gold): a tile whose four corners are that kind, with no house; a map object stays on it |
 | Tree | walkable soil, no overlay, lock, deposit, object or neighbouring tree |
