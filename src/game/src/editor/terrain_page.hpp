@@ -264,6 +264,10 @@ namespace kr::game {
         // As GeneratorView::generating and GeneratorView::finish.
         [[nodiscard]] bool generating() const noexcept { return m_generator.generating(); }
         void finishGeneration(EditorSession& session) { m_generator.finish(session); }
+        // As GeneratorView::script.
+        void scriptGenerator(const EditorShow& show, ui::UiTree& tree, EditorSession& session) {
+            m_generator.script(show, tree, session);
+        }
 
     private:
         // The sub-tabs, left to right.

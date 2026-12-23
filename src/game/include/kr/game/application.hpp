@@ -67,6 +67,18 @@ namespace kr::game {
         std::optional<std::int32_t> fish;
         std::optional<std::uint8_t> direction; // a group's facing, 0..7 clockwise from north
         std::array<std::int32_t, 4> sides{};   // of the size page: left, top, right, bottom
+        // The settings of the Generator page; a value outside what its control offers is cut to it, and
+        // team counts it does not offer for the players are not taken.
+        std::optional<std::int32_t> players;
+        std::optional<std::int32_t> teams; // 0 is free for all
+        std::optional<std::int32_t> mapSize;
+        std::optional<std::uint64_t> seed; // kept as a typed one is
+        // Pressed in this order once the editor is up, after `paint` and `select`: Generate, the question's
+        // Generate where one is asked, Undo, Redo. A run is waited for, so the first picture shows its end.
+        bool generate = false;
+        bool confirm = false;
+        bool undo = false;
+        bool redo = false;
         bool paint = false;  // one left click of the page's tool at `tile`, held for a second; needs `tile`
         bool select = false; // selects what stands at `tile`, after `paint`; needs `tile`
     };

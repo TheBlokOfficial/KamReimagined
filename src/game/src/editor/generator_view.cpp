@@ -33,7 +33,7 @@ namespace kr::game {
         constexpr std::array<std::int32_t, 4> kTeamCounts{0, 2, 3, 4};
         constexpr std::size_t kSeedLength = 18;
         constexpr std::uint64_t kDrawnSeeds = 1'000'000; // short enough to read out
-        constexpr std::size_t kListedFailures = 3;
+        constexpr std::size_t kListedFailures = 2;
 
         std::uint64_t drawSeed() {
             const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
@@ -224,6 +224,52 @@ namespace kr::game {
         }
     }
 
+    void GeneratorView::script(const EditorShow& show, ui::UiTree& tree, EditorSession& session) {
+        refresh(tree); // the seed field holds its first text, so that another one counts as typed
+        const auto press = [](ui::ControlId id) {
+            ui::UiClick click;
+            click.control = id;
+            return click;
+        };
+        const auto pressAlone = [&](ui::ControlId id) {
+            ui::UiUpdate update;
+            update.clicks.push_back(press(id));
+            handle(update, tree, session);
+        };
+        const mapgen::GeneratorNumbers& numbers = m_numbers.numbers;
+        ui::UiUpdate settings;
+        std::int32_t players = m_settings.players;
+        if (show.players) {
+            players = std::clamp<std::int32_t>(*show.players, mapgen::kMinPlayers, mapgen::kMaxPlayers);
+            settings.changes.push_back({m_players, players - mapgen::kMinPlayers});
+        }
+        if (show.mapSize) {
+            const std::int32_t edge = std::clamp(*show.mapSize, numbers.minEdge, numbers.maxEdge);
+            settings.changes.push_back({m_size, edge - numbers.minEdge});
+        }
+        for (std::size_t i = 0; i < m_teams.size(); ++i) {
+            if (show.teams == kTeamCounts[i] && kTeamCounts[i] <= players) {
+                settings.clicks.push_back(press(m_teams[i]));
+            }
+        }
+        if (show.seed) {
+            tree.setEditText(m_seed, std::to_string(*show.seed));
+        }
+        handle(settings, tree, session);
+
+        if (!show.generate || !m_numbers.ok()) {
+            return;
+        }
+        pressAlone(m_generate);
+        if (m_asking && show.confirm) {
+            pressAlone(m_yes);
+        }
+        if (m_run) {
+            m_run->thread.join();
+            finish(session);
+        }
+    }
+
     std::string GeneratorView::outcome(const mapgen::GenerateResult& result) const {
         if (result.map && result.accepted) {
             return m_texts.text(data::kTextEditorGenDone);
@@ -231,11 +277,10 @@ namespace kr::game {
         std::string message =
             m_texts.text(result.map ? data::kTextEditorGenFlawed : data::kTextEditorGenNone);
         const std::vector<std::string>& failures = result.report.failures;
+        // A reason may take two lines, and more than these would run under the buttons below the page. The
+        // log has them all.
         for (std::size_t i = 0; i < std::min(failures.size(), kListedFailures); ++i) {
             message += "\n" + describe(failures[i], m_texts);
-        }
-        if (failures.size() > kListedFailures) {
-            message += "\n...";
         }
         return message;
     }

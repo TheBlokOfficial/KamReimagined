@@ -81,6 +81,7 @@ namespace kr::game {
             return;
         }
         m_column->preset(*m_context.show);
+        m_scriptPending = true;
         const std::optional<sim::TilePos> tile = m_context.show->tile;
         if (!tile) {
             return;
@@ -232,6 +233,10 @@ namespace kr::game {
         // After the paint, so that what it placed can be selected.
         if (std::exchange(m_selectPinned, false)) {
             m_column->select(*m_session, *m_pinnedTile);
+        }
+        // Last: a generated map takes the place of the one painted and selected on.
+        if (std::exchange(m_scriptPending, false)) {
+            m_column->script(*m_context.show, m_tree, *m_session);
         }
     }
 

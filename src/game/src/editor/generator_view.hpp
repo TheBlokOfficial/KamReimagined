@@ -5,6 +5,7 @@
 #include <kr/content/world_assembly.hpp>
 #include <kr/core/logger.hpp>
 #include <kr/data/localized_texts.hpp>
+#include <kr/game/application.hpp>
 #include <kr/mapgen/generate.hpp>
 
 #include <array>
@@ -39,6 +40,9 @@ namespace kr::game {
         [[nodiscard]] bool generating() const noexcept { return m_run != nullptr; }
         // Puts the map of an ended run into the editor as one undo step.
         void finish(EditorSession& session);
+        // Works the controls as `show` says, through handle(), and waits for a run it starts and puts its map
+        // in; for a scripted editor.
+        void script(const EditorShow& show, ui::UiTree& tree, EditorSession& session);
         // Takes the question back; false when none was asked.
         bool escape() noexcept;
         [[nodiscard]] bool textFocus(const ui::UiTree& tree) const { return tree.focusedEdit() == m_seed; }

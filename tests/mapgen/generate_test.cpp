@@ -2,7 +2,12 @@
 #include "test_logger.hpp"
 
 #include <kr/content/kr_map.hpp>
+#include <kr/content/match_assembly.hpp>
+#include <kr/content/world_assembly.hpp>
 #include <kr/mapdoc/display_world.hpp>
+#include <kr/mapdoc/editor_document.hpp>
+#include <kr/mapdoc/map_file.hpp>
+#include <kr/mapdoc/new_map.hpp>
 #include <kr/mapgen/generate.hpp>
 #include <kr/sim/build_query.hpp>
 #include <kr/sim/passability.hpp>
@@ -122,6 +127,36 @@ TEST_CASE("Equal settings give identical maps", "[mapgen]") {
     REQUIRE(first.map);
     REQUIRE(second.map);
     CHECK(bytes(*first.map) == bytes(*second.map));
+}
+
+TEST_CASE("A generated map saved from the editor loads as the same map", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    GenerateResult result = generate({.seed = 11, .players = 4, .teams = 2}, gameData().rules());
+    REQUIRE(result.map);
+    const mapdoc::EditRules rules{.sim = gameData().sim, .import = gameData().import};
+    mapdoc::EditorDocument editor = mapdoc::newMap({.width = 64, .height = 64, .seed = 1}, rules);
+    REQUIRE(editor.replaceMap(std::move(*result.map)));
+
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "kr_mapgen_saved";
+    std::filesystem::remove_all(folder);
+    const std::array dirs{folder};
+    const mapdoc::SaveResult saved = mapdoc::saveUnder(editor.data(), {}, "generated", dirs, rules);
+    REQUIRE(saved.status == mapdoc::SaveResult::Status::Written);
+
+    const content::MissionTerrainRules missionRules =
+        content::makeMissionRules(gameData().sim, gameData().import);
+    std::string missionNote;
+    content::OriginalMapResult loaded =
+        content::loadMapFile(saved.path, gameData().import.transitions, &missionRules, missionNote);
+    INFO(loaded.error);
+    REQUIRE(loaded.ok());
+    REQUIRE(loaded.meta);
+    CHECK(missionNote.empty());
+    const content::MapDocument reopened{.map = std::move(*loaded.map), .meta = std::move(*loaded.meta)};
+    CHECK(bytes(reopened) == bytes(editor.data()));
+    std::filesystem::remove_all(folder);
 }
 
 TEST_CASE("Generated maps meet the conditions of play and take mines on their feet", "[mapgen]") {

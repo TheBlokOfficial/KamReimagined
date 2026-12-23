@@ -104,6 +104,24 @@ namespace kr::game {
         }
     }
 
+    void SideColumn::script(const EditorShow& show, ui::UiTree& tree, EditorSession& session) {
+        m_terrain.scriptGenerator(show, tree, session);
+        if (show.undo) {
+            step(session, false);
+        }
+        if (show.redo) {
+            step(session, true);
+        }
+    }
+
+    void SideColumn::step(EditorSession& session, bool redo) {
+        mapdoc::EditorDocument& document = session.document;
+        // Empty while a stroke is being painted, so nothing happens until the button is released.
+        if (const std::optional<mapdoc::Change> change = redo ? document.redo() : document.undo()) {
+            session.apply(*change);
+        }
+    }
+
     void SideColumn::show(ui::UiTree& tree, bool shown) {
         m_shown = shown;
         for (const ui::ControlId id : {m_backdrop.top, m_backdrop.bottom, m_tabRow, m_head, m_foot}) {
@@ -170,12 +188,8 @@ namespace kr::game {
         const bool shiftZ = z && input.modifiersAtPress(platform::Key::Z).shift;
         undo = undo || (z && !shiftZ);
         redo = redo || y || shiftZ;
-        // Empty while a stroke is being painted, so nothing happens until the button is released.
         if (undo || redo) {
-            mapdoc::EditorDocument& document = frame.session.document;
-            if (const std::optional<mapdoc::Change> change = redo ? document.redo() : document.undo()) {
-                frame.session.apply(*change);
-            }
+            step(frame.session, redo);
         }
 
         // Ctrl+S saves and Ctrl+T tries from any page.

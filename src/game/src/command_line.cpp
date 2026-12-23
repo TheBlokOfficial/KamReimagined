@@ -153,13 +153,35 @@ namespace kr::game {
                 show.select = true;
                 return true;
             }
+            constexpr std::array<std::pair<std::string_view, bool EditorShow::*>, 4> kPresses{
+                {{"generate", &EditorShow::generate},
+                 {"confirm", &EditorShow::confirm},
+                 {"undo", &EditorShow::undo},
+                 {"redo", &EditorShow::redo}}};
+            const auto press =
+                std::ranges::find(kPresses, item, &std::pair<std::string_view, bool EditorShow::*>::first);
+            if (press != kPresses.end()) {
+                show.*press->second = true;
+                return true;
+            }
             const std::size_t equals = item.find('=');
             if (equals == std::string_view::npos) {
                 return false;
             }
             const std::string_view key = item.substr(0, equals);
             const std::string_view value = item.substr(equals + 1);
-            if (key == "tab") {
+            if (key == "players" || key == "teams" || key == "map-size") {
+                const auto number = parseUnsigned(value);
+                if (!number || *number > static_cast<std::uint32_t>(kMaxMapEdge)) {
+                    return false;
+                }
+                (key == "players" ? show.players
+                 : key == "teams" ? show.teams
+                                  : show.mapSize) = static_cast<std::int32_t>(*number);
+            } else if (key == "seed") {
+                show.seed = parseUnsigned(value);
+                return show.seed.has_value();
+            } else if (key == "tab") {
                 const auto page = std::ranges::find(kPages, value, &std::pair<std::string_view, Page>::first);
                 if (page == kPages.end()) {
                     return false;
@@ -263,7 +285,9 @@ namespace kr::game {
                            std::to_string(mapdoc::kMaxBrushSize) +
                            ", shape=circle|square, tool=road|field|vineyard|erase, house=N (a house type), "
                            "unit=N (a unit type), count=N, columns=N, fish=N, direction=0..7, at=X:Y, paint, "
-                           "select";
+                           "select, players=N, teams=N, map-size=N, seed=N (of the Generator page), "
+                           "generate, "
+                           "confirm, undo, redo";
                 }
                 if (comma == std::string_view::npos) {
                     break;
@@ -275,6 +299,9 @@ namespace kr::game {
             }
             if (show.select && !show.tile) {
                 return "--editor-show: select needs at=X:Y";
+            }
+            if (show.confirm && !show.generate) {
+                return "--editor-show: confirm needs generate";
             }
             if (show.paint && show.page && *show.page > EditorShow::Page::Units) {
                 return "--editor-show: paint needs tab=painting, height, objects, houses or units, which "

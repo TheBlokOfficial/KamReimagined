@@ -24,6 +24,7 @@
 #include <kr/mapdoc/place.hpp>
 #include <kr/mapdoc/stroke.hpp>
 #include <kr/mapdoc/units.hpp>
+#include <kr/mapdoc/validate.hpp>
 #include <kr/ui/panel_kit.hpp>
 #include <kr/ui/text_layout.hpp>
 
@@ -365,5 +366,35 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
             INFO("title " << texts.text(title));
             CHECK(fonts.size(FontId::Outline, texts.text(title), 0, false).width <= kr::ui::kSidePageWidth);
         }
+
+        // A row of the problem list is one line, cut at the list's edge.
+        constexpr int kRowInset = 8;
+        for (std::uint32_t kind = 0; kind <= static_cast<std::uint32_t>(kr::mapdoc::ProblemKind::Unit);
+             ++kind) {
+            const std::string& row = texts.text(data::kTextEditorProblemBase + kind);
+            INFO("problem \"" << row << "\"");
+            CHECK(fonts.size(FontId::Grey, row, 0, false).width <= kr::ui::kSidePageWidth - kRowInset);
+        }
+
+        // The Generator page's status has room above the buttons for a heading and two reasons of two lines,
+        // or for the sentence of an accepted run.
+        const int line = fonts.size(FontId::Grey, "A", 0, false).height;
+        const auto lines = [&](const std::string& text) {
+            return fonts.size(FontId::Grey, text, kr::ui::kSidePageWidth, true).height / line;
+        };
+        for (const std::uint32_t heading : {data::kTextEditorGenFlawed, data::kTextEditorGenNone}) {
+            INFO("status \"" << texts.text(heading) << "\"");
+            CHECK(lines(texts.text(heading)) == 1);
+        }
+        for (std::uint32_t reason = data::kTextEditorGenLeak; reason <= data::kTextEditorGenGold; ++reason) {
+            if (reason == data::kTextEditorGenPlayer) {
+                continue;
+            }
+            const std::string row =
+                texts.text(data::kTextEditorGenPlayer, std::string("12")) + ": " + texts.text(reason);
+            INFO("status \"" << row << "\"");
+            CHECK(lines(row) <= 2);
+        }
+        CHECK(lines(texts.text(data::kTextEditorGenDone)) <= 5);
     }
 }
