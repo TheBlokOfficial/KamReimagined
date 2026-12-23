@@ -101,6 +101,9 @@ A click on the open tab closes it, as in a match: no tab is pressed, the content
 the map does what it does on a page without a tool. The closed tab keeps its sub-tab. On the menu's name entry or
 question the Menu tab leads back to the menu instead.
 
+A click on the pressed Terrain sub-tab, or Esc, puts its tool away: no sub-tab is pressed, the content is empty under the
+title "Edycja terenu" and a click on the map selects. A selection made then gives way to the same empty page.
+
 Titles: "Malowanie", "Wysokość", "Obiekty", "Ustawienia gracza" (also the Players tab's hint). The Menu page has none;
 its name entry is headed "Zapis mapy".
 On Town both sub-tabs have their title line at T+102: on Houses the chosen house's or tool's name, as in the match (empty
@@ -158,7 +161,7 @@ page uses.
 
 | Page | Element | x | y | w x h | Notes |
 |---|---|---|---|---|---|
-| every tool | track bar "Pędzel": Painting 0..32, the side in tiles (0 is one vertex; default 5); Height 0..16, the radius around a vertex | 9 | 0 | 130x40 | 20 + 20 caption |
+| every tool | track bar "Pędzel": Painting and Objects 0..32, the side in tiles (0 is one vertex when painting, one tile for objects; default 5); Height 0..16, the radius around a vertex | 9 | 0 | 130x40 | 20 + 20 caption |
 | | circle, square | 145, 168 | 19 | 21x21 | flat field, GUI sprites 592, 593; as large as a player square |
 | Height (ends 268) | track bar "Nachylenie" 1..15, default 5 | 9 | 46 | 180x40 | |
 | | track bar "Szybkość" 1..255, default 40 | 9 | 92 | 180x40 | |
@@ -167,16 +170,35 @@ page uses.
 
 | Page | Rows below the brush |
 |---|---|
-| Painting (ends 320) | track bar "Nachylenie" 0..4 (default 4) at 40, 180x40: how much the ore falls towards the rim, 0 not at all; [ground swatches](#ground-swatches) from 84; checkboxes from 240, a row of 20 each, the first left for "Dodaj obiekty", then "Losowe elementy", "Losowy obrót", "Maska" (ends 320) |
-| Objects | the tree brush, with no control; no density control in the first release. Planned: a flat 32x32 grid from 46, 5 columns, up to 6 rows, then paged; the first cell is "erase" |
+| Painting (ends 320) | track bar "Nachylenie" 0..4 (default 4) at 40, 180x40: how much the ore falls towards the rim, 0 not at all; [ground swatches](#ground-swatches) from 84; checkboxes from 240, a row of 20 each, in the order "Dodaj obiekty" (off by default), "Losowe elementy", "Losowy obrót", "Maska" (ends 320) |
+| Objects | [objects page](#objects-page) |
 
-The Objects page has no brush size. TODO: which objects its grid offers and their pictures.
+### Objects page
+
+Buttons are 34x34 at a step of 36 both ways (x = 10 + 36c, c 0..4).
+
+| Rows | What |
+|---|---|
+| 46, 82 | the ten categories: trees, mixed, flowers, mushrooms, stumps, deadwood, stones, bushes, cacti, ruins; one is chosen. Each shows its density 1..5 in the lower right corner (5, 10, 20, 35, 50 % of tiles; default 2, trees 3) |
+| 120 | checkbox "Zastąp obiekty": the brush first removes every object of its area |
+| 146 (trees) | the age: young, medium, big, full-grown, each a picture of that stage of one species at a common scale, and "?" for mixed (default) |
+| 146..290 (others) | the objects of the category, 5 x 5; with more than 25, pages of 24 and ">" in the last cell |
+
+Mixed offers the placeable objects that are in no group and are no tree or stump. Ids 80 and 81, red no-entry signs, are
+markers and no scenery: `object_groups.json` lists them as `markers`, because nothing in the object definitions tells
+them apart.
+
+A first click on a category takes it; further ones step its density, left up and right down, wrapping. A picked object is
+stamped on the tile under the pointer, ignoring size, density and replace; a second click on it, or on a category, lets
+it go. Right drag erases. Alt and a left click take the category and object under the pointer. "Dodaj obiekty" on the
+Painting page scatters the objects that suit the painted ground, and trees, at the chosen category's density and the
+trees' age.
 
 ### Ground swatches
 
 A swatch is 30x30, six to a row edge to edge (x = 9 + 30c, c 0..5; y 84 + 30r, r 0..4); the chosen one has the white
 outline. A right click on the map, or a second click on the chosen swatch,
-lets go of the kind: no swatch is marked, nothing is previewed and a drag paints nothing. Kind numbers are those of `assets_src/terrain/terrain_kinds.json`, by family: grass (Trawa) 1, 2, 3; sand (Piasek) 4, 8,
+lets go of the kind: no swatch is marked, nothing is previewed, a drag paints nothing and a left click selects. Kind numbers are those of `assets_src/terrain/terrain_kinds.json`, by family: grass (Trawa) 1, 2, 3; sand (Piasek) 4, 8,
 5, 6, 7; earth (Ziemia) 9, 10, 23, 11; water (Woda) 27, 28, 12, 13; snow (Śnieg) 15, 16, 17, 18, 14; other (Inne) 19, 22,
 29. Alt+click on the map picks a kind.
 
@@ -189,7 +211,7 @@ clicks step the amount, wrapping, so a second click does not let go of these. A 
 these four with the amount after it.
 Rejected: choosing the family first and then its kind, because the second row did not read as depending on the first.
 
-"Maska" keeps a stroke on the kind of ground it started on; its hint says so.
+"Maska" keeps a stroke on the kind of ground it started on, its scattered objects included; its hint says so.
 
 "Losowe elementy" (on at first) lets the painted tiles take the variants of the kind's picture; off, they show the
 kind's one picture, and an ore tile the first picture of its amount. "Losowy obrót" turns each painted tile by its
@@ -329,7 +351,7 @@ named `<name>_<size>.png`.
 - The team fields are not a control the match has.
 - Kind 22 (abyss) is a plain black tile; the 1 px outline is weak on the brightest sand and snow tiles.
 - With one row of players there is bare stone between the squares and the tabs.
-- Not yet seen in a picture: hover, hint bar, a map with 25 to 27 players, and the Objects page.
+- Not yet seen in a picture: hover, hint bar, a map with 25 to 27 players.
 - The number captions of the Units page sit tight over their fields.
 - The red mark hides a small animal under it.
 

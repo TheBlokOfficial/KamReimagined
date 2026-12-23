@@ -21,24 +21,29 @@ namespace kr::mapdoc {
             return overlay == sim::TileOverlay::Dig4 || overlay == sim::TileOverlay::Road;
         }
 
-        // The object of the species of `sapling` at `stage`.
-        std::uint8_t treeAt(const sim::TreeRules& trees, std::uint8_t sapling, TreeStage stage,
-                            core::RandomStream& random) {
-            // The species' stages, youngest first.
-            std::array<std::uint8_t, 4> stages{sapling};
+        // The objects of one species, youngest first.
+        struct Stages {
+            std::array<std::uint8_t, 4> objects{};
             std::size_t count = 1;
+
+            // A species with fewer stages gives its oldest one.
+            [[nodiscard]] std::uint8_t at(TreeStage stage) const {
+                const std::size_t index =
+                    stage == TreeStage::Full ? count - 1 : static_cast<std::size_t>(stage);
+                return objects[std::min(index, count - 1)];
+            }
+        };
+
+        Stages stagesOf(const sim::TreeRules& trees, std::uint8_t sapling) {
+            Stages stages{.objects = {sapling}};
             for (int age = trees.plantAge() + 1; age <= trees.fullAge(); ++age) {
-                const std::uint8_t object =
-                    trees.grownObject(stages[count - 1], static_cast<std::uint8_t>(age));
-                if (object != stages[count - 1] && count < stages.size()) {
-                    stages[count++] = object;
+                const std::uint8_t last = stages.objects[stages.count - 1];
+                const std::uint8_t object = trees.grownObject(last, static_cast<std::uint8_t>(age));
+                if (object != last && stages.count < stages.objects.size()) {
+                    stages.objects[stages.count++] = object;
                 }
             }
-            if (stage == TreeStage::Mixed) {
-                return stages[random.below(static_cast<std::uint32_t>(count))];
-            }
-            const std::size_t index = stage == TreeStage::Full ? count - 1 : static_cast<std::size_t>(stage);
-            return stages[std::min(index, count - 1)];
+            return stages;
         }
 
         // The object of a tree at `stage` for `pos`, or kNoObject where no tree may stand.
@@ -88,7 +93,11 @@ namespace kr::mapdoc {
                 return sim::Terrain::kNoObject;
             }
             const std::uint8_t sapling = trees.pickSapling(type, random);
-            return treeAt(trees, sapling, stage, random);
+            const Stages stages = stagesOf(trees, sapling);
+            if (stage == TreeStage::Mixed) {
+                return stages.objects[random.below(static_cast<std::uint32_t>(stages.count))];
+            }
+            return stages.at(stage);
         }
 
         void setObject(Stroke& stroke, sim::TilePos pos, std::uint8_t object) {
@@ -207,6 +216,10 @@ namespace kr::mapdoc {
 
     }
 
+    std::uint8_t treeStageObject(const sim::TreeRules& trees, std::uint8_t sapling, TreeStage stage) {
+        return stagesOf(trees, sapling).at(stage);
+    }
+
     std::vector<sim::TilePos> brushTiles(const sim::TerrainView& terrain, BrushArea area,
                                          sim::TilePos centre) {
         const std::int32_t side = std::clamp(area.size, 1, kMaxBrushSize);
@@ -310,7 +323,8 @@ namespace kr::mapdoc {
             const bool grouped = std::ranges::any_of(groups.groups, [id](const data::ObjectGroup& group) {
                 return std::ranges::find(group.objects, id) != group.objects.end();
             });
-            if (!grouped && data::isPlaceableObject(elements, id) && trees.startAge(id) == 0 &&
+            const bool marker = std::ranges::find(groups.markers, id) != groups.markers.end();
+            if (!grouped && !marker && data::isPlaceableObject(elements, id) && trees.startAge(id) == 0 &&
                 !trees.isStump(id)) {
                 mixed.push_back(id);
             }

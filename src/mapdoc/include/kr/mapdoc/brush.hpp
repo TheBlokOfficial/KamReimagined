@@ -41,6 +41,11 @@ namespace kr::mapdoc {
     // with fewer stages gives its oldest one.
     enum class TreeStage : std::uint8_t { Young, Medium, Big, Full, Mixed };
 
+    // The object a TreeBrush paints at `stage` for the species of `sapling`, its age1 object. `stage` must
+    // not be Mixed.
+    [[nodiscard]] std::uint8_t treeStageObject(const sim::TreeRules& trees, std::uint8_t sapling,
+                                               TreeStage stage);
+
     // What a KindBrush strews over the ground it paints. Each tile of the area (none with size 0) whose four
     // corners are the painted kind and that has no object, overlay, house, field or deposit takes, with
     // chance `densityPercent`, an object of the kind's mix (ObjectGroups::byKind, placeable ones), else with
@@ -175,7 +180,7 @@ namespace kr::mapdoc {
     using Brush = std::variant<KindBrush, HeightBrush, TreeBrush, ObjectBrush, ScatterBrush>;
 
     // The ids the "mixed" choice of the object page offers one by one, ascending: the placeable objects
-    // that are in no group and are neither a stage of a tree nor a stump.
+    // that are in no group, are no marker and are neither a stage of a tree nor a stump.
     [[nodiscard]] std::vector<std::uint8_t> mixedObjects(const data::ObjectGroups& groups,
                                                          const data::MapElements& elements,
                                                          const sim::TreeRules& trees);
