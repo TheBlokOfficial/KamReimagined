@@ -1,0 +1,168 @@
+#include "game_packs.hpp"
+#include "test_logger.hpp"
+
+#include <kr/content/kr_map.hpp>
+#include <kr/mapdoc/display_world.hpp>
+#include <kr/mapgen/generate.hpp>
+#include <kr/sim/build_query.hpp>
+#include <kr/sim/passability.hpp>
+#include <kr/sim/walk_connect.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <string_view>
+
+using namespace kr;
+using namespace kr::mapgen;
+
+namespace {
+
+    struct Data {
+        content::SimData sim;
+        content::ImportData import;
+        GeneratorNumbers numbers;
+
+        [[nodiscard]] GeneratorRules rules() const { return {sim, import, numbers}; }
+    };
+
+    const Data& gameData() {
+        static const Data loaded = [] {
+            const std::filesystem::path packs = content::testing::gamePackDir();
+            auto sim = content::loadSimData(KR_GAME_DATA_DIR, packs);
+            INFO(sim.error);
+            REQUIRE(sim.ok());
+            auto imported = content::loadImportData(KR_GAME_DATA_DIR, packs, *sim.data);
+            INFO(imported.error);
+            REQUIRE(imported.ok());
+            auto numbers = loadGeneratorNumbers(KR_GAME_DATA_DIR);
+            INFO(numbers.error);
+            REQUIRE(numbers.ok());
+            return Data{std::move(*sim.data), std::move(*imported.data), numbers.numbers};
+        }();
+        return loaded;
+    }
+
+    std::string bytes(const content::MapDocument& document) {
+        const std::filesystem::path folder = std::filesystem::temp_directory_path() / "kr_mapgen_bytes";
+        const content::KrMapRules rules{.tiles = gameData().import.tileDefinitions,
+                                        .houses = gameData().sim.houseTypes,
+                                        .units = gameData().sim.unitDefinitions.types,
+                                        .wares = gameData().sim.wares,
+                                        .fieldStages = gameData().sim.fieldStages,
+                                        .playerColors = gameData().import.playerColors};
+        REQUIRE(content::writeKrMap(folder, "bytes", document, rules).empty());
+        std::string result;
+        for (const char* name : {"bytes.krmap", "bytes.krlayers"}) {
+            std::ifstream file(folder / name, std::ios::binary);
+            REQUIRE(file);
+            result.append(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+        }
+        std::filesystem::remove_all(folder);
+        return result;
+    }
+
+    // A barrier along `path` on a 64 tile map of grass leaves its two sides apart.
+    bool separates(std::vector<Point> path, std::int32_t radius, sim::TerrainKind kind, std::int32_t ax,
+                   std::int32_t ay, std::int32_t bx, std::int32_t by) {
+        VertexMask mask(65);
+        stampPath(mask, path, radius, 1);
+        sim::Terrain terrain(64, 64);
+        for (std::int32_t y = 0; y <= 64; ++y) {
+            for (std::int32_t x = 0; x <= 64; ++x) {
+                if (mask.at(x, y) != 0) {
+                    terrain.setVertexKind(x, y, kind);
+                }
+            }
+        }
+        const sim::PassabilityRules rules(gameData().sim.terrainKinds, gameData().sim.mapElements,
+                                          gameData().sim.deposits);
+        sim::PassabilityCache cache;
+        cache.rebuild(terrain, rules);
+        const auto a = cache.walkConnectAt(ax, ay, sim::Passability::Walk);
+        const auto b = cache.walkConnectAt(bx, by, sim::Passability::Walk);
+        REQUIRE(a != sim::kNoArea);
+        REQUIRE(b != sim::kNoArea);
+        return a != b;
+    }
+
+}
+
+TEST_CASE("A swept barrier closes straight, along both diagonals and at one in two", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const auto at = [](std::int32_t x, std::int32_t y) { return Point{x * kSub, y * kSub}; };
+    struct Material {
+        sim::TerrainKind kind;
+        std::int32_t radius; // the narrowest the generator sweeps
+    };
+    for (const auto& [kind, radius] : {Material{sim::TerrainKind::Water, kSub * 3 / 2},
+                                       Material{sim::TerrainKind::IronMount, kSub * 9 / 4}}) {
+        CAPTURE(static_cast<int>(kind));
+        CHECK(separates({at(0, 32), at(64, 32)}, radius, kind, 32, 10, 32, 50));
+        CHECK(separates({at(0, 0), at(64, 64)}, radius, kind, 50, 10, 10, 50));
+        CHECK(separates({at(0, 64), at(64, 0)}, radius, kind, 10, 10, 50, 50));
+        CHECK(separates({at(0, 16), at(64, 48)}, radius, kind, 50, 8, 10, 55));
+        CHECK(separates({at(16, 0), at(48, 64)}, radius, kind, 55, 10, 8, 50));
+    }
+}
+
+TEST_CASE("Equal settings give identical maps", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const GeneratorSettings settings{.seed = 11, .players = 4, .teams = 2};
+    const GenerateResult first = generate(settings, gameData().rules());
+    const GenerateResult second = generate(settings, gameData().rules());
+    REQUIRE(first.map);
+    REQUIRE(second.map);
+    CHECK(bytes(*first.map) == bytes(*second.map));
+}
+
+TEST_CASE("Generated maps meet the conditions of play and take mines on their feet", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const auto& types = gameData().sim.houseTypes.types;
+    for (const GeneratorSettings& settings :
+         {GeneratorSettings{.seed = 1, .players = 2}, GeneratorSettings{.seed = 2, .players = 4, .teams = 2},
+          GeneratorSettings{.seed = 3, .players = 8, .teams = 2}}) {
+        CAPTURE(settings.players);
+        const GenerateResult result = generate(settings, gameData().rules());
+        for (const std::string& failure : result.report.failures) {
+            UNSCOPED_INFO(failure);
+        }
+        CHECK(result.accepted);
+        REQUIRE(result.map);
+
+        core::Logger& log = content::testing::testLogger();
+        const mapdoc::DisplayWorld display(*result.map, gameData().sim, log);
+        const sim::BuildQueryInputs inputs;
+        for (const std::string_view key : {"iron_mine", "gold_mine"}) {
+            const auto type = std::ranges::find(types, key, &data::HouseTypeDefinition::key);
+            REQUIRE(type != types.end());
+            for (std::size_t p = 0; p < result.plan.homes.size(); ++p) {
+                CAPTURE(key, p);
+                const std::int32_t hx = result.plan.homes[p].x / kSub;
+                const std::int32_t hy = result.plan.homes[p].y / kSub;
+                std::int32_t legal = 0;
+                for (std::int32_t y = hy - 45; y <= hy + 45; ++y) {
+                    for (std::int32_t x = hx - 45; x <= hx + 45; ++x) {
+                        legal += sim::checkHousePlan(display.world(), inputs, static_cast<std::uint8_t>(p),
+                                                     type->id, x, y)
+                                         .valid
+                                     ? 1
+                                     : 0;
+                    }
+                }
+                // Three mines with a gap between them need at least this many places.
+                CHECK(legal >= 3);
+            }
+        }
+    }
+}

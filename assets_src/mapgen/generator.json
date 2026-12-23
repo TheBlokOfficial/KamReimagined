@@ -1,0 +1,25 @@
+{
+  "edge": {"recommendedAt8": 190, "min": 128, "max": 256, "widthCapPercent": 130},
+  "character": {
+    "openness": [200, 800],
+    "wetness": [150, 650],
+    "ruggedness": [200, 900],
+    "unevenness": [0, 700],
+    "middle": [0, 1000]
+  },
+  "home": {"radius": 33, "coreRadius": 8, "minSpacing": 50, "buildableTiles": 1300, "soilTiles": 500},
+  "barrier": {"riverWidth": [4, 6], "ridgeWidth": [6, 11], "bend": 8},
+  "openings": {"width": [4, 8], "minSpacing": 25},
+  "deposits": {
+    "stone": {"walk": 10, "tiles": 86},
+    "coal": {"walk": 15, "tiles": 327},
+    "gold": {"walk": 15, "tiles": 82},
+    "iron": {"walk": 20, "tiles": 77},
+    "walkTolerance": 4,
+    "mineSites": 3,
+    "ironFoot": 11,
+    "goldFoot": 8
+  },
+  "trees": {"woodThreshold": 172, "woodPercent": 45, "strayPerMille": 3, "timber": 24},
+  "attempts": {"candidates": 12, "maps": 8, "keepCharacter": 5}
+}

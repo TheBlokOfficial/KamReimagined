@@ -1,0 +1,116 @@
+#include <kr/data/json.hpp>
+#include <kr/mapgen/numbers.hpp>
+
+#include <limits>
+#include <string_view>
+
+namespace kr::mapgen {
+
+    namespace {
+
+        // Collects the first member that is missing or no whole number, so the reader lists them flatly.
+        struct Reader {
+            std::string error;
+
+            std::int32_t number(const data::JsonValue& value, std::string_view name) {
+                const auto parsed = value.asInt64();
+                if (!parsed || *parsed < 0 || *parsed > std::numeric_limits<std::int32_t>::max()) {
+                    fail(name);
+                    return 0;
+                }
+                return static_cast<std::int32_t>(*parsed);
+            }
+            std::int32_t member(const data::JsonValue& object, std::string_view key) {
+                return number(object.find(key), key);
+            }
+            Range range(const data::JsonValue& object, std::string_view key) {
+                const auto elements = object.find(key).elements();
+                if (elements.size() != 2) {
+                    fail(key);
+                    return {};
+                }
+                const Range result{number(elements[0], key), number(elements[1], key)};
+                if (result.low > result.high) {
+                    fail(key);
+                }
+                return result;
+            }
+            void fail(std::string_view name) {
+                if (error.empty()) {
+                    error = "\"" + std::string(name) + "\" is missing or out of range";
+                }
+            }
+        };
+
+    }
+
+    NumbersResult loadGeneratorNumbers(const std::filesystem::path& dataDir) {
+        NumbersResult result;
+        const auto parsed = data::readJsonFile(dataDir / "mapgen" / "generator.json");
+        if (!parsed.ok()) {
+            result.error = parsed.error.toString();
+            return result;
+        }
+        const data::JsonValue root = parsed.document.root();
+        Reader read;
+        GeneratorNumbers& n = result.numbers;
+
+        const data::JsonValue edge = root.find("edge");
+        n.recommendedEdgeAt8 = read.member(edge, "recommendedAt8");
+        n.minEdge = read.member(edge, "min");
+        n.maxEdge = read.member(edge, "max");
+        n.widthCapPercent = read.member(edge, "widthCapPercent");
+
+        const data::JsonValue character = root.find("character");
+        n.openness = read.range(character, "openness");
+        n.wetness = read.range(character, "wetness");
+        n.ruggedness = read.range(character, "ruggedness");
+        n.unevenness = read.range(character, "unevenness");
+        n.middle = read.range(character, "middle");
+
+        const data::JsonValue home = root.find("home");
+        n.homeRadius = read.member(home, "radius");
+        n.coreRadius = read.member(home, "coreRadius");
+        n.minHomeSpacing = read.member(home, "minSpacing");
+        n.homeBuildable = read.member(home, "buildableTiles");
+        n.homeSoil = read.member(home, "soilTiles");
+
+        const data::JsonValue barrier = root.find("barrier");
+        n.riverWidth = read.range(barrier, "riverWidth");
+        n.ridgeWidth = read.range(barrier, "ridgeWidth");
+        n.bend = read.member(barrier, "bend");
+
+        const data::JsonValue openings = root.find("openings");
+        n.openingWidth = read.range(openings, "width");
+        n.openingSpacing = read.member(openings, "minSpacing");
+
+        const data::JsonValue deposits = root.find("deposits");
+        constexpr std::array<std::string_view, 4> kResources{"stone", "coal", "iron", "gold"};
+        for (std::size_t i = 0; i < kResources.size(); ++i) {
+            const data::JsonValue entry = deposits.find(kResources[i]);
+            n.deposits[i] = {read.member(entry, "walk"), read.member(entry, "tiles")};
+        }
+        n.walkTolerance = read.member(deposits, "walkTolerance");
+        n.mineSites = read.member(deposits, "mineSites");
+        n.ironFoot = read.member(deposits, "ironFoot");
+        n.goldFoot = read.member(deposits, "goldFoot");
+
+        const data::JsonValue trees = root.find("trees");
+        n.woodThreshold = read.member(trees, "woodThreshold");
+        n.woodPercent = read.member(trees, "woodPercent");
+        n.strayPerMille = read.member(trees, "strayPerMille");
+        n.timberTrees = read.member(trees, "timber");
+
+        const data::JsonValue attempts = root.find("attempts");
+        n.candidates = read.member(attempts, "candidates");
+        n.maps = read.member(attempts, "maps");
+        n.keepCharacter = read.member(attempts, "keepCharacter");
+
+        if (!read.error.empty()) {
+            result.error = parsed.error.file.empty() ? "mapgen/generator.json: " + read.error
+                                                     : parsed.error.file + ": " + read.error;
+        }
+        return result;
+    }
+
+}

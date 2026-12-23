@@ -1,0 +1,420 @@
+// Generates maps without the game: the map, a report, a plan picture and a terrain picture per seed, or a
+// contact sheet of 20 maps. Built to judge the generator by eye and to tune its numbers.
+
+#include <kr/content/kr_map.hpp>
+#include <kr/mapgen/generate.hpp>
+
+#include <stb_image_write.h>
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace fs = std::filesystem;
+using namespace kr;
+
+namespace {
+
+    struct Color {
+        int r = 0;
+        int g = 0;
+        int b = 0;
+    };
+
+    struct Image {
+        int width = 0;
+        int height = 0;
+        std::vector<unsigned char> pixels;
+
+        Image(int w, int h) : width(w), height(h), pixels(static_cast<std::size_t>(w * h * 3), 30) {}
+
+        void set(int x, int y, Color color) {
+            if (x < 0 || y < 0 || x >= width || y >= height) {
+                return;
+            }
+            const auto i = static_cast<std::size_t>((y * width + x) * 3);
+            pixels[i] = static_cast<unsigned char>(std::clamp(color.r, 0, 255));
+            pixels[i + 1] = static_cast<unsigned char>(std::clamp(color.g, 0, 255));
+            pixels[i + 2] = static_cast<unsigned char>(std::clamp(color.b, 0, 255));
+        }
+        void fill(int x, int y, int w, int h, Color color) {
+            for (int dy = 0; dy < h; ++dy) {
+                for (int dx = 0; dx < w; ++dx) {
+                    set(x + dx, y + dy, color);
+                }
+            }
+        }
+        void disc(int cx, int cy, int radius, Color color) {
+            for (int y = -radius; y <= radius; ++y) {
+                for (int x = -radius; x <= radius; ++x) {
+                    if (x * x + y * y <= radius * radius) {
+                        set(cx + x, cy + y, color);
+                    }
+                }
+            }
+        }
+        // Digits, '/' and 'x' in a 3 by 5 font, `scale` pixels per dot.
+        void text(int x, int y, const std::string& value, int scale) {
+            static constexpr std::array<int, 12> kGlyphs{075557, 026227, 071747, 071717, 055711, 074717,
+                                                         074757, 071111, 075757, 075717, 011244, 000525};
+            for (const char c : value) {
+                const int glyph = c >= '0' && c <= '9' ? c - '0' : (c == '/' ? 10 : (c == 'x' ? 11 : -1));
+                if (glyph >= 0) {
+                    for (int row = 0; row < 5; ++row) {
+                        for (int column = 0; column < 3; ++column) {
+                            const int bit = (4 - row) * 3 + (2 - column);
+                            if ((kGlyphs[static_cast<std::size_t>(glyph)] >> bit) & 1) {
+                                fill(x + column * scale, y + row * scale, scale, scale, {255, 255, 255});
+                            }
+                        }
+                    }
+                }
+                x += 4 * scale;
+            }
+        }
+        bool save(const fs::path& path) const {
+            return stbi_write_png(path.string().c_str(), width, height, 3, pixels.data(), width * 3) != 0;
+        }
+    };
+
+    constexpr std::array<Color, 12> kPlayers{{{230, 30, 30},
+                                              {40, 90, 250},
+                                              {250, 230, 40},
+                                              {240, 60, 220},
+                                              {255, 140, 0},
+                                              {0, 220, 220},
+                                              {255, 255, 255},
+                                              {20, 20, 20},
+                                              {150, 0, 0},
+                                              {0, 0, 150},
+                                              {150, 110, 250},
+                                              {120, 255, 120}}};
+
+    constexpr int kScale = 3; // picture pixels per tile
+
+    Color kindColor(sim::TerrainKind kind) {
+        using sim::TerrainKind;
+        switch (kind) {
+        case TerrainKind::Water:
+            return {52, 96, 156};
+        case TerrainKind::CoastSand:
+            return {190, 172, 118};
+        case TerrainKind::GrassDirt:
+            return {116, 124, 58};
+        case TerrainKind::Dirt:
+            return {136, 110, 68};
+        case TerrainKind::Stone:
+            return {128, 128, 124};
+        case TerrainKind::IronMount:
+        case TerrainKind::GoldMount:
+            return {112, 90, 72};
+        case TerrainKind::Iron:
+            return {128, 92, 76};
+        case TerrainKind::Gold:
+            return {142, 112, 66};
+        case TerrainKind::Coal:
+            return {60, 56, 52};
+        default:
+            return {84, 128, 52};
+        }
+    }
+
+    Image terrainPicture(const mapgen::GenerateResult& result) {
+        const sim::Terrain& terrain = result.map->map.terrain;
+        const int size = terrain.width();
+        Image image(size * kScale, size * kScale);
+        for (int y = 0; y < size; ++y) {
+            for (int x = 0; x < size; ++x) {
+                Color color;
+                for (int corner = 0; corner < 4; ++corner) {
+                    const Color c = kindColor(terrain.kindAt(x + corner % 2, y + corner / 2));
+                    color.r += c.r / 4;
+                    color.g += c.g / 4;
+                    color.b += c.b / 4;
+                }
+                // Lit from the north west.
+                const int shade =
+                    std::clamp((terrain.heightAt(x, y) - terrain.heightAt(x + 1, y + 1)) * 2, -50, 50);
+                color = {color.r + shade, color.g + shade, color.b + shade};
+                if (const auto deposit = sim::decodeDeposit(terrain.depositAt(x, y))) {
+                    switch (deposit->resource) {
+                    case data::DepositResource::Stone:
+                        color = {200, 200, 196};
+                        break;
+                    case data::DepositResource::Coal:
+                        color = {24, 24, 24};
+                        break;
+                    case data::DepositResource::Iron:
+                        color = {186, 74, 48};
+                        break;
+                    case data::DepositResource::Gold:
+                        color = {236, 196, 40};
+                        break;
+                    }
+                }
+                image.fill(x * kScale, y * kScale, kScale, kScale, color);
+                if (terrain.objectAt(x, y) != sim::Terrain::kNoObject) {
+                    image.disc(x * kScale + 1, y * kScale + 1, 2, {20, 62, 20});
+                }
+            }
+        }
+        for (std::size_t p = 0; p < result.plan.homes.size(); ++p) {
+            const int x = result.plan.homes[p].x * kScale / mapgen::kSub;
+            const int y = result.plan.homes[p].y * kScale / mapgen::kSub;
+            image.disc(x, y, 9, {0, 0, 0});
+            image.disc(x, y, 8, {255, 255, 255});
+            image.disc(x, y, 6, kPlayers[p % kPlayers.size()]);
+        }
+        return image;
+    }
+
+    Image planPicture(const mapgen::GenerateResult& result) {
+        const mapgen::Plan& plan = result.plan;
+        const int side = plan.size + 1;
+        Image image(plan.size * kScale, plan.size * kScale);
+        const auto px = [](int sub) { return sub * kScale / mapgen::kSub; };
+        for (int y = 0; y < plan.size; ++y) {
+            for (int x = 0; x < plan.size; ++x) {
+                const auto r = plan.regionOf[static_cast<std::size_t>(y * side + x)];
+                const mapgen::Region& region = plan.regions[r];
+                Color color{150, 150, 150};
+                if (region.team >= 0) {
+                    const Color team = kPlayers[static_cast<std::size_t>(region.team) % kPlayers.size()];
+                    const int mix = region.kind == mapgen::RegionKind::Home ? 45 : 22;
+                    color = {170 + (team.r - 170) * mix / 100, 170 + (team.g - 170) * mix / 100,
+                             170 + (team.b - 170) * mix / 100};
+                }
+                image.fill(x * kScale, y * kScale, kScale, kScale, color);
+            }
+        }
+        const auto line = [&](mapgen::Point a, mapgen::Point b, int radius, Color color) {
+            const int steps = std::max(std::abs(px(b.x) - px(a.x)), std::abs(px(b.y) - px(a.y))) + 1;
+            for (int i = 0; i <= steps; ++i) {
+                image.disc(px(a.x) + (px(b.x) - px(a.x)) * i / steps,
+                           px(a.y) + (px(b.y) - px(a.y)) * i / steps, radius, color);
+            }
+        };
+        for (const mapgen::Way& way : plan.ways) {
+            for (std::size_t i = 1; i < way.points.size(); ++i) {
+                line(way.points[i - 1], way.points[i], 0, {90, 90, 90});
+            }
+        }
+        for (const mapgen::Border& border : plan.borders) {
+            for (std::size_t i = 1; i < border.path.size(); ++i) {
+                line(border.path[i - 1], border.path[i], 0, {60, 60, 60});
+            }
+            for (const mapgen::ClosedStretch& stretch : border.closed) {
+                const Color color =
+                    stretch.material == mapgen::Material::Water ? Color{30, 70, 190} : Color{100, 62, 30};
+                for (std::size_t i = stretch.first + 1; i <= stretch.last; ++i) {
+                    line(border.path[i - 1], border.path[i], px(stretch.radius), color);
+                }
+            }
+            for (const mapgen::Opening& opening : border.openings) {
+                image.disc(px(opening.centre.x), px(opening.centre.y), 5, {255, 240, 0});
+            }
+        }
+        for (std::size_t p = 0; p < plan.homes.size(); ++p) {
+            image.disc(px(plan.homes[p].x), px(plan.homes[p].y), 9, {0, 0, 0});
+            image.disc(px(plan.homes[p].x), px(plan.homes[p].y), 7, kPlayers[p % kPlayers.size()]);
+        }
+        return image;
+    }
+
+    std::string reportText(const mapgen::GeneratorSettings& settings, const mapgen::GenerateResult& result,
+                           long long milliseconds) {
+        const mapgen::Report& report = result.report;
+        const mapgen::Character& character = result.plan.character;
+        const auto number = [](auto value) { return std::to_string(value); };
+        std::string text =
+            "seed " + number(settings.seed) + ", players " + number(settings.players) + ", teams " +
+            number(settings.teams) + ", size " + number(report.size) + "\naccepted " +
+            (result.accepted ? "yes" : "no") + ", attempt " + number(report.attempt) + ", maps built " +
+            number(report.mapsBuilt) + ", " + number(milliseconds) + " ms\ncharacter (per mille): openness " +
+            number(character.openness) + ", wetness " + number(character.wetness) + ", ruggedness " +
+            number(character.ruggedness) + ", unevenness " + number(character.unevenness) + ", middle " +
+            number(character.middle) + "\nshares (per mille): walkable " + number(report.walkable) +
+            ", buildable " + number(report.buildable) + ", water " + number(report.water) + ", trees " +
+            number(report.trees) + "\nopening widths:";
+        for (const mapgen::Border& border : result.plan.borders) {
+            for (const mapgen::Opening& opening : border.openings) {
+                text += " " + number(opening.width);
+            }
+        }
+        text += "\n";
+        for (const std::string& failure : report.failures) {
+            text += "failed: " + failure + "\n";
+        }
+        return text;
+    }
+
+    // Pastes `source` into `sheet`, scaled to fit a square of `cell` pixels at (x, y).
+    void paste(Image& sheet, const Image& source, int x, int y, int cell) {
+        for (int dy = 0; dy < cell; ++dy) {
+            for (int dx = 0; dx < cell; ++dx) {
+                const int sx = dx * source.width / cell;
+                const int sy = dy * source.height / cell;
+                const auto i = static_cast<std::size_t>((sy * source.width + sx) * 3);
+                sheet.set(x + dx, y + dy, {source.pixels[i], source.pixels[i + 1], source.pixels[i + 2]});
+            }
+        }
+    }
+
+    int usage() {
+        std::fprintf(stderr, "usage: mapgen [--seed a[..b]] [--players n] [--teams t] [--size s] [--sheet] "
+                             "[--out <dir>] [--data <dir>]\n");
+        return 2;
+    }
+
+    int run(int argc, char** argv) {
+        fs::path dataDir = KR_GAME_DATA_DIR;
+        fs::path out = "mapgen-out";
+        mapgen::GeneratorSettings settings;
+        std::uint64_t last = 0;
+        bool sheet = false;
+        for (int i = 1; i < argc; ++i) {
+            const std::string arg = argv[i];
+            const char* value = i + 1 < argc ? argv[i + 1] : nullptr;
+            if (arg == "--sheet") {
+                sheet = true;
+                continue;
+            }
+            if (value == nullptr) {
+                return usage();
+            }
+            ++i;
+            if (arg == "--seed") {
+                settings.seed = std::strtoull(value, nullptr, 10);
+                const std::string text = value;
+                const std::size_t dots = text.find("..");
+                last = dots == std::string::npos ? 0 : std::strtoull(value + dots + 2, nullptr, 10);
+            } else if (arg == "--players") {
+                settings.players = std::atoi(value);
+            } else if (arg == "--teams") {
+                settings.teams = std::atoi(value);
+            } else if (arg == "--size") {
+                settings.size = std::atoi(value);
+            } else if (arg == "--out") {
+                out = value;
+            } else if (arg == "--data") {
+                dataDir = value;
+            } else {
+                return usage();
+            }
+        }
+
+        const auto sim = content::loadSimData(dataDir, dataDir / "packs");
+        if (!sim.ok()) {
+            std::fprintf(stderr, "%s\n", sim.error.c_str());
+            return 1;
+        }
+        const auto imported = content::loadImportData(dataDir, dataDir / "packs", *sim.data);
+        if (!imported.ok()) {
+            std::fprintf(stderr, "%s\n", imported.error.c_str());
+            return 1;
+        }
+        const auto numbers = mapgen::loadGeneratorNumbers(dataDir);
+        if (!numbers.ok()) {
+            std::fprintf(stderr, "%s\n", numbers.error.c_str());
+            return 1;
+        }
+        const mapgen::GeneratorRules rules{
+            .sim = *sim.data, .import = *imported.data, .numbers = numbers.numbers};
+        const content::KrMapRules mapRules{.tiles = imported.data->tileDefinitions,
+                                           .houses = sim.data->houseTypes,
+                                           .units = sim.data->unitDefinitions.types,
+                                           .wares = sim.data->wares,
+                                           .fieldStages = sim.data->fieldStages,
+                                           .playerColors = imported.data->playerColors};
+        fs::create_directories(out);
+
+        std::vector<mapgen::GeneratorSettings> runs;
+        if (sheet) {
+            // Players, teams, size (0: from the players).
+            constexpr std::array<std::array<int, 3>, 20> kSheet{
+                {{2, 0, 0},   {2, 0, 128}, {2, 0, 192}, {3, 0, 0},  {4, 2, 0},  {4, 0, 0}, {4, 2, 192},
+                 {4, 2, 256}, {5, 0, 0},   {6, 2, 0},   {6, 3, 0},  {6, 0, 0},  {7, 0, 0}, {8, 2, 0},
+                 {8, 4, 0},   {8, 0, 0},   {8, 2, 256}, {10, 2, 0}, {12, 2, 0}, {12, 4, 0}}};
+            for (std::size_t i = 0; i < kSheet.size(); ++i) {
+                runs.push_back({.seed = settings.seed + i,
+                                .players = kSheet[i][0],
+                                .teams = kSheet[i][1],
+                                .size = kSheet[i][2]});
+            }
+        } else {
+            for (std::uint64_t seed = settings.seed; seed <= std::max(last, settings.seed); ++seed) {
+                runs.push_back(settings);
+                runs.back().seed = seed;
+            }
+        }
+
+        constexpr int kColumns = 5;
+        constexpr int kCell = 400;
+        constexpr int kRows = 4;
+        Image terrains(kColumns * (kCell + 6), kRows * (kCell + 24));
+        Image plans(terrains.width, terrains.height);
+        int accepted = 0;
+        int firstTry = 0;
+        for (std::size_t i = 0; i < runs.size(); ++i) {
+            const mapgen::GeneratorSettings& wanted = runs[i];
+            const auto started = std::chrono::steady_clock::now();
+            const mapgen::GenerateResult result = mapgen::generate(wanted, rules);
+            const auto milliseconds =
+                static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                           std::chrono::steady_clock::now() - started)
+                                           .count());
+            if (!result.map) {
+                std::fprintf(stderr, "settings out of range\n");
+                return 1;
+            }
+            accepted += result.accepted ? 1 : 0;
+            firstTry += result.accepted && result.report.attempt == 0 ? 1 : 0;
+            const std::string name = "seed-" + std::to_string(wanted.seed) + "-p" +
+                                     std::to_string(wanted.players) + "t" + std::to_string(wanted.teams) +
+                                     "-" + std::to_string(result.report.size);
+            const std::string text = reportText(wanted, result, milliseconds);
+            std::printf("%s\n", text.c_str());
+            if (std::FILE* file = std::fopen((out / (name + ".txt")).string().c_str(), "wb")) {
+                std::fputs(text.c_str(), file);
+                std::fclose(file);
+            }
+            for (const content::MapIssue& issue :
+                 content::writeKrMap(out / name, name, *result.map, mapRules)) {
+                std::fprintf(stderr, "%s: %s\n", issue.where.c_str(), issue.message.c_str());
+            }
+            const Image terrain = terrainPicture(result);
+            const Image plan = planPicture(result);
+            terrain.save(out / (name + "-terrain.png"));
+            plan.save(out / (name + "-plan.png"));
+            if (sheet) {
+                const int x = static_cast<int>(i) % kColumns * (kCell + 6);
+                const int y = static_cast<int>(i) / kColumns * (kCell + 24);
+                const std::string label = std::to_string(wanted.seed) + "  " +
+                                          std::to_string(wanted.players) + "/" +
+                                          std::to_string(wanted.teams) + "  " +
+                                          std::to_string(result.report.size) + (result.accepted ? "" : "  x");
+                for (Image* target : {&terrains, &plans}) {
+                    target->text(x + 4, y + 4, label, 3);
+                    paste(*target, target == &terrains ? terrain : plan, x, y + 22, kCell);
+                }
+            }
+        }
+        if (sheet) {
+            terrains.save(out / "sheet-terrain.png");
+            plans.save(out / "sheet-plan.png");
+        }
+        std::printf("accepted %d of %d, %d at the first attempt\n", accepted, static_cast<int>(runs.size()),
+                    firstTry);
+        return 0;
+    }
+
+}
+
+int main(int argc, char** argv) {
+    return run(argc, argv);
+}

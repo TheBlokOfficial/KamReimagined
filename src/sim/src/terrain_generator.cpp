@@ -1,5 +1,5 @@
 #include <kr/core/fixed.hpp>
-#include <kr/core/random.hpp>
+#include <kr/core/value_noise.hpp>
 #include <kr/sim/rng_domain.hpp>
 #include <kr/sim/terrain_generator.hpp>
 
@@ -75,61 +75,6 @@ namespace kr::sim {
             return t * t * (Fixed::fromInt(3) - t * 2);
         }
 
-        // One octave of value noise: random values on a square lattice, smoothstep-interpolated between them.
-        class ValueNoise {
-        public:
-            ValueNoise(std::uint64_t seed, std::uint16_t salt, std::int32_t cellSize,
-                       std::int32_t vertexWidth, std::int32_t vertexHeight)
-                : m_cellSize(cellSize), m_latticeWidth((vertexWidth - 1) / cellSize + 2),
-                  m_latticeHeight((vertexHeight - 1) / cellSize + 2) {
-                m_values.reserve(static_cast<std::size_t>(m_latticeWidth) *
-                                 static_cast<std::size_t>(m_latticeHeight));
-                for (std::int32_t j = 0; j < m_latticeHeight; ++j) {
-                    for (std::int32_t i = 0; i < m_latticeWidth; ++i) {
-                        m_values.push_back(latticeValue(seed, salt, i, j));
-                    }
-                }
-            }
-
-            // [0, 255] at Fixed resolution.
-            [[nodiscard]] Fixed sample(std::int32_t x, std::int32_t y) const noexcept {
-                const std::int32_t cx = x / m_cellSize;
-                const std::int32_t cy = y / m_cellSize;
-                const Fixed tx = smoothstep(Fixed::fromRatio(x % m_cellSize, m_cellSize));
-                const Fixed ty = smoothstep(Fixed::fromRatio(y % m_cellSize, m_cellSize));
-                const Fixed top = lerp(at(cx, cy), at(cx + 1, cy), tx);
-                const Fixed bottom = lerp(at(cx, cy + 1), at(cx + 1, cy + 1), tx);
-                return lerp(top, bottom, ty);
-            }
-
-        private:
-            // The subject packs the lattice coordinates instead of a row-major index, so values do not depend
-            // on map size.
-            static Fixed latticeValue(std::uint64_t seed, std::uint16_t salt, std::int32_t i,
-                                      std::int32_t j) noexcept {
-                core::RandomStream stream(core::RngKey{
-                    .seed = seed,
-                    .domain = static_cast<std::uint16_t>(RngDomain::MapGen),
-                    .salt = salt,
-                    .subject = (static_cast<std::uint32_t>(j) << 16U) | static_cast<std::uint32_t>(i),
-                    .nonce = 0,
-                });
-                return Fixed::fromInt(stream.below(kLatticeRange));
-            }
-
-            static Fixed lerp(Fixed a, Fixed b, Fixed t) noexcept { return a + (b - a) * t; }
-
-            [[nodiscard]] Fixed at(std::int32_t i, std::int32_t j) const noexcept {
-                return m_values[static_cast<std::size_t>(j) * static_cast<std::size_t>(m_latticeWidth) +
-                                static_cast<std::size_t>(i)];
-            }
-
-            std::int32_t m_cellSize;
-            std::int32_t m_latticeWidth;
-            std::int32_t m_latticeHeight;
-            std::vector<Fixed> m_values;
-        };
-
         // Weighted sum of octaves, normalised back to [0, 255] at Fixed resolution.
         template <std::size_t N> class FractalNoise {
         public:
@@ -138,7 +83,10 @@ namespace kr::sim {
                 for (std::size_t o = 0; o < N; ++o) {
                     const auto salt = static_cast<std::uint16_t>((channel << 8U) | o);
                     m_layers.emplace_back(
-                        ValueNoise(seed, salt, octaves[o].cellSize, vertexWidth, vertexHeight),
+                        core::ValueNoise({.seed = seed,
+                                          .domain = static_cast<std::uint16_t>(RngDomain::MapGen),
+                                          .salt = salt},
+                                         octaves[o].cellSize, vertexWidth, vertexHeight),
                         octaves[o].weight);
                     m_totalWeight += octaves[o].weight;
                 }
@@ -153,7 +101,7 @@ namespace kr::sim {
             }
 
         private:
-            std::vector<std::pair<ValueNoise, std::int32_t>> m_layers;
+            std::vector<std::pair<core::ValueNoise, std::int32_t>> m_layers;
             std::int32_t m_totalWeight = 0;
         };
 
