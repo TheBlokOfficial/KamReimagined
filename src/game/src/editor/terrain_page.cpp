@@ -51,13 +51,17 @@ namespace kr::game {
         constexpr int kSquareX = ui::kSidePageWidth - kShapeSize;
         constexpr int kCircleX = kSquareX - kShapeSize - 2;
         constexpr int kSliderWidth = kCircleX - ui::kSidePageGap;
-        constexpr int kSwatchY = kSliderHeight + ui::kSidePageGap;
-        // A tile of the ground, pixel for pixel, with one pixel of the button's bevel around it.
-        constexpr int kSwatchSize = 34;
-        constexpr int kSwatchColumns = 5;
-        constexpr int kSwatchStep = 36;
-        constexpr int kSwatchX = 1; // centres the grid in the column
-        constexpr int kSwatchRows = 7;
+        // The ground page: the ore's slope under the brush, the swatches edge to edge, then a row for each
+        // checkbox.
+        constexpr int kKindSlopeY = kSliderHeight;
+        constexpr int kSwatchY = kKindSlopeY + kSliderHeight + ui::kSidePageGap;
+        // The ground's tile, shrunk into one pixel of the button's bevel.
+        constexpr int kSwatchSize = 30;
+        constexpr int kSwatchColumns = 6;
+        constexpr int kSwatchRows = 5;
+        constexpr int kCheckHeight = 20;
+        constexpr int kChecksY = kSwatchY + kSwatchRows * kSwatchSize + ui::kSidePageGap;
+        constexpr int kMaskY = kChecksY + 2 * kCheckHeight;
         // The height tool's controls under the brush; the radio rows are in HeightMode's order, Raise and
         // Lower sharing the first.
         constexpr int kSlopeY = 46;
@@ -71,22 +75,19 @@ namespace kr::game {
         constexpr std::int32_t kSpeedWheelStep = 5; // height units a second for a notch with Shift
 
         using Kind = sim::TerrainKind;
-        // The kinds offered, a family to a row and `Custom` ending a row early. The last row is what lies
-        // in the ground to be mined besides stone.
-        constexpr std::array<std::array<Kind, kSwatchColumns>, kSwatchRows> kPalette{{
-            {Kind::Grass, Kind::Moss, Kind::PaleGrass},
-            {Kind::CoastSand, Kind::Sand, Kind::GrassSand1, Kind::GrassSand2, Kind::GrassSand3},
-            {Kind::GrassDirt, Kind::Dirt, Kind::Gravel, Kind::CobbleStone},
-            {Kind::Water, Kind::FastWater, Kind::GrassyWater, Kind::Swamp},
-            {Kind::SnowOnGrass, Kind::SnowOnDirt, Kind::Snow, Kind::DeepSnow, Kind::Ice},
-            {Kind::Stone, Kind::Abyss, Kind::Lava},
-            {Kind::Coal, Kind::Iron, Kind::Gold},
-        }};
+        // The kinds offered, in the order of their swatches, a family after another. The last three are
+        // what lies in the ground to be mined besides stone.
+        constexpr std::array kPalette{
+            Kind::Grass,      Kind::Moss,        Kind::PaleGrass,  Kind::CoastSand, Kind::Sand,
+            Kind::GrassSand1, Kind::GrassSand2,  Kind::GrassSand3, Kind::GrassDirt, Kind::Dirt,
+            Kind::Gravel,     Kind::CobbleStone, Kind::Water,      Kind::FastWater, Kind::GrassyWater,
+            Kind::Swamp,      Kind::SnowOnGrass, Kind::SnowOnDirt, Kind::Snow,      Kind::DeepSnow,
+            Kind::Ice,        Kind::Stone,       Kind::Abyss,      Kind::Lava,      Kind::Coal,
+            Kind::Iron,       Kind::Gold};
+        static_assert(kPalette.size() <= kSwatchColumns * kSwatchRows);
 
         bool isOffered(Kind kind) noexcept {
-            return kind != Kind::Custom && std::ranges::any_of(kPalette, [kind](const auto& row) {
-                       return std::ranges::find(row, kind) != row.end();
-                   });
+            return std::ranges::find(kPalette, kind) != kPalette.end();
         }
 
         constexpr render::Rgba8 kOutline{255, 255, 255, 255};
@@ -136,6 +137,7 @@ namespace kr::game {
 
     void KindTool::press(EditorSession& session, sim::TilePos, platform::MouseButton) {
         m_painting = !m_picking && m_kind.has_value();
+        m_mask = maskHere(session);
         m_lastSample.reset();
         if (m_picking) {
             const sim::TerrainView terrain = session.display.world().terrainView();
@@ -153,7 +155,8 @@ namespace kr::game {
             return;
         }
         const sim::TilePos to = centreOf(session, tile);
-        const mapdoc::Brush brush{mapdoc::KindBrush{.kind = *m_kind, .amount = amount(*m_kind)}};
+        const mapdoc::Brush brush{
+            mapdoc::KindBrush{.kind = *m_kind, .amount = amount(*m_kind), .slope = m_slope, .mask = m_mask}};
         // The wheel may resize the brush mid-stroke; a line cannot run from a tile to a vertex.
         if (m_lastOnVertex != onVertex()) {
             m_lastSample.reset();
@@ -172,9 +175,23 @@ namespace kr::game {
         }
         return PaintAim{.kind = *m_kind,
                         .amount = amount(*m_kind),
+                        .slope = m_slope,
+                        .mask = maskHere(session),
                         .shape = m_area.shape,
                         .size = m_area.size,
                         .centre = centreOf(session, tile)};
+    }
+
+    std::optional<sim::TerrainKind> KindTool::maskHere(const EditorSession& session) const {
+        if (!m_masked) {
+            return std::nullopt;
+        }
+        const sim::TerrainView terrain = session.display.world().terrainView();
+        return static_cast<Kind>(terrain.kinds[terrain.vertexIndex(session.vertex.x, session.vertex.y)]);
+    }
+
+    void KindTool::setSlope(std::int32_t slope) noexcept {
+        m_slope = static_cast<std::uint8_t>(std::clamp<std::int32_t>(slope, 0, mapdoc::kMaxDepositSlope));
     }
 
     std::uint8_t KindTool::amount(sim::TerrainKind kind) const noexcept {
@@ -307,7 +324,7 @@ namespace kr::game {
             m_toolTitles[index] = texts.text(kToolTitles[index]);
         }
 
-        m_brushControls = tree.addPanel({0, 0, ui::kSidePageWidth, kSwatchY}, root());
+        m_brushControls = tree.addPanel({0, 0, ui::kSidePageWidth, kSliderHeight}, root());
         m_kindControls = tree.addPanel({0, 0, ui::kSidePageWidth, ui::kSidePageHeight}, root());
         m_size =
             tree.addTrackBar({0, 0, kSliderWidth, kSliderHeight}, mapdoc::kMaxBrushSize, m_brushControls);
@@ -321,30 +338,32 @@ namespace kr::game {
         };
         m_circle = addShape(kCircleX, kCircleSprite, kCircleText);
         m_square = addShape(kSquareX, kSquareSprite, kSquareText);
-        for (int row = 0; row < kSwatchRows; ++row) {
-            for (int column = 0; column < kSwatchColumns; ++column) {
-                const Kind kind = kPalette[static_cast<std::size_t>(row)][static_cast<std::size_t>(column)];
-                if (kind == Kind::Custom) {
-                    break;
-                }
-                const auto number = static_cast<std::uint32_t>(kind);
-                Swatch swatch{.kind = kind};
-                swatch.button = tree.addFlatButton(
-                    {kSwatchX + column * kSwatchStep, kSwatchY + row * kSwatchStep, kSwatchSize, kSwatchSize},
-                    tree.picture(number), m_kindControls);
-                tree.control(swatch.button).hint = texts.text(data::kTextEditorKindBase + number);
-                if (std::ranges::find(kOreKinds, kind) != kOreKinds.end()) {
-                    // The amount sits in the button's lower right, over it.
-                    swatch.number =
-                        tree.addLabel({kSwatchX + column * kSwatchStep,
-                                       kSwatchY + row * kSwatchStep + kSwatchSize - ui::kSidePageTitleHeight,
-                                       kSwatchSize - 3, ui::kSidePageTitleHeight},
-                                      {}, ui::FontId::Outline, m_kindControls, ui::TextAlign::Right);
-                    swatch.name = texts.text(data::kTextEditorKindBase + number);
-                }
-                m_swatches.push_back(swatch);
+        m_kindSlope = tree.addTrackBar({0, kKindSlopeY, ui::kSidePageWidth, kSliderHeight},
+                                       mapdoc::kMaxDepositSlope, m_kindControls);
+        tree.control(m_kindSlope).text = texts.text(data::kTextEditorSlope);
+        tree.control(m_kindSlope).hint = texts.text(data::kTextEditorDepositSlopeHint);
+        for (int i = 0; i < static_cast<int>(kPalette.size()); ++i) {
+            const Kind kind = kPalette[static_cast<std::size_t>(i)];
+            const int x = i % kSwatchColumns * kSwatchSize;
+            const int y = kSwatchY + i / kSwatchColumns * kSwatchSize;
+            const auto number = static_cast<std::uint32_t>(kind);
+            Swatch swatch{.kind = kind};
+            swatch.button =
+                tree.addFlatButton({x, y, kSwatchSize, kSwatchSize}, tree.picture(number), m_kindControls);
+            tree.control(swatch.button).fitIcon = true;
+            tree.control(swatch.button).hint = texts.text(data::kTextEditorKindBase + number);
+            if (std::ranges::find(kOreKinds, kind) != kOreKinds.end()) {
+                // The amount sits in the button's lower right, over it.
+                swatch.number = tree.addLabel({x, y + kSwatchSize - ui::kSidePageTitleHeight, kSwatchSize - 2,
+                                               ui::kSidePageTitleHeight},
+                                              {}, ui::FontId::Outline, m_kindControls, ui::TextAlign::Right);
+                swatch.name = texts.text(data::kTextEditorKindBase + number);
             }
+            m_swatches.push_back(swatch);
         }
+        m_mask = tree.addCheckbox({0, kMaskY, ui::kSidePageWidth, kCheckHeight},
+                                  texts.text(data::kTextEditorMask), m_kindControls);
+        tree.control(m_mask).hint = texts.text(data::kTextEditorMaskHint);
 
         m_heightControls = tree.addPanel({0, 0, ui::kSidePageWidth, ui::kSidePageHeight}, root());
         const auto addSlider = [&](int y, std::int32_t max, std::string caption) {
@@ -416,12 +435,19 @@ namespace kr::game {
         for (const ui::UiChange& change : update.changes) {
             if (change.control == m_size) {
                 setBrushSize(change.value);
+            } else if (change.control == m_kindSlope) {
+                m_kinds.setSlope(change.value);
             } else if (change.control == m_slope) {
                 m_heights.setSlope(change.value);
             } else if (change.control == m_speed) {
                 m_heights.setSpeed(change.value);
             } else if (change.control == m_level) {
                 m_heights.setLevel(change.value);
+            }
+        }
+        for (const ui::UiCheckChange& change : update.checkChanges) {
+            if (change.control == m_mask) {
+                m_kinds.setMasked(change.checked);
             }
         }
         for (const ui::UiRadioChange& change : update.radioChanges) {
@@ -479,6 +505,8 @@ namespace kr::game {
         tree.control(m_size).value = brushSize();
         tree.control(m_circle).down = m_area.shape == mapdoc::Shape::Circle;
         tree.control(m_square).down = m_area.shape == mapdoc::Shape::Square;
+        tree.control(m_kindSlope).value = m_kinds.slope();
+        tree.control(m_mask).value = m_kinds.masked() ? 1 : 0;
         const mapdoc::HeightBrush& heights = m_heights.brush();
         tree.control(m_slope).value = heights.slope;
         tree.control(m_speed).value = heights.unitsPerSecond;

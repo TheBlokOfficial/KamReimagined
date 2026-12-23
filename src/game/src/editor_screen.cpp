@@ -631,11 +631,13 @@ namespace kr::game {
             return;
         }
         const PaintAim& aim = wanted->first;
-        mapdoc::previewPaint(*m_document, m_display->world(), mapdoc::KindBrush{aim.kind, aim.amount},
-                             {.shape = aim.shape, .size = aim.size}, aim.centre,
-                             [&](const sim::TerrainView& painted, const sim::TerrainDirty& changed) {
-                                 m_context.terrain.setPreview(painted, changed);
-                             });
+        mapdoc::previewPaint(
+            *m_document, m_display->world(),
+            mapdoc::KindBrush{.kind = aim.kind, .amount = aim.amount, .slope = aim.slope, .mask = aim.mask},
+            {.shape = aim.shape, .size = aim.size}, aim.centre,
+            [&](const sim::TerrainView& painted, const sim::TerrainDirty& changed) {
+                m_context.terrain.setPreview(painted, changed);
+            });
     }
 
     void EditorScreen::drawWorld(std::int64_t nowNs) {
