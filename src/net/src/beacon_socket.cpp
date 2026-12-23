@@ -3,9 +3,45 @@
 #include <kr/net/beacon_socket.hpp>
 
 #include <enet.h>
+#include <iphlpapi.h>
+
+#include <cstring>
+#include <vector>
 
 namespace kr::net {
     namespace {
+        // The directed broadcast address of every IPv4 subnet this machine is on, as mapped addresses.
+        // Empty when the system cannot list them.
+        std::vector<in6_addr> subnetBroadcasts() {
+            ULONG size = 0;
+            std::vector<std::byte> storage;
+            DWORD result = GetIpAddrTable(nullptr, &size, FALSE);
+            // Retried, because an adapter may appear between the size query and the read.
+            for (int attempt = 0; attempt < 3 && result == ERROR_INSUFFICIENT_BUFFER; ++attempt) {
+                storage.resize(size);
+                result = GetIpAddrTable(reinterpret_cast<MIB_IPADDRTABLE*>(storage.data()), &size, FALSE);
+            }
+            std::vector<in6_addr> broadcasts;
+            if (result != NO_ERROR || storage.empty()) {
+                return broadcasts;
+            }
+            const auto* table = reinterpret_cast<const MIB_IPADDRTABLE*>(storage.data());
+            for (DWORD i = 0; i < table->dwNumEntries; ++i) {
+                const MIB_IPADDRROW& row = table->table[i];
+                // A mask of all ones names no other machine; loopback never leaves this one.
+                if (row.dwAddr == 0 || row.dwMask == 0 || row.dwMask == 0xFFFFFFFFU ||
+                    (row.dwAddr & 0xFFU) == 127) {
+                    continue;
+                }
+                // Both are in network byte order, so the bytes are copied as they lie.
+                const DWORD directed = row.dwAddr | ~row.dwMask;
+                in6_addr mapped = enet_v4_noaddr;
+                std::memcpy(&mapped.s6_addr[12], &directed, sizeof(directed));
+                broadcasts.push_back(mapped);
+            }
+            return broadcasts;
+        }
+
         bool unicastAddress(const BeaconEndpoint& endpoint, ENetAddress& address) noexcept {
             if (endpoint.port == 0 || endpoint.address.find('\0') != std::string::npos) {
                 return false;
@@ -61,7 +97,13 @@ namespace kr::net {
                 ENetAddress address{};
                 address.host = enet_v4_noaddr;
                 address.port = kBeaconPort;
-                const bool sent = transmit(bytes, address);
+                bool sent = transmit(bytes, address);
+                // Windows sends the limited broadcast through one adapter only, often a VPN's, so each
+                // subnet gets its own as well or players on the others never see the game listed.
+                for (const in6_addr& subnet : subnetBroadcasts()) {
+                    address.host = subnet;
+                    sent = transmit(bytes, address) || sent;
+                }
                 // Only the kernel knows which directed broadcasts belong to local subnets.
                 m_unicastAllowed = enet_socket_set_option(m_socket, ENET_SOCKOPT_BROADCAST, 0) == 0;
                 return sent && m_unicastAllowed;
