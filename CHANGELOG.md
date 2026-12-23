@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- In the map editor a left click with no tool chosen selects on every page, also with no ground chosen on the Painting page; a second click on the chosen terrain sub-tab puts its tool away.
 - The map editor's Objects page offers every placeable map object in ten categories, scattered with a density from 1 to 5 or placed one by one, with a choice of tree age and object replacing; ground painting can scatter fitting objects.
 - In the map editor the ground brush has a slope slider, which sets how much the ore falls towards the rim of the brush (0: not at all), and a "Mask" checkbox, which keeps a stroke on the kind of ground it started on; the ground swatches are smaller, six to a row.
 - In the map editor the right button moves the selected citizen, warrior group or animal; held and dragged, it chooses which way a citizen or group faces.

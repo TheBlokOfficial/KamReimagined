@@ -104,14 +104,17 @@ namespace kr::game {
     };
 
     // Paints a terrain kind along the drag with the left button; the right one lets go of the kind, and with
-    // none the tool shows and paints nothing. A press while picking takes the kind under the pointer instead
-    // of painting.
+    // none the tool shows and paints nothing and leaves the left button to selecting. A press while picking
+    // takes the kind under the pointer instead of painting.
     class KindTool final : public MapTool {
     public:
         // `area` is the brush the page's tools share, `objects` the tool whose choices decide what is
         // scattered over the painted ground; both must outlive the tool.
         KindTool(const mapdoc::BrushArea& area, const ObjectTool& objects) noexcept
             : m_area(area), m_objects(objects) {}
+        [[nodiscard]] bool usesLeftButton() const noexcept override {
+            return m_kind.has_value() || m_picking;
+        }
         [[nodiscard]] bool usesRightButton() const noexcept override { return false; }
         void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) override;
         void drag(EditorSession& session, sim::TilePos tile, std::int32_t elapsedMs) override;

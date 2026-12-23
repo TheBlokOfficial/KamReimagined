@@ -717,8 +717,10 @@ namespace kr::game {
             }
             const auto picked = std::ranges::find(m_toolButtons, click.control);
             if (picked != m_toolButtons.end()) {
-                m_chosen = static_cast<Tool>(picked - m_toolButtons.begin());
-                m_inHand = true;
+                // A second click on the sub-tab of the tool in hand puts it away.
+                const auto tool = static_cast<Tool>(picked - m_toolButtons.begin());
+                m_inHand = !m_inHand || m_chosen != tool;
+                m_chosen = tool;
             } else if (click.control == m_circle) {
                 m_area.shape = mapdoc::Shape::Circle;
             } else if (click.control == m_square) {

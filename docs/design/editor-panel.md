@@ -101,6 +101,9 @@ A click on the open tab closes it, as in a match: no tab is pressed, the content
 the map does what it does on a page without a tool. The closed tab keeps its sub-tab. On the menu's name entry or
 question the Menu tab leads back to the menu instead.
 
+A click on the pressed Terrain sub-tab, or Esc, puts its tool away: no sub-tab is pressed, the content is empty under the
+title "Edycja terenu" and a click on the map selects. A selection made then gives way to the same empty page.
+
 Titles: "Malowanie", "Wysokość", "Obiekty", "Ustawienia gracza" (also the Players tab's hint). The Menu page has none;
 its name entry is headed "Zapis mapy".
 On Town both sub-tabs have their title line at T+102: on Houses the chosen house's or tool's name, as in the match (empty
@@ -195,7 +198,7 @@ trees' age.
 
 A swatch is 30x30, six to a row edge to edge (x = 9 + 30c, c 0..5; y 84 + 30r, r 0..4); the chosen one has the white
 outline. A right click on the map, or a second click on the chosen swatch,
-lets go of the kind: no swatch is marked, nothing is previewed and a drag paints nothing. Kind numbers are those of `assets_src/terrain/terrain_kinds.json`, by family: grass (Trawa) 1, 2, 3; sand (Piasek) 4, 8,
+lets go of the kind: no swatch is marked, nothing is previewed, a drag paints nothing and a left click selects. Kind numbers are those of `assets_src/terrain/terrain_kinds.json`, by family: grass (Trawa) 1, 2, 3; sand (Piasek) 4, 8,
 5, 6, 7; earth (Ziemia) 9, 10, 23, 11; water (Woda) 27, 28, 12, 13; snow (Śnieg) 15, 16, 17, 18, 14; other (Inne) 19, 22,
 29. Alt+click on the map picks a kind.
 
