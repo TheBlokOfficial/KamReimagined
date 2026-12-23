@@ -478,10 +478,10 @@ TEST_CASE("A save round-trips its message log", "[content][save]") {
     CHECK(empty.save->session.notices.empty());
     CHECK_FALSE(empty.save->session.noticesUnseen);
 
-    // Older layouts are incompatible, including v8 which lacks the network metadata.
+    // Older layouts are incompatible, including v9 whose commands are numbered differently.
     const std::string current = fileBytes(path);
-    REQUIRE(current[4] == static_cast<char>(9));
-    for (const char older : {char{8}, char{7}, char{6}, char{5}}) {
+    REQUIRE(current[4] == static_cast<char>(kr::content::kSaveContainerVersion));
+    for (const char older : {char{9}, char{8}, char{7}, char{6}, char{5}}) {
         std::string bytes = current;
         bytes[4] = older;
         writeBytes(path, bytes);
