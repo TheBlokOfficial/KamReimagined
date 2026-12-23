@@ -254,6 +254,11 @@ GenerateResult generate(const GeneratorSettings&, const GeneratorRules&);  // se
   team, walkable, buildable and water share, openings and their widths, and failed conditions. All measures start at the
   start locations. The measures of `tools/map_stats` move under `src/`.
 
+- **Blind comparison** with hand-made maps judges the look before the owner does. Pictures of both, taken in the game in the
+  same way and size, are mixed and numbered; an agent that does not know their origin says which are generated and what
+  gives them away, and those tells are the next fixes. It runs on whole maps and on single elements (mountains, rivers,
+  ponds, waterfalls, coal, woods), against the pattern book in `screenshots/inspiration/` (kept out of git).
+
 ## 10. In the editor
 
 **A "Generator" sub-tab of the Terrain tab**: the fourth, at x 120, after Painting, Height and Objects, in a row that
