@@ -97,7 +97,8 @@ namespace kr::data {
         JsonValue byKindValue;
         std::vector<JsonValue> groups;
         std::vector<JsonValue> rows;
-        if (!expectObject(root, "the file", error) || !checkKeys(root, {"groups", "byKind"}, error) ||
+        if (!expectObject(root, "the file", error) ||
+            !checkKeys(root, {"markers", "groups", "byKind"}, error) ||
             !requireMember(root, "groups", groupsValue, error) ||
             !readArray(groupsValue, "'groups'", groups, error) ||
             !requireMember(root, "byKind", byKindValue, error) ||
@@ -109,6 +110,9 @@ namespace kr::data {
                 groupsValue.error("'groups' must list " + std::to_string(kObjectGroupCount) + " groups"));
         }
         ObjectGroupsResult result;
+        if (root.find("markers").valid() && !readList(root, "markers", 254, result.groups.markers, error)) {
+            return failure(std::move(error));
+        }
         for (std::size_t i = 0; i < kObjectGroupCount; ++i) {
             if (!readGroup(groups[i], kObjectGroupNames[i], terrainKindCount, result.groups.groups[i],
                            error)) {

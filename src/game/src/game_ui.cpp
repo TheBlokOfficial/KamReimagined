@@ -35,10 +35,11 @@ namespace kr::game {
             return std::vector<data::RxxSprite>(sim::kTerrainKindCount, blank);
         }
 
-        // The atlas's pictures: the terrain kinds', then the icons.
+        // The atlas's pictures: the terrain kinds', the icons, then blank ones for the map objects.
         std::vector<data::RxxSprite> atlasPictures(const UiFiles& assets) {
             std::vector<data::RxxSprite> pictures = blankTerrainPictures();
             pictures.insert(pictures.end(), assets.icons.begin(), assets.icons.end());
+            pictures.insert(pictures.end(), kObjectPictureCount, fitObjectPicture({}));
             return pictures;
         }
 
@@ -255,6 +256,35 @@ namespace kr::game {
             if (sprite != tileset.end()) {
                 m_renderer.setPicture(kind, *sprite);
             }
+        }
+    }
+
+    void GameUi::setObjectPictures(std::span<const data::MapElement> elements,
+                                   std::span<const data::RxxSprite> trees, const sim::TreeRules& treeRules) {
+        // The sprite of the first frame of `object`; null when it has none.
+        const auto spriteOf = [&](std::size_t object) -> const data::RxxSprite* {
+            const std::int16_t step = object < elements.size() ? elements[object].steps[0] : 0;
+            return step > 0 && static_cast<std::size_t>(step) < trees.size()
+                       ? &trees[static_cast<std::size_t>(step)]
+                       : nullptr;
+        };
+        const std::size_t first = sim::kTerrainKindCount + static_cast<std::size_t>(EditorIcon::Count);
+        for (std::size_t id = 0; id < std::min(elements.size(), kObjectPictureCount); ++id) {
+            const data::RxxSprite* sprite = spriteOf(id);
+            if (sprite == nullptr) {
+                continue;
+            }
+            int scaleSide = 0;
+            auto grown = static_cast<std::uint8_t>(id);
+            if (const std::uint8_t age = treeRules.startAge(grown); age != 0) {
+                for (int next = age + 1; next <= treeRules.fullAge(); ++next) {
+                    grown = treeRules.grownObject(grown, static_cast<std::uint8_t>(next));
+                }
+                if (const data::RxxSprite* full = spriteOf(grown)) {
+                    scaleSide = std::max(full->width, full->height);
+                }
+            }
+            m_renderer.setPicture(first + id, fitObjectPicture(*sprite, scaleSide));
         }
     }
 

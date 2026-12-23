@@ -27,7 +27,7 @@ The order is the order of work wherever the slices leave a choice.
 | 6 | Players: slots in use, colour, start, team, human or AI | yes | B3 |
 | 7 | Start base: finished houses, roads, fields, vineyards | yes | B1 |
 | 8 | Deposits: stone, coal, iron, gold; fish | yes | A3 |
-| 9 | Trees, objects, erase; no density control in the first release | yes | A3 |
+| 9 | Trees by age, every placeable object by category (scattered or stamped one by one), density 1..5 per category, replace, right drag erases, objects scattered while painting ground; [the page](editor-panel.md#objects-page) | yes | A3 |
 | 10 | Start wares, units, groups, animals; editing a placed house or group | yes | B2 |
 | 10a | Locks of houses, units and trade per player | yes | B1c |
 | 11 | [Map problems](#map-problems): what stops the map from starting or painting made invalid | no | C2 |
@@ -431,8 +431,12 @@ else an own text.
 Two pages have no tab and replace the current one: the **validation list**, opened by the problem count, and the
 **selected house, unit or group**.
 
-**Tools and pages.** A tool paints only while its page is shown. With no tab open, on a page without a tool (Players,
-Menu, the validation list) or with the tool let go, a left click selects; returning to the tool's tab restores the tool.
+**Tools and pages.** A tool paints only while its page is shown. With no tool chosen, on every page, the pointer is the
+magnifier over what a left click would select: with no tab open, on a page without a tool (Players, Menu, the validation
+list), with the tool let go or with no ground chosen on the Painting page. Returning to a tool's tab restores the tool
+if it was not let go. A tool is let go with Esc, with a second click on its chosen button (a terrain sub-tab, a ground
+swatch, a house, a unit), or with a right click on the map where that button does not erase. An ore swatch and an object
+category use the second click to step a digit.
 A selection is kept as a place in the document (type and tile) and closes when the document no longer holds it, on a
 click on empty ground, Esc, a tab or a player square. What the brush draws on the
 ground and the highlighted tool button show that a tool is active.

@@ -87,7 +87,11 @@ TEST_CASE("a stroke ends when its tool is hidden, and without a tool a left clic
 TEST_CASE("the right button does nothing with the ground tool and does not block the left one",
           "[game][editor]") {
     const kr::mapdoc::BrushArea area;
-    const kr::game::KindTool tool(area);
+    const kr::data::ObjectGroups groups;
+    const kr::data::MapElements elements{};
+    const kr::sim::TreeRules trees;
+    const kr::game::ObjectTool objects(area, groups, elements, trees);
+    const kr::game::KindTool tool(area, objects);
     MapPointer pointer;
     Input input;
     frame(input, MouseButton::Right, true);
@@ -101,6 +105,26 @@ TEST_CASE("the right button does nothing with the ground tool and does not block
     CHECK(pointer.step(input, false, true, &tool).release);
     frame(input, MouseButton::Left, true);
     CHECK(pointer.step(input, false, true, &tool).press == MouseButton::Left);
+}
+
+TEST_CASE("a left click selects only while no tool is chosen", "[game][editor]") {
+    const kr::mapdoc::BrushArea area;
+    const kr::data::ObjectGroups groups;
+    const kr::data::MapElements elements{};
+    const kr::sim::TreeRules trees;
+    const kr::game::ObjectTool objects(area, groups, elements, trees);
+    kr::game::KindTool tool(area, objects);
+    const auto click = [&tool] {
+        MapPointer pointer;
+        Input input;
+        frame(input, MouseButton::Left, true);
+        return pointer.step(input, false, true, &tool);
+    };
+    CHECK_FALSE(click().select);
+    CHECK(click().press);
+    tool.letGo(); // the page stays, with no ground chosen
+    CHECK(click().select);
+    CHECK_FALSE(click().press);
 }
 
 TEST_CASE("the time of a tool adds up to the time passed at any frame rate", "[game][editor]") {

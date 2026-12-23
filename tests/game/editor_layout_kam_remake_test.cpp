@@ -184,7 +184,8 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
         assets.fonts[static_cast<std::size_t>(FontId::Metal)].font = &fonts.fonts[2];
         kr::ui::UiTree tree(std::move(assets));
 
-        kr::game::TerrainPage terrain(tree, texts);
+        kr::game::TerrainPage terrain(tree, texts, import.data->objectGroups, sim.data->mapElements,
+                                      sim.data->treeRules);
         kr::game::TownPage town(tree, texts, *sim.data);
         kr::game::PlayersPage players(tree, texts,
                                       {.houses = sim.data->houseTypes,
