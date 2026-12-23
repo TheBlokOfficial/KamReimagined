@@ -3,6 +3,7 @@
 #include <kr/core/isqrt.hpp>
 
 #include <algorithm>
+#include <cstdlib>
 
 namespace kr::mapgen::detail {
 
@@ -12,6 +13,13 @@ namespace kr::mapgen::detail {
 
         constexpr std::int32_t kWoodReach = 3;  // tiles between trees of one wood, at most
         constexpr std::int32_t kWidestFoot = 5; // vertices of earth at the foot of ore rock, at most
+        // A wood thins from its core to its edge: the chance of a tree on a tile rises from
+        // kEdgePercent, over this much density above the wood threshold, to the numbers' woodPercent.
+        constexpr std::int32_t kCoreDepth = 40;
+        constexpr std::int32_t kEdgePercent = 8;
+        constexpr std::int32_t kTouchPercent = 12; // trees in a core that may stand right by another
+        constexpr std::int32_t kClearing = 150;    // noise above this leaves a gap in a wood
+        constexpr std::int32_t kLeadPercent = 40;  // trees of a wood that take its leading species
 
         std::uint8_t kindByte(TerrainKind kind) {
             return static_cast<std::uint8_t>(kind);
@@ -116,6 +124,7 @@ namespace kr::mapgen::detail {
         const sim::TreeRules& trees = context.rules.sim.treeRules;
         const core::ValueNoise woods = context.noise(Pass::Groves, 0, 15);
         const core::ValueNoise mix = context.noise(Pass::Groves, 1, 5);
+        const core::ValueNoise clearings = context.noise(Pass::Groves, 2, 6);
 
         const auto walk = [&](std::int32_t x, std::int32_t y) {
             return terrain.containsTile(x, y) && cache.passable(x, y, sim::Passability::Walk);
@@ -136,8 +145,15 @@ namespace kr::mapgen::detail {
                 }
             }
         };
+        const auto grown = [&](std::uint8_t object) {
+            for (int age = trees.plantAge() + 1; age <= trees.fullAge(); ++age) {
+                object = trees.grownObject(object, static_cast<std::uint8_t>(age));
+            }
+            return object;
+        };
+        // `touching` lets the tree stand right by another one; nothing else may be next to it.
         const auto plant = [&](std::int32_t x, std::int32_t y, core::RandomStream& random,
-                               sim::TreeType wanted) {
+                               sim::TreeType wanted, bool touching) {
             if (x < 1 || y < 1 || x >= size - 1 || y >= size - 1 || !walk(x, y) ||
                 content.deposit[cell(size, x, y)] != sim::kDepositNone || masks.stamped.at(x, y) != 0 ||
                 masks.keepOpen.at(x, y) != 0) {
@@ -145,7 +161,9 @@ namespace kr::mapgen::detail {
             }
             for (std::int32_t dy = -1; dy <= 1; ++dy) {
                 for (std::int32_t dx = -1; dx <= 1; ++dx) {
-                    if (content.object[cell(size, x + dx, y + dy)] != sim::Terrain::kNoObject) {
+                    const std::size_t i = cell(size, x + dx, y + dy);
+                    if (content.object[i] != sim::Terrain::kNoObject &&
+                        (!touching || (dx == 0 && dy == 0) || planted[i] == sim::kNoTreeType)) {
                         return false;
                     }
                 }
@@ -176,11 +194,7 @@ namespace kr::mapgen::detail {
             if (type == sim::kNoTreeType || (wanted != sim::kNoTreeType && type != wanted)) {
                 return false;
             }
-            std::uint8_t object = trees.pickSapling(type, random);
-            for (int age = trees.plantAge() + 1; age <= trees.fullAge(); ++age) {
-                object = trees.grownObject(object, static_cast<std::uint8_t>(age));
-            }
-            content.object[cell(size, x, y)] = object;
+            content.object[cell(size, x, y)] = grown(trees.pickSapling(type, random));
             planted[cell(size, x, y)] = type;
             return true;
         };
@@ -190,16 +204,20 @@ namespace kr::mapgen::detail {
             for (std::int32_t x = 1; x < size - 1; ++x) {
                 // Larger woods gather against ridges.
                 const std::size_t vertex = cell(context.side(), x, y);
-                std::int32_t density = woods.sample(x, y).toInt() + (mix.sample(x, y).toInt() - 128) / 4 +
+                // The fine noise is strong enough to fray the edge the broad one draws.
+                std::int32_t density = woods.sample(x, y).toInt() + (mix.sample(x, y).toInt() - 128) / 2 +
                                        woodBias(plan.sketch, vertex);
                 if (near(masks.barrier, x, y, 3, kRock)) {
                     density += 22;
                 }
-                const bool wood = density > numbers.woodThreshold;
+                const std::int32_t depth = std::min(density - numbers.woodThreshold, kCoreDepth);
+                const bool wood = depth > 0 && clearings.sample(x, y).toInt() <= kClearing;
                 if (wood
-                        ? random.chance(numbers.woodPercent, 100)
+                        ? random.chance(
+                              kEdgePercent + (numbers.woodPercent - kEdgePercent) * depth / kCoreDepth, 100)
                         : random.chance(numbers.strayPerMille * strayPercent(plan.sketch, vertex), 100'000)) {
-                    (void)plant(x, y, random, sim::kNoTreeType);
+                    const bool touching = wood && depth > kCoreDepth / 2 && random.chance(kTouchPercent, 100);
+                    (void)plant(x, y, random, sim::kNoTreeType, touching);
                 }
             }
         }
@@ -226,10 +244,14 @@ namespace kr::mapgen::detail {
                 });
             }
             const auto family = static_cast<sim::TreeType>(std::ranges::max_element(votes) - votes.begin());
+            // One species leads each wood, so that it reads as one wood and not as a mixed scatter.
+            const std::uint8_t lead = grown(trees.pickSapling(family, random));
             for (const std::int32_t tile : wood) {
                 if (planted[at(tile)] != family) {
                     planted[at(tile)] = sim::kNoTreeType;
                     content.object[at(tile)] = sim::Terrain::kNoObject;
+                } else if (random.chance(kLeadPercent, 100)) {
+                    content.object[at(tile)] = lead;
                 }
             }
         }
@@ -258,15 +280,27 @@ namespace kr::mapgen::detail {
                 ground[sim::kNoTreeType] = 0;
                 const auto family =
                     static_cast<sim::TreeType>(std::ranges::max_element(ground) - ground.begin());
-                for (std::int32_t draw = 0; draw < 80 && timber < numbers.timberTrees; ++draw) {
-                    const std::int32_t x = hx + dx + grove.signedRange(5);
-                    const std::int32_t y = hy + dy + grove.signedRange(5);
+                if (family == sim::kNoTreeType) {
+                    continue;
+                }
+                const std::uint8_t lead = grown(trees.pickSapling(family, grove));
+                for (std::int32_t draw = 0; draw < 120 && timber < numbers.timberTrees; ++draw) {
+                    // The sum of two draws crowds the trees towards the middle of the grove.
+                    const std::int32_t ox = grove.signedRange(3) + grove.signedRange(2);
+                    const std::int32_t oy = grove.signedRange(3) + grove.signedRange(2);
+                    const std::int32_t x = hx + dx + ox;
+                    const std::int32_t y = hy + dy + oy;
+                    const bool touching =
+                        std::max(std::abs(ox), std::abs(oy)) <= 2 && grove.chance(kTouchPercent, 100);
                     bool fits = true;
                     aroundTree(x, y, [&](std::int32_t nx, std::int32_t ny) {
                         const sim::TreeType near = planted[cell(size, nx, ny)];
                         fits = fits && (near == sim::kNoTreeType || near == family);
                     });
-                    if (fits && plant(x, y, grove, family)) {
+                    if (fits && plant(x, y, grove, family, touching)) {
+                        if (grove.chance(kLeadPercent, 100)) {
+                            content.object[cell(size, x, y)] = lead;
+                        }
                         ++timber;
                     }
                 }
