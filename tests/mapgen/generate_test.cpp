@@ -454,3 +454,36 @@ TEST_CASE("Generated maps meet the conditions of play and take mines on their fe
         }
     }
 }
+
+TEST_CASE("Homes stand off the main feature, which keeps them reachable and enemies apart", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    std::array<bool, 2> met{}; // by material
+    for (std::uint64_t seed = 1; seed <= 6 && !(met[0] && met[1]); ++seed) {
+        CAPTURE(seed);
+        const GenerateResult result = generate({.seed = seed, .players = 4, .teams = 2}, gameData().rules());
+        const Plan& plan = result.plan;
+        const Element& element = plan.sketch.element;
+        if (element.area.empty()) {
+            continue;
+        }
+        met[static_cast<std::size_t>(element.material)] = true;
+        // Acceptance holds that every player walks to every other and no enemy past a closed opening.
+        CHECK(result.accepted);
+        for (const Point& home : plan.homes) {
+            const std::int32_t i = home.y / kSub * (plan.size + 1) + home.x / kSub;
+            CHECK(element.area[static_cast<std::size_t>(i)] == 0);
+        }
+        for (const Border& border : plan.borders) {
+            CHECK(plan.regions[static_cast<std::size_t>(border.regionA)].kind != RegionKind::Element);
+            CHECK(plan.regions[static_cast<std::size_t>(border.regionB)].kind != RegionKind::Element);
+        }
+        const GenerateResult again = generate({.seed = seed, .players = 4, .teams = 2}, gameData().rules());
+        CHECK(again.plan.homes == plan.homes);
+        CHECK(again.plan.sketch.element.area == element.area);
+        CHECK(again.plan.regionOf == plan.regionOf);
+    }
+    CHECK(met[0]);
+    CHECK(met[1]);
+}

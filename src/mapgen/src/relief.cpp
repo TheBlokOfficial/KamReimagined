@@ -156,6 +156,21 @@ namespace kr::mapgen::detail {
             const std::int32_t outline = nearest + signedSample(rim, x, y) * 90 / 128;
             return ease(core * 10 + kTownCalm - outline, kTownCalm);
         };
+        // Tenths of a vertex from the rim of the main feature, inwards.
+        const mapgen::Element& element = plan.sketch.element;
+        std::vector<std::int32_t> depth(element.area.size(), kUnreached);
+        for (std::size_t i = 0; i < depth.size(); ++i) {
+            if (element.area[i] == 0) {
+                depth[i] = 0;
+            }
+        }
+        flood(
+            side, depth,
+            [](std::int32_t, std::int32_t, std::int32_t dx, std::int32_t dy) {
+                return dx == 0 || dy == 0 ? 10 : 14;
+            },
+            [](std::int32_t, std::int32_t) {});
+
         std::vector<std::int32_t> level(vertices, 0);
         for (std::int32_t y = 0; y < side; ++y) {
             for (std::int32_t x = 0; x < side; ++x) {
@@ -184,6 +199,16 @@ namespace kr::mapgen::detail {
                 level[i] = held(kBaseHeight + signedSample(broad, x, y) * numbers.broad / 128 +
                                 local * strength / 100 + rough - valley * numbers.valleyDepth / 1000 +
                                 foot * numbers.footRise / 1000);
+                if (!element.area.empty() && element.area[i] != 0) {
+                    // A great water lies level, and a great mountain climbs from its rim towards its heart.
+                    // Peaks and saddles grow with the depth too: on an even dome the broken surface of
+                    // the rock reads as one repeated pattern.
+                    const std::int32_t inward = std::min(depth[i], 120);
+                    level[i] = element.material == Material::Water
+                                   ? held(kBaseHeight - numbers.valleyDepth)
+                                   : held(level[i] + inward / 8 +
+                                          signedSample(hills, x, y) * inward * 24 / (120 * 128));
+                }
             }
         }
 

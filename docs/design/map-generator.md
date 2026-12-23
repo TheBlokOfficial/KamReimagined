@@ -60,11 +60,10 @@ to know what each thing is for.
 - **Opening**: a stretch of a border left open, with its width.
 - **Way**: a polyline from a region's centre to an opening, with a protected width.
 
-**Partition.** Home centres are placed on an inset outline with strong jitter and uneven spacing, teammates consecutive.
+**Partition.** Home centres are sought on all free ground round the [sketch](generator-sketch.md)'s element, teams grouped by nearness.
 Every vertex then goes to a region by a multi-source integer Dijkstra with noisy step cost: one home per player (capped
-by walking cost), a field for what is left on each team's side, and a shared middle when the character draws one.
-With the [sketch](generator-sketch.md), homes are instead sought on all free ground and teams grouped by nearness, and
-its element bounds the partition and may close a border whatever its relation.
+by walking cost), a field for each team grown from the free places nearest its homes, and a shared middle when the character draws one.
+The element's area is left out of the partition, and no border runs against it.
 
 **Closing the borders.** One rule for every border: how much of it is closed depends on whether enemies or allies meet
 there, on the distance to the nearest home (more closed near homes) and on the map's openness. Openings are cut at

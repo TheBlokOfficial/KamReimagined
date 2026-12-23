@@ -41,6 +41,14 @@ namespace kr::mapgen {
             context.candidate = 0;
             plan.character = drawCharacter(context);
             plan.sketch = drawSketch(context.seed, context.nonce(), context.size, context.size);
+            // The kind of the main feature lasts as long as the character, for the same reason; on each
+            // retry it takes less ground.
+            const std::int32_t kept = context.attempt < context.numbers.keepCharacter ? 0 : context.attempt;
+            const Range wet = context.numbers.wetness;
+            drawElement(plan.sketch, context.seed, static_cast<std::uint32_t>(kept * 256), context.nonce(),
+                        context.players,
+                        (plan.character.wetness - wet.low) * 1000 / std::max(wet.high - wet.low, 1),
+                        100 - 12 * context.attempt);
             std::int32_t widest = -1;
             std::int32_t chosen = 0;
             for (std::int32_t candidate = 0; candidate < context.numbers.candidates; ++candidate) {
@@ -119,6 +127,7 @@ namespace kr::mapgen {
             Plan plan = drawPlan(context);
             detail::Masks masks;
             detail::rasterise(context, plan, masks);
+            detail::stampElement(plan.sketch, masks);
             detail::Content content;
             detail::buildHomes(context, plan, masks, content);
             detail::routeWays(context, plan, masks);
