@@ -123,8 +123,14 @@ already has a built town. The generator does not touch buildings; it only knows 
 - **Rivers** have a source, a direction and an end, and are irregular on the way: they widen, narrow where they are
   crossed, and split. A river comes from high ground (falling from the mountains as a waterfall) or from the map edge,
   and ends in a sea, in a swamp, or by spreading into smaller streams. The animated water tiles flow along its course.
-- **Sea.** Along an edge or in a corner of the map it is the natural end of rivers and a visual border of the map;
-  mountains along an edge do the same and are where rivers start.
+  Rivers run mostly down the screen, because the camera shows a drop only from the front, so a waterfall cannot flow
+  upwards.
+- **Frame of the map.** A map can be composed as one slope of land: mountains with waterfalls along the top, rivers
+  running down from them, and a sea or a large lake at the bottom or in a corner that they flow into. Both ends also
+  serve as the visual border of the map. It is one possible composition, not a template every map follows.
+- **Proportions.** A map may be a rectangle, wide or tall; its shape is drawn by the seed or set in the editor. The
+  limit of 256 vertices comes from the cost of finding routes, not from the design, and goes once routes on large maps
+  are fast enough.
 - **Barriers of rock** are barren iron or gold mountains, as if mined out. Stone can be dug away, so it is a weak barrier
   and appears only as deposits, in modest amounts.
 - **Enclosed ground.** Difference in height is felt locally, not across the map: a valley ringed by rock, a way that
