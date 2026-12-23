@@ -180,13 +180,10 @@ namespace kr::mapgen::detail {
     void closeBorders(const Context& context, Plan& plan);
     // The barrier mask, and the keep-open mask of openings and home cores.
     void rasterise(const Context& context, Plan& plan, Masks& masks);
-    // Straightens the river's course round point `k` of `path`, `reach` sub-units to each side, along the
-    // axis or diagonal nearest to it, and returns that direction as one step downstream of the path's order.
-    // Point `k` lands on a vertex; the ends stay. Precondition: 0 < k < path.size() - 1.
-    [[nodiscard]] Point straighten(const Context& context, std::vector<Point>& path, std::size_t k,
-                                   std::int32_t reach);
-    // Cuts every river crossing into the barrier mask: even water up to a strip square to the course.
-    void layCrossings(const Plan& plan, Masks& masks);
+    // Finds for every river opening a place nearby where a strip along a row or a column crosses the
+    // water, cuts that strip into the barrier mask and moves the opening onto it. The water mask must be
+    // final.
+    void layCrossings(const Context& context, Plan& plan, Masks& masks);
     // The ground of the river crossings: a level causeway with its worn track.
     void paveCrossings(const Context& context, const Plan& plan, Content& content);
     // Per vertex near a river, 1 + the quarter turn that makes water drift down its course; 0 elsewhere.

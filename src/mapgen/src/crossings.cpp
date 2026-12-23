@@ -2,82 +2,131 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <optional>
 
-// Where a river is crossed, and which way it flows. A crossing keeps the river one river: its course is
-// straightened along an axis or a diagonal of the grid, the water keeps one width right up to both sides,
-// and what crosses it is a strip square to the course.
+// Where a river is crossed, and which way it flows. The river keeps its own course and width; only what
+// crosses it is regular, a strip of land along a row or a column, put where the water is narrow and runs
+// about square to it.
 namespace kr::mapgen::detail {
 
     namespace {
 
-        constexpr std::int32_t kZone = 3;   // tiles of even river beyond the gap the plan leaves
-        constexpr std::int32_t kBlend = 9;  // tiles over which a straightened course returns to its own
-        constexpr std::int32_t kTrack = 8;  // tiles a worn track runs on from a causeway
-        constexpr std::int32_t kChord = 8;  // tiles to either side that give the course its direction
-        constexpr std::int32_t kHold = 707; // per mille of a step a flow turn is kept for
+        constexpr std::int32_t kSearch = 32;   // tiles along the river a crossing may move to a better place
+        constexpr std::int32_t kEndRoom = 4;   // tiles it keeps off the ends of its border
+        constexpr std::int32_t kSeek = 6;      // vertices a line's water may lie off the line beside it
+        constexpr std::int32_t kWidest = 30;   // water vertices past which a line runs along the river
+        constexpr std::int32_t kSpan = 11;     // the longest water run a short straight deck can take
+        constexpr std::int32_t kSquare = 3;    // the most its banks may be skewed
+        constexpr std::int32_t kDryEnd = 4;    // vertices beyond each end that should hold no water
+        constexpr std::int32_t kApproach = 6;  // tiles beyond each end kept free of rock and growth
+        constexpr std::int32_t kTrack = 8;     // tiles a worn track runs on from a causeway
+        constexpr std::int32_t kEaseBank = 4;  // vertices over which the ground meets a causeway's level
+        constexpr std::int32_t kEaseWater = 6; // the same for the water's surface
+        constexpr std::int32_t kChord = 8;     // tiles to either side that give the course its direction
+        constexpr std::int32_t kHold = 707;    // per mille of a step a flow turn is kept for
 
         std::uint8_t kindByte(sim::TerrainKind kind) {
             return static_cast<std::uint8_t>(kind);
         }
 
-        // The crossing laid on the vertex grid. u counts downstream from the centre and v across; on a
-        // diagonal course both count along the grid's axes, so a tile's length is about 1.4 of them.
-        struct Frame {
-            std::int32_t x = 0; // centre vertex
-            std::int32_t y = 0;
-            Point flow;
-            bool diagonal = false;
-            std::int32_t low = 0;  // the strip that is walked, in u
-            std::int32_t high = 0; //
-            std::int32_t half = 0; // of the water, in v
-            std::int32_t zone = 0; // of the even river, in u
-
-            [[nodiscard]] std::int32_t u(std::int32_t vx, std::int32_t vy) const {
-                return (vx - x) * flow.x + (vy - y) * flow.y;
-            }
-            [[nodiscard]] std::int32_t v(std::int32_t vx, std::int32_t vy) const {
-                return (vy - y) * flow.x - (vx - x) * flow.y;
-            }
-            [[nodiscard]] bool strip(std::int32_t along) const { return along >= low && along <= high; }
-        };
-
-        Frame frameOf(const Opening& opening) {
-            Frame frame;
-            frame.x = opening.centre.x / kSub;
-            frame.y = opening.centre.y / kSub;
-            frame.flow = opening.flow;
-            frame.diagonal = opening.flow.x != 0 && opening.flow.y != 0;
-            const auto units = [&](std::int32_t tiles) {
-                return frame.diagonal ? (tiles * 1414 + 500) / 1000 : tiles;
-            };
-            if (frame.diagonal) {
-                // The walkable tiles of a diagonal strip are about 1.4 times its half width.
-                frame.high = std::max((opening.width * 707 + 500) / 1000, 3);
-                frame.low = -frame.high;
-            } else {
-                frame.low = -(opening.width / 2);
-                frame.high = opening.width + frame.low;
-            }
-            frame.half = units(opening.water / kSub);
-            frame.zone = units(opening.gap / kSub + kZone);
-            return frame;
+        // The vertex at `along` of a strip on `line`.
+        std::pair<std::int32_t, std::int32_t> vertexOf(bool northSouth, std::int32_t line,
+                                                       std::int32_t along) {
+            return northSouth ? std::pair{line, along} : std::pair{along, line};
         }
 
-        // Calls `visit(vertex x, vertex y, u, v)` for the vertices within `along` of the centre in u and
-        // `across` in v.
-        template <typename Visit>
-        void forFrame(const Frame& frame, std::int32_t side, std::int32_t along, std::int32_t across,
-                      const Visit& visit) {
-            const std::int32_t reach = along + across;
-            for (std::int32_t y = std::max(frame.y - reach, 0); y <= std::min(frame.y + reach, side - 1);
-                 ++y) {
-                for (std::int32_t x = std::max(frame.x - reach, 0); x <= std::min(frame.x + reach, side - 1);
-                     ++x) {
-                    const std::int32_t u = frame.u(x, y);
-                    const std::int32_t v = frame.v(x, y);
-                    if (std::abs(u) <= along && std::abs(v) <= across) {
-                        visit(x, y, u, v);
+        struct Candidate {
+            Crossing crossing;
+            std::int32_t middle = 0; // of the water on the centre line, along the strip
+            bool wet = false;        // water again close beyond an end
+        };
+
+        // The strip `width` tiles wide crossing the water at vertex (x, y) along the given axis, or nothing
+        // where a line of it misses the water, follows it or runs off the map.
+        std::optional<Candidate> measure(const VertexMask& barrier, std::int32_t x, std::int32_t y,
+                                         std::int32_t width, bool northSouth) {
+            const std::int32_t side = barrier.side;
+            const std::int32_t centre = northSouth ? x : y;
+            const std::int32_t first = centre - width / 2;
+            if (first < 0 || first + width >= side) {
+                return std::nullopt;
+            }
+            const auto water = [&](std::int32_t line, std::int32_t along) {
+                const auto [vx, vy] = vertexOf(northSouth, line, along);
+                return barrier.contains(vx, vy) && barrier.at(vx, vy) == kWater;
+            };
+            Candidate result;
+            Crossing& crossing = result.crossing;
+            crossing = {.northSouth = northSouth,
+                        .firstLine = first,
+                        .lastLine = first + width,
+                        .from = side,
+                        .to = -1};
+            std::int32_t maxLow = 0;     // of the lines' first water vertices
+            std::int32_t minHigh = side; // of their last ones
+            // From the centre line outwards, each line looking for its water where the one before had it.
+            for (const std::int32_t way : {1, -1}) {
+                std::int32_t seed = northSouth ? y : x;
+                for (std::int32_t line = way > 0 ? centre : centre - 1;
+                     line >= first && line <= first + width; line += way) {
+                    std::int32_t found = -1;
+                    for (std::int32_t off = 0; off <= kSeek && found < 0; ++off) {
+                        found = water(line, seed - off)   ? seed - off
+                                : water(line, seed + off) ? seed + off
+                                                          : -1;
                     }
+                    if (found < 0) {
+                        return std::nullopt;
+                    }
+                    std::int32_t low = found;
+                    std::int32_t high = found;
+                    while (water(line, low - 1)) {
+                        --low;
+                    }
+                    while (water(line, high + 1)) {
+                        ++high;
+                    }
+                    if (low < 1 || high > side - 2 || high - low >= kWidest) {
+                        return std::nullopt;
+                    }
+                    seed = (low + high) / 2;
+                    if (line == centre) {
+                        result.middle = seed;
+                    }
+                    crossing.water = std::max(crossing.water, high - low + 1);
+                    crossing.from = std::min(crossing.from, low - 1);
+                    crossing.to = std::max(crossing.to, high + 1);
+                    maxLow = std::max(maxLow, low);
+                    minHigh = std::min(minHigh, high);
+                    for (std::int32_t d = 2; d <= kDryEnd; ++d) {
+                        result.wet = result.wet || water(line, low - d) || water(line, high + d);
+                    }
+                }
+            }
+            crossing.skew = std::max(maxLow - crossing.from - 1, crossing.to - 1 - minHigh);
+            return result;
+        }
+
+        void layStrip(const Crossing& crossing, const core::ValueNoise& ragged, Masks& masks) {
+            for (std::int32_t line = crossing.firstLine - 1; line <= crossing.lastLine + 1; ++line) {
+                for (std::int32_t along = crossing.from - kApproach; along <= crossing.to + kApproach;
+                     ++along) {
+                    const auto [x, y] = vertexOf(crossing.northSouth, line, along);
+                    if (!masks.barrier.contains(x, y)) {
+                        continue;
+                    }
+                    std::uint8_t& barrier = masks.barrier.at(x, y);
+                    const bool strip = line >= crossing.firstLine && line <= crossing.lastLine &&
+                                       along >= crossing.from && along <= crossing.to;
+                    // A vertex of land here and there, so that the sides of the strip are not ruled.
+                    const bool spit = (line == crossing.firstLine - 1 || line == crossing.lastLine + 1) &&
+                                      along >= crossing.from && along <= crossing.to &&
+                                      ragged.sample(x, y).toInt() > 140;
+                    // Other water outside the strip stays, so that no other river is cut open.
+                    if (strip || spit || barrier == kRock) {
+                        barrier = kNoBarrier;
+                    }
+                    masks.keepOpen.at(x, y) = 1;
                 }
             }
         }
@@ -98,69 +147,73 @@ namespace kr::mapgen::detail {
 
     }
 
-    Point straighten(const Context& context, std::vector<Point>& path, std::size_t k, std::int32_t reach) {
-        const std::vector<std::int32_t> arc = arcs(path);
-        const std::int32_t total = arc.back();
-        const std::size_t last = path.size() - 1;
-        std::size_t from = k;
-        std::size_t to = k;
-        while (from > 0 && arc[k] - arc[from] < kChord * kSub) {
-            --from;
+    void layCrossings(const Context& context, Plan& plan, Masks& masks) {
+        std::vector<Opening*> crossed;
+        for (Border& border : plan.borders) {
+            for (Opening& opening : border.openings) {
+                if (opening.river) {
+                    crossed.push_back(&opening);
+                }
+            }
         }
-        while (to < last && arc[to] - arc[k] < kChord * kSub) {
-            ++to;
-        }
-        const std::int32_t dx = path[to].x - path[from].x;
-        const std::int32_t dy = path[to].y - path[from].y;
-        // Within 22.5 degrees of an axis the axis, else the diagonal.
-        const std::int64_t longer = std::max(std::abs(dx), std::abs(dy));
-        const std::int64_t shorter = std::min(std::abs(dx), std::abs(dy));
-        const bool diagonal = shorter * 1000 > longer * 414;
-        const auto sign = [](std::int32_t value) { return value < 0 ? -1 : 1; };
-        Point flow;
-        flow.x = diagonal || std::abs(dx) >= std::abs(dy) ? sign(dx) : 0;
-        flow.y = diagonal || std::abs(dx) < std::abs(dy) ? sign(dy) : 0;
-
-        const std::int32_t high = context.size * kSub;
-        const Point centre{std::clamp((path[k].x + kSub / 2) / kSub * kSub, 0, high),
-                           std::clamp((path[k].y + kSub / 2) / kSub * kSub, 0, high)};
-        for (std::size_t i = 1; i < last; ++i) {
-            const std::int32_t along = arc[i] - arc[k];
-            std::int32_t weight =
-                std::clamp((reach + kBlend * kSub - std::abs(along)) * 1000 / (kBlend * kSub), 0, 1000);
-            // The course still has to arrive at the junctions its ends share with other borders.
-            const std::int32_t toEnd = std::min(arc[i], total - arc[i]);
-            weight = std::min(weight, std::clamp((toEnd - 2 * kSub) * 1000 / (5 * kSub), 0, 1000));
-            const std::int32_t step = along * (diagonal ? 707 : 1000) / 1000;
-            const Point straight{centre.x + flow.x * step, centre.y + flow.y * step};
-            path[i] = {std::clamp(path[i].x + (straight.x - path[i].x) * weight / 1000, 0, high),
-                       std::clamp(path[i].y + (straight.y - path[i].y) * weight / 1000, 0, high)};
-        }
-        path[k] = centre;
-        return flow;
-    }
-
-    void layCrossings(const Plan& plan, Masks& masks) {
-        const std::int32_t side = masks.barrier.side;
-        for (const Border& border : plan.borders) {
-            for (const Opening& opening : border.openings) {
-                if (opening.water == 0) {
+        const std::int32_t spacing = context.numbers.openingSpacing * kSub;
+        const core::ValueNoise ragged = context.noise(Pass::Barriers, 3, 2);
+        for (Border& border : plan.borders) {
+            const std::vector<std::int32_t> arc = arcs(border.path);
+            const std::int32_t total = arc.back();
+            for (Opening& opening : border.openings) {
+                if (!opening.river) {
                     continue;
                 }
-                const Frame frame = frameOf(opening);
-                const std::int32_t margin = frame.diagonal ? 3 : 2;
-                forFrame(frame, side, frame.zone, frame.half + margin,
-                         [&](std::int32_t x, std::int32_t y, std::int32_t u, std::int32_t v) {
-                             std::uint8_t& barrier = masks.barrier.at(x, y);
-                             if (frame.strip(u)) {
-                                 barrier = kNoBarrier;
-                                 masks.keepOpen.at(x, y) = 1;
-                             } else if (std::abs(v) <= frame.half) {
-                                 barrier = kWater;
-                             } else if (barrier == kWater) {
-                                 barrier = kNoBarrier;
-                             }
-                         });
+                const std::int32_t planned = arc[opening.index];
+                std::optional<Candidate> best;
+                std::size_t bestIndex = opening.index;
+                std::int32_t bestCost = 0;
+                for (std::size_t k = 1; k + 1 < border.path.size(); ++k) {
+                    const std::int32_t moved = std::abs(arc[k] - planned);
+                    if (k != opening.index &&
+                        (moved > kSearch * kSub || std::min(arc[k], total - arc[k]) < kEndRoom * kSub)) {
+                        continue;
+                    }
+                    const Point p = border.path[k];
+                    for (const bool northSouth : {false, true}) {
+                        const std::optional<Candidate> candidate =
+                            measure(masks.barrier, (p.x + kSub / 2) / kSub, (p.y + kSub / 2) / kSub,
+                                    opening.width, northSouth);
+                        if (!candidate) {
+                            continue;
+                        }
+                        const Crossing& crossing = candidate->crossing;
+                        std::int32_t cost = crossing.water * 10 + crossing.skew * 8 + moved * 2 / kSub;
+                        // A long causeway is a ruled line across the land.
+                        cost += crossing.water > kSpan ? 200 + (crossing.water - kSpan) * 30 : 0;
+                        cost += crossing.skew > kSquare ? 100 : 0;
+                        cost += candidate->wet ? 400 : 0;
+                        // Two crossings close together leave a pond between them.
+                        const bool crowded = std::ranges::any_of(crossed, [&](const Opening* other) {
+                            return other != &opening &&
+                                   length(other->centre.x - p.x, other->centre.y - p.y) < spacing;
+                        });
+                        cost += crowded ? 300 : 0;
+                        if (!best || cost < bestCost) {
+                            best = candidate;
+                            bestIndex = k;
+                            bestCost = cost;
+                        }
+                    }
+                }
+                if (!best) {
+                    continue;
+                }
+                opening.crossing = best->crossing;
+                opening.index = bestIndex;
+                const Point p = border.path[bestIndex];
+                const auto [x, y] = vertexOf(
+                    best->crossing.northSouth,
+                    (best->crossing.northSouth ? p.x + kSub / 2 : p.y + kSub / 2) / kSub, best->middle);
+                opening.centre = {x * kSub, y * kSub};
+                opening.gap = (std::min(best->crossing.water, kSpan) + opening.width + 2) * kSub / 2;
+                layStrip(best->crossing, ragged, masks);
             }
         }
     }
@@ -168,16 +221,14 @@ namespace kr::mapgen::detail {
     void paveCrossings(const Context& context, const Plan& plan, Content& content) {
         const std::int32_t side = context.side();
         const core::ValueNoise rough = context.noise(Pass::Ground, 3, 3);
-        const std::uint8_t grass = kindByte(sim::TerrainKind::Grass);
         const std::uint8_t worn = kindByte(sim::TerrainKind::GrassDirt);
         const std::uint8_t dirt = kindByte(sim::TerrainKind::Dirt);
         for (const Border& border : plan.borders) {
             for (const Opening& opening : border.openings) {
-                if (opening.water == 0) {
+                const Crossing& crossing = opening.crossing;
+                if (crossing.water == 0) {
                     continue;
                 }
-                const Frame frame = frameOf(opening);
-                const std::int32_t unit = frame.diagonal ? 2 : 1;
                 const auto set = [&](std::size_t i, std::uint8_t kind) {
                     content.kind[i] = content.ground[i] = kind;
                 };
@@ -185,57 +236,66 @@ namespace kr::mapgen::detail {
                     content.height[i] = content.under[i] =
                         static_cast<std::uint8_t>(std::clamp(height, 0, 100));
                 };
+                // Calls `visit(x, y, line, along)` for the vertices up to `aside` lines beside the strip
+                // and `beyond` vertices past its ends.
+                const auto around = [&](std::int32_t aside, std::int32_t beyond, const auto& visit) {
+                    for (std::int32_t line = crossing.firstLine - aside; line <= crossing.lastLine + aside;
+                         ++line) {
+                        for (std::int32_t along = crossing.from - beyond; along <= crossing.to + beyond;
+                             ++along) {
+                            const auto [x, y] = vertexOf(crossing.northSouth, line, along);
+                            if (x >= 0 && y >= 0 && x < side && y < side) {
+                                visit(x, y, line, along);
+                            }
+                        }
+                    }
+                };
+                const auto pastEnd = [&](std::int32_t along) {
+                    return std::max({crossing.from - along, along - crossing.to, 0});
+                };
 
                 // The crossing lies level, between the heights of its two banks.
-                const std::int32_t bank = (frame.half + unit + 1) / (frame.diagonal ? 2 : 1);
+                const std::int32_t middle = (crossing.firstLine + crossing.lastLine) / 2;
                 std::int32_t level = 0;
-                for (const std::int32_t to : {-bank, bank}) {
-                    const std::int32_t x = std::clamp(frame.x - to * frame.flow.y, 0, side - 1);
-                    const std::int32_t y = std::clamp(frame.y + to * frame.flow.x, 0, side - 1);
+                for (const std::int32_t end : {crossing.from, crossing.to}) {
+                    const auto [x, y] = vertexOf(crossing.northSouth, middle, end);
                     level += content.under[cell(side, x, y)];
                 }
                 level /= 2;
 
-                const std::int32_t fade = 6 * unit; // past the zone the water returns to its own height
-                forFrame(frame, side, frame.zone + fade, frame.half + unit,
-                         [&](std::int32_t x, std::int32_t y, std::int32_t u, std::int32_t v) {
-                             const std::size_t i = cell(side, x, y);
-                             // One kind along the banks, so that no shore tile holds three.
-                             if (isDry(content.kind[i])) {
-                                 if (std::abs(u) <= frame.zone) {
-                                     set(i, grass);
-                                 }
-                                 if (frame.strip(u)) {
-                                     lift(i, level);
-                                 }
-                             } else if (content.kind[i] == kindByte(sim::TerrainKind::Water) &&
-                                        std::abs(v) <= frame.half) {
-                                 // A step in the water's surface shows as a dark or a bright line.
-                                 const std::int32_t weight = std::min(frame.zone + fade - std::abs(u), fade);
-                                 const std::int32_t own = content.height[i];
-                                 lift(i, own + (level - kShoreStep - own) * weight / fade);
-                             }
-                         });
+                around(kEaseWater, kEaseWater,
+                       [&](std::int32_t x, std::int32_t y, std::int32_t line, std::int32_t along) {
+                           const std::size_t i = cell(side, x, y);
+                           const std::int32_t aside =
+                               std::max({crossing.firstLine - line, line - crossing.lastLine, 0});
+                           const std::int32_t own = content.height[i];
+                           if (isDry(content.kind[i])) {
+                               if (aside == 0 && pastEnd(along) < kEaseBank) {
+                                   lift(i, own + (level - own) * (kEaseBank - pastEnd(along)) / kEaseBank);
+                               }
+                           } else if (content.kind[i] == kindByte(sim::TerrainKind::Water)) {
+                               // A step in the water's surface shows as a dark or a bright line.
+                               const std::int32_t weight =
+                                   std::max(kEaseWater - std::max(aside, pastEnd(along)), 0);
+                               lift(i, own + (level - kShoreStep - own) * weight / kEaseWater);
+                           }
+                       });
 
                 // A worn track straight over the strip and on into the country. Its edges stay a vertex
                 // clear of the water.
-                const std::int32_t inner = frame.diagonal ? 2 : 1;
-                const std::int32_t end = frame.half + kTrack * unit;
-                forFrame(frame, side, std::max(-frame.low, frame.high), end,
-                         [&](std::int32_t x, std::int32_t y, std::int32_t u, std::int32_t v) {
-                             const std::size_t i = cell(side, x, y);
-                             if (!isDry(content.kind[i])) {
-                                 return;
-                             }
-                             const bool fading = std::abs(v) > end - 3 * unit;
-                             const std::int32_t speck = rough.sample(x, y).toInt();
-                             if (u >= frame.low + inner && u <= frame.high - inner) {
-                                 set(i, fading || speck > 190 ? worn : dirt);
-                             } else if (std::abs(v) > frame.half + unit && speck > 140 &&
-                                        u >= frame.low + inner - 1 && u <= frame.high - inner + 1) {
-                                 set(i, worn);
-                             }
-                         });
+                around(0, kTrack, [&](std::int32_t x, std::int32_t y, std::int32_t line, std::int32_t along) {
+                    const std::size_t i = cell(side, x, y);
+                    if (!isDry(content.kind[i])) {
+                        return;
+                    }
+                    const bool fading = pastEnd(along) > kTrack - 3;
+                    const std::int32_t speck = rough.sample(x, y).toInt();
+                    if (line > crossing.firstLine && line < crossing.lastLine) {
+                        set(i, fading || speck > 190 ? worn : dirt);
+                    } else if (pastEnd(along) > 1 && speck > 140) {
+                        set(i, worn);
+                    }
+                });
             }
         }
     }

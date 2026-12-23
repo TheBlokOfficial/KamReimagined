@@ -49,15 +49,26 @@ namespace kr::mapgen {
         std::int32_t endRadius = 0; // the same at `last`; between the two it changes evenly
     };
 
+    // The straight strip of land across a river, along columns or rows of vertices. "Lines" lie side by
+    // side across the strip's width, "ends" along its length; all are vertex coordinates, inclusive.
+    struct Crossing {
+        bool northSouth = false;    // the strip runs north-south: lines are columns, ends are rows
+        std::int32_t firstLine = 0; // last - first walkable tiles lie between the lines
+        std::int32_t lastLine = 0;  //
+        std::int32_t from = 0;      // dry vertex at the north or west end, beyond the water on every line
+        std::int32_t to = 0;        // the same at the south or east end
+        std::int32_t water = 0;     // longest run of water vertices a line crossed; 0: no strip
+        std::int32_t skew = 0;      // most vertices one bank's edge differs between two lines
+    };
+
     // A stretch of a border left open for passage.
     struct Opening {
         Point centre;
         std::size_t index = 0;  // the path point at the centre
         std::int32_t width = 0; // walkable tiles
-        std::int32_t gap = 0;   // half the length of the path left without barrier, in sub-units
-        // The rest describe a crossing of a river and stay zero elsewhere.
-        std::int32_t water = 0; // half the width of the water on both sides, in sub-units
-        Point flow{};           // one step downstream along an axis or a diagonal, components -1..1
+        std::int32_t gap = 0;   // half the length of the path the passage takes, in sub-units
+        bool river = false;     // a crossing of a river, which the water runs up to from both sides
+        Crossing crossing{};    // of a river; all zero elsewhere
     };
 
     enum class Relation : std::uint8_t { Enemy, Ally, Neutral };
