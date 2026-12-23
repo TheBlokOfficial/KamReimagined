@@ -228,7 +228,8 @@ TEST_CASE("A generated map saved from the editor loads as the same map", "[mapge
     std::filesystem::remove_all(folder);
 }
 
-TEST_CASE("A river crossing is walkable between closed water, whose flow survives saving", "[mapgen]") {
+TEST_CASE("A river crossing is a straight strip walked from bank to bank, and the flow survives saving",
+          "[mapgen]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
     }
@@ -242,19 +243,30 @@ TEST_CASE("A river crossing is walkable between closed water, whose flow survive
     std::int32_t crossings = 0;
     for (const Border& border : result.plan.borders) {
         for (const Opening& opening : border.openings) {
-            if (opening.water == 0) {
+            if (!opening.river) {
                 continue;
             }
             ++crossings;
-            const std::int32_t x = opening.centre.x / kSub;
-            const std::int32_t y = opening.centre.y / kSub;
-            CHECK(cache.passable(x, y, sim::Passability::Walk));
-            // Past the strip the river goes on, both downstream and upstream.
-            const std::int32_t past = opening.width / 2 + 3;
-            for (const std::int32_t way : {-past, past}) {
-                CAPTURE(x, y, way);
-                CHECK_FALSE(cache.passable(x + way * opening.flow.x, y + way * opening.flow.y,
-                                           sim::Passability::Walk));
+            const Crossing& crossing = opening.crossing;
+            CAPTURE(crossing.northSouth, crossing.firstLine, crossing.from, crossing.to);
+            REQUIRE(crossing.water > 0);
+            const auto vertex = [&](std::int32_t line, std::int32_t along) {
+                return crossing.northSouth ? std::pair{line, along} : std::pair{along, line};
+            };
+            for (std::int32_t line = crossing.firstLine; line < crossing.lastLine; ++line) {
+                for (std::int32_t along = crossing.from; along < crossing.to; ++along) {
+                    const auto [x, y] = vertex(line, along);
+                    CHECK(cache.passable(x, y, sim::Passability::Walk));
+                }
+            }
+            // The water goes on along both sides of the strip.
+            for (const std::int32_t line : {crossing.firstLine - 1, crossing.lastLine + 1}) {
+                bool wet = false;
+                for (std::int32_t along = crossing.from; along <= crossing.to; ++along) {
+                    const auto [x, y] = vertex(line, along);
+                    wet = wet || terrain.kindAt(x, y) == sim::TerrainKind::Water;
+                }
+                CHECK(wet);
             }
         }
     }

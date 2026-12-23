@@ -280,6 +280,15 @@ namespace kr::mapgen::detail {
             checkPlayer(check, plan, p, failures);
         }
 
+        // The barrier runs on through a river opening, so without a strip there is no way across it.
+        for (const Border& border : plan.borders) {
+            for (const Opening& opening : border.openings) {
+                if (opening.river && opening.crossing.water == 0) {
+                    failures.emplace_back("river crossing without a place");
+                }
+            }
+        }
+
         // With every opening closed no enemy may be reached: the barriers hold what the plan closes.
         VertexMask plug(side);
         for (const Border& border : plan.borders) {

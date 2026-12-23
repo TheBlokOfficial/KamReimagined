@@ -368,6 +368,19 @@ namespace {
                 text += " " + number(opening.width);
             }
         }
+        // Per river crossing: the strip's direction, its first line and first end as vertices, its
+        // length, the water it crosses and how skewed its banks are.
+        text += "\ncrossings:";
+        for (const mapgen::Border& border : result.plan.borders) {
+            for (const mapgen::Opening& opening : border.openings) {
+                const mapgen::Crossing& crossing = opening.crossing;
+                if (crossing.water > 0) {
+                    text += std::string(crossing.northSouth ? " ns " : " we ") + number(crossing.firstLine) +
+                            "," + number(crossing.from) + " length " + number(crossing.to - crossing.from) +
+                            " water " + number(crossing.water) + " skew " + number(crossing.skew) + ";";
+                }
+            }
+        }
         text += "\n";
         for (const std::string& failure : report.failures) {
             text += "failed: " + failure + "\n";

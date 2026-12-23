@@ -46,9 +46,6 @@ namespace kr::mapgen::detail {
 
     namespace {
 
-        constexpr std::int32_t kNeck = 10 * kSub; // length over which a river draws in at a crossing
-        constexpr std::int32_t kNeckPercent = 90;
-
         // The unit normal of the path at point `k`, scaled to `scale`.
         Point normal(const std::vector<Point>& path, std::size_t k, std::int32_t scale) {
             const Point& a = path[k >= 4 ? k - 4 : 0];
@@ -235,8 +232,8 @@ namespace kr::mapgen::detail {
 
         void cutBorder(const Context& context, Border& border, const Barrier& barrier,
                        std::vector<Cut> cuts) {
-            std::vector<std::int32_t> arc = arcs(border.path);
-            std::int32_t total = std::max(arc.back(), 1);
+            const std::vector<std::int32_t> arc = arcs(border.path);
+            const std::int32_t total = std::max(arc.back(), 1);
             const std::size_t last = border.path.size() - 1;
             const bool water = barrier.material == Material::Water;
             const auto radiusAt = [&](std::size_t k) {
@@ -252,26 +249,21 @@ namespace kr::mapgen::detail {
                 Opening opening;
                 opening.index = static_cast<std::size_t>(pointAt(arc, cut.centre));
                 opening.width = cut.width;
-                std::int32_t centre = cut.centre;
-                if (water && opening.index > 0 && opening.index < last) {
-                    // A causeway reads as laid across the river only while it is narrow.
-                    const std::int32_t narrow = context.numbers.openingWidth.low;
-                    opening.width = std::min(cut.width, narrow + 1);
-                    const std::int32_t tiles =
-                        (radiusAt(opening.index) * kNeckPercent / 100 + kSub / 2) / kSub;
-                    opening.water = std::max(tiles, 2) * kSub;
-                    opening.gap = opening.water + (opening.width + 2) * kSub / 2;
-                    opening.flow = straighten(context, border.path, opening.index, opening.gap + 4 * kSub);
-                    arc = arcs(border.path);
-                    total = std::max(arc.back(), 1);
-                    centre = arc[opening.index];
-                } else {
-                    // Water closes a tile more than its vertices and rock a tile less.
-                    opening.gap = radiusAt(opening.index) + (opening.width + (water ? 2 : 0)) * kSub / 2;
-                }
                 opening.centre = border.path[opening.index];
-                const auto before = static_cast<std::size_t>(pointAt(arc, centre - opening.gap));
-                const auto after = static_cast<std::size_t>(pointAt(arc, centre + opening.gap));
+                opening.river = water && opening.index > 0 && opening.index < last;
+                // A causeway reads as laid across the river only while it is narrow.
+                if (opening.river) {
+                    opening.width = std::min(cut.width, context.numbers.openingWidth.low + 1);
+                }
+                // Water closes a tile more than its vertices and rock a tile less.
+                opening.gap = radiusAt(opening.index) + (opening.width + (water ? 2 : 0)) * kSub / 2;
+                // The river runs on unbroken: its crossing is cut out of the finished water.
+                if (opening.river) {
+                    border.openings.push_back(opening);
+                    continue;
+                }
+                const auto before = static_cast<std::size_t>(pointAt(arc, cut.centre - opening.gap));
+                const auto after = static_cast<std::size_t>(pointAt(arc, cut.centre + opening.gap));
                 if (before > first) {
                     close(before - 1);
                 }
@@ -506,15 +498,7 @@ namespace kr::mapgen::detail {
                             stretch.radius +
                             static_cast<std::int32_t>(std::int64_t{stretch.endRadius - stretch.radius} *
                                                       (arc[k] - arc[stretch.first]) / span);
-                        std::int32_t radius = std::max(even * (100 + wave * swing / 128) / 100, least);
-                        // Near a crossing a river draws in to the one width it keeps up to both its sides.
-                        for (const Opening& opening : border.openings) {
-                            const std::int32_t off =
-                                std::abs(arc[k] - arc[opening.index]) - opening.gap - 3 * kSub;
-                            if (opening.water != 0 && off < kNeck) {
-                                radius = opening.water + (radius - opening.water) * std::max(off, 0) / kNeck;
-                            }
-                        }
+                        const std::int32_t radius = std::max(even * (100 + wave * swing / 128) / 100, least);
                         stampSegment(masks.barrier, p, border.path[k + 1], radius, value);
                         stampSegment(fringe, p, border.path[k + 1], radius + (water ? kSub : kSub * 5 / 2),
                                      value);
@@ -532,6 +516,10 @@ namespace kr::mapgen::detail {
 
         for (const Border& border : plan.borders) {
             for (const Opening& opening : border.openings) {
+                // A rounded corridor would bite holes into the banks of a river.
+                if (opening.river) {
+                    continue;
+                }
                 const Point aside = normal(border.path, opening.index, opening.gap + 3 * kSub);
                 const Point from{opening.centre.x - aside.x, opening.centre.y - aside.y};
                 const Point to{opening.centre.x + aside.x, opening.centre.y + aside.y};
@@ -546,8 +534,8 @@ namespace kr::mapgen::detail {
                 masks.barrier.values[i] = kNoBarrier;
             }
         }
-        // Last, since the rounded corridors above would bite into the water beside a crossing.
-        layCrossings(plan, masks);
+        // Last, since a crossing is placed by the shape the water has in the end.
+        layCrossings(context, plan, masks);
     }
 
 }
