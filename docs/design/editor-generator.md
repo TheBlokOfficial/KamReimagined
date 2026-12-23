@@ -37,7 +37,9 @@ our terrain (`docs/recon/phase9-recon/terrain-and-closure.md` at commit `3e5e003
 - **Building templates.** The author of a map places a player's start; the game adds nothing by itself. A template is a
   ready arrangement of houses with wares and units (a lone storehouse, a small village), placed at a start location or
   at all of them at once. Comes after the basic generator; the first template is the common start of multiplayer maps
-  ([measured](../recon/generator-recon/start-wares.md)).
+  ([measured](../recon/generator-recon/start-wares.md)). A map generated live for a multiplayer match takes its
+  templates from the lobby: how quick the start is (storehouse alone or with a school) and how rich its wares are. Small
+  variants of one template, such as the paving around the storehouse, differ between players for looks.
 
 ## Overlays (gizmo)
 

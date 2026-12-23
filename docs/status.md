@@ -33,9 +33,11 @@ tylko plasterki bieżącej fazy; drobiazgi do późniejszych faz czekają w [bac
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 11.1 | Generator: projekt | Nota projektowa pierwszego kroku z [ustaleń](design/editor-generator.md#generator): stos warstw w edytorze i podstawowy generator (komponenty etapu 1), 2–3 warianty, potem przegląd i ADR | 1100/300 | | | |
-| 11.5 | Generator: warstwy | Podstawowy system warstw w edytorze: stos, panel, ręczne szlify na wierzchu | ? | | | |
-| 11.6 | Generator: podstawa | Podstawowy generator od planu do grywalnej mapy, komponenty etapu 1 | ? | | | |
+| 11.6a | Generator: rdzeń | Moduł `mapgen`: plan, obszary, rzeki i grzbiety na granicach, złoża, grunt, trochę drzew; narzędzie bez okna z obrazkami i raportem ([projekt](design/map-generator.md)) | 1300/1500 | w toku | | |
+| 11.6b | Generator: przycisk | Podzakładka „Generator” w terenie, podmiana mapy z cofaniem, znacznik startu na minimapie | 800/500 | | | |
+| 11.5a | Warstwy: rdzeń | Zawartość warstwy, stos, składanie w płaską mapę ([projekt](design/editor-layers.md), [ADR-0060](decisions/0060-editor-layers.md)) | 900/700 | w toku | | |
+| 11.6c | Generator: pogłębienie | Plasterki 3–8 z projektu: arkusze i odbiór, charakter i pomiary, drogi i skala, ładne rzeki i grzbiety, osady i zagajniki, zapis na warstwy | 3600/3000 | | | |
+| 11.5b | Warstwy: edytor | Plasterki 2–5 z projektu: pędzle i cofanie, plik, panel, warstwy generatora | 4300/2200 | | | |
 | 11.7 | Generator: wzorce | Zrzuty z gry (`--screenshot`, `--camera`) z map Remake'a: bajorka, plaże, morza, góry, skarpy, kępy, bagna, potoki, wulkany, mosty, wodospady i ich zestawienia; drugi agent wybiera najlepsze bez nazw map, właściciel ogląda finalistów | ? | | | |
 | 11.3 | Generator: grunt | Limity nachylenia z kodu do plików danych, pierwszy z trzech plasterków stałych reguł ([mapa](recon/data-rules-recon/map.md)) | ? | | | |
 | 11.4 | Generator: grunt | Wygląd malowanego terenu: twarda krawędź piasku i wody przy skale, powtarzalna siatka kafli na dużej skale | ? | | | |
