@@ -33,17 +33,12 @@ tylko plasterki bieżącej fazy; drobiazgi do późniejszych faz czekają w [bac
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 11.6n | Generator: drobne obiekty | Z bliska mapy są puste: krzaki, kamyki, pnie, suche drzewa, grzyby i trzciny tam, gdzie mają powód (przy lesie, pod skałą, nad wodą), spokojniejszy środek łąki, rzadsze drzewa na skraju lasu; na mapach ręcznych 65–95 na 1000 kratek, u nas 0 ([pomiar](recon/generator-recon/map-character.md)); nie zabierają miejsca pod miasto | 400/150 | | | |
-| 11.6h | Generator: widoczne szwy | Ślady maszyny, niezależne od rdzenia: cienka linia trawy między ziemią góry a ziemią łąki oraz proste krawędzie ziemi (`owner-green-line.webp`), pas rudy u stopy jałowej góry i złoże obrastające sąsiada ([przyczyny](recon/generator-recon/rock-edges.md), punkty 1, 2 i 5), pole węgla wyglądające jak wycięte górą, z równym odstępem dookoła (`owner-coal-cut-by-mountain.webp`), za blady węgiel (2,2 na kafel, ręczne 2,6), ostre ciemne brzegi przy niektórych rzekach; fałdy gruntu wyraźniejsze i o różnej sile na różnych mapach; zrzuty w `screenshots/generator/` | 1300/350 | | | |
-| 11.6m | Generator: nowy rdzeń | Projekt od nowa tego, jak powstaje mapa, z pytaniem wprost, co wyrzucamy: najpierw jeden zamysł całej mapy, z niego miejsca i drogi (którędy się idzie, gdzie jest ciasno, a gdzie otwarcie, co przyciąga wzrok), dopiero potem góry, rzeki, przepaście i złoża, które te miejsca tworzą. 2–3 warianty i szybki prototyp samego układu bez grafiki do oceny właściciela. Od razu osobna szerokość i wysokość przeprawy z zadaniem i mapy na 8 i więcej graczy, które dziś wyglądają jak mozaika ([mosty](recon/generator-recon/bridges.md)). Źródła: [idea](design/generator-idea.md), [najmocniejsze kompozycje](recon/generator-recon/map-character.md), [rzeki i pasma](recon/generator-recon/rivers-ridges.md), przykład w `screenshots/generator/composition-reference.webp` | 1500/300 | | | |
-| 11.6k | Generator: charakter mapy | [Pomiar, plasterki i decyzje](recon/generator-recon/map-character.md): łąka i ziemia z jedną podstawą, step, śnieg; suwak klimatu; potem nowy ślepy test | 900/300 | | | |
-| 11.6g | Generator: sceny | Reszta [projektu](design/generator-scenes.md) (S2, S3, S5–S7) i góry według [brzegów skał](recon/generator-recon/rock-edges.md): trawa przy rudzie, trzy równe miejsca pod kopalnie, mniejszy główny masyw; przejrzeć po 11.6m, bo rdzeń zmienia ich podstawę | ? | | | |
-| 11.6i | Generator: skarpy | Po 11.6m. Skarpa jako forma granicy między obszarami ([pomiar i mapa](recon/generator-recon/scarps.md)); potem przepaść jako przegroda (czarny wąwóz o skalnych brzegach, z mostem) jako cecha nielicznych map, które są na niej zbudowane, jeden rodzaj mostu na mapę, i w głębi wielkich gór i potoki lawy jako rzadki akcent | 1800/350 | | | |
-| 11.6e | Generator: uczciwość i warstwy | Podobna ilość rudy i miejsc na kopalnie u każdego gracza z ustawieniem balansu (symetryczna, uczciwa, różnorodna), ruda bliższa sąsiadowi niż właścicielowi (3 graczy na 36 mapach), reszta pomiarów planu, zapis na warstwy | ? | | | |
-| 11.5c | Warstwy: edytor | Plasterki 3–5 z projektu: plik, panel, warstwy generatora | 2400/1350 | | | |
-| 11.3 | Generator: grunt | Limity nachylenia z kodu do plików danych, pierwszy z trzech plasterków stałych reguł ([mapa](recon/data-rules-recon/map.md)) | ? | | | |
-| 11.4 | Generator: grunt | Wygląd malowanego terenu: twarda krawędź piasku i wody przy skale, powtarzalna siatka kafli na dużej skale | ? | | | |
-| 11.9 | Większe mapy | Pomiar obecnego A* na dużych mapach, potem szukanie tras blokami (z daleka tylko osiągalność i szacunek, dokładnie tylko najbliższy odcinek) i zniesienie limitu 256; zaczyna się od rozpoznania i projektu | ? | | | |
+| 11.6n | Generator | [Drobne obiekty](design/generator-slices.md#small-objects) | 400/150 | | | |
+| 11.6h | Generator | [Widoczne szwy](design/generator-slices.md#visible-seams) | 1300/350 | | | |
+| 11.6m | Generator | [Nowy rdzeń: projekt i prototyp układu](design/generator-slices.md#new-core) | 1500/300 | | | |
+| 11.6k | Generator | [Charakter mapy i śnieg](design/generator-slices.md#character) | 900/300 | | | |
+| 11.6g | Generator | [Góry, skarpy i przepaście](design/generator-slices.md#mountains-and-barriers) | ? | | | |
+| 11.6e | Generator | [Uczciwość i opcje mapy](design/generator-slices.md#fairness-and-options) | ? | | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
 [ADR-0054](decisions/0054-scope-of-1-0.md).

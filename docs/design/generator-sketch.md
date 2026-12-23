@@ -150,7 +150,7 @@ sheets show sketch and map side by side. An editor view of the sketch is not des
 ## Rectangular maps
 
 New code takes width and height from the start. The rest of the generator is square (`Plan::size`, `VertexMask` and
-`Context::size`: `src/mapgen/include/kr/mapgen/plan.hpp:80`, `:90-97`, `src/mapgen/src/work.hpp:25-37`) and is converted in status row 11.8, after
+`Context::size`: `src/mapgen/include/kr/mapgen/plan.hpp:80`, `:90-97`, `src/mapgen/src/work.hpp:25-37`) and is converted in status row 11.6m, after
 slice 1. The map document already has both (`src/content/include/kr/content/kr_map.hpp:78-79`).
 
 ## Slices
@@ -163,7 +163,7 @@ Lines read / written are estimates; each ends with a picture and leaves `main` g
 | 2 | One dominant area blocked in the partition; free town search, teams by nearness, Exposure and Solitude | 900 / 500 (may split) | A dominant feature, homes round it | 1 |
 | 3 | Belt and river spines as forced borders, handed to the chains | 800 / 350 | The sketched river or ridge | 2; rivers-ridges 1, 3, 5 |
 | 4 | Coal scenes: at the foot of rock, in a meadow framed by groves | 700 / 250 | Coal composed with its surroundings | 2 |
-| 5 | Rectangular maps through plan, masks, passes, tool (row 11.8) | 900 / 500 (may split) | Wide and tall maps | 1 |
+| 5 | Rectangular maps through plan, masks, passes, tool (row 11.6m) | 900 / 500 (may split) | Wide and tall maps | 1 |
 
 The first version has one element per map and no secondary elements or showpiece.
 

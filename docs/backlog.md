@@ -39,6 +39,9 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 - **B-123** (2026-12-23) Open points of the match's gizmo box: the Ground layer can draw purple marks that its legend does not name, a legend's last row sits close to the next checkbox, and folding by a click on a heading was not tried with a mouse. [gizmo.md](design/gizmo.md)
 - **B-124** (2026-12-23) A map's teams, colours and places edited in place reach the lobby only after the map list is rescanned.
 - **B-139** (2026-12-23) The owner sees only a few maps in our game (The River among them), while Remake's editor lists dozens from the same installation; find out whether they are not imported or not listed. Low priority.
+- **B-140** (2026-12-24) Layers in the editor (was 11.5c, 2400/1350): slices 3 to 5 of the layers design (file, panel, the generator's layers), and the generator writing its map in layers. A stroke that leaves the flat map unchanged is dropped today; the panel must widen this, or painting under a covering layer does nothing. [ADR-0060](decisions/0060-editor-layers.md).
+- **B-141** (2026-12-24) Painted terrain (was 11.4): a hard edge of sand and water at rock, and a repeating grid of tiles visible at a large scale.
+- **B-142** (2026-12-24) Maps above 256 a side (was 11.9): measure today's A* on large maps, then search ways by blocks (far off only reachability and an estimate, exact only for the nearest stretch); starts with research and a design.
 - **B-125** (2026-12-23) Small gaps left by the phase 10 audit, details in git at `efcae56b` under `docs/recon/phase10-audit-recon/` (`map-format.md`, `map-import.md`).
   - Before maps above 256: about a million field entries pass the checker but exceed the 16 MB JSON limit, so such a map cannot be saved.
   - `--map` with a non-ASCII name fails; a map file is not flushed to disk before its rename; `defaultHuman` may name a place no person can take.
@@ -56,7 +59,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 
 ## Infrastructure
 
-- **B-069** (2026-12-08) Rule constants kept in code (`kMaxWareOut`, dig/hit/field ticks, slope limits, assignment cost weights, beast age) move to data files when the code is touched (game data lives in data files). Three slices: slope limits (planned, 11.3), production and delivery weights, construction ticks; the map also lists constants not named here. [map](recon/data-rules-recon/map.md)
+- **B-069** (2026-12-08) Rule constants kept in code (`kMaxWareOut`, dig/hit/field ticks, slope limits, assignment cost weights, beast age) move to data files when the code is touched (game data lives in data files). Three slices: slope limits (mapped, first), production and delivery weights, construction ticks; the map also lists constants not named here. [map](recon/data-rules-recon/map.md)
 - **B-053** (2026-11-21) `scenario_palette` still lives in `data`, against ADR-0022. [ADR-0022](decisions/0022-content-module.md)
 - **B-062** (2026-12-06) Chunked GPU upload at startup (was slice B-057b): the terrain, world-sprite and UI uploads still block the loading page for about 0.5 s in a debug build. [mapping](recon/b057-loading-recon/mapping.md)
 - **B-096** (2026-12-17) Linux build of the dedicated server and a gate comparing the same match's hashes on Windows and Linux (cut from stage 8.5, owner: low priority; no CI or Docker exists, a manual WSL gate was recommended). [the map's Linux slices](recon/server-recon/8.5-map.md)
