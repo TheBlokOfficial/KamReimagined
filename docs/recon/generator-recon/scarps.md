@@ -28,7 +28,7 @@ South-facing, p25/50/75 (p90, max) unless said:
 - **Band width** 3/4/5 rock vertices (p90 6). **Drop** 41/56/70 units, about 1.7 tiles of screen (p90 84).
 - **Face** largest step per section: median 40, 85 % of sections have a step of 25 or more (unwalkable by height
   alone). All mountain kinds are unwalkable anyway (`terrain_kinds.json`), so only soft ground gets a unit through.
-- **Rock kinds**: main kind per visible chain: iron mount (grey) 41 %, gold mount (yellow) 37 %, iron or gold ore
+- **Rock kinds**: main kind per visible chain: iron mount (yellow) 41 %, gold mount (grey) 37 %, iron or gold ore
   kinds 17 %, plain stone 4 %.
 - **High side**: rises gently to the lip. Height below the lip 1/3/6/10 tiles back: 0/4/13/25 units. It is back within
   a quarter of the drop in only 44 % of sections, after 7/11/16 tiles. That is 2-4 units a tile: walkable and buildable.
@@ -141,6 +141,6 @@ green. No pixel tests.
 
 1. Scarps only where the plan parts regions (A, recommended), or also free-standing ones from the start.
 2. Lava now or later: recommended later, as a rare ornament after scarps hold up on a sheet.
-3. Rock colour: as hand-made, grey or yellow (recommended: the ridge's rule, iron mostly, gold here and there).
+3. Rock colour: as hand-made, iron or gold mount (recommended: the ridge's rule, iron mostly, gold here and there).
 
 Scripts: `%TEMP%\claude\s\794113380260\scratchpad\scarps\` (`measure.py`, `more.py`, `shoot.py`, `contact.ps1`).
