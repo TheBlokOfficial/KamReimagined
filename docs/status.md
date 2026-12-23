@@ -6,7 +6,7 @@ Fazy, etapy i plasterki; jedyne miejsce ze stanem realizacji. Rzeczy zauważone,
 
 ## Fazy
 
-Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-to-1-0.md); obecna 0.4.0.
+Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-to-1-0.md); obecna 0.5.0.
 
 | Faza | Zakres | Status | Wersja |
 |---|---|:---:|:---:|
@@ -17,7 +17,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | 7: Pętla meczu | Lobby, zwycięstwo, wyniki, rewanż | ✓ | 0.3 |
 | 8: Multiplayer | Lockstep przez ENet, serwer dedykowany | ✓ | 0.4 |
 | 9: Rdzeń | Porządki w `Shell`, `Application` i `World` przed edytorem ([projekt](design/core-split.md)) | ✓ | |
-| 10: Edytor | Edytor map z paneli gry ([zakres i projekt](design/editor.md)), [format mapy](design/map-format.md), [nakładki](design/gizmo.md) | w toku | 0.5 |
+| 10: Edytor | Edytor map z paneli gry ([zakres i projekt](design/editor.md)), [format mapy](design/map-format.md), [nakładki](design/gizmo.md) | ✓ | 0.5 |
 | 11: Generator | Generator map od układu graczy w dół ([ustalenia i materiały](design/editor-generator.md#generator)) | | 0.6 |
 | 12: Autonomiczne AI | Własne AI v1 przez `PlayerView` ([szkic](design/skirmish-ai.md)), turnieje AI kontra AI, powtórki ([projekt](design/replays.md)) | | 0.7 |
 | Kandydat | Tylko stabilizacja: pełny audyt, długie biegi determinizmu | | 0.9 |
@@ -25,36 +25,31 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | Dalej: kampanie | Kampanie TSK i TPR, rozbudowa edytora; wstrzymane etapy: AI ([0030](decisions/0030-enemy-ai.md), 12/14) i zdarzenia ([0031](decisions/0031-mission-events.md), 7/11) | | |
 | Dalej: reszta | Import z oryginału i zamienniki (przy publikacji), serwer pośredniczący, czat głosowy | | |
 
-## Faza 10: etapy
-
-| Etap | ADR | Plasterki (zrobione/wszystkie) | Status |
-|---|---|:---:|:---:|
-| Research i projekt | | 5/5 | ✓ |
-| Format mapy | [0055](decisions/0055-own-map-format.md) | 9/9 | ✓ |
-| Nakładki | [0056](decisions/0056-gizmo-module.md) | 6/6 | ✓ |
-| Edytor: szkielet | [0057](decisions/0057-mapdoc-module.md) | 7/7 | ✓ |
-| Edytor: teren | | 4/4 | ✓ |
-| Edytor: baza i gracze | | 8/8 | ✓ |
-| Edytor: menu i sprawdzanie | | 8/8 | ✓ |
-
 ## Plasterki
 
 Kolejka: sesja bierze pierwszy niezrobiony. Zrobiony plasterek od razu wychodzi z tabeli (historia w gicie,
 zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie`; `?` to plasterek niezmapowany.
 
-Opis każdego plasterka jest w tabeli jego projektu: F w [map-format.md](design/map-format.md), G w
-[gizmo.md](design/gizmo.md), S, A, B i C w [editor.md](design/editor.md#slices). Rozmiary to szacunki z projektów.
-
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| Z1 | Zamknięcie fazy 10 | Audyt ryzyk od markera do `main` (zapis i hash stanu, determinizm, format mapy, protokół), brakujące krytyczne testy i poprawki | ? | w toku | | |
-| Z2 | Zamknięcie fazy 10 | Testy wolne i na wszystkich mapach (`[slow]`, `[all-maps]`), odnowienie nagrań, jeśli zmiana formatu zapisu je zmieniła; potem wersja 0.5.0 i tag | ? | | | |
+| 11.1 | Generator: projekt | Nota projektowa generatora z 2–3 wariantami z [ustaleń i pytań](design/editor-generator.md#generator), potem przegląd i ADR; najpierw decyzja właściciela o rodzajach terenu (B-110) | 900/300 | | | |
+| 11.2 | Generator: grunt | Pomiar kosztu przeliczania przejść przy wzroście drzew na mapie 1024x1024 z wieloma drzewami, przed generowanymi lasami | ? | | | |
+| 11.3 | Generator: grunt | Limity nachylenia z kodu do plików danych, pierwszy z trzech plasterków stałych reguł ([mapa](recon/data-rules-recon/map.md)) | ? | | | |
+| 11.4 | Generator: grunt | Wygląd malowanego terenu: twarda krawędź piasku i wody przy skale, powtarzalna siatka kafli na dużej skale | ? | | | |
+| 12.1 | Autonomiczne AI | Gracz komputerowy na mapie z edytora: ustawienia komputera i mapy do 24 graczy przy 12 miejscach w lobby | ? | | | |
+| 12.2 | Autonomiczne AI | Bieg samych komputerów z `--map`, dziś człowiek dostaje domyślne miejsce mapy; potrzebne do turniejów | ? | | | |
+| 12.3 | Autonomiczne AI | Nazwa stanu jednostki (zadanie, faza, akcja) do diagnozy, razem z nakładką G5 | ? | | | |
+| 12.4 | Autonomiczne AI | Klucze `"serf"`, `"builder"`, `"timber"`, `"stone"` z `sim/src/world.cpp` jako role w danych ([mapa](recon/data-rules-recon/map.md)) | 900/190 | | | |
+| K1 | Kandydat | Łucznicy strzelają przy odwrocie: najpierw dwa scenariusze z mostem, poprawka, gdy któryś padnie ([diagnoza](recon/archer-retreat-recon/diagnosis.md)) | 900/160 | | | |
+| K2 | Kandydat | Czarna klatka przy starcie, zanim pojawi się ekran ładowania ([mapa](recon/ui-pack-recon/map.md)) | 250/35 | | | |
+| K3 | Kandydat | Pytanie przy zamykaniu okna w trakcie meczu, także próbnego z edytora, gdzie giną niezapisane zmiany mapy | ? | | | |
+| K4 | Kandydat | Werbunek w ratuszu z blokadami jednostek (`World::unitLocked`, `World::townHallMilitiaLocked`); samego werbunku jeszcze nie ma | ? | | | |
+| K5 | Kandydat | Wersja zgodności sieci (protokół, symulacja, skrót danych) zamiast dokładnej etykiety buildu | ? | | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
 [ADR-0054](decisions/0054-scope-of-1-0.md).
 
 ## Audyt
 
-Marker: `35831e00` (22.12, koniec fazy 9, bez poważnych uwag). Nieaudytowane od markera do `main`
-(`git log 35831e00..main`): `sim` z formatem zapisu, `content` z formatem mapy, `mapdoc`, `host` i `server`, `game`,
-`render` i `gizmo`, `menu`, `ui`, `data`, `platform`, `tools` i build.
+Marker: `efcae56b` (23.12, koniec fazy 10; poważne uwagi poprawione). Nieaudytowane od markera do `main`: nic poza
+dokumentami. Same poprawki po audycie mają zielone testy, ale osobnego przeglądu nie miały.

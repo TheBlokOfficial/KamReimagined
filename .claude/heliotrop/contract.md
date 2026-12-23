@@ -70,13 +70,14 @@ A slice runs only its area's tests (`-Filter`), one module per run in the form `
 that form skips building the other test programs. An implementer finishes the code before the first build and reports
 the number of builds. Done means a formatted, warning-free build, green area tests, and the
 CLAUDE.md code and test rules met. The full quick suite runs on the merged `main` once per sector (a group of related
-slices), and always before a push to `origin/main`, by a `verifier` in a free slot; a failure is fixed before the next
-merge. A slice that changes save or network formats, or shared test or build files, still runs the full quick suite
+slices), and always before a push to `origin/main`, in a free slot; a failure is fixed before the next merge. The
+orchestrator starts every run of the whole suite itself, in the background, because an agent that waits loses its
+cached context; an agent is called only to analyse a failure. A slice that changes save or network formats, or shared test or build files, still runs the full quick suite
 itself.
 
 **Checks match the size of the change** (owner, 2026-12-22). A small fix gets its area's quick tests and nothing more:
 no measurement campaign, no proof beyond the cause, no slow run. The `[slow]` cases and the runs over every installed
-map (`[all-maps]`, 15 minutes) run once, together, at the end of a phase, or after a change of the map format. The
+map (`tools/all_maps.ps1`, 5 minutes) run once, together, at the end of a phase, or after a change of the map format. The
 orchestrator starts them in the background, split into parallel processes, while other work goes on; no agent waits for
 them and no merge does, and a failure becomes a fix of its own. A change meant to alter recorded mission hashes says so
 in its return, and the recording is renewed in that run. A brief states the checks it wants, and an agent that has only
