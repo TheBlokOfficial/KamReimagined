@@ -17,19 +17,6 @@ namespace kr::mapgen::detail {
             return static_cast<std::uint8_t>(kind);
         }
 
-        bool isMount(std::uint8_t kind) {
-            switch (static_cast<TerrainKind>(kind)) {
-            case TerrainKind::Stone:
-            case TerrainKind::IronMount:
-            case TerrainKind::GoldMount:
-            case TerrainKind::Iron:
-            case TerrainKind::Gold:
-                return true;
-            default:
-                return false;
-            }
-        }
-
         // Water, rock and coal give the tile set the fewest transitions, so they stay and soft ground
         // around them adapts.
         bool isHard(std::uint8_t kind) {
@@ -45,6 +32,15 @@ namespace kr::mapgen::detail {
 
             void run() {
                 separateHard();
+                // Opening ground beside water and merging rock kinds make mine feet, and a foot broken
+                // for that may leave two rock kinds on soft ground, so the two take turns until neither
+                // finds anything. Rock only shrinks, so this ends.
+                while (closeEmptyMineFeet(m_context, m_content)) {
+                    separateHard();
+                }
+                // The cliffs over the opened ground are the one place rock rises straight from soft
+                // ground, so they go up after everything else is laid down.
+                settleMountains(m_context, m_masks, m_content);
                 raiseCliffs();
                 unifyRims();
                 separateSoft();

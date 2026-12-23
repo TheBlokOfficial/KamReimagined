@@ -123,6 +123,17 @@ namespace kr::mapgen::detail {
             if (!sim::tileIsSoil(sim::tileSurroundings(terrain, x, y, sim::HeightScale::Terrain), rules)) {
                 return false;
             }
+            // The sprite stands on the tile's top left vertex, where four tiles meet: water, a shore or
+            // rock in any of them would show the trunk in it.
+            for (std::int32_t vy = y - 1; vy <= y + 1; ++vy) {
+                for (std::int32_t vx = x - 1; vx <= x + 1; ++vx) {
+                    const std::uint8_t kind = kindByte(terrain.kindAt(vx, vy));
+                    if (kind == kindByte(TerrainKind::Water) || kind == kindByte(TerrainKind::CoastSand) ||
+                        isMount(kind)) {
+                        return false;
+                    }
+                }
+            }
             const sim::TreeType type = typeAt(x, y);
             if (type == sim::kNoTreeType || (wanted != sim::kNoTreeType && type != wanted)) {
                 return false;
