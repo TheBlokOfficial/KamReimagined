@@ -5,6 +5,7 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
+- In the map editor the right button moves the selected citizen, warrior group or animal; held and dragged, it chooses which way a citizen or group faces.
 - A side panel tab is drawn pressed only while its own page is what the panel shows, in a match and in the map editor.
 - In the map editor the ground brush paints everywhere, also under houses, roads and fields, which stay where they are.
 - In the map editor the stone, coal, iron and gold ground buttons show the amount of ore from 1 to 5, stepped with further left and right clicks; the brush lays it in its middle and less towards its rim.

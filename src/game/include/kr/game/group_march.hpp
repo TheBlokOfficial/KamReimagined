@@ -64,8 +64,44 @@ namespace kr::game {
         platform::PointerPosition at;
     };
 
-    // The direction choice: starts on a right-button press that may order the selected group, ends on the
-    // release of the button (with an order) or when it is cancelled (without one).
+    // Choosing a facing with the right button held: the image at the press point, the pointer kept near it
+    // and hidden. Presentation only.
+    class DirectionChoice {
+    public:
+        enum class State : std::uint8_t { Idle, Choosing, Chosen, Cancelled };
+
+        // Starts choosing from a right-button press at `origin`, with no direction.
+        void start(platform::PointerPosition origin) noexcept;
+        // Once a frame. Chosen: the button came up, direction() is the choice. Cancelled: a left or middle
+        // press or a lost focus. Both are returned once and end the choice; Idle while there is none.
+        [[nodiscard]] State update(const platform::Input& input);
+        // Of the last frame of the choice; none near the press point.
+        [[nodiscard]] std::optional<sim::Direction> direction() const noexcept { return m_direction; }
+        // Ends a choice in progress; nothing without one.
+        void cancel() noexcept {
+            if (m_active) {
+                release();
+            }
+        }
+        [[nodiscard]] bool active() const noexcept { return m_active; }
+        [[nodiscard]] std::optional<MarchImage> image() const noexcept;
+        // Hides or shows the system cursor and warps it as the choice asks. Call once a frame, also after
+        // the choice ended. `hideCursor` is false when there is no UI to draw the image.
+        void syncCursor(platform::Window& window, bool hideCursor);
+
+    private:
+        // The one way out: the pointer goes back to the press point, the image is hidden.
+        void release() noexcept;
+
+        bool m_active = false;
+        bool m_cursorHidden = false;
+        std::optional<sim::Direction> m_direction;
+        platform::PointerPosition m_origin;
+        std::optional<platform::PointerPosition> m_warp;
+    };
+
+    // The march's direction choice: starts on a right-button press that may order the selected group, ends
+    // on the release of the button (with an order) or when it is cancelled (without one).
     class GroupMarch {
     public:
         // Once per frame. `press` is set when the right button went down inside the map and the UI did not
@@ -88,36 +124,29 @@ namespace kr::game {
                                               const std::optional<GroupSelection>& selection,
                                               const MarchPress& press);
 
-        // Hides or shows the system cursor and warps it as the choice asks. `hideCursor` is false when
-        // there is no UI to draw the image.
-        void syncCursor(platform::Window& window, bool hideCursor);
+        // As DirectionChoice::syncCursor().
+        void syncCursor(platform::Window& window, bool hideCursor) {
+            m_choice.syncCursor(window, hideCursor);
+        }
 
         // Ends a choice in progress without an order (the pause does; Remake cancels it too).
         void cancel() noexcept {
-            if (m_active) {
-                release();
-            }
+            m_choice.cancel();
+            m_pick.reset();
         }
 
-        [[nodiscard]] bool active() const noexcept { return m_active; }
-        [[nodiscard]] std::optional<MarchImage> image() const noexcept;
+        [[nodiscard]] bool active() const noexcept { return m_choice.active(); }
+        [[nodiscard]] std::optional<MarchImage> image() const noexcept { return m_choice.image(); }
         // The tile highlighted while choosing: the one of the press.
         [[nodiscard]] const std::optional<render::TerrainPick>& pick() const noexcept { return m_pick; }
 
     private:
         void start(platform::PointerPosition origin, const sim::World& world, std::uint8_t hand,
                    const std::optional<GroupSelection>& selection, const MarchPress& press);
-        // The one way out: the pointer goes back to the press point, the image is hidden.
-        void release() noexcept;
-
-        bool m_active = false;
-        bool m_cursorHidden = false;
+        DirectionChoice m_choice;
         sim::EntityId<sim::Group> m_group;
         sim::TilePos m_target;
         std::optional<render::TerrainPick> m_pick;
-        std::optional<sim::Direction> m_direction;
-        platform::PointerPosition m_origin;
-        std::optional<platform::PointerPosition> m_warp;
     };
 
 }
