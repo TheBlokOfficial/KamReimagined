@@ -314,6 +314,41 @@ TEST_CASE("Bridges of both directions are walked from bank to bank and survive s
                     const sim::TilePos face = tile(line, middle);
                     CHECK_FALSE(cache.passable(face.x, face.y, sim::Passability::Walk));
                 }
+                // What a tile drawn from its corners shows where it meets the paving of the deck is
+                // cobbles or earth, never grass cut off by the paving's straight edge.
+                const auto drawnFromCorners = [&](std::int32_t x, std::int32_t y) {
+                    const auto i = static_cast<std::size_t>(y * terrain.width() + x);
+                    return result.map->map.look.looks[i].baseTile == data::kNoSavedLook;
+                };
+                for (const std::int32_t end : {crossing.from, crossing.to}) {
+                    for (std::int32_t line = crossing.firstLine + 1; line < crossing.lastLine; ++line) {
+                        const sim::TilePos at = tile(line, end);
+                        const bool met = drawnFromCorners(at.x, at.y) || drawnFromCorners(at.x - 1, at.y) ||
+                                         drawnFromCorners(at.x, at.y - 1) ||
+                                         drawnFromCorners(at.x - 1, at.y - 1);
+                        const sim::TerrainKind kind = terrain.kindAt(at.x, at.y);
+                        CHECK((!met || kind == sim::TerrainKind::CobbleStone ||
+                               kind == sim::TerrainKind::Dirt));
+                    }
+                }
+                if (crossing.northSouth) {
+                    continue;
+                }
+                // Behind the far parapet the deck drops in a face, and the river past it lies level:
+                // no water tile reaches up to the deck.
+                const auto level = [&](std::int32_t along, std::int32_t line) {
+                    return static_cast<std::int32_t>(sim::remakeHeightOf(terrain.heightAt(along, line)));
+                };
+                for (std::int32_t along = crossing.from + 1; along < crossing.to; ++along) {
+                    const std::int32_t foot = level(along, crossing.firstLine - 1);
+                    if (terrain.kindAt(along, crossing.firstLine - 2) == sim::TerrainKind::Water) {
+                        CHECK(std::abs(level(along, crossing.firstLine - 2) - foot) <= 3);
+                    }
+                    CHECK(level(along, crossing.firstLine) - foot >= 20);
+                    const auto face =
+                        static_cast<std::size_t>((crossing.firstLine - 1) * terrain.width() + along);
+                    CHECK(result.map->map.look.looks[face].baseTile == 206);
+                }
             }
         }
 
@@ -367,10 +402,16 @@ TEST_CASE("Tiles have their transitions, woods one tree family, and trees stand 
                 auto kinds = corners(x, y);
                 std::ranges::sort(kinds);
                 const auto count = std::distance(kinds.begin(), std::ranges::unique(kinds).begin());
-                three += count > 2 ? 1 : 0;
-                unpaired +=
-                    count == 2 && gameData().import.transitions.findCombo(kinds[0], kinds[1]) == nullptr ? 1
-                                                                                                         : 0;
+                // A bridge's tiles carry their own pictures; transitions are between corner kinds.
+                const auto& looks = result.map->map.look.looks;
+                const auto i = static_cast<std::size_t>(y * terrain.width() + x);
+                if (looks.empty() || looks[i].baseTile == data::kNoSavedLook) {
+                    three += count > 2 ? 1 : 0;
+                    unpaired +=
+                        count == 2 && gameData().import.transitions.findCombo(kinds[0], kinds[1]) == nullptr
+                            ? 1
+                            : 0;
+                }
                 if (terrain.objectAt(x, y) == sim::Terrain::kNoObject) {
                     continue;
                 }

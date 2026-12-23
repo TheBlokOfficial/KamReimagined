@@ -203,6 +203,8 @@ namespace kr::mapgen::detail {
         // Per tile: its own picture, which also decides who walks and builds there; baseTile
         // data::kNoSavedLook where the tile follows its corner kinds. Empty until the crossings are paved.
         std::vector<data::TileLook> looks;
+        // Runs of vertices to be cobbled, each outwards from the end of a bridge.
+        std::vector<std::vector<std::size_t>> paving;
     };
 
     // What the sketch asks of the passes at vertex `vertex` of its grid. The relief's scale of local rise

@@ -34,16 +34,14 @@ namespace kr::mapgen::detail {
         constexpr std::int32_t kSouthLift = 3;
 
         // Tile ids of the stone bridge pieces.
-        constexpr std::uint16_t kPlainWater = 192;
         constexpr std::uint16_t kPierWest = 198;
         constexpr std::uint16_t kPierEast = 199;
         constexpr std::uint16_t kFace = 206;
         constexpr std::uint16_t kParapet = 207;
         constexpr std::uint16_t kParapetOther = 223;
         constexpr std::uint16_t kPaving = 215;
-        constexpr std::uint16_t kPavingEdge = 39; // paving on its north half, earth on the south
-        constexpr std::int32_t kChord = 8;        // tiles to either side that give the course its direction
-        constexpr std::int32_t kHold = 707;       // per mille of a step a flow turn is kept for
+        constexpr std::int32_t kChord = 8;  // tiles to either side that give the course its direction
+        constexpr std::int32_t kHold = 707; // per mille of a step a flow turn is kept for
 
         std::uint8_t kindByte(sim::TerrainKind kind) {
             return static_cast<std::uint8_t>(kind);
@@ -266,7 +264,7 @@ namespace kr::mapgen::detail {
             }
         }
 
-        // The tiles of a bridge and of the paving at its ends.
+        // The tiles of a bridge, and the vertices its paving runs on to from each end.
         void buildBridge(const Context& context, const Crossing& crossing, core::RandomStream& random,
                          Content& content) {
             const std::int32_t size = context.size;
@@ -309,10 +307,9 @@ namespace kr::mapgen::detail {
                     put(crossing.firstLine, along, near ? kParapet : kParapetOther, near ? 0 : 2);
                     put(crossing.lastLine - 1, along, far ? kParapet : kParapetOther, far ? 2 : 0);
                     put(crossing.lastLine, along, kFace, 0);
-                    // Seen from the front, what lies past the far parapet is the river and not a shore.
-                    if (along > crossing.from && along < crossing.to - 1) {
-                        put(crossing.firstLine - 1, along, kPlainWater, 0);
-                    }
+                    // The far side drops to the river in a face of its own: a water tile there would
+                    // share its near corners with the raised deck and climb up to the parapet.
+                    put(crossing.firstLine - 1, along, kFace, 2);
                 }
                 for (std::int32_t line = crossing.firstLine + 1; line < crossing.lastLine - 1; ++line) {
                     put(line, along, kPaving, random.below(4));
@@ -331,27 +328,23 @@ namespace kr::mapgen::detail {
                 }
             }
 
-            // Paving runs on from each end and breaks off unevenly, column by column.
+            // Paving runs on from each end, unevenly line by line, short of the parapets' lines so that
+            // it narrows into the earth round it.
             for (const bool start : {true, false}) {
-                const std::int32_t facing = northSouth ? (start ? 2 : 0) : (start ? 1 : 3);
-                for (std::int32_t line = crossing.firstLine; line < crossing.lastLine; ++line) {
-                    const bool edge = line == crossing.firstLine || line == crossing.lastLine - 1;
-                    const std::int32_t depth = random.between(edge ? 1 : 2, edge ? 3 : 4);
-                    for (std::int32_t out = 1; out <= depth; ++out) {
-                        const std::int32_t along = start ? crossing.from - out : crossing.to + out - 1;
-                        if (!allOf(line, along, isDry)) {
-                            break;
-                        }
-                        if (out < depth) {
-                            put(line, along, kPaving, random.below(4));
-                        } else {
-                            put(line, along, kPavingEdge, facing);
+                for (std::int32_t line = crossing.firstLine + 1; line < crossing.lastLine; ++line) {
+                    const bool edge = line == crossing.firstLine + 1 || line == crossing.lastLine - 1;
+                    const std::int32_t depth = random.between(edge ? 0 : 1, edge ? 2 : 3);
+                    std::vector<std::size_t>& run = content.paving.emplace_back();
+                    for (std::int32_t out = 0; out <= depth; ++out) {
+                        const std::int32_t along = start ? crossing.from - out : crossing.to + out;
+                        const auto [x, y] = vertexOf(northSouth, line, along);
+                        if (x >= 0 && y >= 0 && x < side && y < side) {
+                            run.push_back(cell(side, x, y));
                         }
                     }
                 }
             }
         }
-
         void layStrip(const Crossing& crossing, const core::ValueNoise& ragged, Masks& masks) {
             for (std::int32_t line = crossing.firstLine - 1; line <= crossing.lastLine + 1; ++line) {
                 for (std::int32_t along = crossing.from - kApproach; along <= crossing.to + kApproach;
@@ -612,10 +605,10 @@ namespace kr::mapgen::detail {
                                // A step in the water's surface shows as a dark or a bright line.
                                const std::int32_t weight =
                                    std::max(kEaseWater - std::max(aside - shoulder, pastEnd(along)), 0);
-                               // A west-east bridge has no face to the north, and water sunk there
-                               // would only lie in the shade of its deck.
+                               // The far face of a west-east bridge is turned away from the viewer: the
+                               // deeper its water lies, the less of it shows behind the parapet.
                                const bool behind = !crossing.northSouth && line < crossing.firstLine;
-                               const std::int32_t below = behind ? kShoreStep : drop;
+                               const std::int32_t below = behind ? kDrop : drop;
                                lift(i, own + (level - below - own) * weight / kEaseWater);
                            }
                        });
@@ -634,7 +627,9 @@ namespace kr::mapgen::detail {
                     }
                     const bool fading = pastEnd(along) > reach - 3;
                     if (line > crossing.firstLine && line < crossing.lastLine) {
-                        set(i, fading || speck > 190 ? worn : dirt);
+                        // Plain earth at the very end of the strip, which paving meets without a third
+                        // kind between them.
+                        set(i, (fading || speck > 190) && pastEnd(along) > 0 ? worn : dirt);
                     } else if (pastEnd(along) > 1 && speck > 140) {
                         set(i, worn);
                     }
