@@ -3,6 +3,7 @@ kr_add_module(mapgen
         SOURCES
         src/accept.cpp
         src/barriers.cpp
+        src/chains.cpp
         src/document.cpp
         src/generate.cpp
         src/ground.cpp

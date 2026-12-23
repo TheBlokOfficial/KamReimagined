@@ -54,7 +54,10 @@ namespace kr::mapgen {
         Range riverWidth; // vertices
         Range ridgeWidth; // vertices
         std::int32_t bend = 0;
-        Range openingWidth; // walkable tiles
+        Range mainRiverWidth; // vertices, of a river that is the map's main feature
+        Range mainRidgeWidth; // vertices, of a ridge that is the map's main feature
+        Range waterShare;     // per mille of the tiles the rivers aim at, from the driest map to the wettest
+        Range openingWidth;   // walkable tiles
         std::int32_t openingSpacing = 0;
         std::array<DepositNumbers, 4> deposits{};
         std::int32_t walkTolerance = 0;
