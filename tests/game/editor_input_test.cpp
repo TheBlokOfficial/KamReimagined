@@ -87,7 +87,11 @@ TEST_CASE("a stroke ends when its tool is hidden, and without a tool a left clic
 TEST_CASE("the right button does nothing with the ground tool and does not block the left one",
           "[game][editor]") {
     const kr::mapdoc::BrushArea area;
-    const kr::game::KindTool tool(area);
+    const kr::data::ObjectGroups groups;
+    const kr::data::MapElements elements{};
+    const kr::sim::TreeRules trees;
+    const kr::game::ObjectTool objects(area, groups, elements, trees);
+    const kr::game::KindTool tool(area, objects);
     MapPointer pointer;
     Input input;
     frame(input, MouseButton::Right, true);

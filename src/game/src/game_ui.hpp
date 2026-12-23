@@ -19,6 +19,7 @@
 #include <kr/render/ui_atlas.hpp>
 #include <kr/render/ui_draw_list.hpp>
 #include <kr/render/ui_renderer.hpp>
+#include <kr/sim/tree_growth.hpp>
 #include <kr/ui/ui_scale.hpp>
 
 #include <array>
@@ -96,6 +97,13 @@ namespace kr::game {
         // called, and one whose tile is missing or not 32 x 32 stays blank.
         void setTerrainPictures(std::span<const data::TerrainBaseTile> baseTiles,
                                 std::span<const data::RxxSprite> tileset);
+
+        // Fills the atlas's pictures of the map objects: that of object n is the first frame of
+        // `elements[n]`, taken from `trees` (Trees.rxx) and fitted to the picture's square. A stage of a
+        // tree is shrunk as much as the full-grown tree it becomes, so a young one looks small. An object
+        // with no sprite stays blank.
+        void setObjectPictures(std::span<const data::MapElement> elements,
+                               std::span<const data::RxxSprite> trees, const sim::TreeRules& treeRules);
 
         // The UI scale the player chose (DisplaySettings::uiScale); takes effect at the next frameScale().
         void setChosenScale(int scale) noexcept { m_chosenScale = scale; }

@@ -1,5 +1,6 @@
 #include "terrain_page.hpp"
 
+#include "editor_icons.hpp"
 #include "player_selector.hpp"
 #include "tile_line.hpp"
 
@@ -17,10 +18,6 @@
 namespace kr::game {
 
     namespace {
-
-        // An odd size, so it is centred on the tile under the pointer.
-        constexpr mapdoc::BrushArea kTreeArea{.shape = mapdoc::Shape::Circle, .size = 5};
-        constexpr std::uint8_t kTreeDensityPercent = 50;
 
         constexpr std::uint32_t kTitleText = 368; // "Terrain editing", with no tool in hand
         constexpr std::uint32_t kSizeText = 376;  // "Slide to change brush size"
@@ -69,6 +66,47 @@ namespace kr::game {
             mapdoc::HeightMode::Raise, mapdoc::HeightMode::Flatten, mapdoc::HeightMode::Smooth,
             mapdoc::HeightMode::Constant};
         constexpr std::int32_t kSpeedWheelStep = 5; // height units a second for a notch with Shift
+        constexpr int kCheckboxHeight = 18;
+        // The object page: the categories in two rows, the replace checkbox, then the grid of the chosen
+        // category, which for the trees is one row of ages.
+        constexpr int kCategoryY = kSliderHeight + ui::kSidePageGap;
+        constexpr int kReplaceY = 120;
+        constexpr int kCellY = 146;
+        // The percent of tiles each density stands for.
+        constexpr std::array<std::uint8_t, kObjectDensities> kDensityPercents{5, 10, 20, 35, 50};
+        constexpr int kDefaultDensity = 2;
+        constexpr int kDefaultTreeDensity = 3;
+        // In TreeStage's order.
+        constexpr std::array<std::uint32_t, 5> kAgeTexts{data::kTextEditorAgeYoung,
+                                                         data::kTextEditorAgeMedium, data::kTextEditorAgeBig,
+                                                         data::kTextEditorAgeFull, data::kTextEditorAgeMixed};
+        constexpr std::array<std::uint32_t, kObjectCategories> kCategoryTexts{
+            data::kTextEditorTrees,     data::kTextEditorMixed,  data::kTextEditorFlowers,
+            data::kTextEditorMushrooms, data::kTextEditorStumps, data::kTextEditorDeadwood,
+            data::kTextEditorStones,    data::kTextEditorBushes, data::kTextEditorCactus,
+            data::kTextEditorRuins};
+
+        // The species whose pictures stand for the trees: the first whose four stages all differ.
+        std::uint8_t shownSapling(const sim::TreeRules& trees) {
+            using Stage = mapdoc::TreeStage;
+            for (int id = 0; id < 256; ++id) {
+                const auto sapling = static_cast<std::uint8_t>(id);
+                if (!trees.isSapling(sapling)) {
+                    continue;
+                }
+                const auto at = [&](Stage stage) { return mapdoc::treeStageObject(trees, sapling, stage); };
+                if (at(Stage::Young) != at(Stage::Medium) && at(Stage::Medium) != at(Stage::Big) &&
+                    at(Stage::Big) != at(Stage::Full)) {
+                    return sapling;
+                }
+            }
+            return 0;
+        }
+
+        ui::Box cellBox(int y, int index) {
+            return {kSwatchX + index % kSwatchColumns * kSwatchStep, y + index / kSwatchColumns * kSwatchStep,
+                    kSwatchSize, kSwatchSize};
+        }
 
         using Kind = sim::TerrainKind;
         // The kinds offered, a family to a row and `Custom` ending a row early. The last row is what lies
@@ -137,6 +175,7 @@ namespace kr::game {
     void KindTool::press(EditorSession& session, sim::TilePos, platform::MouseButton) {
         m_painting = !m_picking && m_kind.has_value();
         m_lastSample.reset();
+        ++m_scatterSeed;
         if (m_picking) {
             const sim::TerrainView terrain = session.display.world().terrainView();
             const auto kind =
@@ -153,7 +192,11 @@ namespace kr::game {
             return;
         }
         const sim::TilePos to = centreOf(session, tile);
-        const mapdoc::Brush brush{mapdoc::KindBrush{.kind = *m_kind, .amount = amount(*m_kind)}};
+        mapdoc::KindBrush kind{.kind = *m_kind, .amount = amount(*m_kind)};
+        if (m_scatter) {
+            kind.scatter = m_objects.kindScatter(m_scatterSeed);
+        }
+        const mapdoc::Brush brush{kind};
         // The wheel may resize the brush mid-stroke; a line cannot run from a tile to a vertex.
         if (m_lastOnVertex != onVertex()) {
             m_lastSample.reset();
@@ -248,29 +291,150 @@ namespace kr::game {
         }
     }
 
-    void TreeTool::press(EditorSession&, sim::TilePos, platform::MouseButton button) {
+    ObjectTool::ObjectTool(const mapdoc::BrushArea& area, const data::ObjectGroups& groups,
+                           const data::MapElements& elements, const sim::TreeRules& trees)
+        : m_area(area), m_groups(groups), m_trees(trees) {
+        m_densities.fill(kDefaultDensity);
+        m_densities[kTreeCategory] = kDefaultTreeDensity;
+        m_objects[kMixedCategory] = mapdoc::mixedObjects(groups, elements, trees);
+        for (std::size_t i = 0; i < groups.groups.size(); ++i) {
+            std::vector<std::uint8_t>& list = m_objects[i + 2];
+            // A group lists an object again to have it drawn more often.
+            for (const std::uint8_t id : groups.groups[i].objects) {
+                if (data::isPlaceableObject(elements, id) && std::ranges::find(list, id) == list.end()) {
+                    list.push_back(id);
+                }
+            }
+        }
+    }
+
+    void ObjectTool::chooseCategory(int category, int step) noexcept {
+        if (category != m_category) {
+            m_category = category;
+            m_picked.reset();
+            m_gridPage = 0;
+        } else if (m_picked) {
+            m_picked.reset();
+        } else {
+            int& density = m_densities[static_cast<std::size_t>(category)];
+            density = 1 + (density - 1 + step + kObjectDensities) % kObjectDensities;
+        }
+    }
+
+    void ObjectTool::togglePicked(std::uint8_t object) noexcept {
+        if (m_picked == object) {
+            m_picked.reset();
+        } else {
+            m_picked = object;
+        }
+    }
+
+    void ObjectTool::nextGridPage() noexcept {
+        // The last cell of a paged grid turns the page.
+        constexpr int perPage = kSwatchColumns * kSwatchColumns - 1;
+        const auto count = static_cast<int>(objects(m_category).size());
+        m_gridPage = (m_gridPage + 1) % std::max(1, (count + perPage - 1) / perPage);
+    }
+
+    std::uint8_t ObjectTool::densityPercent() const noexcept {
+        return kDensityPercents[static_cast<std::size_t>(density(m_category) - 1)];
+    }
+
+    mapdoc::KindScatter ObjectTool::kindScatter(std::uint32_t seed) const noexcept {
+        return {.groups = &m_groups, .densityPercent = densityPercent(), .stage = m_stage, .seed = seed};
+    }
+
+    mapdoc::Brush ObjectTool::brush() const noexcept {
+        if (m_erase) {
+            return mapdoc::ObjectBrush{};
+        }
+        if (m_picked) {
+            return mapdoc::ObjectBrush{.object = *m_picked};
+        }
+        if (m_category == kTreeCategory) {
+            return mapdoc::TreeBrush{.densityPercent = densityPercent(),
+                                     .seed = m_strokeSeed,
+                                     .stage = m_stage,
+                                     .replace = m_replace};
+        }
+        mapdoc::ScatterBrush scatter{
+            .densityPercent = densityPercent(), .seed = m_strokeSeed, .replace = m_replace};
+        if (m_category == kMixedCategory) {
+            scatter.mixed = &m_groups;
+        } else {
+            const data::ObjectGroup& group = m_groups.groups[static_cast<std::size_t>(m_category - 2)];
+            scatter.objects = group.objects;
+            scatter.ground = group.ground;
+            scatter.kinds = group.kinds;
+        }
+        return scatter;
+    }
+
+    void ObjectTool::pickAt(const EditorSession& session, sim::TilePos tile) noexcept {
+        const std::uint8_t object = session.document.data().map.terrain.objectAt(tile.x, tile.y);
+        if (m_trees.startAge(object) != 0) {
+            m_category = kTreeCategory;
+            m_picked.reset();
+            m_gridPage = 0;
+            return;
+        }
+        for (int category = kMixedCategory; category < kObjectCategories; ++category) {
+            const std::vector<std::uint8_t>& list = objects(category);
+            const auto found = std::ranges::find(list, object);
+            if (found == list.end()) {
+                continue;
+            }
+            constexpr int cells = kSwatchColumns * kSwatchColumns;
+            m_category = category;
+            m_picked = object;
+            m_gridPage = std::ssize(list) > cells ? static_cast<int>(found - list.begin()) / (cells - 1) : 0;
+            return;
+        }
+    }
+
+    void ObjectTool::press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) {
         m_erase = button == platform::MouseButton::Right;
+        m_painting = m_erase || !m_picking;
         m_lastSample.reset();
         ++m_strokeSeed;
+        if (!m_painting) {
+            pickAt(session, tile);
+        }
     }
 
-    void TreeTool::drag(EditorSession& session, sim::TilePos tile, std::int32_t elapsedMs) {
-        const mapdoc::Brush brush =
-            m_erase ? mapdoc::Brush{mapdoc::ObjectBrush{}}
-                    : mapdoc::Brush{
-                          mapdoc::TreeBrush{.densityPercent = kTreeDensityPercent, .seed = m_strokeSeed}};
-        forEachOnLine(m_lastSample, tile, [&](sim::TilePos centre) {
-            mapdoc::paint(session.document.openStroke(), session.display.world(), brush, kTreeArea, centre,
+    void ObjectTool::drag(EditorSession& session, sim::TilePos tile, std::int32_t elapsedMs) {
+        if (!m_painting) {
+            return;
+        }
+        const sim::TilePos to = onVertex() ? session.vertex : tile;
+        // The wheel may resize the brush mid-stroke; a line cannot run from a tile to a vertex.
+        if (m_lastOnVertex != onVertex()) {
+            m_lastSample.reset();
+            m_lastOnVertex = onVertex();
+        }
+        const mapdoc::Brush painted = brush();
+        mapdoc::BrushArea area = m_area;
+        if (stamping()) {
+            area.size = 0;
+        }
+        forEachOnLine(m_lastSample, to, [&](sim::TilePos centre) {
+            mapdoc::paint(session.document.openStroke(), session.display.world(), painted, area, centre,
                           elapsedMs, m_erase);
         });
-        m_lastSample = tile;
+        m_lastSample = to;
     }
 
-    void TreeTool::drawCursor(const EditorSession& session, render::TerrainRenderer&,
-                              const render::TerrainCamera&, render::Viewport, sim::TilePos tile,
-                              render::MapDrawList& overlay) const {
-        addBrushOutline(overlay, session.display.world().terrainView(), kTreeArea.shape, tileCentre(tile),
-                        kTreeArea.size * kHalfTile);
+    void ObjectTool::drawCursor(const EditorSession& session, render::TerrainRenderer&,
+                                const render::TerrainCamera&, render::Viewport, sim::TilePos tile,
+                                render::MapDrawList& overlay) const {
+        const sim::TerrainView terrain = session.display.world().terrainView();
+        if (stamping()) {
+            addBrushOutline(overlay, terrain, mapdoc::Shape::Square, tileCentre(tile), kHalfTile);
+            return;
+        }
+        addBrushOutline(overlay, terrain, m_area.shape,
+                        onVertex() ? vertexPoint(session.vertex) : tileCentre(tile),
+                        std::max(m_area.size, 1) * kHalfTile);
     }
 
     bool isPaletteKind(std::uint8_t number) noexcept {
@@ -293,7 +457,10 @@ namespace kr::game {
         }
     }
 
-    TerrainPage::TerrainPage(ui::UiTree& tree, const data::LocalizedTexts& texts) : EditorPage(tree) {
+    TerrainPage::TerrainPage(ui::UiTree& tree, const data::LocalizedTexts& texts,
+                             const data::ObjectGroups& groups, const data::MapElements& elements,
+                             const sim::TreeRules& trees)
+        : EditorPage(tree), m_objects(m_area, groups, elements, trees) {
         m_noToolTitle = texts.text(kTitleText);
         m_amountNote = texts.text(data::kTextEditorDepositAmount);
         m_title = addTitle(tree, m_noToolTitle);
@@ -346,6 +513,11 @@ namespace kr::game {
             }
         }
 
+        // Scattering objects while painting, with the object page's choices.
+        m_scatter = tree.addCheckbox({0, 314, ui::kSidePageWidth, kCheckboxHeight},
+                                     texts.text(data::kTextEditorAddObjects), m_kindControls);
+        tree.control(m_scatter).wrap = true;
+
         m_heightControls = tree.addPanel({0, 0, ui::kSidePageWidth, ui::kSidePageHeight}, root());
         const auto addSlider = [&](int y, std::int32_t max, std::string caption) {
             const ui::ControlId bar = tree.addTrackBar({0, y, ui::kSidePageWidth, kSliderHeight},
@@ -364,6 +536,130 @@ namespace kr::game {
         // What each button does; smoothing and the fixed height have no such line.
         tree.setRadioItemHints(m_modes, {texts.text(kRaiseLowerText), texts.text(kRoughenText)});
         m_level = addSlider(kLevelY, sim::Terrain::kMaxHeight, texts.text(data::kTextEditorLevel));
+        addObjectControls(tree, texts, trees);
+    }
+
+    void TerrainPage::addObjectControls(ui::UiTree& tree, const data::LocalizedTexts& texts,
+                                        const sim::TreeRules& trees) {
+        m_densityNote = texts.text(data::kTextEditorDensity);
+        m_objectControls = tree.addPanel({0, 0, ui::kSidePageWidth, ui::kSidePageHeight}, root());
+        const std::uint8_t sapling = shownSapling(trees);
+        const auto treePicture = [&](mapdoc::TreeStage stage) {
+            return objectPicture(tree, mapdoc::treeStageObject(trees, sapling, stage));
+        };
+        for (int category = 0; category < kObjectCategories; ++category) {
+            const auto i = static_cast<std::size_t>(category);
+            render::UiSpriteId picture = render::kNoUiSprite;
+            if (category == kTreeCategory) {
+                picture = treePicture(mapdoc::TreeStage::Full);
+            } else if (!m_objects.objects(category).empty()) {
+                picture = objectPicture(tree, m_objects.objects(category).front());
+            }
+            m_categories[i] = tree.addFlatButton(cellBox(kCategoryY, category), picture, m_objectControls);
+            m_categoryNames[i] = texts.text(kCategoryTexts[i]);
+        }
+        // After the buttons, so each digit lies over its own.
+        for (int category = 0; category < kObjectCategories; ++category) {
+            const ui::Box box = cellBox(kCategoryY, category);
+            m_densityDigits[static_cast<std::size_t>(category)] =
+                tree.addLabel({box.x, box.y + kSwatchSize - ui::kSidePageTitleHeight, kSwatchSize - 3,
+                               ui::kSidePageTitleHeight},
+                              {}, ui::FontId::Outline, m_objectControls, ui::TextAlign::Right);
+        }
+        m_replace = tree.addCheckbox({0, kReplaceY, ui::kSidePageWidth, kCheckboxHeight + 2},
+                                     texts.text(data::kTextEditorReplaceObjects), m_objectControls);
+        tree.control(m_replace).wrap = true;
+        for (int cell = 0; cell < kObjectCells; ++cell) {
+            m_cells[static_cast<std::size_t>(cell)] =
+                tree.addFlatButton(cellBox(kCellY, cell), render::kNoUiSprite, m_objectControls);
+        }
+        for (int age = 0; age < kAgeButtons; ++age) {
+            const auto i = static_cast<std::size_t>(age);
+            const auto stage = static_cast<mapdoc::TreeStage>(age);
+            const bool mixed = stage == mapdoc::TreeStage::Mixed;
+            m_ages[i] = tree.addFlatButton(
+                cellBox(kCellY, age), mixed ? render::kNoUiSprite : treePicture(stage), m_objectControls);
+            tree.control(m_ages[i]).hint =
+                texts.text(data::kTextEditorTreeAge) + ": " + texts.text(kAgeTexts[i]);
+            if (mixed) {
+                // No one picture shows every age.
+                tree.control(m_ages[i]).text = "?";
+                tree.control(m_ages[i]).font = ui::FontId::Outline;
+            }
+        }
+    }
+
+    void TerrainPage::clickObjects(const ui::UiClick& click) {
+        const bool left = click.button == platform::MouseButton::Left;
+        if (const auto category = std::ranges::find(m_categories, click.control);
+            category != m_categories.end()) {
+            m_objects.chooseCategory(static_cast<int>(category - m_categories.begin()), left ? 1 : -1);
+            return;
+        }
+        if (!left) {
+            return;
+        }
+        if (const auto age = std::ranges::find(m_ages, click.control); age != m_ages.end()) {
+            m_objects.setStage(static_cast<mapdoc::TreeStage>(age - m_ages.begin()));
+        } else if (const auto cell = std::ranges::find(m_cells, click.control); cell != m_cells.end()) {
+            const std::vector<std::uint8_t>& list = m_objects.objects(m_objects.category());
+            const bool paged = std::ssize(list) > kObjectCells;
+            const int slot = static_cast<int>(cell - m_cells.begin());
+            if (paged && slot == kObjectCells - 1) {
+                m_objects.nextGridPage();
+                return;
+            }
+            const int at = slot + (paged ? m_objects.gridPage() * (kObjectCells - 1) : 0);
+            if (at < std::ssize(list)) {
+                m_objects.togglePicked(list[static_cast<std::size_t>(at)]);
+            }
+        }
+    }
+
+    void TerrainPage::refreshObjects(ui::UiTree& tree) {
+        const int chosen = m_objects.category();
+        for (int category = 0; category < kObjectCategories; ++category) {
+            const auto i = static_cast<std::size_t>(category);
+            tree.control(m_categories[i]).down = category == chosen;
+            const std::string density = std::to_string(m_objects.density(category));
+            tree.control(m_densityDigits[i]).text = density;
+            std::string hint = m_categoryNames[i];
+            if (category == chosen) {
+                std::string note = m_densityNote;
+                if (const std::size_t at = note.find("%d"); at != std::string::npos) {
+                    note.replace(at, 2, density);
+                }
+                hint += note;
+            }
+            tree.control(m_categories[i]).hint = std::move(hint);
+        }
+        tree.control(m_replace).value = m_objects.replace() ? 1 : 0;
+
+        for (std::size_t i = 0; i < m_ages.size(); ++i) {
+            tree.control(m_ages[i]).visible = chosen == kTreeCategory;
+            tree.control(m_ages[i]).down = i == static_cast<std::size_t>(m_objects.stage());
+        }
+        const std::vector<std::uint8_t>& list = m_objects.objects(chosen);
+        const bool paged = std::ssize(list) > kObjectCells;
+        const int first = paged ? m_objects.gridPage() * (kObjectCells - 1) : 0;
+        for (int slot = 0; slot < kObjectCells; ++slot) {
+            ui::Control& cell = tree.control(m_cells[static_cast<std::size_t>(slot)]);
+            const bool more = paged && slot == kObjectCells - 1;
+            const int at = first + slot;
+            cell.visible = more || at < std::ssize(list);
+            cell.text = more ? ">" : "";
+            cell.font = ui::FontId::Outline;
+            if (more || !cell.visible) {
+                cell.sprite = render::kNoUiSprite;
+                cell.hint.clear();
+                cell.down = false;
+                continue;
+            }
+            const std::uint8_t object = list[static_cast<std::size_t>(at)];
+            cell.sprite = objectPicture(tree, object);
+            cell.hint = std::to_string(object);
+            cell.down = m_objects.picked() == object;
+        }
     }
 
     MapTool* TerrainPage::tool() noexcept {
@@ -376,7 +672,7 @@ namespace kr::game {
         case Tool::Height:
             return &m_heights;
         case Tool::Object:
-            return &m_trees;
+            return &m_objects;
         }
         return nullptr;
     }
@@ -394,6 +690,7 @@ namespace kr::game {
                 }
                 continue;
             }
+            clickObjects(click);
             if (!left) {
                 continue;
             }
@@ -429,14 +726,21 @@ namespace kr::game {
                 m_heights.setMode(kModes[static_cast<std::size_t>(change.index)]);
             }
         }
+        for (const ui::UiCheckChange& change : update.checkChanges) {
+            if (change.control == m_replace) {
+                m_objects.setReplace(change.checked);
+            } else if (change.control == m_scatter) {
+                m_kinds.setScatter(change.checked);
+            }
+        }
         const bool picking = input.isDown(platform::Key::Alt);
+        m_objects.setPicking(picking);
         m_kinds.setPicking(picking);
         m_heights.setPicking(picking);
         // Over the map only: the wheel over the panel or a box over the map is theirs.
-        const bool sized = m_chosen == Tool::Kind || m_chosen == Tool::Height;
         const bool ctrl = input.isDown(platform::Key::Ctrl);
         const bool shift = m_chosen == Tool::Height && input.isDown(platform::Key::Shift);
-        if (m_inHand && sized && !update.captured && (ctrl || shift)) {
+        if (m_inHand && !update.captured && (ctrl || shift)) {
             m_wheel += input.scroll().y;
             const float steps = std::trunc(m_wheel);
             m_wheel -= steps;
@@ -469,8 +773,10 @@ namespace kr::game {
         }
         tree.control(m_title).text =
             m_inHand ? m_toolTitles[static_cast<std::size_t>(m_chosen)] : m_noToolTitle;
-        tree.control(m_brushControls).visible =
-            m_inHand && (m_chosen == Tool::Kind || m_chosen == Tool::Height);
+        tree.control(m_brushControls).visible = m_inHand;
+        tree.control(m_objectControls).visible = m_inHand && m_chosen == Tool::Object;
+        tree.control(m_scatter).value = m_kinds.scatter() ? 1 : 0;
+        refreshObjects(tree);
         tree.control(m_kindControls).visible = m_inHand && m_chosen == Tool::Kind;
         tree.control(m_heightControls).visible = m_inHand && m_chosen == Tool::Height;
 

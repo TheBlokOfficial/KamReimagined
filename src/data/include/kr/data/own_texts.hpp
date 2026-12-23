@@ -111,6 +111,27 @@ namespace kr::data {
     // What the hint of the editor's ore ground buttons adds after the name: %d the amount laid in the
     // middle of the brush, then %d the largest amount.
     inline constexpr std::uint32_t kTextEditorDepositAmount = kOwnTextBase + 270;
+    // The map editor's object page: the categories, what the chosen category's hint adds (%d its density),
+    // the replace checkbox, the tree ages, and the ground page's checkbox that scatters objects.
+    inline constexpr std::uint32_t kTextEditorTrees = kOwnTextBase + 271;
+    inline constexpr std::uint32_t kTextEditorMixed = kOwnTextBase + 272;
+    inline constexpr std::uint32_t kTextEditorFlowers = kOwnTextBase + 273;
+    inline constexpr std::uint32_t kTextEditorMushrooms = kOwnTextBase + 274;
+    inline constexpr std::uint32_t kTextEditorStumps = kOwnTextBase + 275;
+    inline constexpr std::uint32_t kTextEditorDeadwood = kOwnTextBase + 276;
+    inline constexpr std::uint32_t kTextEditorStones = kOwnTextBase + 277;
+    inline constexpr std::uint32_t kTextEditorBushes = kOwnTextBase + 278;
+    inline constexpr std::uint32_t kTextEditorCactus = kOwnTextBase + 279;
+    inline constexpr std::uint32_t kTextEditorRuins = kOwnTextBase + 280;
+    inline constexpr std::uint32_t kTextEditorDensity = kOwnTextBase + 281;
+    inline constexpr std::uint32_t kTextEditorReplaceObjects = kOwnTextBase + 282;
+    inline constexpr std::uint32_t kTextEditorTreeAge = kOwnTextBase + 283;
+    inline constexpr std::uint32_t kTextEditorAgeYoung = kOwnTextBase + 284;
+    inline constexpr std::uint32_t kTextEditorAgeMedium = kOwnTextBase + 285;
+    inline constexpr std::uint32_t kTextEditorAgeBig = kOwnTextBase + 286;
+    inline constexpr std::uint32_t kTextEditorAgeFull = kOwnTextBase + 287;
+    inline constexpr std::uint32_t kTextEditorAgeMixed = kOwnTextBase + 288;
+    inline constexpr std::uint32_t kTextEditorAddObjects = kOwnTextBase + 289;
 
     // The map editor's menu page: the question before deleting a map and why renaming or deleting one
     // failed. %s is the map's name in the question, the reason in the others.

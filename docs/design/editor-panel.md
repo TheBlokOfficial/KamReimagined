@@ -158,7 +158,7 @@ page uses.
 
 | Page | Element | x | y | w x h | Notes |
 |---|---|---|---|---|---|
-| every tool | track bar "Pędzel": Painting 0..32, the side in tiles (0 is one vertex; default 5); Height 0..16, the radius around a vertex | 9 | 0 | 130x40 | 20 + 20 caption |
+| every tool | track bar "Pędzel": Painting and Objects 0..32, the side in tiles (0 is one vertex when painting, one tile for objects; default 5); Height 0..16, the radius around a vertex | 9 | 0 | 130x40 | 20 + 20 caption |
 | | circle, square | 145, 168 | 19 | 21x21 | flat field, GUI sprites 592, 593; as large as a player square |
 | Height (ends 268) | track bar "Nachylenie" 1..15, default 5 | 9 | 46 | 180x40 | |
 | | track bar "Szybkość" 1..255, default 40 | 9 | 92 | 180x40 | |
@@ -167,10 +167,25 @@ page uses.
 
 | Page | Rows below the brush |
 |---|---|
-| Painting | [ground swatches](#ground-swatches) |
-| Objects | the tree brush, with no control; no density control in the first release. Planned: a flat 32x32 grid from 46, 5 columns, up to 6 rows, then paged; the first cell is "erase" |
+| Painting | [ground swatches](#ground-swatches); at 314 the checkbox "Dodaj obiekty", off by default |
+| Objects | [objects page](#objects-page) |
 
-The Objects page has no brush size. TODO: which objects its grid offers and their pictures.
+### Objects page
+
+Buttons are 34x34 at a step of 36 both ways (x = 10 + 36c, c 0..4), as the swatches.
+
+| Rows | What |
+|---|---|
+| 46, 82 | the ten categories: trees, mixed, flowers, mushrooms, stumps, deadwood, stones, bushes, cacti, ruins; one is chosen. Each shows its density 1..5 in the lower right corner (5, 10, 20, 35, 50 % of tiles; default 2, trees 3) |
+| 120 | checkbox "Zastąp obiekty": the brush first removes every object of its area |
+| 146 (trees) | the age: young, medium, big, full-grown, each a picture of that stage of one species at a common scale, and "?" for mixed (default) |
+| 146..290 (others) | the objects of the category, 5 x 5; with more than 25, pages of 24 and ">" in the last cell |
+
+A first click on a category takes it; further ones step its density, left up and right down, wrapping. A picked object is
+stamped on the tile under the pointer, ignoring size, density and replace; a second click on it, or on a category, lets
+it go. Right drag erases. Alt and a left click take the category and object under the pointer. "Dodaj obiekty" on the
+Painting page scatters the objects that suit the painted ground, and trees, at the chosen category's density and the
+trees' age.
 
 ### Ground swatches
 
@@ -312,7 +327,7 @@ named `<name>_<size>.png`.
 - The team fields are not a control the match has.
 - Kind 22 (abyss) is a plain black tile; the 1 px outline is weak on the brightest sand and snow tiles.
 - With one row of players there is bare stone between the squares and the tabs.
-- Not yet seen in a picture: hover, hint bar, a map with 25 to 27 players, and the Objects page.
+- Not yet seen in a picture: hover, hint bar, a map with 25 to 27 players.
 - The number captions of the Units page sit tight over their fields.
 - The red mark hides a small animal under it.
 

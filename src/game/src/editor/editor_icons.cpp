@@ -4,6 +4,7 @@
 
 #include <stb_image.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <fstream>
@@ -88,6 +89,60 @@ namespace kr::game {
 
     render::UiSpriteId editorIcon(const ui::UiTree& tree, EditorIcon icon) noexcept {
         return tree.picture(sim::kTerrainKindCount + static_cast<std::size_t>(icon));
+    }
+
+    render::UiSpriteId objectPicture(const ui::UiTree& tree, std::uint8_t object) noexcept {
+        return tree.picture(sim::kTerrainKindCount + static_cast<std::size_t>(EditorIcon::Count) + object);
+    }
+
+    data::RxxSprite fitObjectPicture(const data::RxxSprite& sprite, int scaleSide) {
+        data::RxxSprite picture;
+        picture.present = true;
+        picture.width = kObjectPictureSize;
+        picture.height = kObjectPictureSize;
+        picture.rgba.assign(std::size_t{kObjectPictureSize} * kObjectPictureSize * 4, 0);
+        const int width = sprite.width;
+        const int height = sprite.height;
+        if (width == 0 || height == 0) {
+            return picture;
+        }
+        const int longer = std::max({width, height, scaleSide, kObjectPictureSize});
+        const int shownWidth = std::max(1, width * kObjectPictureSize / longer);
+        const int shownHeight = std::max(1, height * kObjectPictureSize / longer);
+        for (int y = 0; y < shownHeight; ++y) {
+            for (int x = 0; x < shownWidth; ++x) {
+                // The mean of the source pixels this one covers, colours weighted by their alpha, so the
+                // clear pixels around the drawing do not darken its edge.
+                const int x0 = x * width / shownWidth;
+                const int y0 = y * height / shownHeight;
+                const int x1 = std::max(x0 + 1, (x + 1) * width / shownWidth);
+                const int y1 = std::max(y0 + 1, (y + 1) * height / shownHeight);
+                std::array<std::uint32_t, 3> colour{};
+                std::uint32_t alpha = 0;
+                for (int sy = y0; sy < y1; ++sy) {
+                    for (int sx = x0; sx < x1; ++sx) {
+                        const std::uint8_t* from =
+                            &sprite.rgba[static_cast<std::size_t>(sy * width + sx) * 4];
+                        for (std::size_t i = 0; i < 3; ++i) {
+                            colour[i] += std::uint32_t{from[i]} * from[3];
+                        }
+                        alpha += from[3];
+                    }
+                }
+                if (alpha == 0) {
+                    continue;
+                }
+                const int atX = (kObjectPictureSize - shownWidth) / 2 + x;
+                const int atY = (kObjectPictureSize - shownHeight) / 2 + y;
+                std::uint8_t* to =
+                    &picture.rgba[static_cast<std::size_t>(atY * kObjectPictureSize + atX) * 4];
+                for (std::size_t i = 0; i < 3; ++i) {
+                    to[i] = static_cast<std::uint8_t>(colour[i] / alpha);
+                }
+                to[3] = static_cast<std::uint8_t>(alpha / static_cast<std::uint32_t>((x1 - x0) * (y1 - y0)));
+            }
+        }
+        return picture;
     }
 
 }

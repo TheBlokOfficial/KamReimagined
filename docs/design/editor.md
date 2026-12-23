@@ -27,7 +27,7 @@ The order is the order of work wherever the slices leave a choice.
 | 6 | Players: slots in use, colour, start, team, human or AI | yes | B3 |
 | 7 | Start base: finished houses, roads, fields, vineyards | yes | B1 |
 | 8 | Deposits: stone, coal, iron, gold; fish | yes | A3 |
-| 9 | Trees, objects, erase; no density control in the first release | yes | A3 |
+| 9 | Trees by age, every placeable object by category (scattered or stamped one by one), density 1..5 per category, replace, right drag erases, objects scattered while painting ground; [the page](editor-panel.md#objects-page) | yes | A3 |
 | 10 | Start wares, units, groups, animals; editing a placed house or group | yes | B2 |
 | 10a | Locks of houses, units and trade per player | yes | B1c |
 | 11 | [Map problems](#map-problems): what stops the map from starting or painting made invalid | no | C2 |

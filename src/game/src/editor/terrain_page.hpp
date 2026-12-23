@@ -4,6 +4,7 @@
 #include "editor_page.hpp"
 
 #include <kr/data/localized_texts.hpp>
+#include <kr/data/object_groups.hpp>
 #include <kr/game/application.hpp>
 #include <kr/mapdoc/brush.hpp>
 #include <kr/sim/terrain_kind.hpp>
@@ -20,13 +21,97 @@ namespace kr::game {
     inline constexpr std::array<sim::TerrainKind, 4> kOreKinds{
         sim::TerrainKind::Stone, sim::TerrainKind::Coal, sim::TerrainKind::Iron, sim::TerrainKind::Gold};
 
+    // The categories of the object page, in button order: trees, the mix, then the groups of
+    // data::ObjectGroups.
+    inline constexpr int kObjectCategories = 2 + static_cast<int>(data::kObjectGroupCount);
+    inline constexpr int kTreeCategory = 0;
+    inline constexpr int kMixedCategory = 1;
+    // The densities a category can be scattered at, numbered from 1.
+    inline constexpr int kObjectDensities = 5;
+
+    // Scatters the chosen category of map objects along the drag with the left button, or stamps the picked
+    // object on the tile under the pointer; the right button removes objects. A press while picking takes
+    // the category and object under the pointer instead of painting.
+    class ObjectTool final : public MapTool {
+    public:
+        // All four must outlive the tool; `area` is the brush the page's tools share.
+        ObjectTool(const mapdoc::BrushArea& area, const data::ObjectGroups& groups,
+                   const data::MapElements& elements, const sim::TreeRules& trees);
+        void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) override;
+        void drag(EditorSession& session, sim::TilePos tile, std::int32_t elapsedMs) override;
+        void leave() override { m_lastSample.reset(); }
+        void release(EditorSession&) override { m_erase = false; }
+        [[nodiscard]] bool takesWheel() const noexcept override { return true; }
+        void drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
+                        const render::TerrainCamera& camera, render::Viewport view, sim::TilePos tile,
+                        render::MapDrawList& overlay) const override;
+
+        [[nodiscard]] int category() const noexcept { return m_category; }
+        // A click on the button of `category`: takes it, or lets go of the picked object; on the category
+        // already in use with no object picked, moves its density by `step`, wrapping.
+        void chooseCategory(int category, int step) noexcept;
+        // 1..kObjectDensities.
+        [[nodiscard]] int density(int category) const noexcept {
+            return m_densities[static_cast<std::size_t>(category)];
+        }
+        // The objects the category offers one by one, each once; none for the trees.
+        [[nodiscard]] const std::vector<std::uint8_t>& objects(int category) const noexcept {
+            return m_objects[static_cast<std::size_t>(category)];
+        }
+        [[nodiscard]] std::optional<std::uint8_t> picked() const noexcept { return m_picked; }
+        // Picks `object` of the chosen category, or lets go of it when it is the picked one.
+        void togglePicked(std::uint8_t object) noexcept;
+        // Which part of objects(category()) the grid shows, from 0.
+        [[nodiscard]] int gridPage() const noexcept { return m_gridPage; }
+        void nextGridPage() noexcept;
+        [[nodiscard]] mapdoc::TreeStage stage() const noexcept { return m_stage; }
+        void setStage(mapdoc::TreeStage stage) noexcept { m_stage = stage; }
+        [[nodiscard]] bool replace() const noexcept { return m_replace; }
+        void setReplace(bool replace) noexcept { m_replace = replace; }
+        // Whether a left press picks what is under the pointer; read at the press.
+        void setPicking(bool picking) noexcept { m_picking = picking; }
+        // What a ground painting stroke with `seed` strews, at the chosen category's density and the trees'
+        // age.
+        [[nodiscard]] mapdoc::KindScatter kindScatter(std::uint32_t seed) const noexcept;
+
+    private:
+        [[nodiscard]] std::uint8_t densityPercent() const noexcept;
+        [[nodiscard]] mapdoc::Brush brush() const noexcept;
+        // Whether the left button stamps one object rather than using the brush area.
+        [[nodiscard]] bool stamping() const noexcept { return m_picked.has_value() && !m_erase; }
+        // Whether the brush is centred on a vertex, which an even size is; else on a tile.
+        [[nodiscard]] bool onVertex() const noexcept {
+            return !stamping() && m_area.size > 0 && m_area.size % 2 == 0;
+        }
+        void pickAt(const EditorSession& session, sim::TilePos tile) noexcept;
+
+        const mapdoc::BrushArea& m_area;
+        const data::ObjectGroups& m_groups;
+        const sim::TreeRules& m_trees;
+        std::array<std::vector<std::uint8_t>, kObjectCategories> m_objects;
+        std::array<int, kObjectCategories> m_densities{};
+        int m_category = kTreeCategory;
+        std::optional<std::uint8_t> m_picked;
+        int m_gridPage = 0;
+        mapdoc::TreeStage m_stage = mapdoc::TreeStage::Mixed;
+        bool m_replace = false;
+        bool m_picking = false;
+        bool m_painting = false; // the running stroke paints; not the one that picks
+        bool m_erase = false;
+        std::optional<sim::TilePos> m_lastSample; // the centre the drag painted last
+        bool m_lastOnVertex = false;              // whether m_lastSample is a vertex
+        std::uint32_t m_strokeSeed = 0;           // new for every stroke
+    };
+
     // Paints a terrain kind along the drag with the left button; the right one lets go of the kind, and with
     // none the tool shows and paints nothing. A press while picking takes the kind under the pointer instead
     // of painting.
     class KindTool final : public MapTool {
     public:
-        // `area` is the brush the page's tools share; it must outlive the tool.
-        explicit KindTool(const mapdoc::BrushArea& area) noexcept : m_area(area) {}
+        // `area` is the brush the page's tools share, `objects` the tool whose choices decide what is
+        // scattered over the painted ground; both must outlive the tool.
+        KindTool(const mapdoc::BrushArea& area, const ObjectTool& objects) noexcept
+            : m_area(area), m_objects(objects) {}
         [[nodiscard]] bool usesRightButton() const noexcept override { return false; }
         void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) override;
         void drag(EditorSession& session, sim::TilePos tile, std::int32_t elapsedMs) override;
@@ -46,6 +131,9 @@ namespace kr::game {
         [[nodiscard]] std::uint8_t amount(sim::TerrainKind kind) const noexcept;
         // Moves that amount by `steps`, wrapping; nothing for a kind outside kOreKinds.
         void stepAmount(sim::TerrainKind kind, int steps) noexcept;
+        // Whether painting also scatters objects over the painted ground.
+        [[nodiscard]] bool scatter() const noexcept { return m_scatter; }
+        void setScatter(bool scatter) noexcept { m_scatter = scatter; }
         // Whether a left press picks the kind under the pointer; read at the press.
         void setPicking(bool picking) noexcept { m_picking = picking; }
 
@@ -56,6 +144,9 @@ namespace kr::game {
 
         std::optional<sim::TerrainKind> m_kind = sim::TerrainKind::Grass;
         const mapdoc::BrushArea& m_area; // size 0 paints single vertices
+        const ObjectTool& m_objects;
+        bool m_scatter = false;
+        std::uint32_t m_scatterSeed = 0; // new for every stroke
         bool m_picking = false;
         bool m_painting = false;                  // the running stroke paints; not the one that picks
         std::optional<sim::TilePos> m_lastSample; // the centre the drag painted last
@@ -109,29 +200,14 @@ namespace kr::game {
         bool m_erase = false;
     };
 
-    // Plants full-grown trees along the drag with the left button and removes objects with the right one.
-    class TreeTool final : public MapTool {
-    public:
-        void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) override;
-        void drag(EditorSession& session, sim::TilePos tile, std::int32_t elapsedMs) override;
-        void leave() override { m_lastSample.reset(); }
-        void release(EditorSession&) override {}
-        void drawCursor(const EditorSession& session, render::TerrainRenderer& terrain,
-                        const render::TerrainCamera& camera, render::Viewport view, sim::TilePos tile,
-                        render::MapDrawList& overlay) const override;
-
-    private:
-        bool m_erase = false;
-        std::optional<sim::TilePos> m_lastSample; // the tile the drag painted last
-        std::uint32_t m_strokeSeed = 0;           // new for every stroke
-    };
-
     // Whether the Painting page has a swatch for the ground kind of this number.
     [[nodiscard]] bool isPaletteKind(std::uint8_t number) noexcept;
 
     class TerrainPage final : public EditorPage {
     public:
-        TerrainPage(ui::UiTree& tree, const data::LocalizedTexts& texts);
+        // `groups`, `elements` and `trees` must outlive the page.
+        TerrainPage(ui::UiTree& tree, const data::LocalizedTexts& texts, const data::ObjectGroups& groups,
+                    const data::MapElements& elements, const sim::TreeRules& trees);
 
         // Takes the sub-tab, ground kind, brush size and shape that `show` sets, with that tool in hand.
         void preset(const EditorShow& show) noexcept;
@@ -153,6 +229,15 @@ namespace kr::game {
             ui::ControlId number = ui::kNoControl; // the amount on the button; only for an ore kind
             std::string name{};                    // its hint without the amount, for an ore kind
         };
+
+        // The cells of the object grid and the ages of the trees.
+        static constexpr int kObjectCells = 25;
+        static constexpr int kAgeButtons = 5;
+
+        void addObjectControls(ui::UiTree& tree, const data::LocalizedTexts& texts,
+                               const sim::TreeRules& trees);
+        void clickObjects(const ui::UiClick& click);
+        void refreshObjects(ui::UiTree& tree);
 
         // The size of the chosen tool's brush, which the slider and the wheel change: the radius of the
         // height brush, else the side in tiles. Setting it clamps to the brush's limits.
@@ -179,9 +264,18 @@ namespace kr::game {
         ui::ControlId m_level = ui::kNoControl;
         float m_wheel = 0.0F; // wheel travel not yet turned into whole steps of the brush size or speed
         mapdoc::BrushArea m_area;
-        KindTool m_kinds{m_area};
+        ObjectTool m_objects;
+        KindTool m_kinds{m_area, m_objects};
         HeightTool m_heights{m_area};
-        TreeTool m_trees;
+        ui::ControlId m_scatter = ui::kNoControl;
+        ui::ControlId m_objectControls = ui::kNoControl; // the panel of the object tool's own controls
+        ui::ControlId m_replace = ui::kNoControl;
+        std::array<ui::ControlId, kObjectCategories> m_categories{};
+        std::array<ui::ControlId, kObjectCategories> m_densityDigits{};
+        std::array<ui::ControlId, kObjectCells> m_cells{};
+        std::array<ui::ControlId, kAgeButtons> m_ages{};
+        std::array<std::string, kObjectCategories> m_categoryNames;
+        std::string m_densityNote; // what the chosen category's hint adds, before filling in
     };
 
 }
