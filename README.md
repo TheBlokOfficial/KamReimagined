@@ -2,8 +2,9 @@
 
 A private reproduction of the game **Knights and Merchants** (Joymania, 2000) in **C++20 + OpenGL 4.6**. It keeps the
 core gameplay of the original faithful and is built on modern technology and a modular architecture. The game has a
-main menu, the original campaigns, single maps and generated maps; the deliberate differences from the original are
-listed in the [deviations register](docs/design/deviations.md).
+main menu, the original campaigns, single maps and generated maps, a map editor with a map format of its own, and LAN
+multiplayer; the deliberate differences from the original are listed in the
+[deviations register](docs/design/deviations.md).
 
 The reference for game behaviour and asset formats is [KaM Remake](https://github.com/reyandme/kam_remake). Its code
 is not carried over.
@@ -70,14 +71,14 @@ the main menu; any of the first four skips the menu and starts that match, and `
 - `--map-seed <number>`: map generator seed
 - `--map-size <N | WxH>`: size of the generated map in tiles, each side 32-1024; `N` gives a square map, `160x96` is
   width x height; default `128x128`; excludes `--map`
-- `--map <file.map | directory>`: start on an original or KaM Remake map (e.g.
-  `Campaigns\The Shattered Kingdom\TSK01\TSK01.map`) instead of a generated one; excludes `--map-seed` and `--map-size`.
-  For a map directory the game takes `<directory name>.map`, and when it is missing, the only `.map` file in the
-  directory; with several `.map` files, the file is given explicitly
+- `--map <file.krmap | file.map | directory>`: start on a map of the game's own format or on an original or KaM Remake
+  map (e.g. `Campaigns\The Shattered Kingdom\TSK01\TSK01.map`) instead of a generated one; excludes `--map-seed` and
+  `--map-size`. For a map directory the game takes `<directory name>.krmap`, else `<directory name>.map`, else the only
+  `.map` file in the directory; with several `.map` files, the file is given explicitly
 - `--scenario <file.json>`: start on a test scenario (a small world described in text, with orders at given ticks, see
   [scenario-tests.md](docs/design/scenario-tests.md)); the seed and the player's hand come from the scenario, `--seed`
   and `--hand` override them; excludes `--map`, `--map-seed` and `--map-size`
-- `--editor <file.map | directory | new>`: opens the map editor on that map (a directory is resolved as for `--map`), or
+- `--editor <file.krmap | file.map | directory | new>`: opens the map editor on that map (a directory is resolved as for `--map`), or
   with `new` on a new grass map of the `--map-size`; closing the editor leaves the main menu. A missing map file ends
   the game with exit code 1; a file that cannot be read shows the editor's error page. Excludes `--map`, `--map-seed`
   and `--scenario`, and `--map-size` goes with `new` only
@@ -89,9 +90,18 @@ the main menu; any of the first four skips the menu and starts that match, and `
 - `--dynamic-fog`: fog of war that closes again when units leave (the default is the original's classic fog)
 - `--unlock-campaigns`: counts every campaign mission as unlocked
 - `--gizmo[=id,...]`: debug layers over the match map, those listed switched on: `passability.walk`,
-  `passability.wolf`, `passability.fish`, `passability.crab`, `passability.walk_road`. Developer builds only, never with
-  another player in the match; an unknown id is an error, and without ids nothing is shown
+  `passability.wolf`, `passability.fish`, `passability.crab`, `passability.walk_road`, `passability.diagonals`,
+  `tiles.locks`, `tiles.overlays`, `tiles.base`, `tiles.deposits`, `terrain.grid`, `terrain.height`, `terrain.kind`.
+  Developer builds only, never with another player in the match; an unknown id is an error, and without ids nothing is
+  shown
+- `--dev`, `--player`: developer or player mode (player mode limits the unfinished areas); without them the Options
+  setting decides, then the build's default (the release package is a player build)
 - `--frames <number>`: closes the game after the given number of frames (tests); without a match option those are menu frames
+- `--screenshot <file.png>`: writes the last of the `--frames` frames (needs `--frames`)
+- `--camera <x,y[,zoom]>`: the tile in the middle of the view and the zoom, in a match and in the editor
+- `--window-size <WxH>`: window size, at least 1024x768
+- `--editor-show <key=value,...>`: opens the editor in a chosen state (needs `--editor`); the keys are in
+  [tools/README.md](tools/README.md)
 
 ## LAN multiplayer
 

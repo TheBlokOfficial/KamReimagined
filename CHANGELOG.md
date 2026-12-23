@@ -5,86 +5,40 @@ until the first complete public release; the version lives in the top-level `pro
 
 ## [Unreleased]
 
-- Closing the window (or Alt+F4) while the map editor holds unsaved changes asks about them first.
-- In the map editor a failed save or test is shown also when another page, view or question was open, a map opened without its mission says so, and the number keys do not switch the player while the mouse is painting.
-- A map made in the editor says whether dynamic fog of war is on or off and may lock it, on the new "Map settings" page; single player, the lobby and the test match follow it.
-- The map editor changes the size of a map: tiles are added or cut on each of the four sides, the minimap shows the new bounds, the page names what a cut removes, and one undo takes the change back.
-- The map editor checks the map: the button at the foot shows how many problems there are and lists them, a click or F3 goes to the place; only a map without a human player cannot be tested until that is put right.
-- The map editor's player settings place fog reveal markers of a chosen radius (the right button removes one) and can reveal the whole map for a player; the start marker is drawn for the chosen player, and every player's reveal markers with their areas as circles in the owner's colour.
-- The map editor writes over every ore and stone vein how many wares it yields, and over every water body how many fish it holds.
-- In the map editor a left click with no tool chosen selects on every page, also with no ground chosen on the Painting page; a second click on the chosen terrain sub-tab puts its tool away.
-- The map editor's Objects page offers every placeable map object in ten categories, scattered with a density from 1 to 5 or placed one by one, with a choice of tree age and object replacing; ground painting can scatter fitting objects.
-- In the map editor the ground brush has "Random elements" and "Random rotation" checkboxes; with random rotation off, as it is for water at first, the R key turns the tiles being laid, so a river can flow one way.
-- In the map editor the ground brush has a slope slider, which sets how much the ore falls towards the rim of the brush (0: not at all), and a "Mask" checkbox, which keeps a stroke on the kind of ground it started on; the ground swatches are smaller, six to a row.
-- In the map editor the right button moves the selected citizen, warrior group or animal; held and dragged, it chooses which way a citizen or group faces.
-- A side panel tab is drawn pressed only while its own page is what the panel shows, in a match and in the map editor.
-- In the map editor the ground brush paints everywhere, also under houses, roads and fields, which stay where they are.
-- In the map editor the stone, coal, iron and gold ground buttons show the amount of ore from 1 to 5, stepped with further left and right clicks; the brush lays it in its middle and less towards its rim.
-- In the map editor the selected house, unit, group or shoal can be edited: a house's health, repair, delivery, worker, wares and barracks flag point; a unit's condition; a group's direction, columns and size; a shoal's fish.
-- In the map editor, a click with no tool in hand selects a house, unit, warrior group or animal and shows its values in the match's panel.
-- Imported Remake missions start their houses as the script sets them: damaged, closed to the worker, not taking or giving out wares, and with the barracks' flag point.
-- The map editor's Town tab places and erases citizens, warrior groups and animals.
-- The map editor's Town tab places houses, roads, fields and vineyards for the active player, with a chosen growth stage, and erases them with the erase tool; a right click lets go of the tool.
-- The map editor's Players tab has sub-tabs: the player's settings and their locks of houses, units and trade.
-- Roads take their owner's colour on the minimap and in the menu's map preview; saved maps keep who owns a road.
-- Citizens are shown on the minimap, in a match, when spectating and in the map editor.
-- On the map editor's Players page the minimap shows each player's start as a numbered circle in their colour, with lines joining a team. A player without a start is marked at their storehouse, else their first house or unit, on the map lists' previews too.
-- The map editor marks a player's start with a small house, which follows the pointer while the start is being set; a right click cancels the setting.
-- On the map editor's Players page the minimap shows each player's start as a numbered circle in their colour, with lines joining a team.
-- The map editor marks a player's start with a small grey house, which follows the pointer while the start is being set.
-- A map can forbid a player to train given units and to trade given wares; Remake missions with such blocks now apply them.
-- In the map editor, the height brush's speed goes up to 255, the largest height.
-- In the map editor, the height brush also moves the ground under houses; a house stays in place and follows the ground.
-- On Knights and Merchants maps, painting next to water and other ground the map stores no kind for draws the transitions, and that water is no longer walkable beside the new ground.
-- The map editor's panel: smaller brush shape buttons, small square-like sub-tabs with pictures (Town included), no count on the Layers button and lower bottom buttons.
-- The map editor's Menu tab has no title and holds "Try map", and a click on the open tab closes it.
-- On the map editor's Painting page a right click on the map, or a second click on the chosen ground, lets go of it.
-- In Polish the map editor calls the player's village "osada".
-- The map editor's map list renames (F2) and deletes (Delete key, to the recycle bin) maps of the game's own format, after asking.
-- On Knights and Merchants maps saved with an old ground numbering, painting beside a mountain keeps that mountain's own border, and the ground flattens under houses near mountains as the map's pictures show.
-- The map editor's Players page offers teams 1 to 7, and its "Computer" box is called "AI".
-- The map editor's tabs and pages no longer move down as players are added: the panel keeps room for three rows of player squares.
-- A map in the map editor always has at least one player: a new map, or an opened one without any, starts with player 1.
-- The map editor's Menu tab is laid out as the match's menu: Save map, which asks for the name, the game's settings and, set apart, closing the editor, which asks about unsaved changes. New and existing maps are opened from the main menu.
-- The map editor's brush size is the side in tiles: 1 paints one tile, 2 paints 2x2, up to 32; 0 still paints a single corner. The Height page keeps a size of its own.
-- In the map editor, painting ore over an existing mountain covers every tile under the brush.
-- The map editor's Terrain tab has three sub-tabs, smaller than the tabs and as wide as the panel together: Painting, Height and Objects, where trees are planted.
-- The map editor paints coal, iron ore and gold ore beside the ground kinds, and painted stone and ores can be mined.
-- The map editor's Players page is headed "Player settings", its start and remove buttons are shorter and say the details in their hints.
-- No text of the map editor's panel runs past the column's margin.
-- The map layers, in the editor and in a match, no longer include mine sites, steepness and connected areas.
-- In the map editor, painting terrain shows under the mouse the ground a click would lay, in the brush's shape and size, instead of an outline.
-- The map editor's ground painting page is called "Painting".
-- The map editor's panel looks like the match panel: the game's own pictures on its tabs and buttons, the same pressed tab, thin outlines round player squares, shorter page titles and a bevel round each ground swatch.
-- The map editor shows the map's name and, under the mouse, X, Y and Z in the original's white font over the top left corner of the map, instead of at the foot of the panel; tiles count from 1.
-- The map editor's panel no longer says whether the map is saved; its bottom buttons stand lower.
-- The map editor's question before closing with unsaved changes is the match's page for leaving, with "Close editor" and "Go back".
-- The map editor's bottom buttons are as large as the tabs, with a separate "Try map" button under them.
-- The box of map layers, in the editor and in a match, darkens the map less, and its closing X looks like its other controls.
-- The map editor offers the same 26 player colours as the multiplayer lobby, each named in its hint.
-- On the map editor's Height page, the hint names what the mouse buttons do in the mode under the pointer.
+- Saves made by 0.4.0 no longer load; the Load list marks them as incompatible.
+- A map editor, opened from the main menu on a new map, a map of the game's own format or a Knights and Merchants map:
+  - A side panel in the look of the match panel, with player squares and a plus to add a player, and a minimap that shows roads, houses, citizens, warriors and the camera's view (click or drag to move the camera). The map's name and the X, Y and Z under the mouse stand over the top left corner of the map.
+  - A new map is grass on slightly uneven ground, different each time. An opened map shows the loading page and starts on the default player's start, with that player chosen.
+  - The Painting page lays ground picked from pictures, with a circle or square brush whose size is its side in tiles (1 to 32, also Ctrl+mouse wheel; 0 paints a single corner). The ground a click would lay shows under the mouse; Alt+click picks the ground under the pointer; a right click or a second click on the chosen ground lets go of it.
+  - Painting also goes under houses, roads and fields, which stay. "Random elements" and "Random rotation" can be switched (with rotation off, as for water at first, R turns the tiles, so a river can flow one way), and "Mask" keeps a stroke on the kind of ground it started on.
+  - Stone, coal, iron and gold are painted with an amount from 1 to 5, more in the middle of the brush than at its rim (a slope slider sets how much), cover an existing mountain under the whole brush, and can be mined.
+  - On Knights and Merchants maps painting draws the transitions to water and other neighbouring ground (that water is no longer walkable beside the new ground), and keeps a mountain's own border and flat house ground on maps with an old ground numbering.
+  - The Height page raises and lowers, flattens, roughens, smooths or sets a fixed height, also under houses, with its own brush size, shape, slope and speed (up to 255). The brush shows its outline and the vertices it will change, and a hint names what each mouse button does.
+  - The Objects page offers every placeable map object in ten categories, scattered with a density from 1 to 5 or placed one by one, with a choice of tree age and object replacing; the right button removes. Ground painting can scatter fitting objects.
+  - The Town tab places houses, roads, fields and vineyards with a chosen growth stage, and citizens, warrior groups and animals, and erases them; a right click lets go of the tool.
+  - A left click with no tool in hand selects a house, unit, group, animal or shoal and edits it: a house's health, repair, delivery, worker, wares and barracks flag point, a unit's condition, a group's direction, columns and size, a shoal's fish. The right button moves a selected citizen, group or animal and, dragged, turns a citizen or group.
+  - The Players tab sets human or AI, team (1 to 7), colour (the 26 of the multiplayer lobby), start and fog reveal markers, and the locks of houses, units and trade. A player is removed with their houses and units, a map always has at least one, and keys 1-8 choose the player.
+  - A player's start is a small house on the map and a numbered circle on the minimap, with lines joining a team. A player without a start is marked at their storehouse, else their first house or unit, also on the map lists' previews.
+  - Every ore and stone vein shows how many wares it yields, and every water body how many fish it holds.
+  - The Layers button or L shows passability and the grid (G), remembered between sessions.
+  - A map's size changes on any of its four sides; the page names what a cut removes.
+  - The "Map settings" page turns dynamic fog of war on or off and may lock it; single player, the lobby and the test match follow it.
+  - A button at the foot counts the problems of the map and lists them, and a click or F3 goes to the place; a map without a human player cannot be tested.
+  - Ctrl+Z undoes, Ctrl+Y or Ctrl+Shift+Z redoes.
+  - Ctrl+S saves; a new map or a Knights and Merchants map is saved as a copy under a new name in the Maps folder, keeping the description and author (in English where there are several languages) but not the mission texts and scripted events.
+  - "Try map" (Ctrl+T) plays the map as it is, without saving, and returns to the editor after the match.
+  - Closing the editor or the window with unsaved changes asks first; a failed save or test says so, as does a map opened without its mission.
+  - The map editor's map list renames (F2) and deletes (Delete, to the recycle bin) maps of the game's own format, after asking.
 - A map in the game's own format placed in the Maps folder appears in the single player map list and can be played.
-- Maps in the game's own format show their preview picture in the menu and the multiplayer lobby, without the owners' colours on roads and fields.
-- Mining uncovers the ground under a deposit: a stone mountain sinks hit by hit to the height under it, mined-out coal shows the ground beneath, and places for iron and gold mines beside them stay usable.
 - A map in the game's own format placed in the MapsMP folder can be picked in the multiplayer lobby and on the dedicated server; machines with different copies of it do not start together.
-- The map editor shows the opened or new map: the player can scroll, zoom and look around it.
-- In the map editor, dragging with the left button plants trees that suit the ground, and dragging with the right button removes trees and other map objects. Ctrl+Z takes back the last drag and Ctrl+Y or Ctrl+Shift+Z repeats it.
-- The map editor paints terrain: pick a ground from pictures, a brush size (also Ctrl+mouse wheel) and a circle or square, drag with the left button to paint; Alt+click picks the ground under the pointer.
-- The map editor saves the map (Ctrl+S); a new map or a Knights and Merchants map is saved as a copy under a new name in the Maps folder; the copy of a Knights and Merchants map keeps its description and author (in English where the map has several languages), without its mission texts and scripted events.
-- Try in the map editor (Ctrl+T) plays the map as it is, without saving, and returns to the edit when the match ends.
-- The map editor's Close button asks before discarding unsaved changes; closing the game window does not ask.
-- The map editor shows a minimap of the edited map with its roads, houses, warriors and the camera's view; clicking or dragging on it moves the camera.
-- The map editor has a box of map layers (the Layers button or L; G for the grid): passability and grid, remembered between sessions.
-- The map editor's left panel has a new layout: player squares with a plus, tabs and tool buttons, all ground kinds at once in rows by family, and undo, redo, layers, problems and "Try map" at the bottom.
-- The map editor's Players page sets up each player: human or computer, team, colour and start (a small grey house on the map shows it), and removes a player with their houses and units; Ctrl+Z brings them back.
-- In the map editor's height tool, Flatten has its opposite: the left button roughens the ground and the right button flattens it.
-- The map editor's brushes show one outline of their whole circle or square, following the ground; the height brush also marks each vertex it will change with a red dot that fades where it changes less.
-- A new map in the map editor starts as grass on slightly uneven ground, different each time, instead of completely flat.
-- The map editor shapes the land: on the Height page the player raises and lowers, flattens, smooths or sets a fixed height while holding the mouse button, with a chosen brush size and shape, slope and speed; the right button reverses raising and lowering.
+- Maps in the game's own format show their preview picture in the menu and the multiplayer lobby; roads show their owner's colour there, fields do not.
+- Roads take their owner's colour on the minimap and in the menu's map preview; saved maps keep who owns a road.
+- Citizens are shown on the minimap, in a match and when spectating.
+- Mining uncovers the ground under a deposit: a stone mountain sinks hit by hit to the height under it, mined-out coal shows the ground beneath, and places for iron and gold mines beside them stay usable.
+- A side panel tab is drawn pressed only while its own page is what the panel shows.
+- Imported Remake missions start their houses as the script sets them: damaged, closed to the worker, not taking or giving out wares, and with the barracks' flag point.
+- A map can forbid a player to train given units and to trade given wares; Remake missions with such blocks now apply them.
 - The dedicated server refuses players over its `max-players` limit; a place freed by a leaver can be taken again.
-- In the map editor group flags wave like the house flags.
-- Opening a map in the editor shows the loading page.
-- The map editor opens on the start of the map's default player, with that player chosen, instead of on the last player in the middle of the map.
 - A match whose map differs between the players is called off with a message instead of leaving everyone waiting.
 - Chat lines sent while a player is returning to a match are no longer lost.
 - A player who took their hand back in a resumed multiplayer save is no longer reported as having left the match.

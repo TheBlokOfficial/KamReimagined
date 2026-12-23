@@ -13,12 +13,12 @@ not hold the definitions (house types, unit definitions, passability and tree ru
 world that already has them, built by `makeRulesWorld`. Events, caches and tick scratch are not saved.
 
 **Save file.** One `<name>.krsave` per save (`src/content/include/kr/content/save_file.hpp`), written to `<path>.tmp`
-and renamed over the target. After the magic and the container version (`kSaveContainerVersion`, currently 9),
+and renamed over the target. After the magic and the container version (`kSaveContainerVersion`, currently 11),
 the file holds length-prefixed blocks in this order:
 
 - **Header:** the world version and rules fingerprint the file was written with, build id (display only), save time,
   map name and path, mode, game ticks and the writer's local hand.
-- **Session:** what the world does not hold: player colours, the terrain look, the seed, local hand and mode, the last
+- **Session:** what the world does not hold: player colours, the terrain look with its tile styles, the seed, local hand and mode, the last
   save name, the camera, the ids of deleted mission messages, the campaign id and mission (empty id: not a campaign
   match), the local hand's message log with its unseen flag, and the network match block. A solo save writes a
   zero hand count for that block. With saved hands, the block holds the multiplayer map key and content hash, speed
@@ -54,6 +54,11 @@ session for lobby metadata without reading the later blocks.
   world unchanged.
 - `content::kSaveContainerVersion` changes whenever the file layout above changes, a session field included. The
   comment next to it lists what each version added.
+
+A change of the meaning of a stored field raises the version just as a change of layout does, for the world and for the
+container alike: an older save would load without error and be read wrongly. The layout tests below cannot see such a
+change and reject two version rows with the same fingerprint, so a bump with an unchanged layout also has to adjust that
+check.
 
 `loadSave` reports `SaveStatus::Incompatible` for another container version, another world version or another rules
 fingerprint, `Corrupt` for a file that is not a save or has truncated or malformed blocks (a world that `loadWorld`

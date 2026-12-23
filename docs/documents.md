@@ -2,8 +2,8 @@
 
 Every document type in `docs/` has a place, a purpose, a template and rules for when it is added and removed. A
 document that fits no type here is not written until this map gets the type. Git keeps history, so a superseded
-document is deleted, not archived. Language follows CLAUDE.md: everything is English except `status.md` and
-`design/deviations.md`, which are Polish because the owner reads and decides them.
+document is deleted, not archived. Language follows CLAUDE.md: everything is English except `status.md`,
+`design/deviations.md` and `design/strategy.md`, which are Polish because the owner reads and decides them.
 
 **Style.** Documents are concise prose with bold run-in titles, like this one. Tables only for data that really is
 tabular, bullets only for real lists.

@@ -1,6 +1,6 @@
 # Architektura: przegląd
 
-> Status: **obowiązuje** (faza 3, gospodarka), opis układu modułów na dzień 2026-12-06 (zgodny z `kr_add_module` w `src/*/CMakeLists.txt`). Granice modułów obowiązują od teraz. Szczegóły modułów doprecyzowujemy ADR-ami.
+> Status: **obowiązuje** (faza 10, edytor map), opis układu modułów na dzień 2026-12-23 (zgodny z `kr_add_module` w `src/*/CMakeLists.txt`). Granice modułów obowiązują od teraz. Szczegóły modułów doprecyzowujemy ADR-ami.
 > Wnętrze symulacji (kolejność ticka, właściciel stanu, wzorzec systemu): [sim.md](sim.md).
 
 ## Cele architektoniczne
@@ -51,14 +51,14 @@ Moduł `menu` leży na diagramie między `game` a `ui` i `content`: `game` zale�
 | `ui` | Widgety w stylu KaM, layouty ekranów, HUD | core, platform, data, render |
 | `net` | Wiadomości sieciowe (zamiary i paczki komend tury, wiadomości lobby: dołączenie, żądania, stan, czat, start meczu), transport z pętlą zwrotną w procesie i transport sieciowy ENet (`EnetTransport`); wersja protokołu w każdej wiadomości, [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md) | core, sim |
 | `host` | Władza meczu nad komendami: przyjmuje zamiary od peerów, stempluje rękę z miejsca peera, odrzuca edycje terenu, pieczętuje tury bez luk (`TurnScheduler`, klucz `max(tickCount() + D - 1, S + 1)`) i rozsyła paczki; nie posiada świata; władza lobby (`LobbyRoom`: stan, prośby, czat, Start i `MatchStart`, przekazanie peerów do `Host`; zdalny właściciel `setRemoteOwner`; wybór map lobby i żądanie meczu ze startu (`lobbyMatchRequest`) w `lobby_maps.hpp`, wspólne dla gry i serwera; powód nieudanego startu ze statusu migawki, `startFailure`); zestaw kontrolerów AI (`ControllerSet`, ich tworzenie i zapis): sink kontrolera zasila `TurnScheduler` jak zamiar peera z ręki kontrolera; pauza i prędkość meczu (żądania właściciela, bramka: najwyżej jeden żywy człowiek), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md) | core, data, sim, ai, content, net |
-| `content` | Import misji i mapy oryginału, scenariusze testowe (parsowanie, nazwy, rozkazy, oczekiwania), [ADR-0022](../decisions/0022-content-module.md); pętla komend (`command_loop`) i kontener zapisu z częściami kontrolerów (`SavedController`); lista kolorów graczy sieciowych (`mp_colors.hpp`) | core, data, sim |
-| `mapdoc` | Edytowana mapa jako dokument (`EditorDocument`, pociągnięcia pędzla), pędzle i świat tylko do pokazywania (`DisplayWorld`, nigdy nie tickuje); bez GL i UI, [ADR-0057](../decisions/0057-mapdoc-module.md) | core, data, sim, content |
+| `content` | Import misji i mapy oryginału, scenariusze testowe (parsowanie, nazwy, rozkazy, oczekiwania), [ADR-0022](../decisions/0022-content-module.md); pętla komend (`command_loop`) i kontener zapisu z częściami kontrolerów (`SavedController`); lista kolorów graczy sieciowych (`mp_colors.hpp`); własny format mapy (`MapDocument`, `readKrMap`, `writeKrMap`, `validateMap`, [ADR-0055](../decisions/0055-own-map-format.md)), miejsca kopalń (`mine_sites.hpp`) i podgląd mapy (`map_preview.hpp`) | core, data, sim |
+| `mapdoc` | Edytowana mapa jako dokument (`EditorDocument`, pociągnięcia pędzla), pędzle, stawianie domów i jednostek, blokady graczy, zmiana rozmiaru, sprawdzanie mapy, nowa mapa, pliki map, żyły złóż i świat tylko do pokazywania (`DisplayWorld`, nigdy nie tickuje); bez GL i UI, [ADR-0057](../decisions/0057-mapdoc-module.md) | core, data, sim, content |
 | `ai` | Gracze komputerowi: kontrolery czytające tylko `sim::PlayerView` swojej ręki i wydające zwykłe komendy gracza przez przypięty do ręki sink; nie włącza `kr/sim/world.hpp` (test `ai.boundary.no_world_include`), [ADR-0030](../decisions/0030-enemy-ai.md) | core, data, sim |
 | `menu` | Strony menu głównego (główna, jeden gracz, lista map, wczytanie, opcje, błąd); zwraca własne żądania, niczego nie czyta ze stanu symulacji, [ADR-0024](../decisions/0024-main-menu.md) | core, platform, data, render, ui, content |
 | `game` | Maszyna stanów aplikacji (`Shell`, ekrany menu i meczu), sesja gry, mapowanie wejścia na komendy (jako zamiary do `host` przez pętlę zwrotną `net`), edytor map | core, platform, data, sim, content, render, gizmo, ui, menu, audio, ai, host, net, mapdoc |
 | `app` | `main()`, konfiguracja (ścieżki z `platform::installDir`), złożenie zależności | game, platform |
 | `server` | Host bez grafiki (biblioteka `kr::server` i program `KamReimagined-Server.exe`): tryb soak wczytuje dane i misję, prowadzi mecz z kontrolerami AI przez `Host` i pętlę zwrotną (D = 1, jak gra solo), loguje hasz stanu co N ticków (`info: tick=N event=hash hash=<16 hex>`, bez znacznika czasu) na konsolę i do pliku; domyślny tryb `serve` (`LobbyServer`) trzyma lobby przez ENet, do którego gra dołącza po adresie IP (domyślnie katalog `MapsMP` obok exe), a na Start buduje i prowadzi mecz (`ServerMatch`: migawka startu do gości, własny `Host`, bezgłowa pętla ticków w tempie prędkości meczu i najwolniejszego gościa, linie haszu co 10 ticków, adaptacyjne opóźnienie wejścia, ogłoszenie czekania na gości i wyrzucenie gościa, który wstrzymuje mecz dłużej niż 15 s, linie `event=desync`, `peer_lost`, `peer_stalled`); mecz kończy się, gdy odejdą wszyscy ludzie, i lobby otwiera się ponownie w tym samym procesie, [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md) | core, data, sim, ai, content, net, host |
-| `tools/*` | Skrypty (`kr.ps1`, `check.ps1`, `package.ps1`, `env.ps1`), importer `asset_import`, generator `market_ratios`, kontrola granicy `ai`, narzędzia deweloperskie w Pythonie; spis w [tools/README.md](../../tools/README.md) | `asset_import`: data; `map_stats`: data, sim, content; reszta bez modułów gry |
+| `tools/*` | Skrypty (`kr.ps1`, `check.ps1`, `package.ps1`, `env.ps1`, `slot.ps1`), importer `asset_import`, generator `market_ratios`, statystyki map `map_stats`, spike okna `window_spike`, kontrola granicy `ai`, narzędzia deweloperskie w Pythonie; spis w [tools/README.md](../../tools/README.md) | `asset_import`: data; `map_stats`: data, sim, content; reszta bez modułów gry |
 
 Moduły dodajemy do builda dopiero, gdy dostają prawdziwy kod. Krawędź spoza tabeli wymaga ADR-a.
 
@@ -88,13 +88,13 @@ Decyzje orkiestratora (D1) bez własnego ADR-u; decyzje techniczne mają ADR-y w
   zapisane i w haszu, więc jest w `sim` albo wchodzi jako komenda.
 - **Moduły jeszcze nieistniejące.** W `src/` nie ma `hud` (panele i wejście zostają w `game`) ani `editor` (edytor map jest w `game`). Wydzielenie
   któregokolwiek, jak każdy nowy moduł lub krawędź, wymaga ADR-a.
-- **Format map i misji.** Gra czyta w runtime formaty Remake'a `.map` i `.dat` misji, kopiowane przy konfiguracji
-  CMake do `Maps/` i `Campaigns/` gry, jako skrót prototypu; sprite'y, definicje, teksty, czcionki i dźwięk czyta z paczek
-  ([ADR-0035](../decisions/0035-runtime-packs-and-provenance-manifest.md), [runtime-packs.md](../design/runtime-packs.md)),
-  nie z instalacji Remake'a. Docelowo: własny
-  wersjonowany format mapy i misji (ta sama serializacja co zapisy gry), a `.map` + `.dat` stają się wejściem importera;
-  tłumaczenie z `game/original_map*` i `game/mission_terrain*` przechodzi do importera bez zmiany reguł. ADR formatu mapy
-  powstaje razem z encjami w `sim`.
+- **Format map i misji.** Gra ma własny wersjonowany format mapy: `<nazwa>.krmap` (JSON ze wszystkim, co stoi na mapie
+  i nią rządzi) i `<nazwa>.krlayers` (warstwy terenu, zlib), `content/kr_map.hpp`,
+  [ADR-0055](../decisions/0055-own-map-format.md). Rozgrywa zarówno takie mapy, jak i mapy i misje `.map` + `.dat`
+  Remake'a, kopiowane przy konfiguracji CMake do `Maps/`, `MapsMP/` i `Campaigns/` gry; ich tłumaczenie
+  (`original_map*`, `mission_terrain*`) leży w `content`. Sprite'y, definicje, teksty, czcionki i dźwięk gra czyta z
+  paczek ([ADR-0035](../decisions/0035-runtime-packs-and-provenance-manifest.md),
+  [runtime-packs.md](../design/runtime-packs.md)), nie z instalacji Remake'a.
 - **Dane reguł.** Reguły gry są w plikach danych, nie w kodzie; pełną listę (pliki i wpisy paczki `defines.krpk`)
   zwraca `rulesInputs` w `src/content/src/save_file.cpp`, a ten sam zestaw wchodzi w odcisk reguł zapisów
   ([saves.md](saves.md)). Obecny, ale błędny plik danych reguł kończy start gry błędem; brak pliku tylko ostrzega.
