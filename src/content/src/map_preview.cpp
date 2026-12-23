@@ -2,6 +2,7 @@
 #include <kr/content/map_preview.hpp>
 #include <kr/content/world_assembly.hpp>
 #include <kr/data/house_footprint.hpp>
+#include <kr/data/tile_look.hpp>
 #include <kr/sim/passability.hpp>
 #include <kr/sim/placement.hpp>
 
@@ -363,12 +364,6 @@ namespace kr::content {
             return static_cast<std::uint8_t>(std::clamp(channel + amount, 0, 255));
         }
 
-        // The height of a .map that the import scaled to `height`, so that both formats are lit alike.
-        [[nodiscard]] std::uint8_t mapHeight(std::uint8_t height) noexcept {
-            return static_cast<std::uint8_t>((std::int32_t{height} * 10 + 8) / 17);
-        }
-        static_assert(sim::scaleMapHeight(100) == 170);
-
         // The tile id a tile of ours is drawn with: the saved look while the corners keep the kinds it was
         // made for, else the base tile of the lowest of the corner kinds in the layer order.
         [[nodiscard]] std::uint16_t drawnTile(const OriginalMap& content, const MapPreviewRules& rules,
@@ -378,7 +373,7 @@ namespace kr::content {
                 {{x, y}, {x + 1, y}, {x + 1, y + 1}, {x, y + 1}}};
             const std::size_t tile = terrain.tileIndex(x, y);
             const data::SavedTerrainLook& saved = content.look;
-            if (tile < saved.looks.size() && saved.looks[tile].baseTile != 0xFFFF &&
+            if (tile < saved.looks.size() && saved.looks[tile].baseTile != data::kNoSavedLook &&
                 std::ranges::all_of(
                     corners,
                     [&](const auto& corner) {
@@ -410,7 +405,8 @@ namespace kr::content {
             for (std::int32_t y = 0; y < map.verticesY; ++y) {
                 for (std::int32_t x = 0; x < map.verticesX; ++x) {
                     data::MapTile& tile = map.tiles[terrain.vertexIndex(x, y)];
-                    tile.height = mapHeight(terrain.heightAt(x, y));
+                    // In the heights of a .map, so that both formats are lit alike.
+                    tile.height = static_cast<std::uint8_t>(sim::remakeHeightOf(terrain.heightAt(x, y)));
                     if (x < terrain.width() && y < terrain.height()) {
                         tile.terrain = drawnTile(content, rules, x, y);
                     }

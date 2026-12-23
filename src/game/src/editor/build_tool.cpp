@@ -12,14 +12,6 @@ namespace kr::game {
 
     namespace {
 
-        bool unitOn(const content::MapDocument& document, sim::TilePos tile) {
-            const auto there = [tile](const auto& unit) { return unit.tile == tile; };
-            return std::ranges::any_of(document.map.units, there) ||
-                   std::ranges::any_of(document.map.groups, [&](const auto& group) {
-                       return std::ranges::any_of(group.members, there);
-                   });
-        }
-
         void addEraseMarks(const EditorSession& session, sim::TilePos tile, std::vector<CursorMark>& out) {
             const content::MapDocument& document = session.document.data();
             const sim::World& world = session.display.world();
@@ -128,7 +120,7 @@ namespace kr::game {
             if (mode != ui::BuildMode::Road && there.kind == mapdoc::EraseKind::Field &&
                 document.map.fields[there.index].kind == kind) {
                 marks.assign({{tile, CursorMarkKind::OkQuad}});
-            } else if (unitOn(document, tile)) {
+            } else if (mapdoc::unitOn(document, tile)) {
                 asBlocked();
             }
         }

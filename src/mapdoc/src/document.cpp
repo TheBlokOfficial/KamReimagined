@@ -128,8 +128,11 @@ namespace kr::mapdoc {
         const auto old = static_cast<sim::TerrainKind>(before.kind);
         if (!keepsGroundKind(kind)) {
             after.ground = after.kind;
-        } else if (!keepsGroundKind(old)) {
-            after.ground = before.kind;
+        } else {
+            // A mountain may be stored with its own rock as its ground, which digging would uncover as
+            // unwalkable rock.
+            after.ground = static_cast<std::uint8_t>(plainGround(
+                static_cast<sim::TerrainKind>(keepsGroundKind(old) ? before.ground : before.kind)));
         }
         if (!isMountainKind(kind) || !isMountainKind(old)) {
             after.target = before.height;
@@ -159,10 +162,8 @@ namespace kr::mapdoc {
                     continue;
                 }
                 TileState state = tile(tx, ty);
-                state.mineSite =
-                    content::mineSiteFromCorners({terrain.kindAt(tx, ty), terrain.kindAt(tx + 1, ty),
-                                                  terrain.kindAt(tx + 1, ty + 1), terrain.kindAt(tx, ty + 1)},
-                                                 m_rules->sim.terrainKinds, m_rules->import.tileDefinitions);
+                state.mineSite = content::mineSiteOfTile(terrain, tx, ty, m_rules->sim.terrainKinds,
+                                                         m_rules->import.tileDefinitions);
                 write(tx, ty, state);
             }
         }

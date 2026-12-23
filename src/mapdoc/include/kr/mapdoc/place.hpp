@@ -13,6 +13,9 @@
 // to date again before the next house is checked. A function that returns false has written nothing.
 namespace kr::mapdoc {
 
+    // Whether a unit of the document, on its own or in a group, stands on `tile`.
+    [[nodiscard]] bool unitOn(const content::MapDocument& document, sim::TilePos tile);
+
     // Whether a finished house of `type` for `player` fits with its entrance on `entrance`: the match's
     // building rules with every house type released, and no unit or field on its plan.
     [[nodiscard]] bool canPlaceHouse(const content::MapDocument& document, const sim::World& display,

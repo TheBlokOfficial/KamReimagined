@@ -71,6 +71,14 @@ namespace kr::mapdoc {
         return isMountainKind(kind) || kind == sim::TerrainKind::Coal;
     }
 
+    // The ground to lay under a mountain or coal, or to carry on beside one, when `ground` is what is
+    // known to be there: Grass when `ground` is rock, coal or Custom, none of which is bare ground, else
+    // `ground` itself.
+    [[nodiscard]] constexpr sim::TerrainKind plainGround(sim::TerrainKind ground) noexcept {
+        return keepsGroundKind(ground) || ground == sim::TerrainKind::Custom ? sim::TerrainKind::Grass
+                                                                             : ground;
+    }
+
     // A vertex a stroke wrote, with its state before the stroke's first write and at its end.
     struct VertexChange {
         std::uint32_t vertex = 0; // row-major, (width + 1) per row

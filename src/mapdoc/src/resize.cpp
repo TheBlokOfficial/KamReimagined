@@ -35,6 +35,16 @@ namespace kr::mapdoc {
                 const sim::TilePos at = moved(tile);
                 return {std::clamp(at.x, 0, width - 1), std::clamp(at.y, 0, height - 1)};
             }
+            // Camera starts, march targets, reveal centres and computer start positions count in
+            // vertices, so the last column and row, which are no tiles, are places for them too.
+            [[nodiscard]] bool holdsVertex(sim::TilePos vertex) const noexcept {
+                const sim::TilePos at = moved(vertex);
+                return at.x >= 0 && at.x <= width && at.y >= 0 && at.y <= height;
+            }
+            [[nodiscard]] sim::TilePos ontoVertex(sim::TilePos vertex) const noexcept {
+                const sim::TilePos at = moved(vertex);
+                return {std::clamp(at.x, 0, width), std::clamp(at.y, 0, height)};
+            }
         };
 
         bool keepsHouse(const Bounds& bounds, const content::MissionHouse& house,
@@ -69,9 +79,7 @@ namespace kr::mapdoc {
                             height = target;
                         }
                         if (keepsGroundKind(kind) || kind == sim::TerrainKind::Custom) {
-                            kind = keepsGroundKind(ground) || ground == sim::TerrainKind::Custom
-                                       ? sim::TerrainKind::Grass
-                                       : ground;
+                            kind = plainGround(ground);
                         }
                         ground = kind;
                         target = height;
@@ -98,10 +106,8 @@ namespace kr::mapdoc {
                     const std::int32_t oy = y - bounds.dy;
                     if (!source.containsTile(ox, oy)) {
                         terrain.setMineSite(x, y,
-                                            content::mineSiteFromCorners(
-                                                {terrain.kindAt(x, y), terrain.kindAt(x + 1, y),
-                                                 terrain.kindAt(x + 1, y + 1), terrain.kindAt(x, y + 1)},
-                                                rules.sim.terrainKinds, rules.import.tileDefinitions));
+                                            content::mineSiteOfTile(terrain, x, y, rules.sim.terrainKinds,
+                                                                    rules.import.tileDefinitions));
                         continue;
                     }
                     terrain.setTileObject(x, y, source.objectAt(ox, oy));
@@ -156,7 +162,7 @@ namespace kr::mapdoc {
             }
             map.groups = std::move(groups);
             std::erase_if(map.groupOrders, [&](const content::MissionGroupOrder& order) {
-                return order.group >= place.size() || !place[order.group] || !bounds.holds(order.tile);
+                return order.group >= place.size() || !place[order.group] || !bounds.holdsVertex(order.tile);
             });
             for (content::MissionGroupOrder& order : map.groupOrders) {
                 order.group = *place[order.group];
@@ -165,16 +171,16 @@ namespace kr::mapdoc {
         }
 
         void resizeAi(content::MissionAiSetups& setups, const Bounds& bounds) {
-            const auto move = [&](std::uint16_t& x, std::uint16_t& y) {
-                const sim::TilePos at = bounds.onto({x, y});
+            const auto place = [](sim::TilePos at, std::uint16_t& x, std::uint16_t& y) {
                 x = static_cast<std::uint16_t>(at.x);
                 y = static_cast<std::uint16_t>(at.y);
             };
+            const auto move = [&](std::uint16_t& x, std::uint16_t& y) { place(bounds.onto({x, y}), x, y); };
             for (std::optional<data::AiSetup>& setup : setups) {
                 if (!setup) {
                     continue;
                 }
-                move(setup->startX, setup->startY);
+                place(bounds.ontoVertex({setup->startX, setup->startY}), setup->startX, setup->startY);
                 std::erase_if(setup->defence, [&](const data::AiDefencePosition& position) {
                     return !bounds.holds({position.x, position.y});
                 });
@@ -237,7 +243,41 @@ namespace kr::mapdoc {
         }
         for (std::size_t player = 0; player < document.meta.locations.size(); ++player) {
             const std::optional<sim::TilePos>& start = map.centerScreens[player];
-            loss.starts += start && !bounds.holds(*start) ? 1 : 0;
+            loss.starts += start && !bounds.holdsVertex(*start) ? 1 : 0;
+        }
+        for (const content::MissionField& field : map.fields) {
+            loss.fields += bounds.holds(field.tile) ? 0 : 1;
+        }
+        for (const content::MissionClearUp& clearUp : map.clearUps) {
+            loss.reveals += clearUp.all || bounds.holdsVertex(clearUp.at) ? 0 : 1;
+        }
+        for (const content::MissionGroupOrder& order : map.groupOrders) {
+            const bool groupStays = order.group < map.groups.size() &&
+                                    std::ranges::any_of(
+                                        map.groups[order.group].members,
+                                        [&](const auto& member) { return bounds.holds(member.tile); });
+            loss.marchOrders += groupStays && bounds.holdsVertex(order.tile) ? 0 : 1;
+        }
+        for (const content::MissionHouse& house : map.houses) {
+            loss.flags +=
+                house.rallyPoint && keepsHouse(bounds, house, houses) && !bounds.holds(*house.rallyPoint) ? 1
+                                                                                                          : 0;
+        }
+        for (const std::optional<data::AiSetup>& setup : map.aiSetups) {
+            if (!setup) {
+                continue;
+            }
+            loss.movedAiPositions += bounds.holdsVertex({setup->startX, setup->startY}) ? 0 : 1;
+            for (const data::AiDefencePosition& position : setup->defence) {
+                loss.defencePositions += bounds.holds({position.x, position.y}) ? 0 : 1;
+            }
+            for (const data::AiAttack& attack : setup->attacks) {
+                // Only an attack on a position goes where it says.
+                loss.movedAiPositions +=
+                    attack.target == data::AiAttackTarget::Position && !bounds.holds({attack.x, attack.y})
+                        ? 1
+                        : 0;
+            }
         }
         return loss;
     }
@@ -275,12 +315,12 @@ namespace kr::mapdoc {
         }
         for (std::optional<sim::TilePos>& start : map.centerScreens) {
             if (start) {
-                start = bounds.holds(*start) ? std::optional(bounds.moved(*start)) : std::nullopt;
+                start = bounds.holdsVertex(*start) ? std::optional(bounds.moved(*start)) : std::nullopt;
             }
         }
         // A reveal of the whole map has no centre.
         std::erase_if(map.clearUps, [&](const content::MissionClearUp& clearUp) {
-            return !clearUp.all && !bounds.holds(clearUp.at);
+            return !clearUp.all && !bounds.holdsVertex(clearUp.at);
         });
         for (content::MissionClearUp& clearUp : map.clearUps) {
             if (!clearUp.all) {
