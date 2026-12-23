@@ -11,7 +11,10 @@
 #include <kr/mapdoc/new_map.hpp>
 #include <kr/mapgen/generate.hpp>
 #include <kr/sim/build_query.hpp>
+#include <kr/sim/ground_derive.hpp>
 #include <kr/sim/passability.hpp>
+#include <kr/sim/stone_dig.hpp>
+#include <kr/sim/terrain_state.hpp>
 #include <kr/sim/walk_connect.hpp>
 
 #include <catch2/catch_test_macros.hpp>
@@ -445,6 +448,70 @@ TEST_CASE("Nearly every seed gives an accepted map", "[mapgen][slow]") {
     CHECK(accepted * 100 >= runs * 92);
 }
 
+namespace {
+
+    // The stone tiles still unspent once stonemasons of every home have dug all they can get at, each
+    // from the walkable tile south of the stone.
+    std::int32_t stoneOutOfReach(const GenerateResult& result) {
+        const sim::PassabilityRules rules(gameData().sim.terrainKinds, gameData().sim.mapElements,
+                                          gameData().sim.deposits);
+        sim::Terrain start = result.map->map.terrain;
+        sim::deriveGround(start, rules);
+        sim::TerrainState state(start, rules);
+        const sim::Terrain& terrain = state.terrain();
+        const auto holdsStone = [&](std::int32_t x, std::int32_t y) {
+            const auto deposit = sim::decodeDeposit(terrain.depositAt(x, y));
+            return deposit && deposit->resource == data::DepositResource::Stone && !deposit->exhausted;
+        };
+
+        bool dug = true;
+        while (dug) {
+            dug = false;
+            sim::PassabilityCache cache;
+            cache.rebuild(terrain, rules);
+            std::vector<sim::AreaId> homes;
+            for (const Point& home : result.plan.homes) {
+                homes.push_back(cache.walkConnectAt(home.x / kSub, home.y / kSub, sim::Passability::Walk));
+            }
+            for (std::int32_t y = 0; y + 1 < terrain.height(); ++y) {
+                for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                    const auto stand = cache.walkConnectAt(x, y + 1, sim::Passability::Walk);
+                    if (holdsStone(x, y) && stand != sim::kNoArea &&
+                        std::ranges::find(homes, stand) != homes.end()) {
+                        dug = sim::digStone(state, {x, y}) || dug;
+                        state.clearJournals();
+                    }
+                }
+            }
+        }
+
+        std::int32_t left = 0;
+        for (std::int32_t y = 0; y < terrain.height(); ++y) {
+            for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                left += holdsStone(x, y) ? 1 : 0;
+            }
+        }
+        return left;
+    }
+
+}
+
+// A stone outcrop stands as a hill, whose slopes must not cut off the tiles stonemasons work from, at the
+// start or as the digging reshapes it.
+TEST_CASE("The hill of a stone outcrop keeps no stone from the stonemasons", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const GeneratorSettings settings{.seed = 11, .players = 4, .teams = 2};
+    GeneratorNumbers level = gameData().numbers;
+    level.relief.stoneLift = {};
+    level.relief.stoneNoise = 0;
+    const GenerateResult hills = generate(settings, gameData().rules());
+    const GenerateResult flat = generate(settings, {gameData().sim, gameData().import, level});
+    REQUIRE(hills.map);
+    REQUIRE(flat.map);
+    CHECK(stoneOutOfReach(hills) <= stoneOutOfReach(flat));
+}
 TEST_CASE("Generated maps meet the conditions of play and take mines on their feet", "[mapgen]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");

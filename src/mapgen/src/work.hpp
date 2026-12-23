@@ -243,6 +243,9 @@ namespace kr::mapgen::detail {
     // Evens out the ground under the surfaces until neighbouring vertices, diagonal ones too, differ by
     // at most the numbers' step, leaving the pinned vertices where they are.
     void limitSlopes(const Context& context, Content& content);
+    // Raises every stone outcrop that is neither a ridge nor part of a mine massif into a hill over the
+    // ground under it, its outermost vertices left on that ground. Takes the final vertex kinds.
+    void raiseStone(const Context& context, const Masks& masks, Content& content);
     // Relief, barrier terrain, start cores and every player's deposits.
     void buildHomes(const Context& context, const Plan& plan, Masks& masks, Content& content);
     // A way from every region's seed to each of its openings, round the deposits; widens the keep-open mask.

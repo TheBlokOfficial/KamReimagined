@@ -25,6 +25,87 @@ namespace kr::mapgen::detail {
         // Tenths of a vertex past a start core over which the calm of a town passes into the country.
         constexpr std::int32_t kTownCalm = 300;
 
+        // Breadth in vertices of a fold of the ground and of a swell under the folds.
+        constexpr std::int32_t kFoldWidth = 5;
+        constexpr std::int32_t kSwellWidth = 11;
+        constexpr std::int32_t kFine = 8; // noise points per vertex, so that turned coordinates stay smooth
+        constexpr std::int32_t kBend = 7; // how far, in vertices, a fold strays from a straight line
+        // Cosine and sine, times 256, every 11.25 degrees over half a turn, as a fold has no sense of
+        // direction.
+        constexpr std::array<std::array<std::int32_t, 2>, 16> kAngles{{{256, 0},
+                                                                       {251, 50},
+                                                                       {237, 98},
+                                                                       {213, 142},
+                                                                       {181, 181},
+                                                                       {142, 213},
+                                                                       {98, 237},
+                                                                       {50, 251},
+                                                                       {0, 256},
+                                                                       {-50, 251},
+                                                                       {-98, 237},
+                                                                       {-142, 213},
+                                                                       {-181, 181},
+                                                                       {-213, 142},
+                                                                       {-237, 98},
+                                                                       {-251, 50}}};
+
+        // A noise sample as -128..127.
+        std::int32_t signedSample(const core::ValueNoise& noise, std::int32_t x, std::int32_t y) {
+            return noise.sample(x, y).toInt() - 128;
+        }
+
+        // The direction a map's folds run, as an index of kAngles, and their length against their breadth.
+        struct Folds {
+            std::int32_t angle = 0;
+            std::int32_t stretch = 100; // percent
+            std::int32_t clarity = 0;   // the map's share of folds in the small unevenness, per mille
+        };
+
+        Folds drawFolds(const Context& context) {
+            const ReliefNumbers& numbers = context.numbers.relief;
+            core::RandomStream random = context.random(Pass::Relief, 1);
+            std::int32_t total = 0;
+            for (const std::int32_t weight : numbers.foldDirections) {
+                total += weight;
+            }
+            std::int32_t drawn = random.below(total);
+            std::int32_t direction = 0;
+            while (drawn >= numbers.foldDirections[at(direction)]) {
+                drawn -= numbers.foldDirections[at(direction)];
+                ++direction;
+            }
+            return {(direction * 2 + random.between(-1, 1) + 16) % 16,
+                    random.between(numbers.foldStretch.low, numbers.foldStretch.high),
+                    random.between(300, 850)};
+        }
+
+        // Noise drawn out along the folds' direction, over the vertex grid.
+        class FoldNoise {
+        public:
+            FoldNoise(const Context& context, std::int32_t channel, std::int32_t breadth, const Folds& folds)
+                : m_folds(folds), m_offset(2 * context.side() * kFine),
+                  m_noise({.seed = context.seed,
+                           .domain = static_cast<std::uint16_t>(sim::RngDomain::MapGen),
+                           .salt = static_cast<std::uint16_t>((static_cast<std::int32_t>(Pass::Relief) << 8) |
+                                                              channel),
+                           .nonce = context.nonce()},
+                          breadth * kFine, 2 * m_offset, 2 * m_offset) {}
+
+            // -128..127 at the vertex, with the line of the folds pushed `bend` noise points aside.
+            [[nodiscard]] std::int32_t sample(std::int32_t x, std::int32_t y, std::int32_t bend) const {
+                const auto [cosine, sine] = kAngles[at(m_folds.angle)];
+                const std::int32_t along = (x * cosine + y * sine) * kFine / 256;
+                const std::int32_t across = (y * cosine - x * sine) * kFine / 256;
+                return signedSample(m_noise, m_offset + along * 100 / m_folds.stretch,
+                                    m_offset + across + bend);
+            }
+
+        private:
+            Folds m_folds;
+            std::int32_t m_offset;
+            core::ValueNoise m_noise;
+        };
+
         // Distance in tenths of a vertex from the nearest vertex of the barrier `material`, kUnreached
         // everywhere when the map has none.
         std::vector<std::int32_t> distancesTo(std::int32_t side, const VertexMask& barrier,
@@ -61,11 +142,6 @@ namespace kr::mapgen::detail {
                 return kHighest - kEasing + ease(height - kHighest + kEasing);
             }
             return height;
-        }
-
-        // A noise sample as -128..127.
-        std::int32_t signedSample(const core::ValueNoise& noise, std::int32_t x, std::int32_t y) {
-            return noise.sample(x, y).toInt() - 128;
         }
 
         // How strongly a barrier shapes the ground at (x, y), per mille of its full depth or rise. Both the
@@ -135,6 +211,13 @@ namespace kr::mapgen::detail {
         const core::ValueNoise reaches = context.noise(Pass::Relief, 4, 15);
         const core::ValueNoise strengths = context.noise(Pass::Relief, 5, 23);
         const core::ValueNoise rim = context.noise(Pass::Relief, 6, 9);
+        const Folds folds = drawFolds(context);
+        const FoldNoise furrows(context, 7, kFoldWidth, folds);
+        const FoldNoise swells(context, 8, kSwellWidth, folds);
+        const core::ValueNoise bends = context.noise(Pass::Relief, 9, 24);
+        // Where the folds show clearly or give way to round bumps, and where the ground lies calmer.
+        const core::ValueNoise clarity = context.noise(Pass::Relief, 10, 30);
+        const core::ValueNoise calms = context.noise(Pass::Relief, 11, 26);
         core::RandomStream grain = context.random(Pass::Relief, 0);
         const std::size_t vertices = at(side) * at(side);
         content.kind.assign(vertices, static_cast<std::uint8_t>(sim::TerrainKind::Grass));
@@ -190,8 +273,15 @@ namespace kr::mapgen::detail {
                 const std::int32_t calm =
                     numbers.calm * ease(std::min(water[i], kShoreCalm), kShoreCalm) / 1000;
                 const std::int32_t strength = std::max(rolling, calm);
-                const std::int32_t local = signedSample(hills, x, y) * numbers.hills / 128 +
-                                           signedSample(bumps, x, y) * numbers.bumps / 128;
+                const std::int32_t bend = signedSample(bends, x, y) * kBend * kFine / 128;
+                const std::int32_t clear =
+                    std::clamp(folds.clarity + signedSample(clarity, x, y) * 600 / 128, 0, 1000);
+                const std::int32_t small =
+                    (furrows.sample(x, y, bend) * clear + signedSample(bumps, x, y) * (1000 - clear)) / 1000;
+                const std::int32_t force = 100 + signedSample(calms, x, y) * 55 / 128;
+                const std::int32_t local =
+                    (swells.sample(x, y, bend) * numbers.hills / 128 + small * numbers.bumps / 128) * force /
+                    100;
                 // The roughness of single vertices, weaker on calm ground: spread evenly and as strong as
                 // in rolling country it reads as noise.
                 const std::int32_t rough = (grain.below(2 * numbers.grain + 1) - numbers.grain) *
@@ -260,6 +350,38 @@ namespace kr::mapgen::detail {
         content.height = content.under;
         content.object.assign(at(context.size) * at(context.size), sim::Terrain::kNoObject);
         content.deposit.assign(content.object.size(), sim::kDepositNone);
+    }
+
+    void raiseStone(const Context& context, const Masks& masks, Content& content) {
+        const std::int32_t side = context.side();
+        const ReliefNumbers& numbers = context.numbers.relief;
+        std::vector<std::int32_t> depth(content.kind.size(), kUnreached);
+        for (std::size_t i = 0; i < depth.size(); ++i) {
+            if (!isMount(content.kind[i])) {
+                depth[i] = 0;
+            }
+        }
+        flood(
+            side, depth, [](std::int32_t, std::int32_t, std::int32_t, std::int32_t) { return 1; },
+            [](std::int32_t, std::int32_t) {});
+        const core::ValueNoise strengths = context.noise(Pass::Relief, 12, 4);
+        core::RandomStream jitter = context.random(Pass::Relief, 2);
+        for (std::int32_t y = 0; y < side; ++y) {
+            for (std::int32_t x = 0; x < side; ++x) {
+                const std::size_t i = cell(side, x, y);
+                const std::int32_t stray = jitter.signedRange(numbers.stoneNoise);
+                // Ridges and mine massifs have their own shape. The outermost ring stays on the ground,
+                // so that the tiles a stonemason works from stay walkable.
+                if (content.kind[i] != static_cast<std::uint8_t>(sim::TerrainKind::Stone) ||
+                    masks.barrier.values[i] == kRock || content.pinned[i] != 0 || depth[i] < 2) {
+                    continue;
+                }
+                const std::int32_t strength = 100 + signedSample(strengths, x, y) * 110 / 128;
+                const std::int32_t lift =
+                    numbers.stoneLift[at(std::min(depth[i], 4) - 2)] * strength / 100 + stray;
+                content.height[i] = static_cast<std::uint8_t>(std::clamp(content.under[i] + lift, 0, kTop));
+            }
+        }
     }
 
     void limitSlopes(const Context& context, Content& content) {

@@ -1006,6 +1006,7 @@ namespace kr::mapgen::detail {
                 content.height[i] = byte(std::max(under + lift + jitter, under - folds.hollow));
             }
         }
+        raiseStone(context, masks, content);
     }
 
     bool closeEmptyMineFeet(const Context& context, Content& content) {
