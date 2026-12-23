@@ -9,8 +9,8 @@
 
 namespace kr::mapdoc {
 
-    // What can be wrong with a map, in the order checkMap() lists it. The kinds up to NothingOwned are
-    // errors, under which the map cannot be played; the rest are warnings.
+    // What can be wrong with a map, in the order checkMap() lists it. NoHumanPlayer is an error, under
+    // which the map cannot be played; the rest are warnings.
     enum class ProblemKind : std::uint8_t {
         NoHumanPlayer, // no location a human may take
         NoStart,       // a location that a human or the computer may take has no start
@@ -25,7 +25,7 @@ namespace kr::mapdoc {
     };
 
     [[nodiscard]] constexpr bool isError(ProblemKind kind) noexcept {
-        return kind <= ProblemKind::NothingOwned;
+        return kind == ProblemKind::NoHumanPlayer;
     }
 
     struct Problem {

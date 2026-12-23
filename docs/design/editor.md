@@ -573,7 +573,8 @@ nothing when `validateMap` fails (values, footprints, overlaps); painting rules 
 
 | Check | Level |
 |---|---|
-| no location a human may take; a location of a human or the computer without a start, or without a house, unit or group | error |
+| no location a human may take | error |
+| a location of a human or the computer without a start, or without a house, unit or group (a test match of such a player starts all the same) | warning |
 | a player none of whose houses and men can walk to any other player's (walk areas; needs two players on the map) | warning |
 | a house on ground where it could not be built (roadable and level; a mine: its ore's site) | warning |
 | a road not on roadable ground; a field not on soil; ore with no corner of its ground; a tree on ground neither soil nor walkable; a unit where its kind cannot go | warning, one per connected patch with its tile count |
