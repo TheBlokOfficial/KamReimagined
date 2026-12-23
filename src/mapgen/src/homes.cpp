@@ -15,7 +15,6 @@ namespace kr::mapgen::detail {
         using data::DepositResource;
         using sim::TerrainKind;
 
-        constexpr std::int32_t kShoreStep = 6; // the shore steps down to the water by about this much
         constexpr std::int32_t kMassifRows = 10;
         constexpr std::int32_t kFootRoom = 4; // flat, free rows south of a mine foot
 
