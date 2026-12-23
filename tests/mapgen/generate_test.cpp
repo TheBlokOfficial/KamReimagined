@@ -152,6 +152,37 @@ TEST_CASE("The coal of a generated map smelts all its iron and gold", "[mapgen]"
           of(data::DepositResource::Gold) + 2 * of(data::DepositResource::Iron));
 }
 
+// Later passes repaint the ground, so one of them could put grass or a mountain's edge back beside coal.
+TEST_CASE("Coal lies on earth with earth all round it", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    for (const GeneratorSettings& settings :
+         {GeneratorSettings{.seed = 1, .players = 2}, GeneratorSettings{.seed = 2, .players = 4, .teams = 2},
+          GeneratorSettings{.seed = 3, .players = 8, .teams = 2}}) {
+        CAPTURE(settings.players);
+        const GenerateResult result = generate(settings, gameData().rules());
+        REQUIRE(result.map);
+        const sim::Terrain& terrain = result.map->map.terrain;
+        std::int32_t bare = 0; // vertices of a coal tile and the eight round it that are no earth
+        for (std::int32_t y = 0; y < terrain.height(); ++y) {
+            for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                const auto deposit = sim::decodeDeposit(terrain.depositAt(x, y));
+                if (!deposit || deposit->resource != data::DepositResource::Coal) {
+                    continue;
+                }
+                for (std::int32_t vy = y - 1; vy <= y + 2; ++vy) {
+                    for (std::int32_t vx = x - 1; vx <= x + 2; ++vx) {
+                        const sim::TerrainKind kind = terrain.kindAt(vx, vy);
+                        bare += kind != sim::TerrainKind::Dirt && kind != sim::TerrainKind::Coal ? 1 : 0;
+                    }
+                }
+            }
+        }
+        CHECK(bare == 0);
+    }
+}
+
 TEST_CASE("Rivers and ridges are unbroken chains of borders, and only the main one parts friends",
           "[mapgen]") {
     if (content::testing::gamePackDir().empty()) {

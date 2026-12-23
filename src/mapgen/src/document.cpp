@@ -34,6 +34,10 @@ namespace kr::mapgen::detail {
                 state.object = content.object[i];
                 state.deposit = content.deposit[i];
                 stroke.setTile(x, y, state);
+                if (content.turn[i] != 0) {
+                    stroke.setStyle(
+                        x, y, data::makeTileStyle(static_cast<std::uint8_t>(content.turn[i] - 1), true));
+                }
             }
         }
         // Water drifts the way its tile is turned: down the course on a river, one turn for still water.

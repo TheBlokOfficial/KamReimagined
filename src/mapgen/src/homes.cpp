@@ -5,7 +5,9 @@
 #include <kr/data/house_footprint.hpp>
 
 #include <algorithm>
+#include <bit>
 #include <cstdlib>
+#include <iterator>
 #include <queue>
 
 namespace kr::mapgen::detail {
@@ -20,6 +22,7 @@ namespace kr::mapgen::detail {
         // Shares of a coal field's tiles below stages 2, 3 and 4, percent; the rest are stage 4. The full
         // stage is left out: it is solid black and reads as a square cut out of the ground.
         constexpr std::array<std::size_t, 3> kCoalShares{21, 43, 70};
+        constexpr std::int32_t kStrayPercent = 2; // of a field's coal, in lone tiles beside it
 
         std::uint8_t byte(std::int32_t value) {
             return static_cast<std::uint8_t>(std::clamp(value, 0, 150));
@@ -163,13 +166,15 @@ namespace kr::mapgen::detail {
                 std::stable_sort(seeds.begin(), seeds.end(),
                                  [](const auto& a, const auto& b) { return a.first < b.first; });
 
+                // Coal takes its shape inside the room found for it, so it needs some to spare.
+                const std::int32_t wanted = coal ? tiles * 8 / 5 : tiles;
                 Patch best;
                 for (const auto& [penalty, seed] : seeds) {
-                    Patch grown = grow(player, seed, tiles, coal, random);
+                    Patch grown = grow(player, seed, wanted, coal, random);
                     if (grown.tiles.size() > best.tiles.size()) {
                         best = std::move(grown);
                     }
-                    if (best.tiles.size() >= at(tiles)) {
+                    if (best.tiles.size() >= at(wanted)) {
                         break;
                     }
                 }
@@ -375,12 +380,13 @@ namespace kr::mapgen::detail {
                         }
                     }
                 }
-                // The ground beside rock and water takes one kind along their whole outline, mostly grass,
-                // and coal reaching it would end in square dirt steps on the grass.
+                // Coal lies on earth with a ring of earth round it, which rock or water beside it leaves no
+                // room for.
                 for (std::int32_t ny = std::max(y - 2, 0); walked && ny <= std::min(y + 2, m_side - 1);
                      ++ny) {
                     for (std::int32_t nx = std::max(x - 2, 0); nx <= std::min(x + 2, m_side - 1); ++nx) {
-                        if (m_masks.barrier.at(nx, ny) != kNoBarrier) {
+                        if (m_masks.barrier.at(nx, ny) != kNoBarrier ||
+                            isMount(m_content.kind[cell(m_side, nx, ny)])) {
                             return false;
                         }
                     }
@@ -461,86 +467,235 @@ namespace kr::mapgen::detail {
                 }
             }
 
-            // A field of coal thins out from a full core to single lumps in the dirt it lies on.
-            void layCoal(const Patch& patch, std::int32_t tiles, core::RandomStream& random) {
-                const std::size_t count = std::min(patch.tiles.size(), at(tiles));
-                const std::int32_t size = m_context.size;
-                // Steps to each tile of the field from the nearest tile outside it; -1 while unknown.
-                std::vector<std::int32_t> depth(at(size) * at(size), 0);
-                for (std::size_t i = 0; i < count; ++i) {
-                    depth[at(patch.tiles[i])] = -1;
+            // The quarter turn that lays the lumps of a coal tile of `stage` over its corners in `corners`,
+            // bits clockwise from the top left; none where no picture fits them.
+            [[nodiscard]] static std::optional<std::uint8_t>
+            coalTurn(std::uint32_t corners, std::int32_t stage, core::RandomStream& random) {
+                if (corners == 0 || corners == 15 || stage > 3) {
+                    return std::nullopt;
                 }
-                for (std::int32_t step = 1, found = 1; found != 0; ++step) {
-                    found = 0;
-                    for (std::size_t i = 0; i < count; ++i) {
-                        const std::int32_t tile = patch.tiles[i];
-                        const std::int32_t x = tile % size;
-                        const std::int32_t y = tile / size;
-                        const auto reached = [&](std::int32_t next) {
-                            return depth[at(next)] >= 0 && depth[at(next)] < step;
-                        };
-                        if (depth[at(tile)] < 0 &&
-                            (x == 0 || y == 0 || x == size - 1 || y == size - 1 || reached(tile - 1) ||
-                             reached(tile + 1) || reached(tile - size) || reached(tile + size))) {
-                            depth[at(tile)] = step;
-                            ++found;
-                        }
+                // The first pictures show one corner of coal, two neighbouring ones and all but one. A thin
+                // tile takes some of its corners.
+                constexpr std::array<std::uint32_t, 3> kShapes{0b0010, 0b0011, 0b0111};
+                std::vector<std::uint8_t> turns;
+                const std::uint32_t shape = kShapes[at(stage - 1)];
+                for (std::uint8_t turn = 0; turn < 4; ++turn) {
+                    const std::uint32_t turned = ((shape << turn) | (shape >> (4 - turn))) & 15U;
+                    if ((turned & corners) == turned) {
+                        turns.push_back(turn);
                     }
                 }
-
-                // Coal has no transition of its own to the dirt: a tile with only some corners of coal
-                // is drawn as a tile of lumps, which would ring a thin edge with a denser step. So only
-                // a vertex with coal tiles all round it is coal, and the ground beside the field stays
-                // bare.
-                for (const std::int32_t vertex : patch.vertices) {
-                    const std::size_t i = at(vertex);
-                    const std::int32_t x = vertex % m_side;
-                    const std::int32_t y = vertex / m_side;
-                    const bool within = depth[cell(size, x - 1, y - 1)] != 0 &&
-                                        depth[cell(size, x, y - 1)] != 0 &&
-                                        depth[cell(size, x - 1, y)] != 0 && depth[cell(size, x, y)] != 0;
-                    m_content.ground[i] = kindByte(TerrainKind::Dirt);
-                    m_content.kind[i] = kindByte(within ? TerrainKind::Coal : TerrainKind::Dirt);
+                if (turns.empty()) {
+                    return std::nullopt;
                 }
-                // The dirt spreads a little past the coal.
-                for (const std::int32_t vertex : patch.vertices) {
-                    const std::int32_t x = vertex % m_side;
-                    const std::int32_t y = vertex / m_side;
-                    // At least two, so that grass never starts on the edge of a coal tile.
-                    const std::int32_t skirt = 2 + (m_shape.sample(x, y).toInt() > 128 ? 1 : 0);
-                    for (std::int32_t dy = -skirt; dy <= skirt; ++dy) {
-                        for (std::int32_t dx = -skirt; dx <= skirt; ++dx) {
-                            if (dx * dx + dy * dy <= skirt * skirt + 1 && free(x + dx, y + dy, true)) {
-                                const std::size_t i = cell(m_side, x + dx, y + dy);
-                                if (m_content.kind[i] == kindByte(TerrainKind::Grass)) {
-                                    m_content.kind[i] = m_content.ground[i] = kindByte(TerrainKind::Dirt);
-                                }
-                            }
-                        }
-                    }
-                }
-                for (const std::int32_t vertex : patch.vertices) {
-                    m_masks.stamped.values[at(vertex)] = kWalked;
-                }
-
-                // Ranked by depth, shaken so that rich and poor tongues reach into each other. Stages go
-                // by rank, so every field holds the same amount for its size.
-                std::vector<std::pair<std::int32_t, std::int32_t>> ranked; // score, tile
-                ranked.reserve(count);
-                for (std::size_t i = 0; i < count; ++i) {
-                    const std::int32_t tile = patch.tiles[i];
-                    const std::int32_t noise = m_shape.sample(tile % size, tile / size).toInt() - 128;
-                    ranked.emplace_back(depth[at(tile)] * 100 + noise + random.below(120), tile);
-                }
-                std::sort(ranked.begin(), ranked.end());
-                for (std::size_t i = 0; i < count; ++i) {
-                    const std::int32_t stage =
-                        1 + static_cast<std::int32_t>(std::ranges::count_if(
-                                kCoalShares, [&](std::size_t share) { return i * 100 >= count * share; }));
-                    setDeposit(ranked[i].second, DepositResource::Coal, stage);
-                }
+                return turns[at(random.below(static_cast<std::int32_t>(turns.size())))];
             }
 
+            // Lays a field holding what `tiles` tiles of coal hold, as a person paints it: a lobed body
+            // whose edge tiles show lumps only towards it, thin spots inside, stray lumps beside it, all on
+            // bare earth that reaches well past the coal.
+            void layCoal(const Patch& patch, std::int32_t tiles, core::RandomStream& random) {
+                const std::int32_t size = m_context.size;
+                std::int32_t target = 0;
+                for (std::size_t i = 0; i < at(tiles); ++i) {
+                    target += 1 + static_cast<std::int32_t>(
+                                      std::ranges::count_if(kCoalShares, [&](std::size_t share) {
+                                          return i * 100 >= at(tiles) * share;
+                                      }));
+                }
+                const std::int32_t strays = target * kStrayPercent / 100;
+
+                std::vector<std::uint8_t> room(m_content.kind.size(), 0);
+                for (const std::int32_t vertex : patch.vertices) {
+                    room[at(vertex)] = 1;
+                }
+                const std::vector<std::int32_t> depth = depths(m_side, room);
+                const core::ValueNoise lobes = m_context.noise(Pass::Homes, 1, 9);
+                const core::ValueNoise thin = m_context.noise(Pass::Homes, 2, 5);
+
+                // The body grows through the room from its seed. Lobes shape its outline, and it holds back
+                // from the edge of the room, which is straight where something bounds it.
+                const auto count = static_cast<std::int32_t>(patch.vertices.size());
+                std::vector<std::int32_t> price(m_content.kind.size(), 0);
+                for (std::int32_t i = 0; i < count; ++i) {
+                    const std::int32_t vertex = patch.vertices[at(i)];
+                    const std::int32_t x = vertex % m_side;
+                    const std::int32_t y = vertex / m_side;
+                    price[at(vertex)] = i * 500 / count + (lobes.sample(x, y).toInt() - 128) * 4 +
+                                        (m_shape.sample(x, y).toInt() - 128) +
+                                        std::max(0, 4 - depth[at(vertex)]) * 90;
+                }
+
+                std::vector<std::uint8_t> corners(at(size) * at(size), 0); // of coal, per tile
+                std::vector<std::uint8_t> stage(corners.size(), 0);
+                std::vector<std::uint8_t> most(corners.size(), 0); // the stage a tile may reach; 0 undrawn
+                std::vector<std::int32_t> body;                    // vertices
+                std::vector<std::int32_t> laid;                    // tiles
+                std::int32_t units = 0;
+                using Entry = std::pair<std::int32_t, std::int32_t>;
+                std::priority_queue<Entry, std::vector<Entry>, std::greater<>> open;
+                open.emplace(0, patch.vertices.front());
+                room[at(patch.vertices.front())] = 2; // queued
+                while (!open.empty() && units < target - strays) {
+                    const std::int32_t vertex = open.top().second;
+                    open.pop();
+                    body.push_back(vertex);
+                    const std::int32_t x = vertex % m_side;
+                    const std::int32_t y = vertex / m_side;
+                    for (std::int32_t k = 0; k < 4; ++k) {
+                        // The vertex as each corner of the tiles round it, clockwise from the top left.
+                        const std::int32_t tx = x - (k == 1 || k == 2 ? 1 : 0);
+                        const std::int32_t ty = y - (k >= 2 ? 1 : 0);
+                        const std::size_t t = cell(size, tx, ty);
+                        if (most[t] == 0) {
+                            const std::int32_t draw = thin.sample(tx, ty).toInt() + random.signedRange(50);
+                            most[t] = draw < 62 ? 1 : (draw < 82 ? 2 : (draw < 108 ? 3 : 4));
+                            laid.push_back(static_cast<std::int32_t>(t));
+                        }
+                        corners[t] = static_cast<std::uint8_t>(corners[t] | (1U << k));
+                        const auto grown = static_cast<std::uint8_t>(
+                            std::min<std::int32_t>(std::popcount(corners[t]), most[t]));
+                        units += grown - stage[t];
+                        stage[t] = grown;
+                    }
+                    for (const auto& [dx, dy] :
+                         {std::pair{1, 0}, std::pair{-1, 0}, std::pair{0, 1}, std::pair{0, -1}}) {
+                        const std::size_t next = cell(m_side, x + dx, y + dy);
+                        if (room[next] == 1) {
+                            room[next] = 2;
+                            open.emplace(price[next], static_cast<std::int32_t>(next));
+                        }
+                    }
+                }
+
+                // Stray lumps a few tiles off the body, each on its own.
+                std::int32_t strayed = 0;
+                for (std::int32_t draw = 0; draw < 40 * strays && strayed < strays && units < target;
+                     ++draw) {
+                    const std::int32_t from = body[at(random.below(static_cast<std::int32_t>(body.size())))];
+                    const std::int32_t x = from % m_side + random.signedRange(6);
+                    const std::int32_t y = from / m_side + random.signedRange(6);
+                    bool fits = free(x, y, true) && free(x + 1, y, true) && free(x, y + 1, true) &&
+                                free(x + 1, y + 1, true);
+                    for (std::int32_t dy = -1; fits && dy <= 1; ++dy) {
+                        for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                            fits = fits && stage[cell(size, x + dx, y + dy)] == 0;
+                        }
+                    }
+                    if (fits) {
+                        const std::size_t t = cell(size, x, y);
+                        stage[t] = 1;
+                        laid.push_back(static_cast<std::int32_t>(t));
+                        ++units;
+                        ++strayed;
+                    }
+                }
+
+                // Every field holds exactly its share: the difference goes into or out of tiles of the body.
+                const auto adjust = [&](std::int32_t step, const auto& may) {
+                    std::vector<std::int32_t> tilesLeft;
+                    std::ranges::copy_if(laid, std::back_inserter(tilesLeft),
+                                         [&](std::int32_t t) { return may(at(t)); });
+                    while (units != target && !tilesLeft.empty()) {
+                        const std::size_t pick =
+                            at(random.below(static_cast<std::int32_t>(tilesLeft.size())));
+                        const std::size_t t = at(tilesLeft[pick]);
+                        stage[t] = static_cast<std::uint8_t>(stage[t] + step);
+                        units += step;
+                        tilesLeft[pick] = tilesLeft.back();
+                        tilesLeft.pop_back();
+                    }
+                };
+                if (units > target) {
+                    adjust(-1, [&](std::size_t t) { return stage[t] >= 2; });
+                } else {
+                    adjust(1, [&](std::size_t t) { return corners[t] == 15 && stage[t] == 4; });
+                    adjust(1, [&](std::size_t t) { return stage[t] != 0 && stage[t] < 4; });
+                }
+
+                for (const std::int32_t tile : laid) {
+                    const std::size_t t = at(tile);
+                    setDeposit(tile, DepositResource::Coal, stage[t]);
+                    if (const auto turn = coalTurn(corners[t], stage[t], random)) {
+                        m_content.turn[t] = static_cast<std::uint8_t>(*turn + 1);
+                    }
+                }
+                bareEarth(laid);
+            }
+
+            // The earth a field lies on. Every tile round a coal tile is earth at all its corners, so that
+            // coal never touches grass or a mountain; past that the earth spreads in bays and tongues of its
+            // own.
+            void bareEarth(const std::vector<std::int32_t>& coal) {
+                const std::int32_t size = m_context.size;
+                std::vector<std::int32_t> away(m_content.kind.size(), kUnreached); // tenths of a tile
+                for (const std::int32_t tile : coal) {
+                    const std::int32_t x = tile % size;
+                    const std::int32_t y = tile / size;
+                    for (std::int32_t vy = y; vy <= y + 1; ++vy) {
+                        for (std::int32_t vx = x; vx <= x + 1; ++vx) {
+                            away[cell(m_side, vx, vy)] = 0;
+                            m_masks.stamped.at(vx, vy) = kWalked;
+                        }
+                    }
+                }
+                flood(
+                    m_side, away,
+                    [](std::int32_t, std::int32_t, std::int32_t dx, std::int32_t dy) {
+                        return dx == 0 || dy == 0 ? 10 : 14;
+                    },
+                    [](std::int32_t, std::int32_t) {});
+
+                const core::ValueNoise spread = m_context.noise(Pass::Homes, 3, 11);
+                const std::int32_t core = m_context.numbers.coreRadius;
+                const auto earth = [&](std::int32_t x, std::int32_t y) {
+                    const std::size_t i = cell(m_side, x, y);
+                    const std::uint8_t kind = m_content.kind[i];
+                    if (isMount(kind) || kind == kindByte(TerrainKind::Water)) {
+                        return;
+                    }
+                    if (kind == kindByte(TerrainKind::Grass)) {
+                        m_content.kind[i] = m_content.ground[i] = kindByte(TerrainKind::Dirt);
+                    }
+                    m_masks.bare.values[i] = 1;
+                };
+                for (const std::int32_t tile : coal) {
+                    const std::int32_t x = tile % size;
+                    const std::int32_t y = tile / size;
+                    for (std::int32_t vy = y - 1; vy <= y + 2; ++vy) {
+                        for (std::int32_t vx = x - 1; vx <= x + 2; ++vx) {
+                            earth(vx, vy);
+                        }
+                    }
+                }
+                for (std::int32_t y = 0; y < m_side; ++y) {
+                    for (std::int32_t x = 0; x < m_side; ++x) {
+                        const std::int32_t reach =
+                            10 + std::clamp((spread.sample(x, y).toInt() - 110) * 2 / 5, 0, 35) +
+                            (m_shape.sample(x, y).toInt() - 128) * 14 / 128;
+                        const bool town = std::ranges::any_of(m_plan.homes, [&](Point home) {
+                            return distance(x - home.x / kSub, y - home.y / kSub) <= core;
+                        });
+                        if (!town && away[cell(m_side, x, y)] <= reach) {
+                            earth(x, y);
+                        }
+                    }
+                }
+
+                // A coal vertex has coal on all four tiles round it; the pictures of the coal draw the rest.
+                for (const std::int32_t tile : coal) {
+                    const std::int32_t x = tile % size + 1;
+                    const std::int32_t y = tile / size + 1;
+                    const auto holds = [&](std::int32_t tx, std::int32_t ty) {
+                        const auto deposit = sim::decodeDeposit(m_content.deposit[cell(size, tx, ty)]);
+                        return deposit && deposit->resource == DepositResource::Coal;
+                    };
+                    if (holds(x - 1, y - 1) && holds(x, y - 1) && holds(x - 1, y) && holds(x, y)) {
+                        m_content.kind[cell(m_side, x, y)] = kindByte(TerrainKind::Coal);
+                        m_content.ground[cell(m_side, x, y)] = kindByte(TerrainKind::Dirt);
+                    }
+                }
+            }
             void setDeposit(std::int32_t tile, DepositResource resource, std::int32_t stage) {
                 m_content.deposit[at(tile)] =
                     sim::encodeDeposit({resource, static_cast<std::uint8_t>(stage), false});
@@ -743,6 +898,8 @@ namespace kr::mapgen::detail {
         // Before the mountains stand on it, so that their feet and the mine fronts take gentle levels.
         limitSlopes(context, content);
         buildBarriers(context, masks, content);
+        masks.bare = VertexMask(context.side());
+        content.turn.assign(content.deposit.size(), 0);
 
         const auto& [stone, coal, iron, gold] = numbers.deposits;
         Depositor depositor(context, plan, masks, content);

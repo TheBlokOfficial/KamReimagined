@@ -42,6 +42,7 @@ namespace kr::mapgen::detail {
                 // ground, so they go up after everything else is laid down.
                 settleMountains(m_context, m_masks, m_content);
                 raiseCliffs();
+                keepEarth();
                 unifyRims();
                 separateSoft();
             }
@@ -213,6 +214,42 @@ namespace kr::mapgen::detail {
                 }
             }
 
+            // Runs the earth under the coal up to any rock or water near it, so that no strip of grass is
+            // left squeezed between, and takes it back from what was painted over it since.
+            void keepEarth() {
+                const std::vector<std::uint8_t> bare = m_masks.bare.values;
+                m_bare = bare;
+                const auto near = [&](std::int32_t x, std::int32_t y, const auto& is) {
+                    constexpr std::int32_t kStrip = 3;
+                    for (std::int32_t ny = std::max(y - kStrip, 0); ny <= std::min(y + kStrip, m_side - 1);
+                         ++ny) {
+                        for (std::int32_t nx = std::max(x - kStrip, 0);
+                             nx <= std::min(x + kStrip, m_side - 1); ++nx) {
+                            if (is(cell(m_side, nx, ny))) {
+                                return true;
+                            }
+                        }
+                    }
+                    return false;
+                };
+                for (std::int32_t y = 0; y < m_side; ++y) {
+                    for (std::int32_t x = 0; x < m_side; ++x) {
+                        const std::size_t i = cell(m_side, x, y);
+                        if (isHard(m_content.kind[i])) {
+                            m_bare[i] = 0;
+                            continue;
+                        }
+                        if (bare[i] == 0 && near(x, y, [&](std::size_t n) { return bare[n] != 0; }) &&
+                            near(x, y, [&](std::size_t n) { return isHard(m_content.kind[n]); })) {
+                            m_bare[i] = 1;
+                        }
+                        if (m_bare[i] != 0 && m_content.kind[i] != kindByte(TerrainKind::Coal)) {
+                            m_content.kind[i] = m_content.ground[i] = kindByte(TerrainKind::Dirt);
+                        }
+                    }
+                }
+            }
+
             // The soft ground that touches hard ground gets one kind along each unbroken outline: where
             // two soft kinds met on it, their tile would hold the hard kind as a third.
             void unifyRims() {
@@ -273,6 +310,11 @@ namespace kr::mapgen::detail {
                 bool shore = false;
                 constexpr std::array<TerrainKind, 3> kGreen{TerrainKind::Grass, TerrainKind::GrassDirt,
                                                             TerrainKind::Dirt};
+                // Earth has a transition to every hard kind, so an outline that reaches the coal's earth
+                // takes it whole.
+                if (std::ranges::any_of(outline, [&](std::size_t i) { return m_bare[i] != 0; })) {
+                    return TerrainKind::Dirt;
+                }
                 for (const std::size_t i : outline) {
                     forNeighbours(i, [&](std::size_t n) {
                         const std::uint8_t kind = m_content.kind[n];
@@ -304,8 +346,9 @@ namespace kr::mapgen::detail {
             }
 
             // Away from hard ground, moves vertices towards grass until every tile has a transition. Rims
-            // stay as chosen; every change goes one way (coal, dirt, worn grass, grass; sand, grass), so it
-            // ends. Coal goes first: its deposits draw their own tiles, whatever lies under the corners.
+            // and the coal's earth stay as chosen; every change goes one way (coal, dirt, worn grass, grass;
+            // sand, grass), so it ends. Coal goes first: its deposits draw their own tiles, whatever lies
+            // under the corners.
             void separateSoft() {
                 const std::uint8_t coal = kindByte(TerrainKind::Coal);
                 const std::uint8_t grass = kindByte(TerrainKind::Grass);
@@ -334,7 +377,8 @@ namespace kr::mapgen::detail {
                             const auto lower = [&](std::uint8_t from, std::uint8_t to) {
                                 bool moved = false;
                                 for (const std::size_t i : at) {
-                                    if (m_content.kind[i] == from && m_rim[i] == 0 && !isHard(from)) {
+                                    if (m_content.kind[i] == from && m_rim[i] == 0 && m_bare[i] == 0 &&
+                                        !isHard(from)) {
                                         m_content.kind[i] = m_content.ground[i] = to;
                                         moved = true;
                                     }
@@ -355,6 +399,7 @@ namespace kr::mapgen::detail {
             std::int32_t m_side;
             std::vector<std::uint8_t> m_bank; // rock opened into ground beside water
             std::vector<std::uint8_t> m_rim;  // soft ground touching hard ground
+            std::vector<std::uint8_t> m_bare; // the earth under and round coal
         };
 
     }

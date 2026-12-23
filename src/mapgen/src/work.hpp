@@ -185,6 +185,7 @@ namespace kr::mapgen::detail {
         VertexMask barrier;  // kNoBarrier, kWater or kRock
         VertexMask keepOpen; // openings, home cores, mine fronts and ways: nothing blocking
         VertexMask stamped;  // deposits and mine feet with their room: no other stamp, no tree
+        VertexMask bare;     // the earth coal lies on, which stays earth
     };
 
     // The terrain of a map before it is written to a document. Heights are in KaM Remake units (0..100).
@@ -196,6 +197,8 @@ namespace kr::mapgen::detail {
         std::vector<std::uint8_t> pinned; // per vertex: 1 where limitSlopes() must not move the ground
         std::vector<std::uint8_t> object; // per tile
         std::vector<std::uint8_t> deposit;
+        // Per tile: 1 + the quarter turns clockwise of the tile's picture, 0 where it may be any.
+        std::vector<std::uint8_t> turn;
     };
 
     // What the sketch asks of the passes at vertex `vertex` of its grid. The relief's scale of local rise

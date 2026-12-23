@@ -154,7 +154,9 @@ already has a built town. The generator does not touch buildings; it only knows 
   ground kind or deposit lies somewhere only because noise put it there.
 - **Deposits are scenes.** A deposit is composed with what surrounds it, not dropped where there was
   room. Coal may lie at the foot of an iron mountain in a ring of dirt, sheltered by rock and open at an end, or in the
-  middle of a meadow framed by groves with hills behind them.
+  middle of a meadow framed by groves with hills behind them. Wherever it lies, coal is on earth with earth all round
+  it, in a belt of uneven width: no coal tile touches grass, a grass-earth transition or rock with its rubble, and next
+  to a mountain the earth runs up to the rock.
 - **Foot of a mountain.** The tile where soft ground meets rock is a transition and stays at the level of the ground; the
   climb begins on the first tile that is rock at all corners. Only a scarp lets the ground itself rise to the edge.
 - **Calm base, local relief.** A map has no large areas at different levels. Mountains, scarps and waterfalls are
