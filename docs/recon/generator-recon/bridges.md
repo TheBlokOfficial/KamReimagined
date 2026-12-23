@@ -230,3 +230,87 @@ Choices in this section are [A] unless a number above backs them.
 2. **"Raised along one side".** Hand-made NS bridges are symmetric; only WE shows one raised side (south).
    Recommended: follow the hand-made pattern. If the rule meant causeways, their edge shading is still unmeasured.
 3. **Piers and north face.** Recommended: piers by L as measured, no north face.
+
+## Earth causeway with raised sides
+
+The owner's model: `screenshots/generator/causeway-reference.webp`. [M] measured, [A] assumed or judgement.
+[M] It is TSK02 (The Shattered Kingdom, mission 2), deck north-south, vertex x 45..52, y 44..51, water west and east.
+
+### Tiles (`id.rot`; tile x 41..56, y 40..55, so 4 tiles beyond the faces and the water rows)
+
+```
+     x41    42    43    44 | 45 .. 51 (deck)                              | 52    53    54    55    56
+40  0.0   84.0  85.0  86.0  34.3  34.1  87.0  89.0  35.2  35.2  58.3   57.0  56.3  56.0  56.3  0.2
+41  0.2   0.2   0.3   85.1  87.1  87.2  34.2  88.1  35.2  35.2  57.3   0.3   0.1   123.1 125.0 125.0
+42  0.3   0.2   56.1  58.1  89.1  89.2  88.2  89.1  35.0  35.1  58.2   57.2  56.2  125.3 192.3 208.2
+43  123.2 0.3   57.1  35.2  35.2  35.1  35.3  35.1  35.1  37.2  35.3   35.1  107.3 126.1 192.0 192.3
+44  126.2 125.0 106.0 107.0 35.1  35.3  36.0  35.2  35.0  37.3  35.3   35.3  106.3 192.0 192.1 192.2
+45..49: west 192/196 | 106.1 | deck 35/36/37, random rotation, 7 tiles    | 35 or 58 | 106.3 | 192/196
+50  192.0 126.3 125.2 107.1 35.2  35.0  36.1  37.3  35.2  35.3  35.3   37.1  106.3 192.0 192.0 126.3
+51  125.2 123.3 56.1  58.1  35.2  35.1  35.0  35.1  36.2  35.1  35.1   35.2  107.2 125.2 125.2 123.3
+52  0.0   0.2   57.1  89.3  88.0  89.0  35.0  37.0  37.0  35.1  35.0   89.3  87.3  84.2  0.3   0.0
+53  69.2  0.2   57.1  87.3  34.3  88.1  35.3  37.1  35.1  35.3  89.3   87.3  34.2  86.2  84.2  0.2
+54  70.3  84.1  86.1  34.2  34.3  88.1  88.0  89.0  89.3  88.0  87.3   34.1  34.3  34.0  85.3  0.2
+55  69.3  84.0  86.0  34.1  34.3  87.3  34.3  88.1  87.3  34.1  34.1   34.0  34.3  86.3  84.3  0.3
+```
+
+### Vertex heights (0..100; `~` water vertex)
+
+```
+      x43   44 |  45  46  47  48  49  50  51  52 | 53  54  55     part
+y38     3    7 |   9  15  11  17  11  11   7   9 | 10   4   4     meadow, north
+y40     4   14 |  21  21  23  25  19  16  16  18 | 12  12   4     ramp
+y42     4   15 |  21  26  27  33  31  32  29  42 | 36  22   7~    bank at the end
+y44    20~  32 |  28  36  37  37  37  39  31  42 | 19   5~ 12~    mouth
+y46     6~   0~ |  38  34  36  32  32  30  30  41 |  1   4~ 13~
+y47    10~   0~ |  47  35  37  33  33  33  33  34 |  3   5~  7~
+y49     4~   2~ |  30  28  31  31  29  29  27  31 |  1  12~ 18~
+y51     2   26  |  36  26  29  27  27  27  25  21 |  0   0~  4~    mouth
+y53    12  16  |  20  20  20  20  20  20  24  24 | 18  12   4     ramp
+y55     6   8  |   8   3   2   4   6   6  10  14 |  9   5  10     meadow, south
+```
+
+- [M] **The sides are not a raised rim. The whole deck is raised**, about 30 above the water next to it (0..5) and
+  20-30 above the meadow. Over y 44..51 the west edge (x45) averages 36, the east edge (x52) 33, the inner lines 29-34:
+  the sides are higher by 2-6 on average, unevenly (-5..+13 row by row). [A] The raised look is mostly the light on
+  the two steep faces.
+- [M] Each side drops 30-47 within one tile (x44 west, x52 east). Water farther off is uneven (4..25): wave shading.
+- [M] Along the deck: 35-38 at the north mouth, 27 at the south. Ramps of about 5 rows at each end, mostly 3-9 a row.
+- [M] Along the sides the water is touched only by dirt-water tiles: 106 (dirt, dirt, water, water) and 107 at the
+  mouths. No grass, no sand. The west face is the 106 tile; in the east the drop is on the dirt tile beside 106.
+  Natural banks are grass-water 123, 125, 126 (the pebbled rim), then water 192/196.
+- [M] Ground: dirt 35/36/37 on the deck, dirt-grassdirt 87-89 and grassdirt 34 towards the ends, 84-86 and 56-58 into
+  grass. Dirt vertex width by distance from the last full water row, 1..10: north 11 10 7 7 11 10 10 12 15 16; south
+  9 10 11 12 13 11 12 9 8, then specks. The deck itself has 9 dirt vertices where it includes the east foot.
+- [M] Walk rule (section 4): tiles x 45..51 have corner differences of at most 17 (y 44..51; 20 on the ramps), so all are walkable; the face tiles
+  x 44 and 52 (30-47 in y 44..50) are not. **Walkable width 7 tiles of 9, over the whole length.**
+
+### Other earth crossings
+
+Found by search (dirt between water, 106/107 faces, drop 15+); read as numbers only, not looked at.
+
+- The Siege (MapsMP), deck north-south near tile 36..44, 147..153: deck 75-95, water 40-65.
+- The Barbarian King 08, near tile 60..72, 31..40: deck 70-100, water 30-40.
+- Toxic Waters (MapsMP), near tile 187, 104: median drop 23.
+- [M] Shared: bare dirt, 106/107 straight onto the water, a drop of 20-45. Unlike the model, the middle of The Siege
+  and TBK08 stands clearly higher than the sides (a rounded crown).
+
+### Recipe for the generator (`src/mapgen/src/crossings.cpp`; [A] unless measured above)
+
+1. **Width 7 tiles** (8 vertex lines). Today a river crossing gets `min(cut.width, openingWidth.low + 1)` = 5
+   (`barriers.cpp:256`); use 6-8.
+2. **Straight faces.** `layStrip`: remove the `spit` vertices, and keep water on `firstLine - 1` and `lastLine + 1`
+   from `from` to `to`.
+3. **Kinds.** `paveCrossings`: Dirt on every strip line including both edge lines over `from..to` (today only the inner
+   lines, so edges stay grass and draw a green rim). GrassDirt specks only inside and past the ends.
+4. **Heights.** Water surface w = bank level - `kShoreStep`. Deck = w + 30 with noise of +/-3; edge lines 0-6 more,
+   +10 at one or two vertices. Face foot (first water vertex outward) = w. Ease farther water towards w, not towards
+   the deck level as the present `kEaseWater` code would.
+5. **Ramps.** Replace `kEaseBank` = 4 by 6 rows from deck to meadow, at most 6 a row, on all strip lines and one line
+   beside them.
+6. **Spread.** Past each end widen the dirt by one vertex per row and side up to +2 per side, ragged by 1-2, through row
+   6; then specks to row 10 (`kTrack` 8 to 10).
+7. **Order.** Keep all this in `paveCrossings`, after the slope limiting of `buildGround` (`maxStep` 13 would flatten
+   the faces); no later pass may smooth it. Deck steps stay at most 12, face drops at least 27.
+8. **Check.** A test that every crossing is walkable across 7 tiles, its face tiles are not, and `accept` reaches over
+   it; a picture against the model judges the look.
