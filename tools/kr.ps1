@@ -83,7 +83,12 @@ try {
             if (-not $krBin["clang-format.exe"]) { throw "clang-format.exe not found in the toolchain (see tools/README.md)" }
             $files = if ($All) { git ls-files "*.cpp" "*.hpp" } else { git diff --name-only HEAD; git ls-files --others --exclude-standard }
             $files = @($files | Where-Object { $_ -match '\.(cpp|hpp)$' -and $_ -notmatch '^third_party/' -and (Test-Path $_) } | Sort-Object -Unique)
-            if ($files) { clang-format -i @files }
+            # Windows limits the length of a command line, which the whole list exceeds.
+            for ($i = 0; $i -lt $files.Count; $i += 100) {
+                $batch = @($files[$i..([Math]::Min($i + 99, $files.Count - 1))])
+                clang-format -i @batch
+                if ($LASTEXITCODE -ne 0) { throw "clang-format failed" }
+            }
             Write-Host "kr: formatted $($files.Count) files"
         }
     }
