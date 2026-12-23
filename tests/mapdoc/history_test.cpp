@@ -2,6 +2,9 @@
 
 #include <kr/content/kr_map.hpp>
 #include <kr/core/state_hasher.hpp>
+#include <kr/mapdoc/compose.hpp>
+#include <kr/mapdoc/new_map.hpp>
+#include <kr/mapdoc/place.hpp>
 
 #include <filesystem>
 #include <fstream>
@@ -259,4 +262,75 @@ TEST_CASE("The display world after undo equals one built from the document", "[m
     show(document, display, document.redo());
     CHECK_FALSE(walkable());
     CHECK(stateHash(display.world()) == rebuiltHash());
+}
+
+TEST_CASE("Strokes and a resize keep the flat map composed from the layers, and undo gives both back",
+          "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    EditorDocument document = newMap({.width = 40, .height = 40, .seed = 3}, testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+
+    // The layers as they are, which must give the flat map, and the files the flat map saves as.
+    struct Snapshot {
+        std::string file;
+        LayerStack layers;
+    };
+    const auto snapshot = [&] {
+        content::MapDocument composed = document.data();
+        CHECK(composeMap(document.layers(), composed, testing::rules()).terrain.empty());
+        return Snapshot{testing::fileBytes(document), document.layers()};
+    };
+    std::vector<Snapshot> steps{snapshot()};
+    const auto step = [&](auto&& edit) {
+        Stroke& stroke = document.beginStroke();
+        edit(stroke);
+        display.mirror(document.data(), stroke.takeChange());
+        display.settle();
+        document.endStroke();
+        steps.push_back(snapshot());
+    };
+    const auto dab = [&](const Brush& brush, sim::TilePos centre, bool erase = false) {
+        step([&](Stroke& stroke) {
+            paint(stroke, display.world(), brush, {.size = 7, .radius = 4}, centre, 200, erase);
+        });
+    };
+
+    const sim::Terrain& terrain = document.data().map.terrain;
+    dab(KindBrush{sim::TerrainKind::Water}, {8, 8});
+    dab(KindBrush{sim::TerrainKind::Stone}, {24, 24});
+    dab(HeightBrush{.mode = HeightMode::Raise, .unitsPerSecond = 100}, {24, 24});
+    dab(HeightBrush{.mode = HeightMode::Smooth, .unitsPerSecond = 100}, {24, 24});
+    dab(HeightBrush{.mode = HeightMode::Constant, .level = 50}, {32, 8});
+    CHECK(terrain.heightAt(32, 8) == 50);
+    dab(HeightBrush{.mode = HeightMode::Lower, .unitsPerSecond = 100}, {32, 8});
+    CHECK(terrain.heightAt(32, 8) == 30);
+    dab(KindBrush{sim::TerrainKind::Coal}, {24, 24});
+    dab(KindBrush{sim::TerrainKind::Grass}, {24, 24});
+    CHECK(terrain.targetAt(24, 24) == terrain.heightAt(24, 24));
+    dab(ObjectBrush{.object = 1}, {8, 32});
+    step([&](Stroke& stroke) {
+        CHECK(placeField(stroke, display.world(), 0, {8, 32}, sim::FieldKind::Corn, 0));
+    });
+    dab(ObjectBrush{.object = 1}, {8, 32}, true);
+
+    const auto walk = [&] {
+        for (std::size_t i = steps.size() - 1; i-- > 0;) {
+            INFO("undo to " << i);
+            REQUIRE(document.undo());
+            CHECK(testing::fileBytes(document) == steps[i].file);
+            CHECK(document.layers().base == steps[i].layers.base);
+            CHECK(document.layers().layers == steps[i].layers.layers);
+        }
+        for (std::size_t i = 1; i < steps.size(); ++i) {
+            INFO("redo to " << i);
+            REQUIRE(document.redo());
+            CHECK(testing::fileBytes(document) == steps[i].file);
+            CHECK(document.layers().layers == steps[i].layers.layers);
+        }
+    };
+    REQUIRE(document.resize({.left = 3, .top = -2, .right = -1, .bottom = 4}));
+    steps.push_back(snapshot());
+    walk();
 }

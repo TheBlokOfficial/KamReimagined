@@ -82,8 +82,8 @@ deposit does not copy the tile's object into the layer.
 
 Per vertex, bottom-up over visible layers:
 
-- `ground` and `cover` each take the topmost set value. The kind is the cover if it is a mountain or coal, else the
-  ground; transitions come from this flat result alone.
+- `ground` and `cover` each take the topmost set value. The kind is the cover where the cover is a kind, else the
+  ground (a cover may hold a plain kind: on some maps the ground differs under plain kinds and digging uncovers it); transitions come from this flat result alone.
 - Two sums, G (ground) and H (surface): a ground difference adds to both, a ground constant sets both, a surface
   difference adds to H, a surface constant sets H. Each step is clamped to 0..255.
 - `height` = H. `target` = G under a mountain kind, and where the layer that gave the kind holds a surface value of its

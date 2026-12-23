@@ -101,9 +101,7 @@ namespace kr::mapdoc {
         }
 
         void setObject(Stroke& stroke, sim::TilePos pos, std::uint8_t object) {
-            TileState state = stroke.tile(pos.x, pos.y);
-            state.object = object;
-            stroke.setTile(pos.x, pos.y, state);
+            stroke.setObject(pos.x, pos.y, object);
         }
 
         // Whether `object` may be put on `pos` of a tile that has no house: a blocking one would trap a

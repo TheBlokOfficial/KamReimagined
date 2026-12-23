@@ -2,6 +2,7 @@
 
 #include <kr/content/map_document.hpp>
 #include <kr/mapdoc/edit_rules.hpp>
+#include <kr/mapdoc/layers.hpp>
 #include <kr/mapdoc/resize.hpp>
 #include <kr/mapdoc/stroke.hpp>
 
@@ -20,13 +21,20 @@ namespace kr::mapdoc {
     // The edited map. It must not be moved while a stroke is open, because the stroke points into it.
     class EditorDocument {
     public:
-        // A map that names no players gets the first one, as Stroke::addPlayer() makes them; that is neither
-        // a step to undo nor an unsaved change. What `rules` refers to must outlive the document.
+        // The map's landscape becomes one layer that holds it whole, over flat grass. A map that names no
+        // players gets the first one, as Stroke::addPlayer() makes them; that is neither a step to undo nor
+        // an unsaved change. What `rules` refers to must outlive the document.
         EditorDocument(content::MapDocument data, const EditRules& rules);
         // A new map: flat grass with nothing on it, one player and the default player colours. Precondition:
         // 1 <= width, height <= sim::Terrain::kMaxEdge.
         [[nodiscard]] static EditorDocument flat(std::int32_t width, std::int32_t height,
                                                  const EditRules& rules);
+        // As the constructor, but the map's vertex kinds and heights become the base under one empty layer.
+        // Precondition: nothing lies on a tile, and every vertex has its ground kind equal to its kind and
+        // its target equal to its height.
+        [[nodiscard]] static EditorDocument onBase(content::MapDocument data, const EditRules& rules);
+        // The layers that data()'s landscape is composed from; strokes write the top one.
+        [[nodiscard]] const LayerStack& layers() const noexcept { return m_layers; }
 
         [[nodiscard]] const content::MapDocument& data() const noexcept { return m_data; }
         // The players are numbered from 0 and there is one per location of the map, at least one.
@@ -68,6 +76,8 @@ namespace kr::mapdoc {
         void markSaved() noexcept { m_savedState = state(); }
 
     private:
+        // Without `layers` they are split from `data`.
+        EditorDocument(content::MapDocument data, const EditRules& rules, std::optional<LayerStack> layers);
         // Adds `edit` as the newest step, dropping what could be redone and the oldest steps over the limits.
         void push(Edit edit);
         [[nodiscard]] Change replay(const Edit& edit, bool redo);
@@ -78,6 +88,7 @@ namespace kr::mapdoc {
         content::MapDocument m_data;
         EditRules m_rules;
         TeamNumbers m_teams{};
+        LayerStack m_layers;
         std::shared_ptr<const Entities> m_entities; // shared with the history; null until a step needs it
         std::optional<Stroke> m_stroke;
         std::deque<Edit> m_undo;        // oldest first

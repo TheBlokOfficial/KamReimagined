@@ -20,6 +20,17 @@
 // map size.
 namespace kr::mapdoc {
 
+    // A vertex's two composite heights, 0..255: of the ground and of the surface over it.
+    struct HeightSums {
+        int ground = 0;
+        int surface = 0;
+    };
+
+    // The heights of vertex (x, y) as the base and the lowest `layers` layers give them; hidden ones are
+    // skipped. Preconditions: (x, y) is a vertex of the stack's map and layers <= stack.layers.size().
+    [[nodiscard]] HeightSums composedHeights(const LayerStack& stack, std::int32_t x, std::int32_t y,
+                                             std::size_t layers);
+
     // Composes vertex (x, y), 0 <= x <= width and 0 <= y <= height. A changed kind clears the base override
     // and mine sites of the tiles around it, a field's override apart, so compose those tiles afterwards.
     sim::TerrainDirtyMask composeVertex(const LayerStack& stack, content::MapDocument& document,

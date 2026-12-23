@@ -3,6 +3,7 @@
 #include <kr/content/map_document.hpp>
 #include <kr/data/tile_look.hpp>
 #include <kr/mapdoc/edit_rules.hpp>
+#include <kr/mapdoc/layers.hpp>
 #include <kr/sim/terrain.hpp>
 #include <kr/sim/terrain_dirty.hpp>
 
@@ -79,13 +80,6 @@ namespace kr::mapdoc {
                                                                              : ground;
     }
 
-    // A vertex a stroke wrote, with its state before the stroke's first write and at its end.
-    struct VertexChange {
-        std::uint32_t vertex = 0; // row-major, (width + 1) per row
-        VertexState before;
-        VertexState after;
-    };
-
     // A tile a stroke wrote, with its state before the stroke's first write and at its end.
     struct TileChange {
         std::uint32_t tile = 0; // row-major
@@ -143,10 +137,16 @@ namespace kr::mapdoc {
         TeamNumbers teams{};
     };
 
-    // One undoable step: what one stroke changed, each vertex and tile once, or the whole map before and
-    // after a change of its size or its replacement by another.
+    // One undoable step: what one stroke changed, or the whole map before and after a change of its size
+    // or its replacement by another. The landscape is kept as layer stacks; the flat map of a stroke's
+    // step is composed from them again.
     struct Edit {
-        std::vector<VertexChange> vertices;
+        // Null when the stroke wrote no layer. Stacks share what they do not differ in.
+        std::shared_ptr<const LayerStack> layersBefore{};
+        std::shared_ptr<const LayerStack> layersAfter{};
+        sim::VertexRect composed{}; // the vertices to compose again
+        // The tiles whose bytes outside the layers changed: roads, dug earth, locks and a field's object
+        // and picture.
         std::vector<TileChange> tiles;
         // Null when the stroke changed nothing but terrain. Neighbouring steps share them.
         std::shared_ptr<const Entities> before;
@@ -209,12 +209,23 @@ namespace kr::mapdoc {
         [[nodiscard]] const EditRules& rules() const noexcept { return *m_rules; }
         // Precondition: (x, y) is a tile of the map.
         [[nodiscard]] TileState tile(std::int32_t x, std::int32_t y) const noexcept;
-        // Writes the tile. Preconditions: (x, y) is a tile of the map and every byte is valid for the
-        // sim::Terrain setter that takes it.
+        // The writers below put the landscape into the top layer and compose the flat map at once, so that
+        // the next read sees it. Roads, dug earth, locks and a field's object and picture go to the flat
+        // map alone.
+        //
+        // Writes what differs from the tile as it is. Preconditions: (x, y) is a tile of the map and every
+        // byte is valid for the sim::Terrain setter that takes it.
         void setTile(std::int32_t x, std::int32_t y, const TileState& state);
-        // Writes the height of vertex (x, y). Where the vertex's kind is no mountain the target follows;
-        // under a mountain it stays. Precondition: 0 <= x <= width, 0 <= y <= height.
+        // The layer takes the object, or the style, even where the map already shows it. No object shows
+        // inside a house plan. Preconditions as setTile().
+        void setObject(std::int32_t x, std::int32_t y, std::uint8_t object);
+        void setStyle(std::int32_t x, std::int32_t y, std::uint8_t style);
+        // Writes the height of vertex (x, y) where it differs. Where the vertex's kind is no mountain the
+        // target follows; under a mountain it stays. Precondition: 0 <= x <= width, 0 <= y <= height.
         void setHeight(std::int32_t x, std::int32_t y, std::uint8_t height);
+        // As setHeight(), but the layer holds the height itself and no difference from what lies below, also
+        // where the map already has it.
+        void setConstantHeight(std::int32_t x, std::int32_t y, std::uint8_t height);
         // The kind vertex (x, y) had before the stroke's first write. Precondition: 0 <= x <= width,
         // 0 <= y <= height.
         [[nodiscard]] sim::TerrainKind kindBefore(std::int32_t x, std::int32_t y) const noexcept;
@@ -287,9 +298,10 @@ namespace kr::mapdoc {
     private:
         friend class EditorDocument;
 
-        Stroke(content::MapDocument& data, const EditRules& rules, TeamNumbers& teams,
+        Stroke(content::MapDocument& data, LayerStack& layers, const EditRules& rules, TeamNumbers& teams,
                std::shared_ptr<const Entities>& snapshot)
-            : m_data(&data), m_rules(&rules), m_teams(&teams), m_snapshot(&snapshot) {}
+            : m_data(&data), m_layers(&layers), m_layersBefore(layers), m_rules(&rules), m_teams(&teams),
+              m_snapshot(&snapshot) {}
 
         [[nodiscard]] Entities entities() const;
         // Keeps the entities as they are before the stroke's first change of them; call before writing.
@@ -305,23 +317,42 @@ namespace kr::mapdoc {
         // Keep the state before the stroke's first write of a tile or vertex.
         void recordTile(std::int32_t x, std::int32_t y);
         void recordVertex(std::int32_t x, std::int32_t y);
-        // Whether the stroke changed the kind of a corner of `tile`.
-        [[nodiscard]] bool touchesNewKind(std::uint32_t tile) const noexcept;
+        [[nodiscard]] bool isSown(std::int32_t x, std::int32_t y) const noexcept;
+        // Writes the bytes of the flat map alone.
         void write(std::int32_t x, std::int32_t y, const TileState& state);
-        void writeVertex(std::int32_t x, std::int32_t y, const VertexState& state);
-        // Writes every entry of `edit` as it was after the stroke (`redo`) or before it, recording nothing.
+        // The place of the written layer, the top one, and its content for writing.
+        [[nodiscard]] std::size_t layerIndex() const noexcept { return m_layers->layers.size() - 1; }
+        [[nodiscard]] LayerContent& layer() { return m_layers->editLayer(layerIndex()).content; }
+        // What the layer takes for `value`: no value where it is `empty` and nothing below would show.
+        using LayerByte = std::optional<std::uint8_t> (LayerContent::*)(std::int32_t,
+                                                                        std::int32_t) const noexcept;
+        [[nodiscard]] std::optional<std::uint8_t> layerByte(std::int32_t x, std::int32_t y,
+                                                            std::uint8_t value, std::uint8_t empty,
+                                                            LayerByte channel) const noexcept;
+        void writeObject(std::int32_t x, std::int32_t y, std::uint8_t object);
+        void writePicture(std::int32_t x, std::int32_t y, const TileState& state);
+        // Puts the layer's surface height of a vertex into its ground height, the visible height staying.
+        void foldSurface(std::int32_t x, std::int32_t y);
+        void writeHeight(std::int32_t x, std::int32_t y, std::uint8_t height, bool constant);
+        void note(std::int32_t x, std::int32_t y, sim::TerrainDirtyMask mask);
+        void composeVertexAt(std::int32_t x, std::int32_t y);
+        void composeTileAt(std::int32_t x, std::int32_t y);
+        // Gives back the layers, the entities and the bytes outside the layers as they were after the
+        // stroke (`redo`) or before it, then composes, recording nothing.
         void apply(const Edit& edit, bool redo);
-        // What the stroke changed, without entries that ended as they began. Leaves the stroke without a
-        // record.
-        [[nodiscard]] Edit takeEdit();
+        // What the stroke changed. No value, the layers put back, when the map ended as it began.
+        [[nodiscard]] std::optional<Edit> takeEdit();
 
         content::MapDocument* m_data;
+        LayerStack* m_layers;
+        LayerStack m_layersBefore;
         const EditRules* m_rules;
         TeamNumbers* m_teams;
         std::shared_ptr<const Entities>* m_snapshot; // the document's entities as of its last step, or null
-        Edit m_edit; // in order of first write; the `after` states are filled by takeEdit()
-        std::unordered_map<std::uint32_t, std::size_t> m_tileIndex;   // tile -> place in m_edit.tiles
-        std::unordered_map<std::uint32_t, std::size_t> m_vertexIndex; // vertex -> place in m_edit.vertices
+        Edit m_edit; // tiles in order of first write; the `after` states are filled by takeEdit()
+        std::unordered_map<std::uint32_t, std::size_t> m_tileIndex; // tile -> place in m_edit.tiles
+        std::unordered_map<std::uint32_t, VertexState> m_vertices;  // as before the stroke's first write
+        sim::TerrainDirty m_written;                                // everything the stroke wrote
         Change m_change;
         HeightProgress m_heightProgress;
     };

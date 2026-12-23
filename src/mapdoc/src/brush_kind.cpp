@@ -75,9 +75,7 @@ namespace kr::mapdoc {
             for (std::int32_t y = vertex.y - 1; y <= vertex.y; ++y) {
                 for (std::int32_t x = vertex.x - 1; x <= vertex.x; ++x) {
                     if (terrain.containsTile(x, y) && lowestOn(stroke, {x, y}, brush.kind)) {
-                        TileState state = stroke.tile(x, y);
-                        state.style = brush.style;
-                        stroke.setTile(x, y, state);
+                        stroke.setStyle(x, y, brush.style);
                     }
                 }
             }

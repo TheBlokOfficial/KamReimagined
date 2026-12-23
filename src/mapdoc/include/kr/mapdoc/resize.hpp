@@ -3,6 +3,7 @@
 #include <kr/content/map_document.hpp>
 #include <kr/data/house_types.hpp>
 #include <kr/mapdoc/edit_rules.hpp>
+#include <kr/mapdoc/layers.hpp>
 
 #include <cstdint>
 
@@ -50,5 +51,9 @@ namespace kr::mapdoc {
     // Precondition: both new sides are within 1..sim::Terrain::kMaxEdge.
     [[nodiscard]] content::MapDocument resizedMap(const content::MapDocument& document, const MapResize& by,
                                                   const EditRules& rules);
+
+    // The base and every layer with their sides moved as resizedMap() moves a map's, so that the result
+    // composes to the resized map. Precondition: `by` leaves sides within 1..sim::Terrain::kMaxEdge.
+    [[nodiscard]] LayerStack resizedLayers(const LayerStack& stack, const MapResize& by);
 
 }

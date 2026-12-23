@@ -20,6 +20,7 @@ namespace kr::mapdoc {
             std::int32_t width = 0;
             std::int32_t height = 0;
 
+            Bounds() = default;
             Bounds(const sim::Terrain& old, const MapResize& by)
                 : dx(by.left), dy(by.top), width(old.width() + by.left + by.right),
                   height(old.height() + by.top + by.bottom) {}
@@ -140,6 +141,89 @@ namespace kr::mapdoc {
             terrain.clearVertexWrites();
             map.terrain = std::move(terrain);
             map.look = std::move(look);
+        }
+
+        // One layer's vertex beyond the old edge, from the edge vertex: a mountain or coal is not ground to
+        // go on with, and a surface height of its own does not reach there.
+        void extendVertex(LayerContent& to, std::int32_t x, std::int32_t y, const LayerContent& from,
+                          std::int32_t ox, std::int32_t oy) {
+            auto cover = from.cover(ox, oy);
+            auto ground = from.ground(ox, oy);
+            auto height = from.groundHeight(ox, oy);
+            const auto surface = from.surfaceHeight(ox, oy);
+            const bool plainCover =
+                cover && *cover != kNoCover && !keepsGroundKind(*cover) && *cover != sim::TerrainKind::Custom;
+            if (surface && cover && !isMountainKind(*cover)) {
+                const bool constant = surface->constant || (height && height->constant);
+                const int sum =
+                    surface->constant ? surface->value : surface->value + (height ? height->value : 0);
+                height = LayerHeight{.value = static_cast<std::int16_t>(std::clamp(sum, -255, 255)),
+                                     .constant = constant};
+            }
+            if (plainCover) {
+                ground = cover;
+            } else if (cover && *cover != kNoCover) {
+                cover = kNoCover;
+                if (ground) {
+                    ground = plainGround(*ground);
+                }
+            } else if (ground && (keepsGroundKind(*ground) || *ground == sim::TerrainKind::Custom)) {
+                ground = plainGround(*ground);
+            }
+            to.setCover(x, y, cover);
+            to.setGround(x, y, ground);
+            to.setGroundHeight(x, y, height);
+        }
+
+        LayerContent resizedContent(const LayerContent& from, const Bounds& bounds) {
+            LayerContent to(bounds.width, bounds.height);
+            for (std::int32_t y = 0; y <= bounds.height; ++y) {
+                for (std::int32_t x = 0; x <= bounds.width; ++x) {
+                    const std::int32_t ox = std::clamp(x - bounds.dx, 0, from.width());
+                    const std::int32_t oy = std::clamp(y - bounds.dy, 0, from.height());
+                    if (ox != x - bounds.dx || oy != y - bounds.dy) {
+                        extendVertex(to, x, y, from, ox, oy);
+                        continue;
+                    }
+                    to.setGround(x, y, from.ground(ox, oy));
+                    to.setCover(x, y, from.cover(ox, oy));
+                    to.setGroundHeight(x, y, from.groundHeight(ox, oy));
+                    to.setSurfaceHeight(x, y, from.surfaceHeight(ox, oy));
+                }
+            }
+            for (std::int32_t y = 0; y < bounds.height; ++y) {
+                for (std::int32_t x = 0; x < bounds.width; ++x) {
+                    const std::int32_t ox = x - bounds.dx;
+                    const std::int32_t oy = y - bounds.dy;
+                    if (ox < 0 || oy < 0 || ox >= from.width() || oy >= from.height()) {
+                        continue;
+                    }
+                    to.setObject(x, y, from.object(ox, oy));
+                    to.setStyle(x, y, from.style(ox, oy));
+                    to.setDeposit(x, y, from.deposit(ox, oy));
+                    if (const TilePicture* picture = from.picture(ox, oy)) {
+                        to.setPicture(x, y, *picture);
+                    }
+                }
+            }
+            return to;
+        }
+
+        // The base has plain ground only where a map's own heights lie, so its margin goes on as the edge.
+        LayerBase resizedBase(const LayerBase& from, std::int32_t width, std::int32_t height,
+                              const Bounds& bounds) {
+            LayerBase to;
+            for (std::int32_t y = 0; y <= bounds.height; ++y) {
+                for (std::int32_t x = 0; x <= bounds.width; ++x) {
+                    const std::int32_t ox = std::clamp(x - bounds.dx, 0, width);
+                    const std::int32_t oy = std::clamp(y - bounds.dy, 0, height);
+                    const auto i = static_cast<std::size_t>(oy) * static_cast<std::size_t>(width + 1) +
+                                   static_cast<std::size_t>(ox);
+                    to.kinds.push_back(from.kinds[i]);
+                    to.heights.push_back(from.heights[i]);
+                }
+            }
+            return to;
         }
 
         // Also renumbers the march orders for the groups that are left.
@@ -329,6 +413,27 @@ namespace kr::mapdoc {
         }
         resizeAi(map.aiSetups, bounds);
         resizeEvents(map.events, bounds);
+        return resized;
+    }
+
+    LayerStack resizedLayers(const LayerStack& stack, const MapResize& by) {
+        Bounds bounds;
+        bounds.dx = by.left;
+        bounds.dy = by.top;
+        bounds.width = stack.width + by.left + by.right;
+        bounds.height = stack.height + by.top + by.bottom;
+        LayerStack resized{.width = bounds.width,
+                           .height = bounds.height,
+                           .base = std::make_shared<const LayerBase>(
+                               resizedBase(*stack.base, stack.width, stack.height, bounds)),
+                           .layers = {}};
+        for (const auto& layer : stack.layers) {
+            resized.layers.push_back(
+                std::make_shared<Layer>(Layer{.name = layer->name,
+                                              .hidden = layer->hidden,
+                                              .full = layer->full,
+                                              .content = resizedContent(layer->content, bounds)}));
+        }
         return resized;
     }
 

@@ -28,12 +28,32 @@ namespace kr::mapdoc {
                    listBytes(document.map.units) + listBytes(document.map.fields);
         }
 
+        // About what `stack` holds and `other` does not share with it.
+        std::size_t bytesBeyond(const LayerStack& stack, const LayerStack& other) noexcept {
+            std::size_t bytes =
+                stack.base == other.base ? 0 : listBytes(stack.base->kinds) + listBytes(stack.base->heights);
+            for (std::size_t i = 0; i < stack.layers.size(); ++i) {
+                if (i >= other.layers.size()) {
+                    bytes += stack.layers[i]->content.bytesBeyond(LayerContent(1, 1));
+                } else if (stack.layers[i] != other.layers[i]) {
+                    bytes += stack.layers[i]->content.bytesBeyond(other.layers[i]->content);
+                }
+            }
+            return bytes;
+        }
+
         // A step's `before` is the step before's `after`, so only `after` is counted. A step that swaps the
-        // whole map shares neither map.
+        // whole map shares neither map nor stack.
         std::size_t bytesOf(const Edit& edit) noexcept {
-            return listBytes(edit.vertices) + listBytes(edit.tiles) +
-                   (edit.after ? bytesOf(*edit.after) : 0) +
-                   (edit.mapBefore ? bytesOf(*edit.mapBefore) + bytesOf(*edit.mapAfter) : 0);
+            std::size_t bytes = listBytes(edit.tiles) + (edit.after ? bytesOf(*edit.after) : 0);
+            if (edit.layersAfter) {
+                bytes += bytesBeyond(*edit.layersAfter, *edit.layersBefore);
+            }
+            if (edit.mapBefore) {
+                bytes += bytesOf(*edit.mapBefore) + bytesOf(*edit.mapAfter) +
+                         bytesBeyond(*edit.layersBefore, *edit.layersAfter);
+            }
+            return bytes;
         }
 
     }
@@ -42,15 +62,14 @@ namespace kr::mapdoc {
         if (!m_stroke) {
             return;
         }
-        Edit edit = m_stroke->takeEdit();
+        std::optional<Edit> edit = m_stroke->takeEdit();
         m_stroke.reset();
         // A stroke that changed nothing is no step, so it must not cost the player what they can redo.
-        if (edit.vertices.empty() && edit.tiles.empty() && !edit.before) {
+        if (!edit) {
             return;
         }
-        edit.vertices.shrink_to_fit();
-        edit.tiles.shrink_to_fit();
-        push(std::move(edit));
+        edit->tiles.shrink_to_fit();
+        push(std::move(*edit));
         ++m_revision;
     }
 
@@ -64,6 +83,8 @@ namespace kr::mapdoc {
         Edit edit;
         edit.mapBefore = std::make_shared<const content::MapDocument>(m_data);
         edit.mapAfter = std::make_shared<const content::MapDocument>(resizedMap(m_data, by, m_rules));
+        edit.layersBefore = std::make_shared<const LayerStack>(m_layers);
+        edit.layersAfter = std::make_shared<const LayerStack>(resizedLayers(m_layers, by));
         edit.teamsBefore = m_teams;
         edit.teamsAfter = m_teams;
         edit.moved = {by.left, by.top};
@@ -83,6 +104,8 @@ namespace kr::mapdoc {
         Edit edit;
         edit.mapBefore = std::make_shared<const content::MapDocument>(m_data);
         edit.mapAfter = std::make_shared<const content::MapDocument>(std::move(next.m_data));
+        edit.layersBefore = std::make_shared<const LayerStack>(m_layers);
+        edit.layersAfter = std::make_shared<const LayerStack>(std::move(next.m_layers));
         edit.teamsBefore = m_teams;
         edit.teamsAfter = next.m_teams;
         edit.replaced = true;
@@ -126,6 +149,7 @@ namespace kr::mapdoc {
     Change EditorDocument::replay(const Edit& edit, bool redo) {
         if (edit.mapAfter) {
             m_data = redo ? *edit.mapAfter : *edit.mapBefore;
+            m_layers = redo ? *edit.layersAfter : *edit.layersBefore;
             m_teams = redo ? edit.teamsAfter : edit.teamsBefore;
             // The cached entities are those of the other map.
             m_entities.reset();
@@ -137,7 +161,7 @@ namespace kr::mapdoc {
                     .moved = redo ? edit.moved : sim::TilePos{-edit.moved.x, -edit.moved.y},
                     .replaced = edit.replaced};
         }
-        Stroke stroke(m_data, m_rules, m_teams, m_entities);
+        Stroke stroke(m_data, m_layers, m_rules, m_teams, m_entities);
         stroke.apply(edit, redo);
         ++m_revision;
         return stroke.takeChange();
