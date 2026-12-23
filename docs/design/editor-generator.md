@@ -120,7 +120,19 @@ already has a built town. The generator does not touch buildings; it only knows 
 - **Everything follows from its neighbour:** mountains give a river, the river a narrow place, that place a bridge,
   the bridge a road. Relief decides the ground (sand in hollows and along water, worn earth at crossings), the ground
   decides the plants. A road bends because a river or a rock makes it, a wall closes a gap between two obstacles.
-- **Rivers** are irregular: they come from somewhere, widen, narrow where they are crossed, split or end in shallows.
+- **Rivers** have a source, a direction and an end, and are irregular on the way: they widen, narrow where they are
+  crossed, and split. A river comes from high ground (falling from the mountains as a waterfall) or from the map edge,
+  and ends in a sea, in a swamp, or by spreading into smaller streams. The animated water tiles flow along its course.
+- **Sea.** Along an edge or in a corner of the map it is the natural end of rivers and a visual border of the map;
+  mountains along an edge do the same and are where rivers start.
+- **Barriers of rock** are barren iron or gold mountains, as if mined out. Stone can be dug away, so it is a weak barrier
+  and appears only as deposits, in modest amounts.
+- **Enclosed ground.** Difference in height is felt locally, not across the map: a valley ringed by rock, a way that
+  climbs slowly between mountains on both sides.
+- **At most two kinds on a tile.** No tile has transitions between three kinds, because the tile set has no picture for
+  it; water, sand and soil never meet in one tile, so every bank is wide enough to separate its neighbours.
+- **A wood is one wood.** Its species belong together over its whole area: broadleaf on meadow, pine on dirt. Ground that
+  changes under a wood does not cut it into two kinds of trees; either the wood stops there or the ground follows it.
 - **One dominant feature** per map that the rest gives way to, quiet ground where towns stand, and one or two places
   with no task except beauty.
 - **Grain.** Folds run from the top left to the bottom right, along the diagonal every tile is split on; ridges across
