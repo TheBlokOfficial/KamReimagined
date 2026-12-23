@@ -33,6 +33,7 @@ decides whether the map is good. Players are separated by construction, so a lea
 
 | Pass | Does | Generated layer slot |
 |---|---|---|
+| 0 [Sketch](generator-sketch.md) (proposed) | places, their values, one dominant element | none (the plan) |
 | 1 Layout | homes, regions, borders, openings, start locations | none (the plan) |
 | 1b Relief | low-frequency base height, high and wet value per region | ground (heights as constants) |
 | 2 Movement space | ways with a protected width, scenery budget | none (masks) |
@@ -62,6 +63,8 @@ to know what each thing is for.
 **Partition.** Home centres are placed on an inset outline with strong jitter and uneven spacing, teammates consecutive.
 Every vertex then goes to a region by a multi-source integer Dijkstra with noisy step cost: one home per player (capped
 by walking cost), a field for what is left on each team's side, and a shared middle when the character draws one.
+With the [sketch](generator-sketch.md), homes are instead sought on all free ground and teams grouped by nearness, and
+its element bounds the partition and may close a border whatever its relation.
 
 **Closing the borders.** One rule for every border: how much of it is closed depends on whether enemies or allies meet
 there, on the distance to the nearest home (more closed near homes) and on the map's openness. Openings are cut at

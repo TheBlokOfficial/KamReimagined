@@ -97,6 +97,8 @@ sand and water specks across river openings; heights untouched.
 
 ## 4. Source and end of every river; sea and mountain belt
 
+Slice 4 (sea and edge mountain belt) is replaced by [the composition sketch](../../design/generator-sketch.md#slices).
+
 **Rule.** A river chain's source is an edge node (in a mountain belt where there is one) or a ridge node. Its mouth is
 the sea, a swamp, a spread into streams, or another river. Leaving over the bare edge is not a mouth.
 
