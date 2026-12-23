@@ -170,3 +170,17 @@ scenes a larger host. S1 and S4 can run side by side if S4 leaves `buildGround` 
 - May a player's coal be much better sheltered than another's? Recommended: yes by default, limited by the later fairness
   preference.
 - Must a home always have a mountain to host coal? Recommended: no; meadow and water scenes are wanted.
+
+## What the owner asks of a scene
+
+These hold over anything above that says otherwise.
+
+- **Layers, not blots.** Mountain, belt of earth, ribbon of coal, earth again: the coal follows the line of the mountain
+  and unravels at its ends, so it reads as grown from it.
+- **One sparing accent per scene.** A few bushes of one kind on the coal, patches of snow on both sides of it, or
+  boulders under the rock. An accent underlines a shape and is never scattered evenly.
+- **Coal keeps its belt of earth**, beside rock too, where it may be as narrow as one tile.
+- **Mines may sit in a range that runs there anyway or in a small mountain made for the player**, settled together with
+  the rivers and ranges so that nothing collides ([idea](generator-idea.md)).
+- **One large coal field or several small ones**, following from the ground and the walk to the mines
+  ([play](editor-generator.md#play)).
