@@ -30,6 +30,12 @@ after each step.
    ridge takes the massif's metal along their outline; heights come from `settleMountains`.
 5. `accept` only checks that enemies stay apart with openings plugged. Confirm the strip closes a barrier with a test
    or a count of its own.
+7. Trees that look as if they stand in water (added by the coordinator, not started). A tree may be placed only where
+   no tile touching the point its sprite is anchored at shows water or a shore. Read the renderer for that anchor
+   (tile or vertex, offset) instead of assuming it, apply the rule to the kinds after `separateKinds`, and do the same
+   for rock if a trunk can end up on a mountain's edge tile. Water plants are not covered. `plant` in
+   `src/mapgen/src/ground.cpp` is the one place trees are placed, for woods and first timber alike; the first timber
+   count must still be met. Report counts of offending trees before and after.
 6. Deliver: `tools/check.ps1 -Filter '^mapgen\.'`, format, commit; counts of idle sites before and after; accepted
    seeds (before this merge: 100/100 on the sheets of seeds 500, 1000, 2000, 3000, 4000); contact sheet of 1v1, 2v2,
    4v4 and free for all of 8, 6 seeds each. `tools/mapgen` changed in the merge, so read its options first.
