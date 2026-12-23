@@ -111,7 +111,9 @@ already has a built town. The generator does not touch buildings; it only knows 
   upwards.
 - **A crossing does not end the river.** It is a causeway of land laid straight across the flow, like a bridge: a narrow,
   nearly rectangular strip with even edges, and water of the same width and direction on both sides, so the eye joins
-  the river under it. An irregular gap reads as two separate rivers.
+  the river under it. An irregular gap reads as two separate rivers. The other
+  form is a shallow: the river itself turns into walkable grassy water or a swampy bank for a few tiles and flows on.
+- **Trees stand on dry ground.** None at a point touched by a tile that shows water or a shore, even where it is legal.
 - **Frame of the map.** A map can be composed as one slope of land: mountains with waterfalls along the top, rivers
   running down from them, and a sea or a large lake at the bottom or in a corner that they flow into. Both ends also
   serve as the visual border of the map. It is one possible composition, not a template every map follows.
