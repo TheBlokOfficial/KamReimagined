@@ -5,6 +5,7 @@
 #include <kr/core/logger.hpp>
 #include <kr/mapdoc/display_world.hpp>
 #include <kr/mapdoc/validate.hpp>
+#include <kr/mapgen/sketch.hpp>
 
 #include <algorithm>
 
@@ -39,6 +40,7 @@ namespace kr::mapgen {
             plan.size = context.size;
             context.candidate = 0;
             plan.character = drawCharacter(context);
+            plan.sketch = drawSketch(context.seed, context.nonce(), context.size, context.size);
             std::int32_t widest = -1;
             std::int32_t chosen = 0;
             for (std::int32_t candidate = 0; candidate < context.numbers.candidates; ++candidate) {
@@ -57,6 +59,9 @@ namespace kr::mapgen {
             context.candidate = chosen;
             std::int32_t spacing = 0;
             (void)detail::layoutHomes(context, plan, spacing);
+            settleTowns(plan.sketch, plan.homes);
+            // The nonce without the candidate, as for the places themselves.
+            blendSketch(plan.sketch, context.seed, static_cast<std::uint32_t>(context.attempt * 256));
             detail::partition(context, plan);
             detail::closeBorders(context, plan);
             return plan;
