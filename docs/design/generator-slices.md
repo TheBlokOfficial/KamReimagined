@@ -17,6 +17,11 @@ A new design of how a map comes to be, saying plainly what is thrown away.
   region, and grass, earth and roads that follow it. Folds are not separate bumps, and ground is not separate patches.
 - A hint from hand-made maps, not a rule: land round a start is gentler, though never flat, and land where nobody builds
   is rougher, which also shows where the starts are.
+- A pencil plan before any terrain: towns, roads, crossings, the river's course, ranges, woods and starting deposits as
+  named things, each with its task and its relations (what it bounds, carries, hides, leads to, which town it serves).
+  It holds no tiles and can be read, drawn with labels and rejected as a plan. Order: towns and roads, crossings, water
+  through them, ranges round the roads and towns, deposits in the ranges, woods, then the use of land left over. Each
+  thing is afterwards drawn as terrain to fulfil its task, and the finished map is checked against the plan.
 - Crossings before rivers: the spot, direction and width of a crossing are fixed with the way it serves, and the river or
   ridge is then drawn through those spots, straight and narrow for a few tiles there. The prototype still picks crossings
   on a finished river.
