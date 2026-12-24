@@ -22,6 +22,7 @@ namespace kr::mapgen::detail {
         // Shares of a coal field's tiles below stages 2, 3 and 4, percent; the rest are stage 4. The full
         // stage is left out: it is solid black and reads as a square cut out of the ground.
         constexpr std::array<std::size_t, 3> kCoalShares{21, 43, 70};
+        constexpr std::int32_t kStoneRagged = 14; // tenths of a vertex an outcrop's outline may stray
         constexpr std::int32_t kStrayPercent = 2; // of a field's coal, in lone tiles beside it
         constexpr std::int32_t kMaxFields = 4;    // of coal per player
         constexpr std::int32_t kSeedsTried = 8;   // per coal field, before the roomiest is taken
@@ -185,7 +186,7 @@ namespace kr::mapgen::detail {
                     }
                 }
                 if (!best.tiles.empty()) {
-                    layStone(best, tiles);
+                    layStone(best, tiles, random);
                 }
             }
 
@@ -747,8 +748,11 @@ namespace kr::mapgen::detail {
                     const std::int32_t along = ((x - sx) * ax + (y - sy) * ay) * 16 / 10;
                     const std::int32_t across = ((y - sy) * ax - (x - sx) * ay) * 16 / 10 * stretch / 100;
                     const bool abroad = m_plan.regionOf[cell(m_side, x, y)] != player;
+                    // The stray from vertex to vertex keeps an outline ragged where the room beside it ends
+                    // in a straight line, which whole tiles of rock would copy as a ruled edge.
                     return distance(along, across) + (m_shape.sample(x, y).toInt() - 128) * 56 / 128 +
-                           (abroad ? 24 : 0) + std::max(0, 90 - clearance(x, y)) / 2;
+                           random.signedRange(kStoneRagged) + (abroad ? 24 : 0) +
+                           std::max(0, 90 - clearance(x, y)) / 2;
                 };
                 return grow(
                     seed, tiles,
@@ -801,13 +805,25 @@ namespace kr::mapgen::detail {
             // Only the corners of tiles that hold stone turn to rock. Digging uncovers ground at the corners
             // of spent tiles alone, so a rock vertex beside them would never clear and would keep the
             // tiles round it closed to stonemasons.
-            void layStone(const Patch& patch, std::int32_t tiles) {
+            void layStone(const Patch& patch, std::int32_t tiles, core::RandomStream& random) {
                 const std::size_t count = std::min(patch.tiles.size(), at(tiles));
+                // The fullest tiles lie towards the seed, each a few places astray, so that full and thinner
+                // rock mingle instead of meeting along a step. Every amount keeps its number of tiles.
+                std::vector<std::pair<std::int32_t, std::int32_t>> order; // place from the seed, tile
+                order.reserve(count);
                 for (std::size_t i = 0; i < count; ++i) {
+                    order.emplace_back(static_cast<std::int32_t>(i) +
+                                           random.signedRange(static_cast<std::int32_t>(count / 4)),
+                                       patch.tiles[i]);
+                }
+                std::stable_sort(order.begin(), order.end(),
+                                 [](const auto& a, const auto& b) { return a.first < b.first; });
+                for (std::size_t i = 0; i < count; ++i) {
+                    const std::int32_t tile = order[i].second;
                     const std::int32_t stage = i * 3 < count ? 5 : (i * 3 < count * 2 ? 4 : 3);
-                    setDeposit(patch.tiles[i], DepositResource::Stone, stage);
-                    const std::int32_t x = patch.tiles[i] % m_context.size;
-                    const std::int32_t y = patch.tiles[i] / m_context.size;
+                    setDeposit(tile, DepositResource::Stone, stage);
+                    const std::int32_t x = tile % m_context.size;
+                    const std::int32_t y = tile / m_context.size;
                     for (std::int32_t vy = y; vy <= y + 1; ++vy) {
                         for (std::int32_t vx = x; vx <= x + 1; ++vx) {
                             const std::size_t v = cell(m_side, vx, vy);

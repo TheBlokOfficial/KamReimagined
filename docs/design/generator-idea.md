@@ -15,6 +15,24 @@ design in [map-generator.md](map-generator.md).
   ways through, the ground decides the plants. The result looks like a landscape someone could have made by hand, with
   calm ground for towns, visible rises and valleys in between and usually a dominant feature, which may be small or
   missing with many players.
+- **Things keep apart or belong together.** Two neighbours, such as a mountain and a river, have real ground between them
+  or form one scene on purpose, such as a cliff over water. A river has a source and a mouth. Crossings are few, each
+  serves a way, and no two stand side by side.
+- **Earth has a job.** It is either the main ground of a region or a road: a long, clear band that leads between towns,
+  crossings and passes, forks and joins. It is neither a variant of grass nor a fringe drawn round everything else. A road
+  may be of sand instead, one kind for the whole map.
+- **One hand for the whole map.** The mountains of a map share a manner: where one range is long and thick, all are;
+  where they are short and scattered, all are. The same holds for water and woods.
+- **Every large shape has a cause.** Two marks give a machine away: a band at an even distance round a thing, and a blob
+  that is only the contour of a noise. A sea has a coast with bays, headlands and a direction; a ground area is composed
+  with what stands on and beside it, wide on one side and absent on another; a meadow is a place with edges, not what is
+  left over.
+- **No dead ground.** Open land is there for a town to grow into or for troops to pass through. A stretch that is neither
+  belongs to a massif, a sea or a deep wood, or the map is smaller. The land a town can grow into has natural bounds and
+  is of similar size for every player.
+- **No empty stretches.** Away from the towns every part of the map has something of its own to meet. Riches far
+  from a town are no goal of play, because building there and carrying wares that far does not pay; what lies between
+  the towns matters to marching troops and to the eye.
 - **Deposits and landscape never clash.** A player's starting deposits are settled together with the landscape, neither
   before it nor squeezed in after it. Sometimes a range of the landscape carries the mines, sometimes a small mountain
   stands there just for the player; either is right when it looks as if it belonged there.
