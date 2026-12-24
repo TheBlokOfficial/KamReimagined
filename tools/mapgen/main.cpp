@@ -1,6 +1,8 @@
 // Generates maps without the game: the map, a report, a plan picture, a terrain picture and the composition
-// sketch beside the terrain per seed, or contact sheets of 20 maps. Built to judge the generator by eye and
-// to tune its numbers.
+// sketch beside the terrain per seed, or contact sheets of 20 maps. With --plan it draws one SVG sheet of
+// the pencil plans of the seeds. Built to judge the generator by eye and to tune its numbers.
+
+#include "plan_svg.hpp"
 
 #include <kr/content/kr_map.hpp>
 #include <kr/mapgen/generate.hpp>
@@ -15,6 +17,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -434,8 +437,49 @@ namespace {
 
     int usage() {
         std::fprintf(stderr, "usage: mapgen [--seed a[..b]] [--players n] [--teams t] [--size s] [--sheet] "
-                             "[--stats] [--out <dir>] [--data <dir>]\n");
+                             "[--stats] [--out <dir>] [--data <dir>]\n"
+                             "       mapgen --plan [--seed a[..b]] [--players n] [--teams t] [--width w] "
+                             "[--height h] [--stats] [--out <dir>] [--data <dir>]\n");
         return 2;
+    }
+
+    // The pencil plans of the seeds on one SVG sheet, and how many of them each failure stopped.
+    int plans(const mapgen::pencil::Settings& first, std::uint64_t last,
+              const mapgen::pencil::Numbers& numbers, const fs::path& out, bool stats) {
+        std::vector<mapgen::pencil::Plan> sheet;
+        std::map<std::string, int> failures;
+        int passed = 0;
+        for (std::uint64_t seed = first.seed; seed <= std::max(last, first.seed); ++seed) {
+            mapgen::pencil::Settings settings = first;
+            settings.seed = seed;
+            sheet.push_back(mapgen::pencil::composePlan(settings, numbers));
+            passed += sheet.back().failures.empty() ? 1 : 0;
+            for (const std::string& failure : sheet.back().failures) {
+                ++failures[failure];
+            }
+        }
+        const std::string name = "plan-p" + std::to_string(first.players) + "t" +
+                                 std::to_string(first.teams) + "-" + std::to_string(first.width) + "x" +
+                                 std::to_string(first.height);
+        std::printf("%s: passed %d of %d\n", name.c_str(), passed, static_cast<int>(sheet.size()));
+        for (const auto& [failure, count] : failures) {
+            std::printf("  %d x %s\n", count, failure.c_str());
+        }
+        if (stats) {
+            return 0;
+        }
+        fs::create_directories(out);
+        const PlanSheet drawn = drawPlanSheet(sheet);
+        const fs::path path = out / (name + ".svg");
+        std::FILE* file = std::fopen(path.string().c_str(), "wb");
+        if (file == nullptr) {
+            std::fprintf(stderr, "cannot write %s\n", path.string().c_str());
+            return 1;
+        }
+        std::fputs(drawn.svg.c_str(), file);
+        std::fclose(file);
+        std::printf("%s %dx%d\n", path.string().c_str(), drawn.width, drawn.height);
+        return 0;
     }
 
     int run(int argc, char** argv) {
@@ -445,6 +489,8 @@ namespace {
         std::uint64_t last = 0;
         bool sheet = false;
         bool stats = false; // reports only, no files
+        bool pencilSheet = false;
+        mapgen::pencil::Settings pencil;
         for (int i = 1; i < argc; ++i) {
             const std::string arg = argv[i];
             const char* value = i + 1 < argc ? argv[i + 1] : nullptr;
@@ -454,6 +500,10 @@ namespace {
             }
             if (arg == "--stats") {
                 stats = true;
+                continue;
+            }
+            if (arg == "--plan") {
+                pencilSheet = true;
                 continue;
             }
             if (value == nullptr) {
@@ -471,6 +521,10 @@ namespace {
                 settings.teams = std::atoi(value);
             } else if (arg == "--size") {
                 settings.size = std::atoi(value);
+            } else if (arg == "--width") {
+                pencil.width = std::atoi(value);
+            } else if (arg == "--height") {
+                pencil.height = std::atoi(value);
             } else if (arg == "--out") {
                 out = value;
             } else if (arg == "--data") {
@@ -478,6 +532,24 @@ namespace {
             } else {
                 return usage();
             }
+        }
+
+        if (pencilSheet) {
+            const auto numbers = mapgen::loadGeneratorNumbers(dataDir);
+            if (!numbers.ok()) {
+                std::fprintf(stderr, "%s\n", numbers.error.c_str());
+                return 1;
+            }
+            pencil.seed = settings.seed;
+            pencil.players = settings.players;
+            pencil.teams = settings.teams;
+            const auto tiles = [&](data::DepositResource resource) {
+                return numbers.numbers.deposits[static_cast<std::size_t>(resource)].tiles;
+            };
+            return plans(pencil, last,
+                         {.coalTiles = tiles(data::DepositResource::Coal),
+                          .stoneTiles = tiles(data::DepositResource::Stone)},
+                         out, stats);
         }
 
         const auto sim = content::loadSimData(dataDir, dataDir / "packs");

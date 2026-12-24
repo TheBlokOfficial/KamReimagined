@@ -1,5 +1,7 @@
 #pragma once
 
+#include "pass.hpp"
+
 #include <kr/core/isqrt.hpp>
 #include <kr/core/random.hpp>
 #include <kr/core/value_noise.hpp>
@@ -20,21 +22,6 @@
 // What the passes of one run share. All grids are row-major; vertex grids have size + 1 vertices per row,
 // tile grids size tiles.
 namespace kr::mapgen::detail {
-
-    // The salt of each pass's random draws, so that a change of one pass leaves the others' draws alone.
-    enum class Pass : std::uint16_t {
-        Character = 1,
-        Layout,
-        Relief,
-        Space,
-        Barriers,
-        Homes,
-        Ground,
-        Groves,
-        Sketch,
-        Scenes,
-        Scenery,
-    };
 
     // Lattice cells at least this wide are also warped: cut at a level, their squares would show.
     inline constexpr std::int32_t kWarpedCell = 13;

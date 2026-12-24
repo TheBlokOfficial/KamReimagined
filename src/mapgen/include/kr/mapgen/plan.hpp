@@ -1,5 +1,7 @@
 #pragma once
 
+#include <kr/mapgen/point.hpp>
+
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -7,17 +9,6 @@
 
 // The plan of a generated map: what each part of it is for, decided before any terrain.
 namespace kr::mapgen {
-
-    // Sub-units per vertex spacing of the plan's points.
-    inline constexpr std::int32_t kSub = 16;
-
-    // A point of the plan in 1/kSub of a tile; vertex (x, y) is at (x * kSub, y * kSub).
-    struct Point {
-        std::int32_t x = 0;
-        std::int32_t y = 0;
-
-        friend bool operator==(const Point&, const Point&) = default;
-    };
 
     // Per mille values drawn by the seed; they divide one budget of the map's ground.
     struct Character {
