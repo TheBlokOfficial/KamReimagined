@@ -24,7 +24,8 @@ design in [map-generator.md](map-generator.md).
   serves a way, and no two stand side by side.
 - **Earth has a job.** It is either the main ground of a region or a road: a long, clear band that leads between towns,
   crossings and passes, forks and joins. It is neither a variant of grass nor a fringe drawn round everything else. A road
-  may be of sand instead, one kind for the whole map.
+  may be of sand instead, or a thin line of cobbles with a rim of earth that fades into the grass, one kind for the
+  whole map.
 - **One hand for the whole map.** The mountains of a map share a manner: where one range is long and thick, all are;
   where they are short and scattered, all are. The same holds for water and woods.
 - **Every large shape has a cause.** Two marks give a machine away: a band at an even distance round a thing, and a blob
