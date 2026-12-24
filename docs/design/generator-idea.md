@@ -15,6 +15,13 @@ design in [map-generator.md](map-generator.md).
   ways through, the ground decides the plants. The result looks like a landscape someone could have made by hand, with
   calm ground for towns, visible rises and valleys in between and usually a dominant feature, which may be small or
   missing with many players.
+- **Things keep apart or belong together.** Two neighbours, such as a mountain and a river, have real ground between them
+  or form one scene on purpose, such as a cliff over water. A river has a source and a mouth. Crossings are few, each
+  serves a way, and no two stand side by side.
+- **Earth is a ground of its own.** It has its own places and its own broad shapes; it is neither a variant of grass nor a
+  fringe drawn round everything else.
+- **No empty stretches.** Away from the towns every part of the map has something of its own to meet. The middle holds no
+  prize: towns grow only locally, and only troops go there.
 - **Deposits and landscape never clash.** A player's starting deposits are settled together with the landscape, neither
   before it nor squeezed in after it. Sometimes a range of the landscape carries the mines, sometimes a small mountain
   stands there just for the player; either is right when it looks as if it belonged there.
