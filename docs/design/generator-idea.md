@@ -11,6 +11,10 @@ design in [map-generator.md](map-generator.md).
   follows from it: the climate, what parts the players, how one crosses, what stands beside the way. Means are not drawn
   one by one: a map crosses its barriers in one manner, and rare things (an abyss, lava) belong to the few maps whose
   idea needs them and are absent from the rest. A simple map with one clear idea beats a rich one without.
+- **Things are shaped for their part.** The purpose is settled first and the shape is drawn to serve it. Where a crossing is
+  wanted, the river is drawn to run straight and narrow through that spot; a mountain is given the slope its mines need, a
+  wood closes the view where the road turns. Nothing is grown first and searched afterwards for a place that happens to
+  fit.
 - **The land explains itself.** Each thing follows from its neighbour: relief leads the rivers, water and rock leave the
   ways through, the ground decides the plants. The result looks like a landscape someone could have made by hand, with
   calm ground for towns, visible rises and valleys in between and usually a dominant feature, which may be small or
@@ -27,6 +31,9 @@ design in [map-generator.md](map-generator.md).
   that is only the contour of a noise. A sea has a coast with bays, headlands and a direction; a ground area is composed
   with what stands on and beside it, wide on one side and absent on another; a meadow is a place with edges, not what is
   left over.
+- **No dead ground.** Open land is there for a town to grow into or for troops to pass through. A stretch that is neither
+  belongs to a massif, a sea or a deep wood, or the map is smaller. The land a town can grow into has natural bounds and
+  is of similar size for every player.
 - **No empty stretches.** Away from the towns every part of the map has something of its own to meet. Riches far
   from a town are no goal of play, because building there and carrying wares that far does not pay; what lies between
   the towns matters to marching troops and to the eye.

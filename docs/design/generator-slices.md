@@ -13,6 +13,14 @@ A new design of how a map comes to be, saying plainly what is thrown away.
 - Two or three variants, and a quick picture of the layout alone, without terrain, for the owner to judge.
 - Width and height apart from the start, crossings that each have a task
   ([bridges](../recon/generator-recon/bridges.md)), and maps for 8 and more players that do not look like a mosaic.
+- Ground and relief share one lie of the land: long ridges and hollows with a direction that carries through a whole
+  region, and grass, earth and roads that follow it. Folds are not separate bumps, and ground is not separate patches.
+- A hint from hand-made maps, not a rule: land round a start is gentler, though never flat, and land where nobody builds
+  is rougher, which also shows where the starts are.
+- Crossings before rivers: the spot, direction and width of a crossing are fixed with the way it serves, and the river or
+  ridge is then drawn through those spots, straight and narrow for a few tiles there. The prototype still picks crossings
+  on a finished river.
+- Roads of earth or sand along the ways ([figures](../recon/generator-recon/earth-and-land.md)).
 - Sources: [strongest compositions](../recon/generator-recon/map-character.md),
   [rivers and ridges](../recon/generator-recon/rivers-ridges.md), `composition-reference.webp`.
 
