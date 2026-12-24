@@ -751,7 +751,9 @@ TEST_CASE("Bridges of both directions are walked from bank to bank and survive s
                         sim::tileSurroundings(terrain, at.x, at.y, sim::HeightScale::Terrain), rules);
                 };
                 CHECK(roadable(deck));
-                CHECK_FALSE(roadable(parapet));
+                // Only the far wall of a bridge seen from the front is a parapet tile; along a face the
+                // deck's own ground runs up to the wall.
+                CHECK(roadable(parapet) == crossing.northSouth);
                 // The water goes on under both sides, which nobody walks.
                 for (const std::int32_t line : crossing.northSouth
                                                    ? std::vector{crossing.firstLine - 1, crossing.lastLine}
@@ -878,13 +880,17 @@ TEST_CASE("Fords and the narrowest bridges are walked from bank to bank, a ford 
     }
     constexpr std::int32_t kMargin = 3;    // tiles round a crossing that the walk may use
     constexpr std::int32_t kNarrowest = 3; // lines of the narrowest bridge
+    constexpr std::int32_t kThinWidth = 2; // tiles of the narrowest ford
     const sim::PassabilityRules rules(gameData().sim.terrainKinds, gameData().sim.mapElements,
                                       gameData().sim.deposits);
     std::int32_t fords = 0;
     std::int32_t bridges = 0;
-    for (std::uint64_t seed = 1; seed <= 12 && (fords < 3 || bridges < 3); ++seed) {
-        CAPTURE(seed);
-        const GenerateResult result = generate({.seed = seed, .players = 4, .teams = 2}, gameData().rules());
+    std::int32_t narrowFords = 0;
+    // Fords two tiles wide are rare, so a map known to have one comes first.
+    for (std::uint64_t n = 0; n <= 12 && (fords < 3 || bridges < 3); ++n) {
+        const GeneratorSettings settings{.seed = n == 0 ? 18 : n, .players = n == 0 ? 8 : 4, .teams = 2};
+        CAPTURE(settings.seed, settings.players);
+        const GenerateResult result = generate(settings, gameData().rules());
         REQUIRE(result.map);
         const sim::Terrain& terrain = result.map->map.terrain;
         sim::PassabilityCache cache;
@@ -948,10 +954,25 @@ TEST_CASE("Fords and the narrowest bridges are walked from bank to bank, a ford 
                     return std::int32_t{terrain.heightAt(at.x, at.y)};
                 };
                 const std::int32_t track = (crossing.firstLine + crossing.lastLine) / 2;
-                for (std::int32_t along = crossing.from; along <= crossing.to; ++along) {
-                    CAPTURE(along);
-                    CHECK(height(crossing.firstLine, along) - height(track, along) >= 13);
-                    CHECK(height(crossing.lastLine, along) - height(track, along) >= 13);
+                // Banks stand beside the water of a wide ford, and nowhere else.
+                const bool thin = crossing.lastLine - crossing.firstLine == kThinWidth;
+                narrowFords += thin ? 1 : 0;
+                for (const auto [bank, outside] : {std::pair{crossing.firstLine, crossing.firstLine - 1},
+                                                   std::pair{crossing.lastLine, crossing.lastLine + 1}}) {
+                    const auto wet = [&](std::int32_t along) {
+                        const sim::TilePos at = tile(outside, along);
+                        return terrain.kindAt(at.x, at.y) == sim::TerrainKind::Water;
+                    };
+                    // Beyond its ends the ground keeps its own shape.
+                    for (std::int32_t along = crossing.from; along <= crossing.to; ++along) {
+                        CAPTURE(thin, bank, along);
+                        const std::int32_t up = height(bank, along) - height(track, along);
+                        if (thin || !wet(along)) {
+                            CHECK(up <= 6);
+                        } else if (wet(along - 1) && wet(along + 1)) {
+                            CHECK(up >= 13);
+                        }
+                    }
                 }
                 for (std::int32_t along = crossing.from; along < crossing.to; ++along) {
                     for (std::int32_t line = crossing.firstLine; line < crossing.lastLine; ++line) {
@@ -976,7 +997,26 @@ TEST_CASE("Fords and the narrowest bridges are walked from bank to bank, a ford 
                 const std::vector<sim::TilePos> ofNear = walked(near, false);
                 const std::vector<sim::TilePos> ofFar = walked(far, false);
                 CHECK_FALSE(holds(ofNear, far));
-                // Whatever is stepped to off the ford belongs to one of its two banks.
+                // Whatever is stepped to off the ford belongs to one of its two banks, or is a scrap of dry
+                // ground at the water's edge that leads nowhere.
+                constexpr std::size_t kScrap = 24; // tiles
+                const auto leadsNowhere = [&](sim::TilePos start) {
+                    std::vector<sim::TilePos> found{start};
+                    for (std::size_t next = 0; next < found.size() && found.size() <= kScrap; ++next) {
+                        const sim::TilePos here = found[next];
+                        for (std::int32_t dy = -1; dy <= 1; ++dy) {
+                            for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                                const sim::TilePos to{here.x + dx, here.y + dy};
+                                if (terrain.containsTile(to.x, to.y) && !deck(to) &&
+                                    cache.passable(to.x, to.y, sim::Passability::Walk) &&
+                                    cache.canStepDiagonal(here, to) && !holds(found, to)) {
+                                    found.push_back(to);
+                                }
+                            }
+                        }
+                    }
+                    return found.size() <= kScrap;
+                };
                 for (const sim::TilePos on : walked(near, true)) {
                     if (!deck(on)) {
                         continue;
@@ -988,7 +1028,7 @@ TEST_CASE("Fords and the narrowest bridges are walked from bank to bank, a ford 
                                 cache.passable(off.x, off.y, sim::Passability::Walk) &&
                                 cache.canStepDiagonal(on, off)) {
                                 CAPTURE(off.x, off.y);
-                                CHECK((holds(ofNear, off) || holds(ofFar, off)));
+                                CHECK((holds(ofNear, off) || holds(ofFar, off) || leadsNowhere(off)));
                             }
                         }
                     }
@@ -996,8 +1036,54 @@ TEST_CASE("Fords and the narrowest bridges are walked from bank to bank, a ford 
             }
         }
     }
-    CHECK(fords > 0);
+    CHECK(fords > narrowFords);
+    CHECK(narrowFords > 0);
     CHECK(bridges > 0);
+}
+
+// A lone vertex or two of water away from any river or pond is drawn as a dark hole in the ground, too
+// small to be noticed by any other check.
+TEST_CASE("No water is left as a puddle of one or two vertices", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    for (const GeneratorSettings& settings :
+         {GeneratorSettings{.seed = 9, .players = 4, .teams = 2, .size = 141}, kMixedSettings[0],
+          kMixedSettings[1], kMixedSettings[2], kMixedSettings[3]}) {
+        CAPTURE(settings.seed, settings.players);
+        const GenerateResult result = generate(settings, gameData().rules());
+        REQUIRE(result.map);
+        const sim::Terrain& terrain = result.map->map.terrain;
+        const std::int32_t width = terrain.width() + 1;
+        const std::int32_t height = terrain.height() + 1;
+        std::vector<std::uint8_t> seen(static_cast<std::size_t>(width * height), 0);
+        for (std::int32_t start = 0; start < width * height; ++start) {
+            if (seen[static_cast<std::size_t>(start)] != 0 ||
+                terrain.kindAt(start % width, start / width) != sim::TerrainKind::Water) {
+                continue;
+            }
+            std::vector<std::int32_t> body{start};
+            seen[static_cast<std::size_t>(start)] = 1;
+            for (std::size_t next = 0; next < body.size(); ++next) {
+                const std::int32_t x = body[next] % width;
+                const std::int32_t y = body[next] / width;
+                for (const auto [dx, dy] :
+                     {std::pair{1, 0}, std::pair{-1, 0}, std::pair{0, 1}, std::pair{0, -1}}) {
+                    const std::int32_t nx = x + dx;
+                    const std::int32_t ny = y + dy;
+                    if (nx < 0 || ny < 0 || nx >= width || ny >= height ||
+                        seen[static_cast<std::size_t>(ny * width + nx)] != 0 ||
+                        terrain.kindAt(nx, ny) != sim::TerrainKind::Water) {
+                        continue;
+                    }
+                    seen[static_cast<std::size_t>(ny * width + nx)] = 1;
+                    body.push_back(ny * width + nx);
+                }
+            }
+            CAPTURE(start % width, start / width);
+            CHECK(body.size() > 2);
+        }
+    }
 }
 
 TEST_CASE("Tiles have their transitions, woods one tree family, and trees stand clear of water and rock",
