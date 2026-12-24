@@ -27,10 +27,14 @@ A new design of how a map comes to be, saying plainly what is thrown away.
   thing is afterwards drawn as terrain to fulfil its task, and the finished map is checked against the plan.
 - A middle worth fighting over, of high priority: the land between the settlements is a net of a few open places joined by
   narrows, with loops, not a field and not a corridor. Holding a narrow there counts, because it shuts one way, covers
-  others and forces the enemy round; no single narrow shuts everything. A settlement has more than one entrance, one of
-  them reached from behind by the longer way, and there is depth between the last narrow and the first houses. Ranges and
-  woods hide where a way leads. Measured on the plan: for every narrow, how much longer the enemy's march gets when it is
-  held, and whether a way round is left. Small maps may let the players' lands meet directly.
+  others and forces the enemy round; no single narrow shuts everything. Sitting at home must not be the
+  best defence: a settlement's own entrances are wider or more numerous than the narrows further out, one of them reached
+  from behind by a longer way, so that a defender gains by going forward. Nor is there one convenient border: the net is
+  irregular, and every line across it costs something, being longer, leaving a way open or lying nearer to the enemy.
+  There is depth between the last narrow and the first houses, and ranges and woods hide where a way leads. Measured on
+  the plan: for every narrow, how much longer the enemy's march gets when it is held, and whether a way round is left; for
+  every settlement, the number and width of narrows that close it at home, further out and in the middle, with no line
+  best in everything and none at home the cheapest. Small maps may let the players' lands meet directly.
 - Crossings before rivers: the spot, direction and width of a crossing are fixed with the way it serves, and the river or
   ridge is then drawn through those spots, straight and narrow for a few tiles there. The prototype still picks crossings
   on a finished river.
