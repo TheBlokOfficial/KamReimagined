@@ -3,6 +3,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 
 using namespace kr::mapgen::pencil;
@@ -84,6 +85,19 @@ namespace {
             number(cell.owner);
             number(cell.region);
         }
+        number(plan.quarters.size());
+        for (const Quarter& quarter : plan.quarters) {
+            number(quarter.kind);
+            number(quarter.settlement);
+            point(quarter.centre);
+            numbers(quarter.cells);
+        }
+        number(plan.towns.size());
+        for (const Town& town : plan.towns) {
+            number(town.tiles);
+            number(town.fieldTiles);
+            numbers(town.cells);
+        }
         number(plan.failures.size());
         number(plan.notes.size());
         return hash.value();
@@ -97,9 +111,9 @@ TEST_CASE("pencil plan is the same for the same settings", "[mapgen]") {
         std::uint64_t digest;
     };
     const std::array<Recorded, 3> recorded{
-        {{{.seed = 1, .width = 128, .height = 128, .players = 2}, 0xef2b79df3a9c1339ULL},
-         {{.seed = 2, .width = 192, .height = 144, .players = 4, .teams = 2}, 0x8560328fb920b9b0ULL},
-         {{.seed = 5, .width = 256, .height = 160, .players = 8}, 0x218bf8b8de7bf236ULL}}};
+        {{{.seed = 1, .width = 128, .height = 128, .players = 2}, 0x1a9d964818b17b32ULL},
+         {{.seed = 2, .width = 192, .height = 144, .players = 4, .teams = 2}, 0x103405a043374eacULL},
+         {{.seed = 5, .width = 256, .height = 160, .players = 8}, 0x58d809b6d7ce162fULL}}};
     for (const Recorded& r : recorded) {
         const Plan plan = composePlan(r.settings);
         CHECK(plan == composePlan(r.settings));
@@ -137,6 +151,47 @@ TEST_CASE("pencil plan keeps one owner per closed cell and ground for every depo
             }
         }
         CHECK(fields == std::array<int, 4>{4, 4, 4, 4});
+    }
+    CHECK(passed > 0);
+}
+
+TEST_CASE("pencil plan gives every start whole deposits, clear ground and room", "[mapgen]") {
+    std::int32_t passed = 0;
+    for (std::uint64_t seed = 1; seed <= 12; ++seed) {
+        const Numbers numbers;
+        const Plan plan = composePlan({.seed = seed, .width = 192, .height = 144, .players = 4, .teams = 2});
+        if (!plan.failures.empty()) {
+            continue;
+        }
+        ++passed;
+        std::array<std::array<int, 4>, 4> found{};
+        for (const Deposit& deposit : plan.deposits) {
+            ++found[static_cast<std::size_t>(deposit.player)][static_cast<std::size_t>(deposit.kind)];
+            if (deposit.cells.empty()) {
+                continue;
+            }
+            const std::int32_t tiles =
+                deposit.kind == DepositKind::Coal ? numbers.coalTiles : numbers.stoneTiles;
+            CHECK(deposit.cells.size() * kCellTiles * kCellTiles >= static_cast<std::size_t>(tiles));
+            const Point home = plan.nodes[static_cast<std::size_t>(deposit.player)].centre;
+            for (const std::int32_t c : deposit.cells) {
+                const std::int32_t x = c % plan.cellsWide * kCellTiles * kSub;
+                const std::int32_t y = c / plan.cellsWide * kCellTiles * kSub;
+                // Edge to edge from the storehouse and its troops, 4 tiles by 5.
+                const std::int64_t dx =
+                    std::max({0, home.x - 2 * kSub - (x + kCellTiles * kSub), x - (home.x + 2 * kSub)});
+                const std::int64_t dy =
+                    std::max({0, home.y - 2 * kSub - (y + kCellTiles * kSub), y - (home.y + 3 * kSub)});
+                CHECK(dx * dx + dy * dy >= std::int64_t{9} * kSub * kSub);
+            }
+        }
+        for (const auto& kinds : found) {
+            CHECK(kinds == std::array<int, 4>{1, 1, 1, 1});
+        }
+        REQUIRE(plan.towns.size() == 4);
+        for (const Town& town : plan.towns) {
+            CHECK(town.tiles >= 1300);
+        }
     }
     CHECK(passed > 0);
 }

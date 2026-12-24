@@ -79,7 +79,7 @@ namespace {
             }
             const Node& node = plan.nodes[static_cast<std::size_t>(region)];
             if (node.kind == NodeKind::Settlement) {
-                return std::string("fill=\"") + playerColour(node.player) + "\" fill-opacity=\"0.28\"";
+                return "fill=\"#d4d6b4\"";
             }
             return std::string("fill=\"") +
                    kPlaceFills[static_cast<std::size_t>(region) % kPlaceFills.size()] + "\"";
@@ -103,15 +103,52 @@ namespace {
         return out;
     }
 
+    std::string cellSquare(const Plan& plan, std::int32_t c, const std::string& style) {
+        constexpr int kEdge = kCellTiles * kPixels;
+        return rect(c % plan.cellsWide * kEdge, c / plan.cellsWide * kEdge, kEdge, kEdge, style);
+    }
+
+    // The room of each town as a faint wash, and each quarter in its own tint.
+    std::string starts(const Plan& plan) {
+        std::string out;
+        for (std::size_t p = 0; p < plan.towns.size(); ++p) {
+            const std::string style = std::string("fill=\"") + playerColour(static_cast<std::int32_t>(p)) +
+                                      "\" fill-opacity=\"0.2\"";
+            for (const std::int32_t c : plan.towns[p].cells) {
+                out += cellSquare(plan, c, style);
+            }
+        }
+        constexpr std::array<const char*, 4> kTints{"#9c6b4a", "#a9bccb", "#2f6b34", "#ecc93c"};
+        for (const Quarter& quarter : plan.quarters) {
+            const std::string style = std::string("fill=\"") +
+                                      kTints[static_cast<std::size_t>(quarter.kind)] +
+                                      "\" fill-opacity=\"0.6\"";
+            for (const std::int32_t c : quarter.cells) {
+                out += cellSquare(plan, c, style);
+            }
+        }
+        return out;
+    }
+
+    std::string quarterNames(const Plan& plan) {
+        constexpr std::array<const char*, 4> kNames{"przemysł", "kamień", "las", "pola"};
+        std::string out;
+        for (const Quarter& quarter : plan.quarters) {
+            out += "<text x=\"" + px(quarter.centre.x) + "\" y=\"" + px(quarter.centre.y) +
+                   "\" dy=\"4\" text-anchor=\"middle\" font-size=\"11\" font-weight=\"bold\" fill=\"#000\" " +
+                   "stroke=\"#fff\" stroke-width=\"3\" paint-order=\"stroke\">" +
+                   kNames[static_cast<std::size_t>(quarter.kind)] + "</text>\n";
+        }
+        return out;
+    }
+
     std::string things(const Plan& plan) {
         std::string out;
         for (const Deposit& deposit : plan.deposits) {
-            const char* fill = deposit.kind == DepositKind::Coal ? "fill=\"#2a2622\" fill-opacity=\"0.6\""
-                                                                 : "fill=\"#f4f4ee\" fill-opacity=\"0.85\"";
+            const char* fill = deposit.kind == DepositKind::Coal ? "fill=\"#2a2622\" fill-opacity=\"0.85\""
+                                                                 : "fill=\"#f4f4ee\"";
             for (const std::int32_t c : deposit.cells) {
-                out +=
-                    rect(c % plan.cellsWide * kCellTiles * kPixels, c / plan.cellsWide * kCellTiles * kPixels,
-                         kCellTiles * kPixels, kCellTiles * kPixels, fill);
+                out += cellSquare(plan, c, fill);
             }
         }
         for (const Line& barrier : plan.lines) {
@@ -186,6 +223,14 @@ namespace {
         return result;
     }
 
+    std::string roomText(const Plan& plan) {
+        std::string out;
+        for (const Town& town : plan.towns) {
+            out += (out.empty() ? ", miejsce na miasto: " : " / ") + n(town.tiles);
+        }
+        return out;
+    }
+
     std::string caption(const Plan& plan) {
         const Settings& s = plan.settings;
         std::string teams = "każdy na każdego";
@@ -195,7 +240,7 @@ namespace {
         std::string out = text(0, 15, 14, intentText(plan), "font-weight=\"bold\"");
         out += text(0, 31, 12,
                     "seed " + n(static_cast<std::int64_t>(s.seed)) + ", graczy " + n(s.players) + ", " +
-                        teams + ", " + n(s.width) + "x" + n(s.height));
+                        teams + ", " + n(s.width) + "x" + n(s.height) + roomText(plan));
         std::string trouble;
         for (const std::string& failure : plan.failures) {
             trouble += failure + " ";
@@ -231,7 +276,7 @@ PlanSheet drawPlanSheet(std::span<const Plan> plans) {
         sheet.svg += "<g transform=\"translate(" + n(x) + "," + n(y) + ")\">\n" + caption(plan) +
                      "<svg y=\"" + n(kCaption) + "\" width=\"" + n(mapWidth) + "\" height=\"" + n(mapHeight) +
                      "\">\n" + rect(0, 0, mapWidth, mapHeight, "fill=\"#d8d8c8\"") + regions(plan) +
-                     things(plan) +
+                     starts(plan) + things(plan) + quarterNames(plan) +
                      rect(0, 0, mapWidth, mapHeight, "fill=\"none\" stroke=\"#000\" stroke-width=\"2\"") +
                      "</svg>\n</g>\n";
     }

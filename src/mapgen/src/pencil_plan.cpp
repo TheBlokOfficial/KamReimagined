@@ -61,10 +61,12 @@ namespace kr::mapgen::pencil {
         plan.cells.assign(static_cast<std::size_t>(plan.cellsWide * plan.cellsHigh), {});
 
         detail::drawIntent(plan);
-        if (detail::placeFirstLineAndSettlements(work) && detail::placeLaterLineAndMines(work, numbers) &&
+        if (detail::placeFirstLineAndSettlements(work) && detail::placeLaterLineAndMines(work) &&
             detail::placePlaces(work)) {
             detail::settlePockets(work);
             detail::floodRegions(plan);
+            // A start without its quarters is reported in the plan's failures.
+            static_cast<void>(detail::layQuarters(work, numbers, {}));
         }
         return std::move(work.plan);
     }

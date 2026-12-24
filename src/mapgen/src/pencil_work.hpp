@@ -15,7 +15,8 @@ namespace kr::mapgen::pencil::detail {
 
     inline constexpr std::int32_t kMineBoxWide = 36;
     inline constexpr std::int32_t kMineBoxDeep = 14;
-    inline constexpr std::int32_t kMineBoxNorth = 16; // from the settlement to the box's near side, at least
+    inline constexpr std::int32_t kMineBoxNear = 10;  // from the settlement to the box's near side, usually
+    inline constexpr std::int32_t kMineBoxBeside = 6; // of a mountain right beside the storehouse
     inline constexpr std::int32_t kIronFoot = 20;
     inline constexpr std::int32_t kGoldFoot = 14;
     inline constexpr std::int32_t kSplitGap = 10; // between the feet of a player's two mountains
@@ -28,6 +29,9 @@ namespace kr::mapgen::pencil::detail {
         std::int32_t y1 = 0;
     };
 
+    // What of a start stands right beside its storehouse, on the starts that have something there.
+    enum class Beside : std::uint8_t { None, Mountain, Coal, Stone };
+
     // A settlement's ground before it has a player.
     struct Home {
         Point centre{};
@@ -36,6 +40,7 @@ namespace kr::mapgen::pencil::detail {
         std::int32_t offset = 0; // tiles east of the centre where the mines are wanted
         std::int32_t foot = 0;   // west end of the feet on the first line, in sub-units, if served
         bool raised = false;     // a mountain stands in the box
+        Beside beside = Beside::None;
     };
 
     struct Work {
@@ -126,10 +131,19 @@ namespace kr::mapgen::pencil::detail {
 
     // The stages. Each returns false, with the reason in the plan's failures, when a thing it needs finds no
     // place.
-    void drawIntent(Plan& plan);                                                   // 1
-    [[nodiscard]] bool placeFirstLineAndSettlements(Work& work);                   // 2
-    [[nodiscard]] bool placeLaterLineAndMines(Work& work, const Numbers& numbers); // 3
-    [[nodiscard]] bool placePlaces(Work& work);                                    // 4
-    void floodRegions(Plan& plan);                                                 // 5
+    void drawIntent(Plan& plan);                                 // 1
+    [[nodiscard]] bool placeFirstLineAndSettlements(Work& work); // 2
+    [[nodiscard]] bool placeLaterLineAndMines(Work& work);       // 3
+    [[nodiscard]] bool placePlaces(Work& work);                  // 4
+    void floodRegions(Plan& plan);                               // 5
+
+    // Whether the cell at `cell` comes within 3 tiles of the storehouse at `storehouse`, its door or the
+    // starting troops, which nothing may stand on.
+    [[nodiscard]] bool onStartGround(Point cell, Point storehouse);
+
+    // Stage 9: lays each start's coal, stone, wood and fields, and measures the room of its town.
+    // `keepFree` is empty or holds one entry per cell of the grid; no part takes a cell marked non-zero.
+    [[nodiscard]] bool layQuarters(Work& work, const Numbers& numbers,
+                                   std::span<const std::uint8_t> keepFree);
 
 }

@@ -27,7 +27,8 @@ namespace kr::mapgen::pencil::detail {
         bool hasMineGround(const Plan& plan, core::RandomStream& random, std::span<const Home> homes,
                            const Line& line, std::span<const Sample> samples, Home& home) {
             home.offset = random.between(-20, 20);
-            const std::int32_t further = random.between(0, 12);
+            const std::int32_t further = random.between(0, 14);
+            home.beside = random.below(1000) < 400 ? static_cast<Beside>(1 + random.below(3)) : Beside::None;
             if (const auto foot = servedFoot(line, samples, home.centre, home.offset)) {
                 home.served = true;
                 home.foot = *foot;
@@ -52,9 +53,13 @@ namespace kr::mapgen::pencil::detail {
                                     boxDistanceSub(home.centre, other.box) >= kOffBox * kSub));
                        });
             };
+            // Coal beside the storehouse needs room between it and feet still within the coal's reach.
+            const std::int32_t near = home.beside == Beside::Mountain ? kMineBoxBeside : kMineBoxNear;
+            const std::int32_t wanted = home.beside == Beside::Mountain ? near
+                                        : home.beside == Beside::Coal   ? near + 4 + further / 3
+                                                                        : near + further;
             // The wanted place first, then ones that take less room.
-            return takes(home.offset, kMineBoxNorth + further) || takes(home.offset / 3, kMineBoxNorth) ||
-                   takes(-home.offset, kMineBoxNorth);
+            return takes(home.offset, wanted) || takes(home.offset / 3, near) || takes(-home.offset, near);
         }
 
         // How many settlements each side of a line across the map is to hold in a team game, and whether
@@ -203,6 +208,56 @@ namespace kr::mapgen::pencil::detail {
             return homes;
         }
 
+        // Whether every town would have room to spread: the open ground within a walk of its storehouse,
+        // nearer to it than to another and clear of the mines' boxes, before deposits and woods take theirs.
+        bool townsHaveRoom(const Plan& plan, std::span<const Home> homes, std::int32_t wanted) {
+            constexpr std::int32_t kWalk = 36;     // tiles, straight
+            constexpr std::int32_t kEnough = 3000; // beyond which more ground does not make a start richer
+            const std::int32_t edge = kCellTiles * kSub;
+            std::vector<std::int32_t> room;
+            for (std::size_t h = 0; h < homes.size(); ++h) {
+                const Point centre = homes[h].centre;
+                const auto takes = [&](std::int32_t c) {
+                    const Point at = cellCentre(plan, c);
+                    const std::int32_t own = distanceSub(at, centre);
+                    if (plan.cells[static_cast<std::size_t>(c)].closed != Closed::None ||
+                        own > kWalk * kSub) {
+                        return false;
+                    }
+                    for (std::size_t o = 0; o < homes.size(); ++o) {
+                        if ((o != h && distanceSub(at, homes[o].centre) <= own) ||
+                            (!homes[o].served && boxDistanceSub(at, homes[o].box) == 0)) {
+                            return false;
+                        }
+                    }
+                    return true;
+                };
+                std::vector<std::uint8_t> seen(plan.cells.size(), 0);
+                std::vector<std::int32_t> open{cellAt(plan, {centre.x + edge / 4, centre.y + edge / 4})};
+                seen[static_cast<std::size_t>(open.front())] = 1;
+                std::int32_t count = 0;
+                while (!open.empty()) {
+                    const std::int32_t cell = open.back();
+                    open.pop_back();
+                    ++count;
+                    forNeighbours(plan, cell, [&](std::int32_t next, bool) {
+                        if (seen[static_cast<std::size_t>(next)] == 0 && takes(next)) {
+                            seen[static_cast<std::size_t>(next)] = 1;
+                            open.push_back(next);
+                        }
+                    });
+                }
+                room.push_back(std::min(count * kCellTiles * kCellTiles, kEnough));
+            }
+            std::int64_t sum = 0;
+            for (const std::int32_t r : room) {
+                sum += r;
+            }
+            const std::int32_t least = std::ranges::min(room);
+            return least >= wanted &&
+                   std::int64_t{least} * 6 * static_cast<std::int64_t>(room.size()) >= sum * 5;
+        }
+
         // Round the map's centre, so that neighbours in the order are neighbours on the map.
         void sortRound(const Plan& plan, std::vector<Home>& homes) {
             const Point middle{plan.settings.width * kSub / 2, plan.settings.height * kSub / 2};
@@ -330,7 +385,11 @@ namespace kr::mapgen::pencil::detail {
                 }
                 homes = sides ? seatSides(plan, std::move(homes), *sides, area)
                               : runsRound(plan, std::move(homes));
-                if (teamsBalanced(plan, homes)) {
+                // The longer no stand is roomy, the less room is asked for, down to any: the finished towns
+                // are judged later.
+                const std::int32_t wanted = std::max(0, 2400 - 400 * (draw / (kDraws / 2)));
+                if (teamsBalanced(plan, homes) &&
+                    (draw >= 3 * kDraws / 2 || townsHaveRoom(plan, homes, wanted))) {
                     seatTeams(work, std::move(homes));
                     return true;
                 }
