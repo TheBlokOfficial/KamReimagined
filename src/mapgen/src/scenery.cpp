@@ -3,6 +3,7 @@
 #include <kr/sim/passability.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 
 namespace kr::mapgen::detail {
@@ -10,6 +11,11 @@ namespace kr::mapgen::detail {
     namespace {
 
         using sim::TerrainKind;
+
+        // Pebbles and mushrooms, none of which stops a step.
+        constexpr std::array<std::uint8_t, 8> kOnDecks{1, 2, 3, 4, 17, 18, 19, 21};
+        // Bushes, dead trees and boulders.
+        constexpr std::array<std::uint8_t, 9> kAtCorners{190, 191, 193, 195, 196, 214, 210, 8, 9};
 
         bool waterKind(TerrainKind kind) {
             return kind == TerrainKind::Water;
@@ -274,6 +280,82 @@ namespace kr::mapgen::detail {
                 }
                 content.object[i] = object;
                 ++placed;
+            }
+        }
+        // Bridges in use: a few pebbles and mushrooms on the deck, and something beside the way at some of
+        // the four corners, never all of them.
+        const auto stops = [&](std::uint8_t object) {
+            return rules.allBlocked(object) || rules.diagonalBlocked(object) || !rules.canBeRemoved(object);
+        };
+        const auto vacant = [&](std::int32_t x, std::int32_t y) {
+            return terrain.containsTile(x, y) &&
+                   content.object[cell(size, x, y)] == sim::Terrain::kNoObject &&
+                   content.deposit[cell(size, x, y)] == sim::kDepositNone;
+        };
+        std::int32_t subject = 2;
+        for (const Border& border : plan.borders) {
+            for (const Opening& opening : border.openings) {
+                const Crossing& way = opening.crossing;
+                if (!way.bridge || way.water == 0) {
+                    continue;
+                }
+                core::RandomStream chance = context.random(Pass::Scenery, subject++);
+                const auto put = [&](std::int32_t x, std::int32_t y, std::uint8_t object) {
+                    content.object[cell(size, x, y)] = object;
+                    ++placed;
+                };
+                const auto tile = [&](std::int32_t line, std::int32_t along) {
+                    return way.northSouth ? std::pair{line, along} : std::pair{along, line};
+                };
+                const std::int32_t lanes = way.lastLine - way.firstLine - 2; // without the parapets
+                const std::int32_t length = way.to - way.from;
+                for (std::int32_t n = std::max(lanes * length / 8, 1); n > 0 && lanes > 0; --n) {
+                    const auto [x, y] =
+                        tile(way.firstLine + 1 + chance.below(lanes), way.from + chance.below(length));
+                    const std::uint8_t object =
+                        kOnDecks[static_cast<std::size_t>(chance.below(std::ssize(kOnDecks)))];
+                    if (vacant(x, y) && !stops(object)) {
+                        put(x, y, object);
+                    }
+                }
+
+                std::array<std::int32_t, 4> corners{0, 1, 2, 3}; // bit 0: the far end, bit 1: the far side
+                for (std::int32_t i = 3; i > 0; --i) {
+                    std::swap(corners[static_cast<std::size_t>(i)],
+                              corners[static_cast<std::size_t>(chance.below(i + 1))]);
+                }
+                std::int32_t wanted = chance.between(2, 3);
+                for (const std::int32_t corner : corners) {
+                    if (wanted == 0) {
+                        break;
+                    }
+                    const std::uint8_t object =
+                        kAtCorners[static_cast<std::size_t>(chance.below(std::ssize(kAtCorners)))];
+                    // The nearest free dry tile off the way, outside the face and past the end.
+                    bool set = false;
+                    for (std::int32_t reach = 0; !set && reach < 6; ++reach) {
+                        const std::int32_t out = reach / 3;
+                        const std::int32_t past = reach % 3;
+                        const auto [x, y] =
+                            tile((corner & 2) != 0 ? way.lastLine + out : way.firstLine - 1 - out,
+                                 (corner & 1) != 0 ? way.to + past : way.from - 1 - past);
+                        if (!vacant(x, y) || !walk(x, y)) {
+                            continue;
+                        }
+                        // What stops a step needs free ground all round, so that it closes no way.
+                        bool open = true;
+                        for (std::int32_t dy = -1; open && stops(object) && dy <= 1; ++dy) {
+                            for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                                open = open && walk(x + dx, y + dy);
+                            }
+                        }
+                        if (open) {
+                            put(x, y, object);
+                            set = true;
+                        }
+                    }
+                    wanted -= set ? 1 : 0;
+                }
             }
         }
         return static_cast<std::int32_t>(placed * 1000 / std::max<std::int64_t>(land, 1));
