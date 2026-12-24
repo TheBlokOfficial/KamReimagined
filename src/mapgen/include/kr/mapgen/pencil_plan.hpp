@@ -55,6 +55,8 @@ namespace kr::mapgen::pencil {
         std::int32_t mountainArm = 0;
         bool mountainSplit = false;
 
+        bool marsh = false; // one river may spread into a marsh that troops wade
+
         friend bool operator==(const Intent&, const Intent&) = default;
     };
 
@@ -75,12 +77,21 @@ namespace kr::mapgen::pencil {
     // cuts the whole map; any other can be walked round.
     enum class LineEnd : std::uint8_t { Edge, Line, Open, Lake, Marsh };
 
+    // What a line is there for: it parts enemies, shields a settlement's side, feeds a lake in the middle or
+    // carries mines.
+    enum class LineTask : std::uint8_t { Part, Shield, Feed, Carry };
+
     struct Line {
         LineKind kind = LineKind::River;
         std::vector<Point> points{};        // inside the map; a river flows from the first to the last
         std::vector<std::int32_t> widths{}; // per point, tiles
         std::array<LineEnd, 2> ends{LineEnd::Edge, LineEnd::Edge};
         std::int32_t joins = -1; // the line an end of kind Line rests on
+
+        LineTask task = LineTask::Part;
+        // Task Part: bit p is set for each player p on the other side of the line from player 0.
+        std::uint32_t parted = 0;
+        std::int32_t shields = -1; // task Shield: the settlement node
 
         friend bool operator==(const Line&, const Line&) = default;
     };
@@ -132,6 +143,51 @@ namespace kr::mapgen::pencil {
         friend bool operator==(const Cell&, const Cell&) = default;
     };
 
+    // How a line is got through. A bridge, a ford and a marsh cross a river, a pass and a break a range. A
+    // marsh is a stretch where the river spreads into shallow arms, too wide for one troop to hold.
+    enum class CrossingKind : std::uint8_t { Bridge, Ford, Marsh, Pass, Break };
+
+    // What a way is to an army: the front to an enemy, the flank round it, the link to an ally, or a way
+    // at a settlement's back. A smaller value matters more.
+    enum class Role : std::uint8_t { Front, Flank, Link, Rear };
+
+    struct Crossing {
+        std::int32_t line = 0;
+        CrossingKind kind = CrossingKind::Ford;
+        Role role = Role::Rear;            // of the most important way through it
+        Point at{};                        // on the line's course
+        Point axis{};                      // the direction of walking through it, kSub long
+        std::int32_t width = 0;            // tiles along the line that are walked
+        std::vector<std::int32_t> cells{}; // the line's cells that are open here; closing them shuts it
+
+        friend bool operator==(const Crossing&, const Crossing&) = default;
+    };
+
+    enum class WayKind : std::uint8_t { Road, Path, Open };
+
+    // One leg of the network, from a node to a neighbouring one or from the map's edge.
+    struct Way {
+        std::int32_t from = -1; // node, or -1: the map's edge
+        std::int32_t to = -1;   // node
+        WayKind kind = WayKind::Path;
+        Role role = Role::Rear; // of the most important route along it
+        bool longRoad = false;
+        std::vector<Point> points{};           // walks no closed cell; from `from` to `to`
+        std::vector<std::int32_t> crossings{}; // in walking order
+
+        friend bool operator==(const Way&, const Way&) = default;
+    };
+
+    // What an army walks from one end to the other: a chain of ways.
+    struct Route {
+        Role role = Role::Front;
+        std::int32_t from = -1; // node, or -1: the map's edge
+        std::int32_t to = -1;   // node
+        std::vector<std::int32_t> ways{};
+
+        friend bool operator==(const Route&, const Route&) = default;
+    };
+
     // Stages of composing that draw at random, each with a draw index of its own.
     inline constexpr std::size_t kStages = 10;
 
@@ -147,6 +203,11 @@ namespace kr::mapgen::pencil {
         std::int32_t cellsWide = 0;
         std::int32_t cellsHigh = 0;
         std::vector<Cell> cells{}; // row-major, cellsWide per row
+
+        std::vector<Crossing> crossings{};
+        std::vector<Way> ways{};
+        std::vector<Route> routes{};
+
         std::array<std::uint32_t, kStages> draws{};
         std::vector<std::string> failures{}; // empty: the plan passed
         std::vector<std::string> notes{};

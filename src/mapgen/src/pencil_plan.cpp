@@ -27,6 +27,10 @@ namespace kr::mapgen::pencil {
             intent.mountainArm = mountains.between(0, 700);
             intent.mountainSplit = mountains.below(8) == 0;
 
+            // Troops wade a marsh, so a map of wide ways has one more often.
+            core::RandomStream marsh = stream(plan, 1, 2);
+            intent.marsh = marsh.below(1000) < (intent.manner == Manner::Broad ? 400 : 200);
+
             // A larger map holds more long lines, and many players are not parted by one.
             const std::int32_t area = plan.settings.width * plan.settings.height;
             const std::int32_t one = area < 20000 ? 500 : area < 36000 ? 250 : 100;
@@ -65,6 +69,11 @@ namespace kr::mapgen::pencil {
             detail::placePlaces(work)) {
             detail::settlePockets(work);
             detail::floodRegions(plan);
+
+            detail::giveLineTasks(work);
+            detail::planWays(plan);
+            detail::finishCourses(work);
+            detail::layWays(plan);
         }
         return std::move(work.plan);
     }

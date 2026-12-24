@@ -132,4 +132,26 @@ namespace kr::mapgen::pencil::detail {
     [[nodiscard]] bool placePlaces(Work& work);                                    // 4
     void floodRegions(Plan& plan);                                                 // 5
 
+    // Stage 6: gives every line its task and takes out the lines that only repeat one, then routes the
+    // ways over the regions and places their crossings. The ways get no course yet.
+    void giveLineTasks(Work& work);
+    void planWays(Plan& plan);
+    // Stage 7: shapes the lines' courses for their crossings, floods the regions again and opens the cells
+    // of the crossings.
+    void finishCourses(Work& work);
+    // Lays each way's points over the finished grid.
+    void layWays(Plan& plan);
+
+    // Half the line's width and its direction (kSub long) where its course passes nearest to `at`.
+    struct Across {
+        Point at;
+        std::int32_t half = 0;
+        Point along;
+    };
+    [[nodiscard]] Across acrossAt(const Line& line, Point at);
+    // The point `tiles` from `from` in the direction `unit`, which is kSub long.
+    [[nodiscard]] inline Point shifted(Point from, Point unit, std::int32_t tiles) {
+        return {from.x + unit.x * tiles, from.y + unit.y * tiles};
+    }
+
 }

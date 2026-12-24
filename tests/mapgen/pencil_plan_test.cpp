@@ -86,6 +86,43 @@ namespace {
         }
         number(plan.failures.size());
         number(plan.notes.size());
+
+        number(plan.intent.marsh);
+        for (const Line& line : plan.lines) {
+            number(line.task);
+            number(line.parted);
+            number(line.shields);
+        }
+        number(plan.crossings.size());
+        for (const Crossing& crossing : plan.crossings) {
+            number(crossing.line);
+            number(crossing.kind);
+            number(crossing.role);
+            point(crossing.at);
+            point(crossing.axis);
+            number(crossing.width);
+            numbers(crossing.cells);
+        }
+        number(plan.ways.size());
+        for (const Way& way : plan.ways) {
+            number(way.from);
+            number(way.to);
+            number(way.kind);
+            number(way.role);
+            number(way.longRoad);
+            number(way.points.size());
+            for (const Point p : way.points) {
+                point(p);
+            }
+            numbers(way.crossings);
+        }
+        number(plan.routes.size());
+        for (const Route& route : plan.routes) {
+            number(route.role);
+            number(route.from);
+            number(route.to);
+            numbers(route.ways);
+        }
         return hash.value();
     }
 
@@ -97,9 +134,9 @@ TEST_CASE("pencil plan is the same for the same settings", "[mapgen]") {
         std::uint64_t digest;
     };
     const std::array<Recorded, 3> recorded{
-        {{{.seed = 1, .width = 128, .height = 128, .players = 2}, 0xef2b79df3a9c1339ULL},
-         {{.seed = 2, .width = 192, .height = 144, .players = 4, .teams = 2}, 0x8560328fb920b9b0ULL},
-         {{.seed = 5, .width = 256, .height = 160, .players = 8}, 0x218bf8b8de7bf236ULL}}};
+        {{{.seed = 1, .width = 128, .height = 128, .players = 2}, 0xeaa0cd48359f922eULL},
+         {{.seed = 2, .width = 192, .height = 144, .players = 4, .teams = 2}, 0x9460880c633e2570ULL},
+         {{.seed = 5, .width = 256, .height = 160, .players = 8}, 0xccde03122f19c3edULL}}};
     for (const Recorded& r : recorded) {
         const Plan plan = composePlan(r.settings);
         CHECK(plan == composePlan(r.settings));
@@ -161,6 +198,60 @@ TEST_CASE("pencil plan stays inside long narrow maps", "[mapgen]") {
                 CHECK(inside(deposit.at));
                 CHECK(inside(deposit.end));
             }
+        }
+    }
+}
+
+TEST_CASE("pencil plan ways join every settlement and keep off the lines", "[mapgen]") {
+    const std::array<Settings, 4> settings{{{.width = 128, .height = 128, .players = 2},
+                                            {.width = 192, .height = 144, .players = 4, .teams = 2},
+                                            {.width = 192, .height = 192, .players = 8, .teams = 2},
+                                            {.width = 256, .height = 160, .players = 8}}};
+    for (Settings one : settings) {
+        for (one.seed = 1; one.seed <= 4; ++one.seed) {
+            const Plan plan = composePlan(one);
+            if (plan.ways.empty()) {
+                continue;
+            }
+            CAPTURE(one.seed, one.players, one.width);
+
+            std::vector<std::size_t> joined(plan.nodes.size());
+            for (std::size_t n = 0; n < joined.size(); ++n) {
+                joined[n] = n;
+            }
+            const auto root = [&](std::size_t n) {
+                while (joined[n] != n) {
+                    n = joined[n];
+                }
+                return n;
+            };
+            for (const Way& way : plan.ways) {
+                REQUIRE_FALSE(way.points.empty());
+                if (way.from >= 0) {
+                    joined[root(static_cast<std::size_t>(way.from))] = root(static_cast<std::size_t>(way.to));
+                }
+            }
+            for (std::size_t p = 1; p < static_cast<std::size_t>(one.players); ++p) {
+                CHECK(root(p) == root(0));
+            }
+
+            // The cells of the crossings are open, so no point of a way may lie on a closed line.
+            std::int32_t onLine = 0;
+            for (const Way& way : plan.ways) {
+                for (std::size_t i = 1; i < way.points.size(); ++i) {
+                    const Point a = way.points[i - 1];
+                    const Point b = way.points[i];
+                    const std::int32_t steps = (std::abs(b.x - a.x) + std::abs(b.y - a.y)) / 4 + 1;
+                    for (std::int32_t s = 0; s <= steps; ++s) {
+                        const std::int32_t x = (a.x + (b.x - a.x) * s / steps) / (kCellTiles * kSub);
+                        const std::int32_t y = (a.y + (b.y - a.y) * s / steps) / (kCellTiles * kSub);
+                        const std::int32_t c = std::min(y, plan.cellsHigh - 1) * plan.cellsWide +
+                                               std::min(x, plan.cellsWide - 1);
+                        onLine += plan.cells[static_cast<std::size_t>(c)].closed == Closed::Line;
+                    }
+                }
+            }
+            CHECK(onLine == 0);
         }
     }
 }
