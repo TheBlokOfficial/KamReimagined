@@ -601,6 +601,21 @@ namespace kr::game {
         m_tree.control(m_wait.buttons[1]).visible = m_waitConfirming || dropAllowed;
     }
 
+    void PanelUi::showCloseQuestion(bool shown, std::int32_t width, std::int32_t height) {
+        if (!m_close) {
+            if (!shown) {
+                return;
+            }
+            m_close = ui::addHaltOverlay(m_tree, ui::FontId::Outline, 2);
+        }
+        ui::placeHaltOverlay(m_tree, *m_close, width, height, 0);
+        const std::string question = m_texts.text(kMenuQuestionText);
+        const std::string quit = m_texts.text(kMenuQuitText);
+        const std::string back = m_texts.text(kMenuGoBackText);
+        const std::array<std::string_view, 2> buttons{quit, back};
+        ui::showHaltOverlay(m_tree, *m_close, shown, true, question, {}, buttons);
+    }
+
     SettingsWindow::SettingsWindow(ui::UiTree& tree, const data::LocalizedTexts& texts,
                                    data::Settings& settings) {
         m_root = tree.addPanel({});
@@ -1143,6 +1158,11 @@ namespace kr::game {
                     m_holdChoice = HoldChoice::Continue;
                 } else if (click.control == m_hold.buttons[1]) {
                     m_holdChoice = HoldChoice::Results;
+                }
+                if (m_close && click.control == m_close->buttons[0]) {
+                    m_closeAnswer = true;
+                } else if (m_close && click.control == m_close->buttons[1]) {
+                    m_closeAnswer = false;
                 }
                 if (click.control == m_desync.buttons[0]) {
                     m_menuChoice = MenuChoice::Quit;

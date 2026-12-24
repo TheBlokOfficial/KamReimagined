@@ -650,6 +650,15 @@ namespace kr::game {
         // The waiting overlay's Drop question answered with Yes since the last call, once.
         [[nodiscard]] bool takeDropRequest() noexcept { return std::exchange(m_dropRequested, false); }
 
+        // Shows or hides the Quit page's question as a popup over everything else, the pointer blocked,
+        // for a close request: the page under it is left as it was. `width` and `height` are the window's.
+        // Call every frame, after the other popups.
+        void showCloseQuestion(bool shown, std::int32_t width, std::int32_t height);
+        // The popup's answer since the last call, once: true to quit, false to go back.
+        [[nodiscard]] std::optional<bool> takeCloseAnswer() noexcept {
+            return std::exchange(m_closeAnswer, std::nullopt);
+        }
+
         // The track name on the menu page; blank shows "-" (no music), as Remake does.
         void setTrackTitle(const std::string& title);
         // The track buttons since the last call, once: +1 next, -1 previous, 0 none.
@@ -793,6 +802,8 @@ namespace kr::game {
         bool m_waitConfirming = false; // a question is up instead of the Quit and Drop buttons
         bool m_waitDropping = false;   // the question up is the Drop one, not the Quit one
         bool m_dropRequested = false;
+        std::optional<ui::HaltOverlay> m_close; // made when first asked, so it draws over everything
+        std::optional<bool> m_closeAnswer;
         ui::ControlId m_resultsRoot = ui::kNoControl; // after the popup: it draws over it
         ui::ControlId m_resultsWall = ui::kNoControl;
         ui::ControlId m_resultsBackground = ui::kNoControl;

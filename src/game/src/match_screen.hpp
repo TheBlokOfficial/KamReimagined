@@ -101,6 +101,10 @@ namespace kr::game {
         [[nodiscard]] ui::ClickSound takeClickSound() override;
         [[nodiscard]] int takeTrackStep() override;
         void setTrackTitle(const std::string& title) override;
+        // While the match can still be lost, asks whether to quit, pausing it where no other player is
+        // still playing; yes ends the program. A test match then returns to its editor, which answers the
+        // close request.
+        [[nodiscard]] bool holdClose() override;
 
         // What the results screen's Restart button asks for; without it (--map, --scenario) there is no
         // button.
@@ -268,6 +272,8 @@ namespace kr::game {
         void phaseCursor(const FrameContext& frame);
         void phaseRender();
         void openResults(ResultsKind kind);
+        // A guest leaving a match they still play in surrenders their hand.
+        void surrenderAsGuest();
         // Applies the clicks on the message stack and window, with their sounds.
         void applyMessageActions();
         // Applies the clicks on the message log: open and close, mark read, select and centre a group.
@@ -340,6 +346,7 @@ namespace kr::game {
         std::optional<std::int64_t> m_waitStartNs; // when the waiting overlay came up; empty while it is down
         WaitMode m_waitMode = WaitMode::Others;
         bool m_quitDuringLinkLoss = false;
+        bool m_leaveForClose = false;       // the frame ends the match because the window is to close
         std::filesystem::path m_loadPath;   // the sidebar Load page picked a save: the frame returns LoadSave
         std::optional<MatchResult> m_ended; // Back (or no UI to show the popup) ended the match
     };

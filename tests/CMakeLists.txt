@@ -397,6 +397,7 @@ kr_add_tests(game
         game/panel_layout_test.cpp
         game/panel_ui_test.cpp
         game/transition_test.cpp
+        game/close_request_test.cpp
         game/screen_stack_test.cpp
         game/screen_flow_test.cpp
         game/map_path_test.cpp
