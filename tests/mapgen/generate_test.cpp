@@ -1,3 +1,4 @@
+#include "../../src/mapgen/src/work.hpp"
 #include "game_packs.hpp"
 #include "test_logger.hpp"
 
@@ -337,6 +338,52 @@ TEST_CASE("Different deposits never touch", "[mapgen]") {
         }
         CHECK(touching == 0);
         CHECK(oreInStone == 0);
+    }
+}
+
+// A rock handed from one mountain to the other on a tile with soft ground walks on tile by tile until the
+// whole rim of the second is drawn as the first.
+TEST_CASE("Two different mountains that touch keep their own rock", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    constexpr std::int32_t kSize = 32;
+    constexpr std::int32_t kSide = kSize + 1;
+    const GeneratorRules rules = gameData().rules();
+    const detail::Context context{
+        .rules = rules, .numbers = gameData().numbers, .seed = 1, .size = kSize, .players = 2, .teams = 2};
+    const detail::Masks masks{.barrier = VertexMask(kSide),
+                              .keepOpen = VertexMask(kSide),
+                              .stamped = VertexMask(kSide),
+                              .bare = VertexMask(kSide)};
+    const auto grass = static_cast<std::uint8_t>(sim::TerrainKind::Grass);
+    const auto iron = static_cast<std::uint8_t>(sim::TerrainKind::IronMount);
+    const auto gold = static_cast<std::uint8_t>(sim::TerrainKind::GoldMount);
+    constexpr auto kVertices = static_cast<std::size_t>(kSide * kSide);
+    constexpr auto kTiles = static_cast<std::size_t>(kSize * kSize);
+    detail::Content content;
+    content.kind.assign(kVertices, grass);
+    content.height.assign(kVertices, 30);
+    content.pinned.assign(kVertices, 0);
+    content.object.assign(kTiles, sim::Terrain::kNoObject);
+    content.deposit.assign(kTiles, sim::kDepositNone);
+    content.turn.assign(kTiles, 0);
+    // Two blocks side by side, so that their top and bottom rims run into each other on grass.
+    for (std::int32_t y = 8; y <= 20; ++y) {
+        for (std::int32_t x = 5; x <= 26; ++x) {
+            content.kind[detail::cell(kSide, x, y)] = x <= 15 ? iron : gold;
+        }
+    }
+    content.ground = content.kind;
+    content.under = content.height;
+
+    detail::separateKinds(context, masks, content);
+
+    for (const std::int32_t y : {8, 14}) {
+        for (std::int32_t x = 6; x <= 25; ++x) {
+            CAPTURE(x, y);
+            CHECK(content.kind[detail::cell(kSide, x, y)] == (x <= 15 ? iron : gold));
+        }
     }
 }
 
@@ -947,7 +994,20 @@ TEST_CASE("Tiles have their transitions, woods one tree family, and trees stand 
                 const auto& looks = result.map->map.look.looks;
                 const auto i = static_cast<std::size_t>(y * terrain.width() + x);
                 if (looks.empty() || looks[i].baseTile == data::kNoSavedLook) {
-                    three += count > 2 ? 1 : 0;
+                    // Where two mountains of different rock meet on soft ground, the tile shows all three.
+                    std::array<bool, 3> rocks{}; // by metal: stone, iron, gold
+                    for (auto kind = kinds.begin(); kind != kinds.begin() + count; ++kind) {
+                        using enum sim::TerrainKind;
+                        const auto is = static_cast<sim::TerrainKind>(*kind);
+                        rocks[0] = rocks[0] || is == Stone;
+                        rocks[1] = rocks[1] || is == IronMount || is == Iron;
+                        rocks[2] = rocks[2] || is == GoldMount || is == Gold;
+                    }
+                    const bool meeting = count == 3 && std::ranges::count(rocks, true) == 2 &&
+                                         std::find(kinds.begin(), kinds.begin() + count,
+                                                   static_cast<std::uint8_t>(sim::TerrainKind::Water)) ==
+                                             kinds.begin() + count;
+                    three += count > 2 && !meeting ? 1 : 0;
                     unpaired +=
                         count == 2 && gameData().import.transitions.findCombo(kinds[0], kinds[1]) == nullptr
                             ? 1
