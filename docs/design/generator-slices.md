@@ -88,6 +88,8 @@ usable parts: massifs with ore in their slopes, composed coasts, masks fed to th
   worn grass, with a few pebbles and mushrooms, and bushes, dead trees or boulders stand at its corners. A wide river gets
   a long bridge with four piers whose whole deck forms an arch. The first row of water behind such a bridge follows the
   same arch, so that the water does not seem to climb to the deck.
+- Bridges, still open: worn grass beside cobbles shows a straight edge, as the two have no transition, so it belongs only
+  where no neighbouring vertex is cobbled; dents are fainter than on hand-made bridges.
 - Small things left: fords wide and cut off square, a hard shadow beside north-south bridges, one-tile tails and square
   patches in stone, a coal field ending straight at the map's edge.
 ## Character
