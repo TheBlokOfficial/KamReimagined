@@ -20,8 +20,9 @@ design in [map-generator.md](map-generator.md).
   serves a way, and no two stand side by side.
 - **Earth is a ground of its own.** It has its own places and its own broad shapes; it is neither a variant of grass nor a
   fringe drawn round everything else.
-- **No empty stretches.** Away from the towns every part of the map has something of its own to meet. The middle holds no
-  prize: towns grow only locally, and only troops go there.
+- **No empty stretches.** Away from the towns every part of the map has something of its own to meet. Riches far
+  from a town are no goal of play, because building there and carrying wares that far does not pay; what lies between
+  the towns matters to marching troops and to the eye.
 - **Deposits and landscape never clash.** A player's starting deposits are settled together with the landscape, neither
   before it nor squeezed in after it. Sometimes a range of the landscape carries the mines, sometimes a small mountain
   stands there just for the player; either is right when it looks as if it belonged there.
