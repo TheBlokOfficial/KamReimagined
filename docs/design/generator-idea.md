@@ -38,7 +38,8 @@ design in [map-generator.md](map-generator.md).
   land rewards splitting an army over several places: one great host cannot cover all ways, gains little from its numbers
   in a narrow, and a battle lost costs ground with another line behind it, not the match.
 - **No dead ground.** Open land is there for a town to grow into or for troops to pass through. A stretch that is neither
-  belongs to a massif, a sea or a deep wood, or the map is smaller. The land a town can grow into has natural bounds and
+  belongs to a massif, a sea or a deep wood, or the map is smaller. A huge massif is rare: it takes space and gives play
+  nothing, so mountains are long rather than thick, and spare land is never filled with rock. The land a town can grow into has natural bounds and
   is of similar size for every player.
 - **No empty stretches.** Away from the towns every part of the map has something of its own to meet. Riches far
   from a town are no goal of play, because building there and carrying wares that far does not pay; what lies between
