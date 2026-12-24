@@ -71,7 +71,9 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Sprites: about 24 bare sprite numbers in the UI code need names; the atlas itself is fine.
 
 - **B-131** (2026-12-23) Release candidate: a network compatibility version (protocol, simulation, data hash) instead of the exact build label.
-- **B-136** (2026-12-23) Map download is not implemented: a guest without the map sees "Download", the click draws a bar that stays at 0 and nothing is sent. Workaround: copy the map folder. Until the transfer exists the button should not be offered.
+- **B-136** (2026-12-23) Map download works from a hosting game; slices T2 to T4 of the design remain. [map-transfer.md](design/map-transfer.md)
+  - T2 (branch `feat/net-map-transfer-t2`, pushed if started) also takes a stall timeout, tests of a disconnect mid-transfer and of two guests at once, and a late refusal that can fail a newer request.
+  - T4 waits for the owner: may a dedicated server keep a map sent by the room's owner (recommended: yes, with a quota and an off switch).
 ## Autonomous AI
 
 - **B-132** (2026-12-23) A computer player on a map from the editor: its settings, and maps for up to 24 players against 12 lobby places.
