@@ -25,6 +25,10 @@ A new design of how a map comes to be, saying plainly what is thrown away.
   The plan holds no tiles and can be read, drawn with labels and rejected as a plan. Order: towns and roads, crossings, water
   through them, ranges round the roads and towns, deposits in the ranges, woods, then the use of land left over. Each
   thing is afterwards drawn as terrain to fulfil its task, and the finished map is checked against the plan.
+- Unknown land, on some maps and of lower priority: between leaving one's own land and reaching the enemy's lies a stretch
+  that belongs to nobody, with several ways on and more than one entrance to a settlement, where ranges and woods hide
+  which is which until scouts have been there. Other maps let the players' lands meet directly. The rule against dead
+  ground does not count such land as dead.
 - Crossings before rivers: the spot, direction and width of a crossing are fixed with the way it serves, and the river or
   ridge is then drawn through those spots, straight and narrow for a few tiles there. The prototype still picks crossings
   on a finished river.
