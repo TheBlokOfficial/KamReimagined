@@ -47,8 +47,9 @@ namespace kr::game {
         return {kTabPadX + kTabStepX * index, 0, kTabWidth, kTabHeight};
     }
 
-    // A click on the house page, with the modifiers and the button as at the release: Shift keeps the erase
-    // mode after Destroy/Cancel; the order buttons take the step from all three. `slot` is the order row's.
+    // A click on the house page, with the modifiers and the button as at the release or a held button's
+    // repeat: Shift keeps the erase mode after Destroy/Cancel; the order buttons take the step from all
+    // three. `slot` is the order row's.
     struct HouseClick {
         ui::HouseAction action = ui::HouseAction::ToggleRepair;
         bool shift = false;
@@ -56,6 +57,7 @@ namespace kr::game {
         platform::MouseButton button = platform::MouseButton::Left;
         bool alt = false;
         bool ctrl = false;
+        int wheel = 0; // signed wheel notches over an order row, up positive; 0 for a click
     };
 
     struct PanelUpdate {
@@ -98,7 +100,8 @@ namespace kr::game {
     inline constexpr std::int32_t kBuildTab = 0;
     inline constexpr std::int32_t kRatiosTab = 1;
     inline constexpr std::int32_t kStatsTab = 2;
-    // The flag on the page changes its frame this often, in real time (ADR-0010 point 8).
+    // The flag on the page changes its frame this often, in real time, whatever the game speed, and not while
+    // the game is paused.
     inline constexpr float kFlagFrameSeconds = 0.1F;
     // The pause overlay's lines: "PAUSE" and `Press "P" to resume the game`.
     inline constexpr std::uint32_t kPauseTitleText = 181;
@@ -469,6 +472,9 @@ namespace kr::game {
         // turns the flag. Call before update(), so the buttons' state is the one the mouse is tested
         // against.
         void showGroup(const std::optional<ui::GroupPanelModel>& model, float seconds);
+
+        // Ends the hold of a button that repeats. Call when the page starts showing another house.
+        void cancelHeldRepeat() noexcept { m_tree.cancelHeldRepeat(); }
 
         // Shows the house page for `model`, or hides it for none. A model hides the group page: at most one
         // of the two is shown. Call after showGroup(), which keeps the flag's clock.

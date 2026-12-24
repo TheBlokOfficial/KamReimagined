@@ -1228,6 +1228,14 @@ namespace kr::game {
                 }
             }
         }
+        for (const ui::UiWheel& wheel : update.wheels) {
+            if (const auto action = m_house.wheelActionOf(wheel)) {
+                result.house.push_back({.action = action->action,
+                                        .shift = wheel.modifiers.shift,
+                                        .slot = action->slot,
+                                        .wheel = wheel.steps});
+            }
+        }
         for (const ui::UiRadioChange& change : update.radioChanges) {
             if (const auto action = m_house.radioActionOf(change)) {
                 result.house.push_back({.action = action->action, .slot = action->slot});
