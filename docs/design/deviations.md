@@ -149,6 +149,12 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d122"></a>
 - **#122 Mapa ustawia mgłę wojny:** autor wybiera w edytorze ("Ustawienia mapy"), czy mgła dynamiczna jest domyślnie włączona i czy jest zablokowana. Wybór mapy zawsze ustawia checkbox na wartość mapy (także przy powrocie do niej), klik gracza obowiązuje do wyboru innej mapy, blokada wyłącza checkbox i serwer odrzuca zmianę. Mapa bez ustawienia zachowuje się jak dotąd. Remake nie ma takiego ustawienia mapy. Faza 10. Decyzja właściciela.
 
+<a id="d124"></a>
+- **#124 Powtórzona nazwa domyślna dostaje numer:** drugi gracz z domyślną nazwą „NoName” wchodzi do lobby jako „NoName 2”; w Remake'u odmowa. Zajęta nazwa wybrana przez gracza dalej jest odrzucana.
+
+<a id="d125"></a>
+- **#125 Zamknięcie okna w trakcie meczu pyta o potwierdzenie:** X i Alt+F4 pokazują na środku ekranu pytanie z tekstami strony wyjścia. Pytanie wstrzymuje grę tylko wtedy, gdy nie gra nikt inny.
+
 ## Gospodarka
 
 <a id="d31"></a>
