@@ -28,6 +28,11 @@ design in [map-generator.md](map-generator.md).
   or form one scene on purpose, such as a cliff over water. A river comes from somewhere and goes
   somewhere: past the map's edge, a lake, a marsh, a range, or sand where it dries out. Crossings are few, each
   serves a way, and no two stand side by side.
+- **A start is laid out like a town.** It has quarters a player recognises at once: an industrial one where iron, gold and
+  coal lie together, stone close to the storehouse, a wood for timber, open even ground for fields. The storehouse stands
+  where the quarters meet. Each quarter has its own ground and plants, and every start arranges them differently.
+- **Sand is a common ground**, not only a rim of water: a beach widens into the land, reaches the foot of a mountain or
+  runs through a town, with islets of grass and trees in it.
 - **Earth has a job.** It is either the main ground of a region or a road: a long, clear band that leads between towns,
   crossings and passes, forks and joins. It is neither a variant of grass nor a fringe drawn round everything else. A map has
   its own kind of road, chosen with its climate and kept throughout: a broad earth road that cuts a wood in two, a
