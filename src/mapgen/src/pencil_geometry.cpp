@@ -79,6 +79,14 @@ namespace kr::mapgen::pencil::detail {
                      .segment = static_cast<std::int32_t>(s)});
             }
         }
+        for (std::size_t end = 0; end < line.ends.size(); ++end) {
+            if (line.ends[end] == LineEnd::Lake) {
+                samples.push_back(
+                    {.at = end == 0 ? line.points.front() : line.points.back(),
+                     .half = kLakeRadius * kSub,
+                     .segment = end == 0 ? 0 : static_cast<std::int32_t>(line.points.size()) - 2});
+            }
+        }
         return samples;
     }
 
@@ -88,6 +96,23 @@ namespace kr::mapgen::pencil::detail {
             least = std::min(least, distanceSub(sample.at, point) - sample.half);
         }
         return least;
+    }
+
+    bool separates(const Line& line, Point a, Point b) {
+        // Which side of the way from `p` to `q` the point `r` is on.
+        const auto side = [](Point p, Point q, Point r) {
+            const std::int64_t cross =
+                std::int64_t{q.x - p.x} * (r.y - p.y) - std::int64_t{q.y - p.y} * (r.x - p.x);
+            return cross > 0;
+        };
+        for (std::size_t i = 1; i < line.points.size(); ++i) {
+            const Point c = line.points[i - 1];
+            const Point d = line.points[i];
+            if (side(a, b, c) != side(a, b, d) && side(c, d, a) != side(c, d, b)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     bool serves(const Line& line, std::span<const Sample> samples, Point centre) {
@@ -148,31 +173,6 @@ namespace kr::mapgen::pencil::detail {
                 }
             }
         }
-    }
-
-    std::vector<std::int32_t> openAreas(const Plan& plan) {
-        std::vector<std::int32_t> area(plan.cells.size(), -1);
-        std::vector<std::int32_t> open;
-        std::int32_t count = 0;
-        for (std::size_t first = 0; first < plan.cells.size(); ++first) {
-            if (area[first] >= 0 || plan.cells[first].closed != Closed::None) {
-                continue;
-            }
-            area[first] = count;
-            open.assign(1, static_cast<std::int32_t>(first));
-            while (!open.empty()) {
-                const std::int32_t cell = open.back();
-                open.pop_back();
-                forNeighbours(plan, cell, [&](std::int32_t next, bool) {
-                    if (area[static_cast<std::size_t>(next)] < 0) {
-                        area[static_cast<std::size_t>(next)] = count;
-                        open.push_back(next);
-                    }
-                });
-            }
-            ++count;
-        }
-        return area;
     }
 
 }

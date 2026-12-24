@@ -125,6 +125,19 @@ namespace {
                                 "\" stroke-linecap=\"round\"");
             }
         }
+        for (const Line& barrier : plan.lines) {
+            for (std::size_t end = 0; end < barrier.ends.size(); ++end) {
+                const Point at = end == 0 ? barrier.points.front() : barrier.points.back();
+                const std::string circle = "<circle cx=\"" + px(at.x) + "\" cy=\"" + px(at.y) + "\" r=\"" +
+                                           n(kLakeRadius * kPixels) + "\" ";
+                if (barrier.ends[end] == LineEnd::Lake) {
+                    out += circle + "fill=\"#3468b4\"/>\n";
+                } else if (barrier.ends[end] == LineEnd::Marsh) {
+                    out += circle + "fill=\"#6f9a78\" fill-opacity=\"0.7\" stroke=\"#3468b4\" " +
+                           "stroke-width=\"3\" stroke-dasharray=\"5 4\"/>\n";
+                }
+            }
+        }
         for (const Mass& mass : plan.masses) {
             for (const std::int32_t c : mass.cells) {
                 out +=
@@ -155,10 +168,20 @@ namespace {
         return out;
     }
 
-    std::string intentText(const Intent& intent) {
-        std::string result = intent.lead == Lead::River   ? "rzeka dzieli mapę"
-                             : intent.lead == Lead::Range ? "góry dzielą mapę"
-                                                          : "rzeka i góry dzielą mapę";
+    std::string intentText(const Plan& plan) {
+        const Intent& intent = plan.intent;
+        const bool cut = std::ranges::any_of(plan.lines, [](const Line& barrier) {
+            return barrier.ends[0] == LineEnd::Edge && barrier.ends[1] == LineEnd::Edge;
+        });
+        std::string result = intent.lead == Lead::River   ? "rzeka "
+                             : intent.lead == Lead::Range ? "góry "
+                                                          : "rzeka i góry ";
+        const bool one = intent.lead == Lead::River;
+        if (cut) {
+            result += one ? "dzieli mapę" : "dzielą mapę";
+        } else {
+            result += one ? "osłania, da się obejść" : "osłaniają, da się je obejść";
+        }
         result += intent.manner == Manner::Tight ? ", ciasne przejścia" : ", szerokie przejścia";
         return result;
     }
@@ -169,7 +192,7 @@ namespace {
         if (s.teams >= 2 && s.teams < s.players) {
             teams = "drużyny: " + n(s.teams);
         }
-        std::string out = text(0, 15, 14, intentText(plan.intent), "font-weight=\"bold\"");
+        std::string out = text(0, 15, 14, intentText(plan), "font-weight=\"bold\"");
         out += text(0, 31, 12,
                     "seed " + n(static_cast<std::int64_t>(s.seed)) + ", graczy " + n(s.players) + ", " +
                         teams + ", " + n(s.width) + "x" + n(s.height));

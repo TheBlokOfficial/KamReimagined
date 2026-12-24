@@ -43,8 +43,7 @@ namespace kr::mapgen::pencil::detail {
         }
 
         // The settlements of one course of the first line, or nothing where they do not fit.
-        std::vector<Home> placeHomes(Plan& plan, core::RandomStream& random,
-                                     std::span<const std::int32_t> side) {
+        std::vector<Home> placeHomes(Plan& plan, core::RandomStream& random) {
             const Line& line = plan.lines.front();
             const std::vector<Sample> samples = samplesOf(line);
             const std::int32_t players = plan.settings.players;
@@ -53,7 +52,6 @@ namespace kr::mapgen::pencil::detail {
             const auto root =
                 static_cast<std::int32_t>(core::isqrt(static_cast<std::uint64_t>(width * height / players)));
             std::int32_t spacing = std::max(root * 9 / 10, kClosest);
-            const auto sideOf = [&](Point p) { return side[static_cast<std::size_t>(cellAt(plan, p))]; };
 
             std::vector<Home> homes;
             std::int32_t misses = 0;
@@ -63,13 +61,17 @@ namespace kr::mapgen::pencil::detail {
                 const bool apart = std::ranges::all_of(homes, [&](const Home& other) {
                     return distanceSub(other.centre, home.centre) >= spacing * kSub;
                 });
-                // The last one stands across the line from the others if none does yet.
-                const bool lastOnOneSide = static_cast<std::int32_t>(homes.size()) == players - 1 &&
-                                           std::ranges::all_of(homes, [&](const Home& other) {
-                                               return sideOf(other.centre) == sideOf(home.centre);
-                                           });
-                if (apart && !lastOnOneSide && sideOf(home.centre) >= 0 &&
-                    edgeDistanceSub(samples, home.centre) >= 28 * kSub &&
+                // Enemies stand on both sides of a line that cuts the map, so the last one stands across it
+                // from some other if no two do yet. A line that can be walked round parts nobody for good.
+                const auto parts = [&](Point a) {
+                    return std::ranges::any_of(
+                        homes, [&](const Home& other) { return separates(line, a, other.centre); });
+                };
+                const bool lastOnOneSide =
+                    cutsMap(line) && static_cast<std::int32_t>(homes.size()) == players - 1 &&
+                    !parts(home.centre) &&
+                    std::ranges::none_of(homes, [&](const Home& other) { return parts(other.centre); });
+                if (apart && !lastOnOneSide && edgeDistanceSub(samples, home.centre) >= 28 * kSub &&
                     hasMineGround(plan, random, homes, line, samples, home)) {
                     homes.push_back(home);
                     misses = 0;
@@ -87,7 +89,7 @@ namespace kr::mapgen::pencil::detail {
 
         // Gives the homes to players: round the map's centre, each team takes a consecutive run, begun where
         // the most enemy pairs end up across the first line.
-        void seatTeams(Work& work, std::vector<Home> homes, std::span<const std::int32_t> side) {
+        void seatTeams(Work& work, std::vector<Home> homes) {
             Plan& plan = work.plan;
             const std::int32_t players = plan.settings.players;
             const std::int32_t teams =
@@ -111,8 +113,7 @@ namespace kr::mapgen::pencil::detail {
                 for (std::int32_t a = 0; a < players; ++a) {
                     for (std::int32_t b = a + 1; b < players; ++b) {
                         across += a * teams / players != b * teams / players &&
-                                  side[static_cast<std::size_t>(cellAt(plan, seat(start, a).centre))] !=
-                                      side[static_cast<std::size_t>(cellAt(plan, seat(start, b).centre))];
+                                  separates(plan.lines.front(), seat(start, a).centre, seat(start, b).centre);
                     }
                 }
                 if (across > most) {
@@ -133,26 +134,26 @@ namespace kr::mapgen::pencil::detail {
 
     bool placeFirstLineAndSettlements(Work& work) {
         Plan& plan = work.plan;
+        core::RandomStream shape = stream(plan, 2, kDraws);
+        const Reach reach = drawReach(shape);
         bool courseFitted = false;
         for (std::int32_t draw = 0; draw < kDraws; ++draw) {
             core::RandomStream random = stream(plan, 2, draw);
-            const Line line = drawFirstCourse(plan, random);
-            if (!takesTwoCrossings(plan, line)) {
+            const std::optional<Line> line = drawFirstCourse(plan, random, reach);
+            if (!line || !takesCrossings(plan, *line)) {
                 continue;
             }
             courseFitted = true;
-            plan.lines.assign(1, line);
+            plan.lines.assign(1, *line);
             closeLines(plan);
-            const std::vector<std::int32_t> side = openAreas(plan);
-            std::vector<Home> homes = placeHomes(plan, random, side);
+            std::vector<Home> homes = placeHomes(plan, random);
             if (!homes.empty()) {
-                seatTeams(work, std::move(homes), side);
+                seatTeams(work, std::move(homes));
                 return true;
             }
         }
         plan.failures.emplace_back(courseFitted ? "stage 2: no room for the settlements"
-                                                : "stage 2: no course takes two crossings");
+                                                : "stage 2: no course for the first line");
         return false;
     }
-
 }

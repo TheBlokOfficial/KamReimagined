@@ -175,37 +175,64 @@ namespace kr::mapgen::pencil::detail {
                 }
             });
 
-            // Each line cell takes the region nearest to it through the line, so that the two sides meet
-            // along its middle.
-            std::vector<std::int32_t> side(plan.cells.size(), -1);
+            // Each line cell takes the region and bank nearest to it through its line, so that the two
+            // sides meet along the middle. Banks tell the sides apart where the same two regions also touch
+            // round a line's end.
+            struct Side {
+                std::int32_t region = -1;
+                bool bank = false;
+            };
+            std::vector<std::vector<Sample>> courses;
+            for (const Line& line : plan.lines) {
+                courses.push_back(samplesOf(line));
+            }
+            const auto bankOf = [&](std::int32_t owner, Point at) {
+                const auto l = static_cast<std::size_t>(owner);
+                const Sample& nearest = *std::ranges::min_element(
+                    courses[l], {}, [&](const Sample& s) { return distanceSub(s.at, at); });
+                const auto s = static_cast<std::size_t>(nearest.segment);
+                const Point a = plan.lines[l].points[s];
+                const Point b = plan.lines[l].points[s + 1];
+                return std::int64_t{b.x - a.x} * (at.y - a.y) - std::int64_t{b.y - a.y} * (at.x - a.x) > 0;
+            };
+            std::vector<Side> side(plan.cells.size());
             std::queue<std::int32_t> open;
             for (std::int32_t c = 0; c < total; ++c) {
-                side[static_cast<std::size_t>(c)] = plan.cells[static_cast<std::size_t>(c)].region;
-                if (side[static_cast<std::size_t>(c)] >= 0) {
+                side[static_cast<std::size_t>(c)].region = plan.cells[static_cast<std::size_t>(c)].region;
+                if (side[static_cast<std::size_t>(c)].region >= 0) {
                     open.push(c);
                 }
             }
             while (!open.empty()) {
                 const std::int32_t c = open.front();
                 open.pop();
+                const Cell& from = plan.cells[static_cast<std::size_t>(c)];
                 for (const std::int32_t d :
                      {c % wide > 0 ? c - 1 : -1, c % wide + 1 < wide ? c + 1 : -1, c - wide, c + wide}) {
-                    if (d >= 0 && d < total && side[static_cast<std::size_t>(d)] < 0 &&
-                        plan.cells[static_cast<std::size_t>(d)].closed == Closed::Line) {
-                        side[static_cast<std::size_t>(d)] = side[static_cast<std::size_t>(c)];
-                        open.push(d);
+                    if (d < 0 || d >= total || side[static_cast<std::size_t>(d)].region >= 0) {
+                        continue;
                     }
+                    const Cell& to = plan.cells[static_cast<std::size_t>(d)];
+                    if (to.closed != Closed::Line) {
+                        continue;
+                    }
+                    Side& next = side[static_cast<std::size_t>(d)];
+                    next = side[static_cast<std::size_t>(c)];
+                    if (from.closed != Closed::Line || from.owner != to.owner) {
+                        next.bank = bankOf(to.owner, cellCentre(plan, c));
+                    }
+                    open.push(d);
                 }
             }
             forPairs([&](std::int32_t c, std::int32_t d) {
                 const Cell& a = plan.cells[static_cast<std::size_t>(c)];
                 const Cell& b = plan.cells[static_cast<std::size_t>(d)];
-                const std::int32_t left = side[static_cast<std::size_t>(c)];
-                const std::int32_t right = side[static_cast<std::size_t>(d)];
-                // Regions that touch over open ground lie on the same side of the line.
-                if (a.closed == Closed::Line && b.closed == Closed::Line && left >= 0 && right >= 0 &&
-                    left != right && !borders.contains({std::min(left, right), std::max(left, right), -1})) {
-                    meet(left, right, a.owner, c);
+                const Side left = side[static_cast<std::size_t>(c)];
+                const Side right = side[static_cast<std::size_t>(d)];
+                if (a.closed == Closed::Line && b.closed == Closed::Line && a.owner == b.owner &&
+                    left.region >= 0 && right.region >= 0 && left.region != right.region &&
+                    left.bank != right.bank) {
+                    meet(left.region, right.region, a.owner, c);
                 }
             });
 

@@ -12,7 +12,8 @@ namespace kr::mapgen::pencil::detail {
         constexpr std::int32_t kWander = 12;    // of 64: how far a course turns from its first heading
         constexpr std::int32_t kStretches = 56; // apart, for two crossings
         constexpr std::int32_t kBeside = 16;    // between the edges of two lines that do not join
-        constexpr std::int32_t kShortest = 40;  // of a later line
+        constexpr std::int32_t kShortest = 40;  // of a line from a junction to the edge
+        constexpr std::int32_t kEndRoom = 12;   // between an end inside the map and its edge
 
         bool inside(const Plan& plan, Point p, std::int32_t margin) {
             return p.x >= margin * kSub && p.y >= margin * kSub &&
@@ -116,50 +117,201 @@ namespace kr::mapgen::pencil::detail {
         }
 
         // Lines neither cross nor run side by side: from a junction the later line draws away at every step
-        // until there is ground between them, and keeps it from then on. `path` begins at the junction.
-        bool keepsApart(std::span<const Sample> first, const Line& later, bool joined) {
-            bool leaving = joined;
+        // until there is ground between them, and keeps it from then on. A joined `later` begins at the
+        // junction.
+        bool keepsApart(std::span<const Sample> other, const Line& later, bool joined) {
+            const auto tooNear = [&](const Sample& s) {
+                return edgeDistanceSub(other, s.at) - s.half < kBeside * kSub;
+            };
+            if (!joined) {
+                return std::ranges::none_of(samplesOf(later), tooNear);
+            }
+            bool leaving = true;
             std::int32_t before = std::numeric_limits<std::int32_t>::min();
-            for (std::size_t i = joined ? 1 : 0; i < later.points.size(); ++i) {
+            for (std::size_t i = 1; i < later.points.size(); ++i) {
                 const Line piece{.kind = later.kind,
-                                 .points = {later.points[i == 0 ? 0 : i - 1], later.points[i]},
+                                 .points = {later.points[i - 1], later.points[i]},
                                  .widths = {later.widths[i], later.widths[i]}};
-                const std::vector<Sample> samples = samplesOf(piece);
-                const std::int32_t at = edgeDistanceSub(first, later.points[i]) - later.widths[i] * kSub / 2;
+                const std::int32_t at = edgeDistanceSub(other, later.points[i]) - later.widths[i] * kSub / 2;
                 if (leaving) {
                     if (at <= before) {
                         return false;
                     }
                     before = at;
                     leaving = at < kBeside * kSub;
-                } else if (std::ranges::any_of(samples, [&](const Sample& s) {
-                               return edgeDistanceSub(first, s.at) - s.half < kBeside * kSub;
-                           })) {
+                } else if (std::ranges::any_of(samplesOf(piece), tooNear)) {
                     return false;
                 }
             }
             return true;
         }
 
+        // Steps of a line that ends inside the map: 35 to 75 % of the shorter side, so that it still reads
+        // as one large form.
+        std::int32_t drawSteps(const Plan& plan, core::RandomStream& random) {
+            const std::int32_t shorter = std::min(plan.settings.width, plan.settings.height);
+            const std::int32_t length = shorter * random.between(35, 75) / 100;
+            return std::max((length + kStep / 2) / kStep, 3);
+        }
+
+        // A walk of exactly `steps` steps that ends well inside the map, or nothing.
+        std::optional<std::vector<Point>> walkInside(const Plan& plan, core::RandomStream& random, Point from,
+                                                     std::int32_t heading, std::int32_t steps) {
+            std::vector<Point> points = walk(plan, random, from, heading, steps);
+            if (static_cast<std::int32_t>(points.size()) != steps + 1 ||
+                !inside(plan, points.back(), kEndRoom)) {
+                return std::nullopt;
+            }
+            return points;
+        }
+
+        // The course of a line that rests on no other, from the edge where it touches it.
+        std::optional<std::vector<Point>> freeCourse(const Plan& plan, core::RandomStream& random,
+                                                     Reach reach) {
+            constexpr std::int32_t kMost = 100; // more steps than the longest map takes
+            if (reach == Reach::Inside) {
+                const Point from{random.between(kEndRoom, plan.settings.width - kEndRoom) * kSub,
+                                 random.between(kEndRoom, plan.settings.height - kEndRoom) * kSub};
+                const std::int32_t heading = random.below(64);
+                const std::int32_t steps = drawSteps(plan, random);
+                return walkInside(plan, random, from, heading, steps);
+            }
+            const auto [from, heading] = edgeStart(plan, random);
+            if (reach == Reach::FromEdge) {
+                const std::int32_t steps = drawSteps(plan, random);
+                return walkInside(plan, random, from, heading, steps);
+            }
+            std::vector<Point> points = walk(plan, random, from, heading, kMost);
+            if (!onEdge(plan, points.back())) {
+                return std::nullopt;
+            }
+            return points;
+        }
+
+        // What an end inside the map lies in.
+        LineEnd insideEnd(LineKind kind, core::RandomStream& random) {
+            if (kind == LineKind::Range) {
+                return LineEnd::Open;
+            }
+            return random.below(2) == 0 ? LineEnd::Lake : LineEnd::Marsh;
+        }
+
+        // Widths, a range narrowing where it runs out into open ground.
+        void shape(const Plan& plan, core::RandomStream& random, Line& line) {
+            setWidths(plan, random, line);
+            const std::size_t count = line.widths.size();
+            for (std::size_t end = 0; end < line.ends.size(); ++end) {
+                for (std::size_t i = 0; line.ends[end] == LineEnd::Open && i < 3 && i < count; ++i) {
+                    std::int32_t& width = line.widths[end == 0 ? i : count - 1 - i];
+                    width = std::min(width, 4 + 2 * static_cast<std::int32_t>(i));
+                }
+            }
+        }
+
+        void turnRound(Line& line) {
+            std::ranges::reverse(line.points);
+            std::ranges::reverse(line.ends);
+        }
+
+        // The ends and widths of a course that rests on no other line.
+        Line freeLine(const Plan& plan, core::RandomStream& random, LineKind kind, Reach reach,
+                      std::vector<Point> points) {
+            Line line{.kind = kind, .points = std::move(points)};
+            if (reach != Reach::Across) {
+                line.ends[1] = insideEnd(kind, random);
+            }
+            if (reach == Reach::Inside) {
+                line.ends[0] = insideEnd(kind, random);
+            }
+            // A river may as well rise inside the map and leave it.
+            if (random.below(2) == 0) {
+                turnRound(line);
+            }
+            shape(plan, random, line);
+            return line;
+        }
+
+        // A course from a point of one of the plan's lines, squarely away from it.
+        std::optional<Line> joinedLine(const Plan& plan, core::RandomStream& random, LineKind kind,
+                                       Reach reach) {
+            const auto joins =
+                static_cast<std::size_t>(random.below(static_cast<std::int32_t>(plan.lines.size())));
+            const Line& on = plan.lines[joins];
+            std::vector<Sample> feet = samplesOf(on);
+            std::erase_if(feet, [&](const Sample& s) { return !inside(plan, s.at, 16); });
+            if (feet.empty()) {
+                return std::nullopt;
+            }
+            const Sample& foot =
+                feet[static_cast<std::size_t>(random.below(static_cast<std::int32_t>(feet.size())))];
+            const auto s = static_cast<std::size_t>(foot.segment);
+            const std::int32_t along =
+                headingOf({on.points[s + 1].x - on.points[s].x, on.points[s + 1].y - on.points[s].y});
+            const std::int32_t across = along + (random.below(2) == 0 ? 16 : 48) + random.between(-4, 4);
+
+            Line line{.kind = kind, .joins = static_cast<std::int32_t>(joins)};
+            line.ends = {LineEnd::Line, LineEnd::Edge};
+            if (reach == Reach::Inside) {
+                const std::int32_t steps = drawSteps(plan, random);
+                auto points = walkInside(plan, random, foot.at, across, steps);
+                if (!points) {
+                    return std::nullopt;
+                }
+                line.points = std::move(*points);
+                line.ends[1] = insideEnd(kind, random);
+            } else {
+                line.points = walk(plan, random, foot.at, across, 100);
+                std::int32_t length = 0;
+                for (std::size_t i = 1; i < line.points.size(); ++i) {
+                    length += distanceSub(line.points[i - 1], line.points[i]);
+                }
+                if (!onEdge(plan, line.points.back()) || length < kShortest * kSub) {
+                    return std::nullopt;
+                }
+            }
+            shape(plan, random, line);
+            return line;
+        }
+
     }
 
-    Line drawFirstCourse(const Plan& plan, core::RandomStream& random) {
+    Reach drawReach(core::RandomStream& random) {
+        const std::int32_t draw = random.below(1000);
+        return draw < 333 ? Reach::Across : draw < 833 ? Reach::FromEdge : Reach::Inside;
+    }
+
+    bool cutsMap(const Line& line) {
+        return line.ends[0] == LineEnd::Edge && line.ends[1] == LineEnd::Edge;
+    }
+
+    std::optional<Line> drawFirstCourse(const Plan& plan, core::RandomStream& random, Reach reach) {
+        if (reach != Reach::Across) {
+            auto points = freeCourse(plan, random, reach);
+            if (!points) {
+                return std::nullopt;
+            }
+            return freeLine(plan, random, plan.intent.firstKind, reach, std::move(*points));
+        }
+        // Through a point away from the edges, so that the line does not just cut a corner off.
         const std::int32_t width = plan.settings.width;
         const std::int32_t height = plan.settings.height;
-        const Point pivot{random.between(width / 4, width * 3 / 4) * kSub,
-                          random.between(height / 4, height * 3 / 4) * kSub};
+        const Point pivot{random.between(width / 6, width * 5 / 6) * kSub,
+                          random.between(height / 6, height * 5 / 6) * kSub};
         const std::int32_t heading = random.below(64);
-        constexpr std::int32_t kMost = 100; // more steps than the longest map takes
+        constexpr std::int32_t kMost = 100;
         std::vector<Point> points = walk(plan, random, pivot, heading + 32, kMost);
         std::ranges::reverse(points);
         const std::vector<Point> ahead = walk(plan, random, pivot, heading, kMost);
         points.insert(points.end(), ahead.begin() + 1, ahead.end());
         Line line{.kind = plan.intent.firstKind, .points = std::move(points)};
-        setWidths(plan, random, line);
+        shape(plan, random, line);
         return line;
     }
 
-    bool takesTwoCrossings(const Plan& plan, const Line& line) {
+    bool takesCrossings(const Plan& plan, const Line& line) {
+        if (!cutsMap(line) && line.kind == LineKind::Range) {
+            return true;
+        }
         std::vector<Point> stretches;
         for (std::size_t i = 1; i < line.points.size(); ++i) {
             const Point a = line.points[i - 1];
@@ -173,84 +325,39 @@ namespace kr::mapgen::pencil::detail {
                 stretches.push_back(middle);
             }
         }
+        if (!cutsMap(line)) {
+            return !stretches.empty();
+        }
         return std::ranges::any_of(stretches, [&](Point a) {
             return std::ranges::any_of(stretches,
                                        [&](Point b) { return distanceSub(a, b) >= kStretches * kSub; });
         });
     }
 
-    std::optional<Line> drawLaterLine(const Work& work, core::RandomStream& random, LineKind kind) {
+    std::optional<Line> drawLaterLine(const Work& work, core::RandomStream& random, LineKind kind,
+                                      Reach reach) {
         const Plan& plan = work.plan;
-        const Line& first = plan.lines.front();
-        const std::vector<Sample> firstSamples = samplesOf(first);
-        const bool river = kind == LineKind::River;
-
-        LineEnd end = LineEnd::Edge;
-        const std::int32_t choice = random.below(river ? 2 : 3);
-        if (plan.intent.lead == Lead::Both) {
-            end = LineEnd::Line;
-        } else if (choice == 1 && (!river || first.kind == LineKind::River)) {
-            end = LineEnd::Line;
-        } else if (choice == 2) {
-            end = LineEnd::Open;
+        std::optional<Line> line;
+        if (reach != Reach::Across && random.below(3) == 0) {
+            line = joinedLine(plan, random, kind, reach);
+        } else if (auto points = freeCourse(plan, random, reach)) {
+            line = freeLine(plan, random, kind, reach, std::move(*points));
         }
-
-        Line line{.kind = kind};
-        constexpr std::int32_t kMost = 100;
-        if (end == LineEnd::Line) {
-            std::vector<std::size_t> feet;
-            for (std::size_t i = 0; i < firstSamples.size(); ++i) {
-                if (inside(plan, firstSamples[i].at, 16)) {
-                    feet.push_back(i);
-                }
-            }
-            if (feet.empty()) {
+        if (!line) {
+            return std::nullopt;
+        }
+        for (std::size_t l = 0; l < plan.lines.size(); ++l) {
+            if (!keepsApart(samplesOf(plan.lines[l]), *line, static_cast<std::int32_t>(l) == line->joins)) {
                 return std::nullopt;
             }
-            const Sample& foot =
-                firstSamples[feet[static_cast<std::size_t>(random.below(static_cast<int>(feet.size())))]];
-            const auto s = static_cast<std::size_t>(foot.segment);
-            const std::int32_t along = headingOf(
-                {first.points[s + 1].x - first.points[s].x, first.points[s + 1].y - first.points[s].y});
-            const std::int32_t across = along + (random.below(2) == 0 ? 16 : 48) + random.between(-4, 4);
-            line.points = walk(plan, random, foot.at, across, kMost);
-        } else {
-            const auto [from, heading] = edgeStart(plan, random);
-            const std::int32_t steps = end == LineEnd::Open ? random.between(4, 7) : kMost;
-            line.points = walk(plan, random, from, heading, steps);
-        }
-        std::int32_t length = 0;
-        for (std::size_t i = 1; i < line.points.size(); ++i) {
-            length += distanceSub(line.points[i - 1], line.points[i]);
-        }
-        if (length < kShortest * kSub) {
-            return std::nullopt;
-        }
-        if (end == LineEnd::Open && onEdge(plan, line.points.back())) {
-            end = LineEnd::Edge;
-        }
-        line.ends = {end == LineEnd::Line ? LineEnd::Line : LineEnd::Edge,
-                     end == LineEnd::Line ? LineEnd::Edge : end};
-        line.joins = end == LineEnd::Line ? 0 : -1;
-
-        setWidths(plan, random, line);
-        if (!keepsApart(firstSamples, line, end == LineEnd::Line)) {
-            return std::nullopt;
         }
         // A river flows into a river, but rises at a range.
-        if (river && end == LineEnd::Line && first.kind == LineKind::River) {
-            std::ranges::reverse(line.points);
-            std::ranges::reverse(line.ends);
-            setWidths(plan, random, line);
+        if (kind == LineKind::River && line->joins >= 0 &&
+            plan.lines[static_cast<std::size_t>(line->joins)].kind == LineKind::River) {
+            turnRound(*line);
+            shape(plan, random, *line);
         }
-        if (end == LineEnd::Open) {
-            const std::size_t count = line.widths.size();
-            for (std::size_t i = 0; i < 3 && i < count; ++i) {
-                std::int32_t& width = line.widths[count - 1 - i];
-                width = std::min(width, 4 + 2 * static_cast<std::int32_t>(i));
-            }
-        }
-        if (!keepsClear(work, line, samplesOf(line))) {
+        if (!keepsClear(work, *line, samplesOf(*line))) {
             return std::nullopt;
         }
         return line;

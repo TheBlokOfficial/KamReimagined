@@ -15,32 +15,38 @@ namespace kr::mapgen::pencil::detail {
         constexpr std::int32_t kDraws = 32;
         constexpr std::int32_t kThinRange = 6;
 
-        // The second barrier, where the map is to have one.
-        bool drawSecondBarrier(Work& work) {
+        // The long lines after the first, each left out when it finds no room.
+        bool drawLaterLines(Work& work) {
             Plan& plan = work.plan;
-            core::RandomStream random = stream(plan, 3, 0);
             const bool both = plan.intent.lead == Lead::Both;
-            const std::int32_t area = plan.settings.width * plan.settings.height;
-            const bool wanted = random.below(1000) < (area >= 30000 ? 700 : 300) || both;
-            const bool usual = random.below(1000) < 700;
-            if (!wanted) {
-                return true;
-            }
-            const LineKind other =
-                plan.intent.firstKind == LineKind::River ? LineKind::Range : LineKind::River;
-            const LineKind kind = usual == both ? other : plan.intent.firstKind;
-            for (std::int32_t draw = 0; draw < kDraws; ++draw) {
-                core::RandomStream course = stream(plan, 3, 1 + draw);
-                if (std::optional<Line> line = drawLaterLine(work, course, kind)) {
-                    plan.lines.push_back(std::move(*line));
-                    return true;
+            const LineKind first = plan.intent.firstKind;
+            const LineKind other = first == LineKind::River ? LineKind::Range : LineKind::River;
+            const std::int32_t mayCut = plan.settings.players >= 8 ? 2 : 1;
+            for (std::int32_t i = 1; i < plan.intent.lineCount; ++i) {
+                core::RandomStream random = stream(plan, 3, i);
+                const bool usual = random.below(1000) < 700;
+                // A map of both gets the other kind second; otherwise most lines are of the map's kind.
+                const LineKind kind = usual != (both && i == 1) ? first : other;
+                Reach reach = drawReach(random);
+                if (reach == Reach::Across && std::ranges::count_if(plan.lines, cutsMap) >= mayCut) {
+                    reach = Reach::FromEdge;
+                }
+                bool drawn = false;
+                for (std::int32_t draw = 0; draw < kDraws && !drawn; ++draw) {
+                    core::RandomStream course = stream(plan, 3, 1000 * i + draw);
+                    if (std::optional<Line> line = drawLaterLine(work, course, kind, reach)) {
+                        plan.lines.push_back(std::move(*line));
+                        drawn = true;
+                    }
+                }
+                if (!drawn && both && i == 1) {
+                    plan.failures.emplace_back("stage 3: no room for the second barrier");
+                    return false;
+                }
+                if (!drawn) {
+                    plan.notes.emplace_back("a line left out: no room");
                 }
             }
-            if (both) {
-                plan.failures.emplace_back("stage 3: no room for the second barrier");
-                return false;
-            }
-            plan.notes.emplace_back("second barrier left out: no room");
             return true;
         }
 
@@ -153,14 +159,21 @@ namespace kr::mapgen::pencil::detail {
                 if (rockPerMille(plan) <= 150) {
                     return true;
                 }
-                if (plan.lines.size() > 1 && plan.lines[1].kind == LineKind::Range) {
-                    plan.lines.pop_back();
-                    plan.notes.emplace_back("second range left out: too much rock");
+                // The latest range goes first, with the lines after it, which may rest on it.
+                std::size_t latest = plan.lines.size();
+                while (latest > 1 && plan.lines[latest - 1].kind != LineKind::Range) {
+                    --latest;
+                }
+                if (latest > 1) {
+                    plan.lines.resize(latest - 1);
+                    plan.notes.emplace_back("later range left out: too much rock");
                     continue;
                 }
                 Line& first = plan.lines.front();
                 if (first.kind == LineKind::Range && std::ranges::max(first.widths) > kThinRange) {
-                    std::ranges::fill(first.widths, kThinRange);
+                    for (std::int32_t& width : first.widths) {
+                        width = std::min(width, kThinRange);
+                    }
                     plan.notes.emplace_back("range thinned: too much rock");
                     continue;
                 }
@@ -276,7 +289,7 @@ namespace kr::mapgen::pencil::detail {
     }
 
     bool placeLaterLineAndMines(Work& work, const Numbers& numbers) {
-        return drawSecondBarrier(work) && carryMines(work) && reserveFields(work, numbers);
+        return drawLaterLines(work) && carryMines(work) && reserveFields(work, numbers);
     }
 
 }

@@ -21,6 +21,16 @@ namespace kr::mapgen::pencil {
             intent.gapWidth = random.between(narrowest, narrowest + 2);
             intent.calm = random.between(0, 1000);
             intent.rangeWidth = random.between(7, 11);
+
+            // A larger map holds more long lines, and many players are not parted by one.
+            const std::int32_t area = plan.settings.width * plan.settings.height;
+            const std::int32_t one = area < 20000 ? 500 : area < 36000 ? 250 : 100;
+            const std::int32_t upToTwo = area < 20000 ? 900 : area < 36000 ? 750 : 500;
+            const std::int32_t count = random.below(1000);
+            intent.lineCount = count < one ? 1 : count < upToTwo ? 2 : 3;
+            if (intent.lead == Lead::Both || plan.settings.players >= 8) {
+                intent.lineCount = std::max(intent.lineCount, 2);
+            }
         }
 
     }

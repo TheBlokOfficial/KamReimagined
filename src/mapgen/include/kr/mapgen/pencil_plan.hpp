@@ -15,6 +15,8 @@ namespace kr::mapgen::pencil {
 
     // Edge of a cell of the plan's grid, in tiles.
     inline constexpr std::int32_t kCellTiles = 2;
+    // Radius of the lake a river begins or ends in, in tiles.
+    inline constexpr std::int32_t kLakeRadius = 8;
 
     struct Settings {
         std::uint64_t seed = 0;
@@ -44,6 +46,7 @@ namespace kr::mapgen::pencil {
         std::int32_t gapWidth = 0;
         std::int32_t calm = 0;       // 0..1000
         std::int32_t rangeWidth = 0; // thickness of the map's ranges
+        std::int32_t lineCount = 0;  // long lines wanted, 1..3
 
         friend bool operator==(const Intent&, const Intent&) = default;
     };
@@ -60,8 +63,10 @@ namespace kr::mapgen::pencil {
         friend bool operator==(const Node&, const Node&) = default;
     };
 
-    // What a line's end rests on: the map's edge, another line, a mountain, or nothing.
-    enum class LineEnd : std::uint8_t { Edge, Line, Mountain, Open };
+    // What a line's end rests on: the map's edge or another line; or, inside the map, open ground a range
+    // runs out into, and the lake or marsh a river begins or ends in. A line with both ends on the edge
+    // cuts the whole map; any other can be walked round.
+    enum class LineEnd : std::uint8_t { Edge, Line, Open, Lake, Marsh };
 
     struct Line {
         LineKind kind = LineKind::River;

@@ -64,11 +64,12 @@ namespace kr::mapgen::pencil::detail {
     [[nodiscard]] Point cellCentre(const Plan& plan, std::int32_t cell);
     // Index of the cell that holds `point`, clamped to the grid.
     [[nodiscard]] std::int32_t cellAt(const Plan& plan, Point point);
+    // Whether the straight way from `a` to `b` crosses the line's course.
+    [[nodiscard]] bool separates(const Line& line, Point a, Point b);
+
     // Empties the grid and closes the cells of the plan's lines; a cell stays with the line that took it
     // first.
     void closeLines(Plan& plan);
-    // Per cell, the number of the open area it lies in, or -1 where closed.
-    [[nodiscard]] std::vector<std::int32_t> openAreas(const Plan& plan);
     // The open neighbours of a cell, the diagonal ones only where no corner of closed cells is cut.
     // Calls `visit(neighbour, diagonal)` in a fixed order.
     template <class Visit> void forNeighbours(const Plan& plan, std::int32_t cell, const Visit& visit) {
