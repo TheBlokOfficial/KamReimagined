@@ -92,6 +92,11 @@ To be cut anew once the core stands, because it changes what these rest on.
 - By [rock-edges.md](../recon/generator-recon/rock-edges.md): grass at part of an ore mountain's rim, three level mine
   sites, a smaller main massif.
 - [Scarps](../recon/generator-recon/scarps.md) as a border between regions.
+- Coal that seems to lie on a shelf. A one-sided rock closes the field: its crest is level with the coal and its face drops
+  away from it, so the eye reads the coal's side as higher although the ground is hardly raised. Measures of height
+  therefore miss such places. The rock may stand on one or two sides, mostly the lower ones on the screen. Coal lying
+  flat, open or at the foot of an ore mountain, is as valid; a map may hold both. Read the heights across a few hand-made
+  examples first.
 - An abyss as a barrier on the few maps built round it, with one kind of bridge per map; abyss deep inside big mountains;
   lava streams as a rare ornament.
 
