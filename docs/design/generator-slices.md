@@ -40,7 +40,13 @@ A new design of how a map comes to be, saying plainly what is thrown away.
 - Crossings before rivers: the spot, direction and width of a crossing are fixed with the way it serves, and the river or
   ridge is then drawn through those spots, straight and narrow for a few tiles there. The prototype still picks crossings
   on a finished river.
-- Roads of earth or sand along the ways ([figures](../recon/generator-recon/earth-and-land.md)).
+- Roads of earth or sand ([figures](../recon/generator-recon/earth-and-land.md)). A road leads through places, not from
+  town to town: past a range, through a wood, over a pass. It bends with the land, forks, may begin at the map's edge and
+  end away from any settlement, and a settlement may lie beside it.
+- Dead ground is cured by the plan, which gives land a use or makes the map smaller. Plugging what is left with rock, as
+  the prototype does, only improves the figure: every map gets huge mountains (14-29 % rock, hand-made about 14).
+- Deposits belong to the shape of their mountain from the start. In the prototype ore, mine sites and their level ground
+  bite notches into it.
 - Sources: [strongest compositions](../recon/generator-recon/map-character.md),
   [rivers and ridges](../recon/generator-recon/rivers-ridges.md), `composition-reference.webp`.
 
