@@ -4,9 +4,9 @@
 #include <cstdlib>
 #include <optional>
 
-// Where a river is crossed, and which way it flows. The river keeps its own course and width; only what
-// crosses it is regular: a stone bridge along a row or a column, put where the water is narrow and runs
-// about square to it, or where the river has to be drawn in for it.
+// Where a river is crossed, and which way it flows. The river keeps its own course and width except right
+// at a crossing, where its banks are lined up: an earth ford through a narrow stream, a stone bridge as
+// long as the water is wide over anything broader, both along a row or a column.
 namespace kr::mapgen::detail {
 
     namespace {
@@ -22,9 +22,15 @@ namespace kr::mapgen::detail {
         constexpr std::int32_t kEaseBank = 4;  // vertices over which the ground meets a crossing's level
         constexpr std::int32_t kEaseWater = 8; // the same for the water's surface
         constexpr std::int32_t kEdgeRoom = 3;  // vertices a bridge keeps off the map's edge and off rock
-        constexpr std::int32_t kNarrow = 7;    // water vertices across a narrowed place
-        constexpr std::int32_t kFunnel = 6;    // lines beside it over which the river takes its width back
-        // Height units: how far the water lies under a deck, so that the faces have something to show,
+        constexpr std::int32_t kNarrow = 7;    // water vertices across a river too wide to span as it is
+        constexpr std::int32_t kFunnel = 6;    // lines beside it over which the river takes its course back
+        constexpr std::int32_t kFord = 4;      // the most water vertices an earth ford is laid through
+        constexpr std::int32_t kFordWidth = 2; // tiles of earth a ford is walked over
+        constexpr std::int32_t kSight = 24;    // tiles within which two crossings are seen together
+        // Height units: how much of a face's drop the ground takes away at each end of a bridge, so that
+        // the wall runs almost level into the bank rather than folding up within one tile.
+        constexpr std::int32_t kEndTaper =
+            8; // Height units: how far the water lies under a deck, so that the faces have something to show,
         // the lowest a deck stands for that, and how much its middle and its sunny side stand up.
         constexpr std::int32_t kDrop = 26;
         constexpr std::int32_t kFrontDrop = 18; // a face seen head on looks taller, and hides its piers
@@ -158,69 +164,78 @@ namespace kr::mapgen::detail {
             return true;
         }
 
-        // Draws the river at vertex (x, y) into a narrow reach square to the axis of a bridge `width`
-        // tiles wide, easing back into its own banks to either side. Returns the number of vertices changed,
-        // or nothing where there is no single stretch of water to shape.
-        std::optional<std::int32_t> narrowRiver(VertexMask& barrier, std::int32_t x, std::int32_t y,
-                                                std::int32_t width, bool northSouth,
-                                                const core::ValueNoise& ragged) {
+        // The water of `line` nearest to `seed`, first and last vertex; nothing where there is none close
+        // by, or where it runs along the line rather than across it.
+        std::optional<std::pair<std::int32_t, std::int32_t>>
+        waterNear(const VertexMask& barrier, bool northSouth, std::int32_t line, std::int32_t seed) {
+            const auto water = [&](std::int32_t along) {
+                const auto [x, y] = vertexOf(northSouth, line, along);
+                return barrier.contains(x, y) && barrier.at(x, y) == kWater;
+            };
+            for (std::int32_t off = 0; off <= kSeek; ++off) {
+                for (const std::int32_t at : {seed - off, seed + off}) {
+                    if (!water(at)) {
+                        continue;
+                    }
+                    std::int32_t low = at;
+                    std::int32_t high = at;
+                    while (water(low - 1)) {
+                        --low;
+                    }
+                    while (water(high + 1)) {
+                        ++high;
+                    }
+                    if (high - low >= kWidest) {
+                        return std::nullopt;
+                    }
+                    return std::pair{low, high};
+                }
+            }
+            return std::nullopt;
+        }
+
+        // Lines the river up with a crossing `width` tiles wide at vertex (x, y): `across` water vertices
+        // at the same place on every line of the crossing and `margin` lines to either side, easing back
+        // into its own banks beyond. Returns the number of vertices changed, or nothing where the river is
+        // missing or ground that must stay open would change.
+        std::optional<std::int32_t> alignRiver(VertexMask& barrier, const VertexMask& keepOpen,
+                                               std::int32_t x, std::int32_t y, std::int32_t width,
+                                               std::int32_t across, std::int32_t margin, bool northSouth,
+                                               const core::ValueNoise& ragged) {
             const std::int32_t centre = northSouth ? x : y;
             const std::int32_t first = centre - width / 2;
-            const auto water = [&](std::int32_t line, std::int32_t along) {
-                const auto [vx, vy] = vertexOf(northSouth, line, along);
-                return barrier.contains(vx, vy) && barrier.at(vx, vy) == kWater;
-            };
-            // The water of `line` nearest to `seed`, first and last vertex.
-            const auto runNear =
-                [&](std::int32_t line,
-                    std::int32_t seed) -> std::optional<std::pair<std::int32_t, std::int32_t>> {
-                for (std::int32_t off = 0; off <= kSeek; ++off) {
-                    for (const std::int32_t at : {seed - off, seed + off}) {
-                        if (!water(line, at)) {
-                            continue;
-                        }
-                        std::int32_t low = at;
-                        std::int32_t high = at;
-                        while (water(line, low - 1)) {
-                            --low;
-                        }
-                        while (water(line, high + 1)) {
-                            ++high;
-                        }
-                        if (high - low >= kWidest) {
-                            return std::nullopt;
-                        }
-                        return std::pair{low, high};
-                    }
-                }
-                return std::nullopt;
-            };
-            const auto middle = runNear(centre, northSouth ? y : x);
+            const auto middle = waterNear(barrier, northSouth, centre, northSouth ? y : x);
             if (!middle) {
                 return std::nullopt;
             }
             const std::int32_t mid = (middle->first + middle->second) / 2;
-            const std::int32_t low = mid - kNarrow / 2;
-            const std::int32_t high = low + kNarrow - 1;
+            const std::int32_t low = middle->first + (middle->second - middle->first + 1 - across) / 2;
+            const std::int32_t high = low + across - 1;
             std::int32_t changed = 0;
             for (const std::int32_t way : {1, -1}) {
                 std::int32_t seed = mid;
                 for (std::int32_t line = way > 0 ? centre : centre - 1;
-                     line >= first - 1 - kFunnel && line <= first + width + 1 + kFunnel; line += way) {
-                    const auto own = runNear(line, seed);
+                     line >= first - margin - kFunnel && line <= first + width + margin + kFunnel;
+                     line += way) {
+                    const std::int32_t out =
+                        std::max({first - margin - line, line - first - width - margin, 0});
+                    const auto own = waterNear(barrier, northSouth, line, seed);
                     if (!own) {
+                        if (out == 0) {
+                            return std::nullopt;
+                        }
                         break;
                     }
                     seed = (own->first + own->second) / 2;
-                    const std::int32_t out = std::max({first - 1 - line, line - first - width - 1, 0});
-                    // A vertex of play on each bank, so that the narrows are not ruled.
-                    const auto [rx, ry] = vertexOf(northSouth, line, low);
-                    const auto [sx, sy] = vertexOf(northSouth, line, high);
-                    const bool inside = barrier.contains(rx, ry) && barrier.contains(sx, sy);
-                    const std::int32_t west = inside && ragged.sample(rx, ry).toInt() > 150 ? 1 : 0;
-                    const std::int32_t east = inside && ragged.sample(sx, sy).toInt() > 150 ? 1 : 0;
-                    const std::int32_t from = low + (own->first - low) * out / (kFunnel + 1) - west;
-                    const std::int32_t to = high + (own->second - high) * out / (kFunnel + 1) + east;
+                    std::int32_t from = low + (own->first - low) * out / (kFunnel + 1);
+                    std::int32_t to = high + (own->second - high) * out / (kFunnel + 1);
+                    // A vertex of play on each bank away from the crossing, so that the reach is not ruled.
+                    const auto [rx, ry] = vertexOf(northSouth, line, from);
+                    const auto [sx, sy] = vertexOf(northSouth, line, to);
+                    if (out > 0 && barrier.contains(rx, ry) && barrier.contains(sx, sy)) {
+                        from -= ragged.sample(rx, ry).toInt() > 170 ? 1 : 0;
+                        to += ragged.sample(sx, sy).toInt() > 170 ? 1 : 0;
+                    }
                     for (std::int32_t along = std::min(from, own->first); along <= std::max(to, own->second);
                          ++along) {
                         const auto [vx, vy] = vertexOf(northSouth, line, along);
@@ -228,14 +243,19 @@ namespace kr::mapgen::detail {
                             continue;
                         }
                         const std::uint8_t value = along >= from && along <= to ? kWater : kNoBarrier;
-                        changed += barrier.at(vx, vy) != value ? 1 : 0;
+                        if (barrier.at(vx, vy) == value) {
+                            continue;
+                        }
+                        if (keepOpen.at(vx, vy) != 0) {
+                            return std::nullopt;
+                        }
                         barrier.at(vx, vy) = value;
+                        ++changed;
                     }
                 }
             }
             return changed;
         }
-
         void layBridge(const Crossing& crossing, Masks& masks) {
             for (std::int32_t line = crossing.firstLine - 2; line <= crossing.lastLine + 2; ++line) {
                 for (std::int32_t along = crossing.from - kApproach; along <= crossing.to + kApproach;
@@ -321,8 +341,12 @@ namespace kr::mapgen::detail {
             const auto isWater = [](std::uint8_t kind) { return kind == kindByte(sim::TerrainKind::Water); };
             for (std::int32_t p = 1; p <= piers; ++p) {
                 const std::int32_t along = crossing.from + length * p / (piers + 1) - 1;
-                if (allOf(crossing.lastLine + 1, along, isWater) &&
-                    allOf(crossing.lastLine + 1, along + 1, isWater)) {
+                // Clear water to either side as well: a pier never stands at a bank.
+                bool clear = true;
+                for (std::int32_t t = along - 1; t <= along + 2; ++t) {
+                    clear = clear && allOf(crossing.lastLine + 1, t, isWater);
+                }
+                if (clear) {
                     put(crossing.lastLine + 1, along, kPierWest, 0);
                     put(crossing.lastLine + 1, along + 1, kPierEast, 0);
                 }
@@ -356,18 +380,51 @@ namespace kr::mapgen::detail {
                     std::uint8_t& barrier = masks.barrier.at(x, y);
                     const bool strip = line >= crossing.firstLine && line <= crossing.lastLine &&
                                        along >= crossing.from && along <= crossing.to;
-                    // A vertex of land here and there, so that the sides of the strip are not ruled.
-                    const bool spit = (line == crossing.firstLine - 1 || line == crossing.lastLine + 1) &&
-                                      along >= crossing.from && along <= crossing.to &&
-                                      ragged.sample(x, y).toInt() > 140;
-                    // Other water outside the strip stays, so that no other river is cut open.
+                    // The stream's two ends are rounded off by a vertex of land here and there.
+                    const auto wet = [&](std::int32_t a) {
+                        const auto [vx, vy] = vertexOf(crossing.northSouth, line, a);
+                        return masks.barrier.contains(vx, vy) && masks.barrier.at(vx, vy) == kWater;
+                    };
+                    const bool spit =
+                        (line == crossing.firstLine - 1 || line == crossing.lastLine + 1) &&
+                        along >= crossing.from && along <= crossing.to &&
+                        (!wet(along - 1) || !wet(along + 1)) &&
+                        ragged.sample(x, y).toInt() >
+                            110; // Other water outside the strip stays, so that no other river is cut open.
                     if (strip || spit || barrier == kRock) {
                         barrier = kNoBarrier;
                     }
                     masks.keepOpen.at(x, y) = 1;
+                    // Neither a deposit nor a tree on the crossing or right beside it.
+                    if (along >= crossing.from - 2 && along <= crossing.to + 2) {
+                        masks.stamped.at(x, y) = kWalked;
+                    }
                 }
             }
         }
+
+        // Which regions can already be walked between.
+        class Joined {
+        public:
+            std::int32_t of(std::int32_t region) {
+                while (static_cast<std::size_t>(region) >= m_up.size()) {
+                    m_up.push_back(static_cast<std::int32_t>(m_up.size()));
+                }
+                while (m_up[static_cast<std::size_t>(region)] != region) {
+                    region = m_up[static_cast<std::size_t>(region)];
+                }
+                return region;
+            }
+
+            void join(std::int32_t a, std::int32_t b) {
+                const std::int32_t root = of(a);
+                const std::int32_t other = of(b);
+                m_up[static_cast<std::size_t>(root)] = other;
+            }
+
+        private:
+            std::vector<std::int32_t> m_up;
+        };
 
         // Quarter turns at which open water drifts along (dx, dy): up and right, then clockwise.
         std::uint8_t turnOf(std::int32_t dx, std::int32_t dy) {
@@ -395,9 +452,20 @@ namespace kr::mapgen::detail {
             }
             std::erase_if(openings, [](const Opening& opening) { return opening.river; });
         }
+        // Crossings between enemies are placed first, so that where two are seen together it is one of the
+        // others that goes.
+        std::ranges::stable_sort(planned, {}, [&](const Planned& p) {
+            return plan.borders[p.border].relation != Relation::Enemy;
+        });
         const std::int32_t spacing = context.numbers.openingSpacing * kSub;
         const core::ValueNoise ragged = context.noise(Pass::Barriers, 3, 2);
-
+        Joined joined;
+        for (const Border& border : plan.borders) {
+            if (border.closed.empty() || !border.openings.empty()) {
+                joined.join(border.regionA, border.regionB);
+            }
+        }
+        std::vector<Point> placed;
         struct Place {
             std::size_t border = 0;
             std::size_t index = 0;
@@ -449,50 +517,39 @@ namespace kr::mapgen::detail {
             };
 
             std::optional<Place> best;
-            const auto offer = [&](const Place& place) {
-                if (!best || place.cost < best->cost) {
-                    best = place;
-                }
-            };
-            const std::int32_t deck = wanted.width + 1;
+            std::optional<VertexMask> aligned;
             forEachPoint([&](std::size_t b, std::size_t k, Point p, std::int32_t x, std::int32_t y) {
                 for (const bool northSouth : {false, true}) {
-                    std::optional<Candidate> candidate = measure(masks.barrier, x, y, deck, northSouth);
-                    if (candidate && bridgeFits(masks.barrier, *candidate)) {
-                        candidate->crossing.bridge = true;
-                        const std::int32_t cost =
-                            candidate->crossing.water * 10 + candidate->crossing.skew * 8 + away(b, p);
-                        offer({b, k, deck, *candidate, cost});
+                    const auto run =
+                        waterNear(masks.barrier, northSouth, northSouth ? x : y, northSouth ? y : x);
+                    if (!run) {
+                        continue;
+                    }
+                    const std::int32_t found = run->second - run->first + 1;
+                    const std::int32_t across = found > kSpan ? kNarrow : std::max(found, 3);
+                    const bool ford = across <= kFord;
+                    const std::int32_t width = ford ? kFordWidth : across <= 6 ? 3 : across <= 8 ? 4 : 5;
+                    VertexMask trial = masks.barrier;
+                    const std::optional<std::int32_t> changed = alignRiver(
+                        trial, masks.keepOpen, x, y, width, across, ford ? 1 : 2, northSouth, ragged);
+                    if (!changed) {
+                        continue;
+                    }
+                    std::optional<Candidate> candidate = measure(trial, x, y, width, northSouth);
+                    // The crossing stays on the line the river was drawn along: whether the river still
+                    // closes the land is judged by stopping up the water there.
+                    if (!candidate || !bridgeFits(trial, *candidate) ||
+                        std::abs(candidate->middle - (northSouth ? y : x)) > 2) {
+                        continue;
+                    }
+                    candidate->crossing.bridge = !ford;
+                    const std::int32_t cost = *changed * 2 + across * 10 + away(b, p);
+                    if (!best || cost < best->cost) {
+                        best = Place{b, k, width, *candidate, cost};
+                        aligned = std::move(trial);
                     }
                 }
             });
-            // Nowhere does the river suit a bridge as it runs: draw it in where the least of it has to move.
-            if (!best) {
-                std::optional<VertexMask> narrowed;
-                forEachPoint([&](std::size_t b, std::size_t k, Point p, std::int32_t x, std::int32_t y) {
-                    for (const bool northSouth : {false, true}) {
-                        VertexMask trial = masks.barrier;
-                        const std::optional<std::int32_t> changed =
-                            narrowRiver(trial, x, y, deck, northSouth, ragged);
-                        if (!changed) {
-                            continue;
-                        }
-                        std::optional<Candidate> candidate = measure(trial, x, y, deck, northSouth);
-                        if (!candidate || !bridgeFits(trial, *candidate)) {
-                            continue;
-                        }
-                        candidate->crossing.bridge = true;
-                        const std::int32_t cost = *changed * 2 + away(b, p);
-                        if (!best || cost < best->cost) {
-                            best = Place{b, k, deck, *candidate, cost};
-                            narrowed = std::move(trial);
-                        }
-                    }
-                });
-                if (narrowed) {
-                    masks.barrier = std::move(*narrowed);
-                }
-            }
             if (!best) {
                 forEachPoint([&](std::size_t b, std::size_t k, Point p, std::int32_t x, std::int32_t y) {
                     for (const bool northSouth : {false, true}) {
@@ -507,11 +564,29 @@ namespace kr::mapgen::detail {
                         cost += crossing.water > kSpan ? 200 + (crossing.water - kSpan) * 30 : 0;
                         cost += crossing.skew > kSquare ? 100 : 0;
                         cost += candidate->wet ? 400 : 0;
-                        offer({b, k, wanted.width, *candidate, cost});
+                        if (!best || cost < best->cost) {
+                            best = Place{b, k, wanted.width, *candidate, cost};
+                        }
                     }
                 });
             }
 
+            // A second crossing in sight of one that already joins its two sides serves nobody.
+            if (best) {
+                const Border& taken = plan.borders[best->border];
+                const Point here = taken.path[best->index];
+                const bool seen = std::ranges::any_of(placed, [&](Point other) {
+                    return length(other.x - here.x, other.y - here.y) < kSight * kSub;
+                });
+                if (seen && joined.of(taken.regionA) == joined.of(taken.regionB)) {
+                    continue;
+                }
+                joined.join(taken.regionA, taken.regionB);
+                placed.push_back(here);
+                if (aligned) {
+                    masks.barrier = std::move(*aligned);
+                }
+            }
             Opening opening = wanted;
             std::size_t border = home;
             if (best) {
@@ -525,7 +600,7 @@ namespace kr::mapgen::detail {
                 opening.index = best->index;
                 opening.width = best->width;
                 opening.centre = {x * kSub, y * kSub};
-                opening.gap = (std::min(crossing.water, kSpan) + opening.width + 2) * kSub / 2;
+                opening.gap = (std::min(crossing.water, kSpan) + std::max(opening.width, 6) + 2) * kSub / 2;
                 if (crossing.bridge) {
                     layBridge(crossing, masks);
                 } else {
@@ -599,12 +674,21 @@ namespace kr::mapgen::detail {
                            const std::int32_t own = content.height[i];
                            if (isDry(content.kind[i])) {
                                if (aside <= shoulder && pastEnd(along) < kEaseBank) {
-                                   lift(i, own + (level - own) * (kEaseBank - pastEnd(along)) / kEaseBank);
+                                   // A face is as deep at its ends as along its middle, so that its wall runs
+                                   // straight into the bank instead of folding up within the last tile.
+                                   const bool foot = crossing.bridge && aside == 1 && pastEnd(along) == 0;
+                                   const std::int32_t meets = foot ? level - drop : level;
+                                   lift(i, own + (meets - own) * (kEaseBank - pastEnd(along)) / kEaseBank);
+                                   // The ground comes to the deck, and is not let down to the water again.
+                                   if (crossing.bridge && aside == 0) {
+                                       content.pinned[i] = 1;
+                                   }
                                }
                            } else if (content.kind[i] == kindByte(sim::TerrainKind::Water)) {
-                               // A step in the water's surface shows as a dark or a bright line.
+                               // A step in the water's surface shows as a dark or a bright line, so the
+                               // river lies level for a line past each face's foot.
                                const std::int32_t weight =
-                                   std::max(kEaseWater - std::max(aside - shoulder, pastEnd(along)), 0);
+                                   std::max(kEaseWater - std::max(aside - shoulder - 1, pastEnd(along)), 0);
                                lift(i, own + (level - drop - own) * weight / kEaseWater);
                            }
                        });
@@ -622,7 +706,9 @@ namespace kr::mapgen::detail {
                         return;
                     }
                     const bool fading = pastEnd(along) > reach - 3;
-                    if (line > crossing.firstLine && line < crossing.lastLine) {
+                    // A ford is bare earth right to the water on both sides.
+                    const bool ford = !crossing.bridge && pastEnd(along) == 0;
+                    if (ford || (line > crossing.firstLine && line < crossing.lastLine)) {
                         // Plain earth at the very end of the strip, which paving meets without a third
                         // kind between them.
                         set(i, (fading || speck > 190) && pastEnd(along) > 0 ? worn : dirt);
