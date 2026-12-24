@@ -304,6 +304,7 @@ kr_add_tests(content
         content/match_assembly_test.cpp
         content/campaign_kam_remake_test.cpp
         content/campaign_catalog_test.cpp
+        content/map_bundle_test.cpp
         content/map_catalog_test.cpp
         content/mp_colors_test.cpp
         content/map_locations_test.cpp
