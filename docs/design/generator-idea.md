@@ -20,6 +20,10 @@ design in [map-generator.md](map-generator.md).
   serves a way, and no two stand side by side.
 - **Earth is a ground of its own.** It has its own places and its own broad shapes; it is neither a variant of grass nor a
   fringe drawn round everything else.
+- **Every large shape has a cause.** Two marks give a machine away: a band at an even distance round a thing, and a blob
+  that is only the contour of a noise. A sea has a coast with bays, headlands and a direction; a ground area is composed
+  with what stands on and beside it, wide on one side and absent on another; a meadow is a place with edges, not what is
+  left over.
 - **No empty stretches.** Away from the towns every part of the map has something of its own to meet. Riches far
   from a town are no goal of play, because building there and carrying wares that far does not pay; what lies between
   the towns matters to marching troops and to the eye.
