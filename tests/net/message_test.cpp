@@ -332,6 +332,7 @@ namespace {
         writer.writeBool(false);
         writer.writeBool(false);
         writer.writeBool(false);
+        writer.writeBool(false);
         writer.writeU8(count);
         for (std::uint8_t i = 0; i < count; ++i) {
             writer.writeU8(0);
@@ -845,8 +846,7 @@ TEST_CASE("a saved MatchSnapshot carries consecutive sealed turns including empt
 TEST_CASE("the map download messages round trip and refuse what is out of bounds", "[net]") {
     const std::vector<std::byte> piece(kMaxMapChunkBytes, std::byte{7});
     const std::vector<Message> messages = {
-        MapFetch{.mapHash = 9},
-        MapOffer{.transferId = 1, .mapHash = 9, .packedBytes = 100, .rawBytes = 300},
+        MapFetch{.mapHash = 9}, MapOffer{.transferId = 1, .mapHash = 9, .packedBytes = 100, .rawBytes = 300},
         MapChunk{.transferId = 1, .offset = 16, .bytes = piece},
         MapAbort{.transferId = 0, .reason = MapAbortReason::Unavailable}};
     for (const Message& message : messages) {
@@ -871,8 +871,8 @@ TEST_CASE("the map download messages round trip and refuse what is out of bounds
     CHECK(refused(MapOffer{.transferId = 1, .mapHash = 9, .packedBytes = 1, .rawBytes = raw + 1}));
     CHECK(refused(MapChunk{.transferId = 0, .offset = 0, .bytes = piece}));
     CHECK(refused(MapChunk{.transferId = 1, .offset = 0, .bytes = {}}));
-    CHECK(refused(MapChunk{
-        .transferId = 1, .offset = 0, .bytes = std::vector<std::byte>(kMaxMapChunkBytes + 1)}));
+    CHECK(refused(
+        MapChunk{.transferId = 1, .offset = 0, .bytes = std::vector<std::byte>(kMaxMapChunkBytes + 1)}));
     CHECK(refused(MapChunk{.transferId = 1, .offset = 0xFFFF'FFFFU, .bytes = piece}));
     std::vector<std::byte> abort = bytesOf(MapAbort{});
     abort.back() = std::byte{3}; // no such reason
