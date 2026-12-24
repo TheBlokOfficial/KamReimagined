@@ -1,13 +1,14 @@
 // Generates maps without the game: the map, a report, a plan picture, a terrain picture and the composition
-// sketch beside the terrain per seed, or contact sheets of 20 maps. Built to judge the generator by eye and
-// to tune its numbers.
+// sketch beside the terrain per seed, or contact sheets of 20 maps. With --layout it draws sheets of
+// composed layouts instead. Built to judge the generator by eye and to tune its numbers.
+
+#include "image.hpp"
+#include "layout_picture.hpp"
 
 #include <kr/content/kr_map.hpp>
 #include <kr/mapgen/generate.hpp>
 #include <kr/sim/build_query.hpp>
 #include <kr/sim/passability.hpp>
-
-#include <stb_image_write.h>
 
 #include <algorithm>
 #include <array>
@@ -20,83 +21,11 @@
 
 namespace fs = std::filesystem;
 using namespace kr;
+using tool::Color;
+using tool::Image;
+using tool::kPlayers;
 
 namespace {
-
-    struct Color {
-        int r = 0;
-        int g = 0;
-        int b = 0;
-    };
-
-    struct Image {
-        int width = 0;
-        int height = 0;
-        std::vector<unsigned char> pixels;
-
-        Image(int w, int h) : width(w), height(h), pixels(static_cast<std::size_t>(w * h * 3), 30) {}
-
-        void set(int x, int y, Color color) {
-            if (x < 0 || y < 0 || x >= width || y >= height) {
-                return;
-            }
-            const auto i = static_cast<std::size_t>((y * width + x) * 3);
-            pixels[i] = static_cast<unsigned char>(std::clamp(color.r, 0, 255));
-            pixels[i + 1] = static_cast<unsigned char>(std::clamp(color.g, 0, 255));
-            pixels[i + 2] = static_cast<unsigned char>(std::clamp(color.b, 0, 255));
-        }
-        void fill(int x, int y, int w, int h, Color color) {
-            for (int dy = 0; dy < h; ++dy) {
-                for (int dx = 0; dx < w; ++dx) {
-                    set(x + dx, y + dy, color);
-                }
-            }
-        }
-        void disc(int cx, int cy, int radius, Color color) {
-            for (int y = -radius; y <= radius; ++y) {
-                for (int x = -radius; x <= radius; ++x) {
-                    if (x * x + y * y <= radius * radius) {
-                        set(cx + x, cy + y, color);
-                    }
-                }
-            }
-        }
-        // Digits, '/' and 'x' in a 3 by 5 font, `scale` pixels per dot.
-        void text(int x, int y, const std::string& value, int scale) {
-            static constexpr std::array<int, 12> kGlyphs{075557, 026227, 071747, 071717, 055711, 074717,
-                                                         074757, 071111, 075757, 075717, 011244, 000525};
-            for (const char c : value) {
-                const int glyph = c >= '0' && c <= '9' ? c - '0' : (c == '/' ? 10 : (c == 'x' ? 11 : -1));
-                if (glyph >= 0) {
-                    for (int row = 0; row < 5; ++row) {
-                        for (int column = 0; column < 3; ++column) {
-                            const int bit = (4 - row) * 3 + (2 - column);
-                            if ((kGlyphs[static_cast<std::size_t>(glyph)] >> bit) & 1) {
-                                fill(x + column * scale, y + row * scale, scale, scale, {255, 255, 255});
-                            }
-                        }
-                    }
-                }
-                x += 4 * scale;
-            }
-        }
-        bool save(const fs::path& path) const {
-            return stbi_write_png(path.string().c_str(), width, height, 3, pixels.data(), width * 3) != 0;
-        }
-    };
-
-    constexpr std::array<Color, 12> kPlayers{{{230, 30, 30},
-                                              {40, 90, 250},
-                                              {250, 230, 40},
-                                              {240, 60, 220},
-                                              {255, 140, 0},
-                                              {0, 220, 220},
-                                              {255, 255, 255},
-                                              {20, 20, 20},
-                                              {150, 0, 0},
-                                              {0, 0, 150},
-                                              {150, 110, 250},
-                                              {120, 255, 120}}};
 
     constexpr int kScale = 3; // picture pixels per tile
 
@@ -434,7 +363,8 @@ namespace {
 
     int usage() {
         std::fprintf(stderr, "usage: mapgen [--seed a[..b]] [--players n] [--teams t] [--size s] [--sheet] "
-                             "[--stats] [--out <dir>] [--data <dir>]\n");
+                             "[--stats] [--out <dir>] [--data <dir>]\n"
+                             "       mapgen --layout [--out <dir>]\n");
         return 2;
     }
 
@@ -445,11 +375,16 @@ namespace {
         std::uint64_t last = 0;
         bool sheet = false;
         bool stats = false; // reports only, no files
+        bool layout = false;
         for (int i = 1; i < argc; ++i) {
             const std::string arg = argv[i];
             const char* value = i + 1 < argc ? argv[i + 1] : nullptr;
             if (arg == "--sheet") {
                 sheet = true;
+                continue;
+            }
+            if (arg == "--layout") {
+                layout = true;
                 continue;
             }
             if (arg == "--stats") {
@@ -478,6 +413,10 @@ namespace {
             } else {
                 return usage();
             }
+        }
+
+        if (layout) {
+            return tool::writeLayoutSheets(out) ? 0 : 1;
         }
 
         const auto sim = content::loadSimData(dataDir, dataDir / "packs");

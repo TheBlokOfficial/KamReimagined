@@ -34,6 +34,7 @@ namespace kr::mapgen::detail {
         Sketch,
         Scenes,
         Scenery,
+        Compose,
     };
 
     // Lattice cells at least this wide are also warped: cut at a level, their squares would show.

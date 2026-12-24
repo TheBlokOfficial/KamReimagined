@@ -475,6 +475,7 @@ target_sources(kr_sim_tests PRIVATE
 
 kr_add_tests(mapgen
     SOURCES
+        mapgen/compose_test.cpp
         mapgen/generate_test.cpp
         mapgen/sketch_test.cpp)
 target_compile_definitions(kr_mapgen_tests PRIVATE KR_GAME_DATA_DIR="${kr_game_data}")
