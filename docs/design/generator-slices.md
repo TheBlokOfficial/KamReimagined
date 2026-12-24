@@ -18,8 +18,8 @@ to judge as ideas (`pencil-plan-example.png` shows the kind), at several sizes a
 **Things.** Settlements, roads, crossings, rivers and lakes, ranges, starting deposits, woods, open places. Each knows
 its task and relations: what it bounds, carries, hides, leads to, which settlement it serves.
 
-**Skeleton.** Two or three long unbroken lines (a river, a range, a road) that meet, cross or run side by side on
-purpose; the rest hangs on them. Such a line gives a whole even by accident, as the present generator's rivers do
+**Skeleton.** One to three long lines (rivers, ranges), each with a task of its own; the rest hangs on them. A line may
+cut the whole map or end inside it, and not every map is cut. Such a line gives a whole even by accident, as the present generator's rivers do
 (`owner-river-composition-minimap.png`), while separate spots never add up to one. A river is not required.
 
 **Order of rank**, to be tried on sketches: settlements, roads, crossings, rivers and lakes, ranges with their mines, coal
