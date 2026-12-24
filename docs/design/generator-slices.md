@@ -69,6 +69,8 @@ usable parts: massifs with ore in their slopes, composed coasts, masks fed to th
 - Ground and relief share one lie of the land: long ridges and hollows with a direction through a whole region, and grass,
   earth and roads that follow it. A hint, not a rule: gentler round a start, though never flat, rougher where nobody
   builds.
+- Roads in the kinds the guiding idea names. The pattern book has no tag for roads: before they are drawn, collect good
+  ones from hand-made maps into it, with width, edges and tiles of each kind.
 - A river may dry out before it reaches the water it was heading for: it splits into thin tongues in the sand, and its dry
   bed goes on as hollows along the same course down to the lake.
 - Bridges look used and grown over: the deck is dented unevenly and never one smooth slab, cobbles are broken by earth and
