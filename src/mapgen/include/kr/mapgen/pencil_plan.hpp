@@ -47,6 +47,13 @@ namespace kr::mapgen::pencil {
         std::int32_t calm = 0;       // 0..1000
         std::int32_t rangeWidth = 0; // thickness of the map's ranges
         std::int32_t lineCount = 0;  // long lines wanted, 1..3
+        // The manner of the settlements' own mountains: how far they run on beyond the mines' feet (tiles),
+        // how their ends turn (64ths of a turn, negative north, positive south), how many of 1000 have a
+        // spur to the north, and whether iron and gold stand on a mountain each.
+        std::int32_t mountainReach = 0;
+        std::int32_t mountainBend = 0;
+        std::int32_t mountainArm = 0;
+        bool mountainSplit = false;
 
         friend bool operator==(const Intent&, const Intent&) = default;
     };
@@ -93,7 +100,7 @@ namespace kr::mapgen::pencil {
     struct Mass {
         MassKind kind = MassKind::Mountain;
         std::vector<std::int32_t> cells{};
-        std::int32_t settlement = -1; // node it stands there for
+        std::int32_t settlement = -1; // node it stands there for; one of them where two share it
 
         friend bool operator==(const Mass&, const Mass&) = default;
     };

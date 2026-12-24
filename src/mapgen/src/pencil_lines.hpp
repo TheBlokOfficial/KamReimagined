@@ -24,8 +24,9 @@ namespace kr::mapgen::pencil::detail {
     [[nodiscard]] bool takesCrossings(const Plan& plan, const Line& line);
 
     // One draw of a later line beside those of the plan, keeping clear of them and of the homes; it may
-    // rest on one of them unless it cuts the map. Nothing when the draw does not fit.
+    // rest on one of them unless it cuts the map. With `serving`, a range is drawn to pass north of a
+    // settlement and carry its mines. Nothing when the draw does not fit.
     [[nodiscard]] std::optional<Line> drawLaterLine(const Work& work, core::RandomStream& random,
-                                                    LineKind kind, Reach reach);
+                                                    LineKind kind, Reach reach, bool serving);
 
 }

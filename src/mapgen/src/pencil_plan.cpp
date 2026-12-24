@@ -21,6 +21,11 @@ namespace kr::mapgen::pencil {
             intent.gapWidth = random.between(narrowest, narrowest + 2);
             intent.calm = random.between(0, 1000);
             intent.rangeWidth = random.between(7, 11);
+            core::RandomStream mountains = stream(plan, 1, 1);
+            intent.mountainReach = mountains.between(4, 28);
+            intent.mountainBend = mountains.between(-10, 12);
+            intent.mountainArm = mountains.between(0, 700);
+            intent.mountainSplit = mountains.below(8) == 0;
 
             // A larger map holds more long lines, and many players are not parted by one.
             const std::int32_t area = plan.settings.width * plan.settings.height;
@@ -58,6 +63,7 @@ namespace kr::mapgen::pencil {
         detail::drawIntent(plan);
         if (detail::placeFirstLineAndSettlements(work) && detail::placeLaterLineAndMines(work, numbers) &&
             detail::placePlaces(work)) {
+            detail::settlePockets(work);
             detail::floodRegions(plan);
         }
         return std::move(work.plan);

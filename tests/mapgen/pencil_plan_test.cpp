@@ -31,6 +31,10 @@ namespace {
         number(plan.intent.calm);
         number(plan.intent.rangeWidth);
         number(plan.intent.lineCount);
+        number(plan.intent.mountainReach);
+        number(plan.intent.mountainBend);
+        number(plan.intent.mountainArm);
+        number(plan.intent.mountainSplit);
         number(plan.spacing);
         number(plan.nodes.size());
         for (const Node& node : plan.nodes) {
@@ -93,9 +97,9 @@ TEST_CASE("pencil plan is the same for the same settings", "[mapgen]") {
         std::uint64_t digest;
     };
     const std::array<Recorded, 3> recorded{
-        {{{.seed = 1, .width = 128, .height = 128, .players = 2}, 0x866ff5717e2b7e05ULL},
-         {{.seed = 2, .width = 192, .height = 144, .players = 4, .teams = 2}, 0x83a2801bfd33ea6aULL},
-         {{.seed = 5, .width = 256, .height = 160, .players = 8}, 0xcebbc63c9a2fd792ULL}}};
+        {{{.seed = 1, .width = 128, .height = 128, .players = 2}, 0xef2b79df3a9c1339ULL},
+         {{.seed = 2, .width = 192, .height = 144, .players = 4, .teams = 2}, 0x8560328fb920b9b0ULL},
+         {{.seed = 5, .width = 256, .height = 160, .players = 8}, 0x218bf8b8de7bf236ULL}}};
     for (const Recorded& r : recorded) {
         const Plan plan = composePlan(r.settings);
         CHECK(plan == composePlan(r.settings));

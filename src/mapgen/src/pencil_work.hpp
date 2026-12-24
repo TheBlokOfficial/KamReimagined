@@ -3,8 +3,10 @@
 #include <kr/core/random.hpp>
 #include <kr/mapgen/pencil_plan.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -13,9 +15,10 @@ namespace kr::mapgen::pencil::detail {
 
     inline constexpr std::int32_t kMineBoxWide = 36;
     inline constexpr std::int32_t kMineBoxDeep = 14;
-    inline constexpr std::int32_t kMineBoxNorth = 20; // from the settlement to the box's near side
+    inline constexpr std::int32_t kMineBoxNorth = 16; // from the settlement to the box's near side, at least
     inline constexpr std::int32_t kIronFoot = 20;
     inline constexpr std::int32_t kGoldFoot = 14;
+    inline constexpr std::int32_t kSplitGap = 10; // between the feet of a player's two mountains
 
     // Tiles, edges included.
     struct Box {
@@ -28,8 +31,11 @@ namespace kr::mapgen::pencil::detail {
     // A settlement's ground before it has a player.
     struct Home {
         Point centre{};
-        bool served = false; // a range carries its mines, so it needs no box
-        Box box{};           // for a mountain of its own, unless served
+        bool served = false;     // the first line carries its mines, so it needs no box
+        Box box{};               // for a mountain of its own, unless served
+        std::int32_t offset = 0; // tiles east of the centre where the mines are wanted
+        std::int32_t foot = 0;   // west end of the feet on the first line, in sub-units, if served
+        bool raised = false;     // a mountain stands in the box
     };
 
     struct Work {
@@ -58,8 +64,20 @@ namespace kr::mapgen::pencil::detail {
     [[nodiscard]] std::vector<Sample> samplesOf(const Line& line);
     // From a point to the nearest edge of a line; negative inside it.
     [[nodiscard]] std::int32_t edgeDistanceSub(std::span<const Sample> line, Point point);
-    // Whether a range passes north of `centre` near enough, flat enough and long enough to carry its mines.
-    [[nodiscard]] bool serves(const Line& line, std::span<const Sample> samples, Point centre);
+    // Where a range passes north of `centre` near enough, flat enough and long enough to carry its mines:
+    // the west end of that stretch in sub-units, the one nearest to `offset` tiles east of straight north.
+    [[nodiscard]] std::optional<std::int32_t> servedFoot(const Line& line, std::span<const Sample> samples,
+                                                         Point centre, std::int32_t offset);
+
+    // The open area each cell belongs to, numbered from 0; -1 for a closed cell. Cells of one area can be
+    // walked between.
+    [[nodiscard]] std::vector<std::int32_t> openAreas(const Plan& plan);
+
+    // Teams that stand together; 0..players-1 belong to team player * teams / players.
+    [[nodiscard]] std::int32_t teamCount(const Settings& settings);
+    // Whether the closed cells leave every team whole, or each team's players spread evenly over the areas
+    // that hold settlements. `homes` are by player.
+    [[nodiscard]] bool teamsBalanced(const Plan& plan, std::span<const Home> homes);
 
     [[nodiscard]] Point cellCentre(const Plan& plan, std::int32_t cell);
     // Index of the cell that holds `point`, clamped to the grid.
@@ -91,6 +109,20 @@ namespace kr::mapgen::pencil::detail {
             }
         }
     }
+
+    // Where a player's iron (index 0) and gold (1) feet stand on a mountain: west end and the line of the
+    // foot in tiles, and the mountain's index.
+    struct Feet {
+        std::array<std::int32_t, 2> west{};
+        std::array<std::int32_t, 2> south{};
+        std::array<std::int32_t, 2> mass{-1, -1};
+    };
+    // Raises the mountains of the homes marked `raised` in the map's manner, each home's feet straight and
+    // facing south, and records them in `feet`, by player. `lean` leaves out what reaches beyond the feet.
+    void raiseMountains(Work& work, std::span<Feet> feet, std::span<const std::uint8_t> ironWest, bool lean);
+
+    // Gives every open area without a node a place, or closes it into what bounds it when it is too small.
+    void settlePockets(Work& work);
 
     // The stages. Each returns false, with the reason in the plan's failures, when a thing it needs finds no
     // place.

@@ -32,11 +32,23 @@ namespace kr::mapgen::pencil::detail {
                     reach = Reach::FromEdge;
                 }
                 bool drawn = false;
-                for (std::int32_t draw = 0; draw < kDraws && !drawn; ++draw) {
+                // A line that finds no course at its length is tried shorter before it is given up.
+                for (std::int32_t draw = 0; draw < 2 * kDraws && !drawn; ++draw) {
+                    Reach tried = reach;
+                    if (draw >= kDraws) {
+                        tried =
+                            reach == Reach::Across && draw < 3 * kDraws / 2 ? Reach::FromEdge : Reach::Inside;
+                    }
                     core::RandomStream course = stream(plan, 3, 1000 * i + draw);
-                    if (std::optional<Line> line = drawLaterLine(work, course, kind, reach)) {
+                    // The first tries of a range are aimed at a settlement that could use it.
+                    const bool serving = draw < kDraws / 2;
+                    if (std::optional<Line> line = drawLaterLine(work, course, kind, tried, serving)) {
                         plan.lines.push_back(std::move(*line));
-                        drawn = true;
+                        closeLines(plan);
+                        drawn = teamsBalanced(plan, work.homes);
+                        if (!drawn) {
+                            plan.lines.pop_back();
+                        }
                     }
                 }
                 if (!drawn && both && i == 1) {
@@ -50,31 +62,6 @@ namespace kr::mapgen::pencil::detail {
             return true;
         }
 
-        // A mountain of its own in the home's box: flat to the south, where the mines stand, narrower
-        // towards its ends to the north.
-        void raiseMountain(Plan& plan, core::RandomStream& random, const Home& home, std::int32_t node) {
-            const std::int32_t thick = random.between(8, 11);
-            const std::int32_t south = random.between(home.box.y0 + thick, home.box.y1);
-            const std::int32_t west = home.box.x0 + 1;
-            const std::int32_t east = home.box.x1 - 1;
-            Mass mass{.kind = MassKind::Mountain, .settlement = node};
-            const auto index = static_cast<std::int32_t>(plan.masses.size());
-            for (std::int32_t c = 0; c < static_cast<std::int32_t>(plan.cells.size()); ++c) {
-                const Point at = cellCentre(plan, c);
-                const std::int32_t x = at.x / kSub;
-                const std::int32_t fromEnd = std::min(x - west, east - x);
-                const std::int32_t deep = fromEnd < 3 ? thick / 2 : fromEnd < 7 ? thick * 3 / 4 : thick;
-                Cell& cell = plan.cells[static_cast<std::size_t>(c)];
-                if (fromEnd >= 0 && at.y <= south * kSub && at.y >= (south - deep) * kSub &&
-                    cell.closed == Closed::None) {
-                    cell.closed = Closed::Mass;
-                    cell.owner = index;
-                    mass.cells.push_back(c);
-                }
-            }
-            plan.masses.push_back(std::move(mass));
-        }
-
         // Where the line's south edge passes `x`, among its samples that serve `centre`.
         std::int32_t footAt(std::span<const Sample> samples, std::int32_t x) {
             const Sample* nearest = &samples.front();
@@ -86,58 +73,88 @@ namespace kr::mapgen::pencil::detail {
             return nearest->at.y + nearest->half;
         }
 
+        // The range that carries a settlement's mines, and where their feet begin.
+        struct Carrier {
+            std::int32_t line = -1;
+            std::int32_t west = 0; // sub-units
+            std::vector<Sample> samples{};
+        };
+
+        Carrier rangeFor(const Plan& plan, const Home& home) {
+            for (std::size_t l = 0; l < plan.lines.size(); ++l) {
+                std::vector<Sample> course = samplesOf(plan.lines[l]);
+                std::optional<std::int32_t> west =
+                    servedFoot(plan.lines[l], course, home.centre, home.offset);
+                // A settlement placed for the first line has no box, so it keeps that range however thin.
+                if (!west && home.served && l == 0) {
+                    west = home.foot;
+                }
+                if (!west) {
+                    continue;
+                }
+                // Another line between the settlement and the feet would cut it off from its mines.
+                const Point mines{*west + (kIronFoot + kGoldFoot) / 2 * kSub, home.centre.y - 20 * kSub};
+                if (std::ranges::any_of(plan.lines, [&](const Line& other) {
+                        return &other != &plan.lines[l] && separates(other, home.centre, mines);
+                    })) {
+                    continue;
+                }
+                // Only the part north of the settlement, not a later bend of the same line.
+                std::erase_if(course, [&](const Sample& s) {
+                    return s.at.y + s.half >= home.centre.y || s.at.y + s.half < home.centre.y - 48 * kSub;
+                });
+                if (!course.empty()) {
+                    return {static_cast<std::int32_t>(l), *west, std::move(course)};
+                }
+            }
+            return {};
+        }
+
         // Each settlement's iron and gold: at the foot of a range that serves it, else of its own mountain.
-        void layCarriers(Work& work) {
+        void layCarriers(Work& work, bool lean) {
             Plan& plan = work.plan;
             closeLines(plan);
             plan.masses.clear();
             plan.deposits.clear();
-            for (std::int32_t p = 0; p < plan.settings.players; ++p) {
+            const std::int32_t players = plan.settings.players;
+            std::vector<Carrier> carriers;
+            std::vector<std::uint8_t> ironWest;
+            for (std::int32_t p = 0; p < players; ++p) {
                 Home& home = work.homes[static_cast<std::size_t>(p)];
                 core::RandomStream random = stream(plan, 3, 100 + p);
-                const bool ironWest = random.below(2) == 0;
-                const std::int32_t first = ironWest ? kIronFoot : kGoldFoot;
+                ironWest.push_back(random.below(2) == 0 ? 1 : 0);
+                carriers.push_back(rangeFor(plan, home));
+                home.raised = carriers.back().line < 0;
+            }
+            std::vector<Feet> feet(static_cast<std::size_t>(players));
+            raiseMountains(work, feet, ironWest, lean);
 
-                std::int32_t range = -1;
-                std::vector<Sample> samples;
-                for (std::size_t l = 0; l < plan.lines.size() && range < 0; ++l) {
-                    std::vector<Sample> course = samplesOf(plan.lines[l]);
-                    // One already counted as served has no box, so it keeps the first range however thin.
-                    if (serves(plan.lines[l], course, home.centre) || (home.served && l == 0)) {
-                        range = static_cast<std::int32_t>(l);
-                        // Only the part north of the settlement, not a later bend of the same line.
-                        std::erase_if(course,
-                                      [&](const Sample& s) { return s.at.y + s.half >= home.centre.y; });
-                        samples = std::move(course);
+            for (std::int32_t p = 0; p < players; ++p) {
+                const auto i = static_cast<std::size_t>(p);
+                const Carrier& carrier = carriers[i];
+                const bool westward = ironWest[i] != 0;
+                for (std::size_t side = 0; side < 2; ++side) {
+                    Deposit deposit{.kind = side == 0 ? DepositKind::Iron : DepositKind::Gold, .player = p};
+                    const std::int32_t length = (side == 0 ? kIronFoot : kGoldFoot) * kSub;
+                    if (carrier.line >= 0) {
+                        const std::int32_t first = (westward ? kIronFoot : kGoldFoot) * kSub;
+                        // A stretch is found to within a tile, so one at the map's side may reach past it.
+                        const std::int32_t right = plan.settings.width * kSub;
+                        const std::int32_t from = carrier.west + ((side == 0) == westward ? 0 : first);
+                        const std::int32_t west = std::clamp(from, 0, right);
+                        const std::int32_t east = std::clamp(from + length, 0, right);
+                        deposit.at = {west, footAt(carrier.samples, west)};
+                        deposit.end = {east, footAt(carrier.samples, east)};
+                        deposit.line = carrier.line;
+                    } else {
+                        const std::int32_t west = feet[i].west[side] * kSub;
+                        const std::int32_t south = feet[i].south[side] * kSub;
+                        deposit.at = {west, south};
+                        deposit.end = {west + length, south};
+                        deposit.mass = feet[i].mass[side];
                     }
+                    plan.deposits.push_back(std::move(deposit));
                 }
-
-                std::int32_t west = home.centre.x - (kIronFoot + kGoldFoot) / 2 * kSub;
-                std::int32_t south = 0;
-                if (range < 0 || samples.empty()) {
-                    range = -1;
-                    raiseMountain(plan, random, home, p);
-                    west = (home.box.x0 + 1) * kSub;
-                    for (const std::int32_t c : plan.masses.back().cells) {
-                        south = std::max(south, cellCentre(plan, c).y + kSub);
-                    }
-                }
-                const std::int32_t split = west + first * kSub;
-                const std::int32_t east = west + (kIronFoot + kGoldFoot) * kSub;
-                const auto foot = [&](std::int32_t x) {
-                    return Point{x, range < 0 ? south : footAt(samples, x)};
-                };
-                const auto lay = [&](DepositKind kind, bool westward) {
-                    plan.deposits.push_back(
-                        {.kind = kind,
-                         .player = p,
-                         .at = foot(westward ? west : split),
-                         .end = foot(westward ? split : east),
-                         .line = range,
-                         .mass = range < 0 ? static_cast<std::int32_t>(plan.masses.size()) - 1 : -1});
-                };
-                lay(DepositKind::Iron, ironWest);
-                lay(DepositKind::Gold, !ironWest);
             }
         }
 
@@ -154,10 +171,16 @@ namespace kr::mapgen::pencil::detail {
         // Rock is left out, then thinned, until it takes no more than its share of the map.
         bool carryMines(Work& work) {
             Plan& plan = work.plan;
+            bool lean = false;
             while (true) {
-                layCarriers(work);
+                layCarriers(work, lean);
                 if (rockPerMille(plan) <= 150) {
                     return true;
+                }
+                // What the mountains reach beyond their feet goes before any line does.
+                if (!lean) {
+                    lean = true;
+                    continue;
                 }
                 // The latest range goes first, with the lines after it, which may rest on it.
                 std::size_t latest = plan.lines.size();
@@ -245,6 +268,8 @@ namespace kr::mapgen::pencil::detail {
         bool reserveFields(Work& work, const Numbers& numbers) {
             Plan& plan = work.plan;
             std::vector<std::uint8_t> taken(plan.cells.size(), 0);
+            // A field sealed off from its settlement by rock or water would be of no use to it.
+            const std::vector<std::int32_t> area = openAreas(plan);
             const std::array<Field, 2> fields{{{DepositKind::Coal, numbers.coalTiles, 8, 25},
                                                {DepositKind::Stone, numbers.stoneTiles, 10, 25}}};
             for (const Field& field : fields) {
@@ -263,6 +288,10 @@ namespace kr::mapgen::pencil::detail {
                         if (away < field.nearest * kSub || away > field.farthest * kSub || middle.x < 0 ||
                             middle.y < 0 || middle.x >= plan.settings.width * kSub ||
                             middle.y >= plan.settings.height * kSub) {
+                            continue;
+                        }
+                        if (area[static_cast<std::size_t>(cellAt(plan, middle))] !=
+                            area[static_cast<std::size_t>(cellAt(plan, home))]) {
                             continue;
                         }
                         cells = growField(plan, taken, p, field, cellAt(plan, middle));

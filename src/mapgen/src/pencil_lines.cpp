@@ -78,12 +78,18 @@ namespace kr::mapgen::pencil::detail {
             }
         }
 
-        // A point on the edge and the heading into the map from there.
-        std::pair<Point, std::int32_t> edgeStart(const Plan& plan, core::RandomStream& random) {
+        // Half the ranges run about east to west: only such a course can carry mines, which face south.
+        bool drawFlat(core::RandomStream& random, LineKind kind) {
+            return kind == LineKind::Range && random.below(2) == 0;
+        }
+
+        // A point on the edge and the heading into the map from there; `flat` takes the west or east edge.
+        std::pair<Point, std::int32_t> edgeStart(const Plan& plan, core::RandomStream& random, bool flat) {
             const std::int32_t width = plan.settings.width;
             const std::int32_t height = plan.settings.height;
-            std::int32_t along = random.below(2 * (width + height));
-            const std::int32_t slant = random.between(-8, 8);
+            std::int32_t along =
+                flat ? 2 * width + random.below(2 * height) : random.below(2 * (width + height));
+            const std::int32_t slant = flat ? random.between(-4, 4) : random.between(-8, 8);
             if (along < width) {
                 return {{along * kSub, 0}, 16 + slant};
             }
@@ -103,8 +109,14 @@ namespace kr::mapgen::pencil::detail {
                 if (edgeDistanceSub(samples, home.centre) < 20 * kSub) {
                     return false;
                 }
+                // Nor may a line pass between a settlement and its feet on the first line.
+                if (home.served &&
+                    separates(line, home.centre,
+                              {home.foot + (kIronFoot + kGoldFoot) / 2 * kSub, home.centre.y - 20 * kSub})) {
+                    return false;
+                }
                 // A range that serves a settlement takes the place of its box.
-                if (home.served || serves(line, samples, home.centre)) {
+                if (home.served || servedFoot(line, samples, home.centre, home.offset)) {
                     continue;
                 }
                 if (std::ranges::any_of(samples, [&](const Sample& s) {
@@ -167,7 +179,7 @@ namespace kr::mapgen::pencil::detail {
 
         // The course of a line that rests on no other, from the edge where it touches it.
         std::optional<std::vector<Point>> freeCourse(const Plan& plan, core::RandomStream& random,
-                                                     Reach reach) {
+                                                     LineKind kind, Reach reach) {
             constexpr std::int32_t kMost = 100; // more steps than the longest map takes
             if (reach == Reach::Inside) {
                 const Point from{random.between(kEndRoom, plan.settings.width - kEndRoom) * kSub,
@@ -176,7 +188,7 @@ namespace kr::mapgen::pencil::detail {
                 const std::int32_t steps = drawSteps(plan, random);
                 return walkInside(plan, random, from, heading, steps);
             }
-            const auto [from, heading] = edgeStart(plan, random);
+            const auto [from, heading] = edgeStart(plan, random, drawFlat(random, kind));
             if (reach == Reach::FromEdge) {
                 const std::int32_t steps = drawSteps(plan, random);
                 return walkInside(plan, random, from, heading, steps);
@@ -229,6 +241,44 @@ namespace kr::mapgen::pencil::detail {
             }
             shape(plan, random, line);
             return line;
+        }
+
+        // A range that passes north of a settlement still without one, to carry its mines.
+        std::optional<std::vector<Point>> servingCourse(const Work& work, core::RandomStream& random,
+                                                        Reach reach) {
+            const Plan& plan = work.plan;
+            std::vector<Point> wanting;
+            for (const Home& home : work.homes) {
+                if (!home.served) {
+                    wanting.push_back(home.centre);
+                }
+            }
+            if (wanting.empty()) {
+                return std::nullopt;
+            }
+            const Point home =
+                wanting[static_cast<std::size_t>(random.below(static_cast<std::int32_t>(wanting.size())))];
+            const Point pivot{home.x + random.between(-12, 12) * kSub,
+                              home.y - (plan.intent.rangeWidth / 2 + random.between(22, 34)) * kSub};
+            if (!inside(plan, pivot, kEndRoom)) {
+                return std::nullopt;
+            }
+            constexpr std::int32_t kMost = 100;
+            const std::int32_t heading = (random.below(2) == 0 ? 0 : 32) + random.between(-4, 4);
+            const std::int32_t behind = reach == Reach::Inside ? random.between(2, 4) : kMost;
+            const std::int32_t before = reach == Reach::Across ? kMost : random.between(2, 4);
+            std::vector<Point> points = walk(plan, random, pivot, heading + 32, behind);
+            std::ranges::reverse(points);
+            const std::vector<Point> ahead = walk(plan, random, pivot, heading, before);
+            points.insert(points.end(), ahead.begin() + 1, ahead.end());
+            const auto fitsEnd = [&](Point end, bool edge) {
+                return edge ? onEdge(plan, end) : inside(plan, end, kEndRoom);
+            };
+            if (points.size() < 2 || !fitsEnd(points.front(), reach != Reach::Inside) ||
+                !fitsEnd(points.back(), reach == Reach::Across)) {
+                return std::nullopt;
+            }
+            return points;
         }
 
         // A course from a point of one of the plan's lines, squarely away from it.
@@ -286,7 +336,7 @@ namespace kr::mapgen::pencil::detail {
 
     std::optional<Line> drawFirstCourse(const Plan& plan, core::RandomStream& random, Reach reach) {
         if (reach != Reach::Across) {
-            auto points = freeCourse(plan, random, reach);
+            auto points = freeCourse(plan, random, plan.intent.firstKind, reach);
             if (!points) {
                 return std::nullopt;
             }
@@ -297,7 +347,9 @@ namespace kr::mapgen::pencil::detail {
         const std::int32_t height = plan.settings.height;
         const Point pivot{random.between(width / 6, width * 5 / 6) * kSub,
                           random.between(height / 6, height * 5 / 6) * kSub};
-        const std::int32_t heading = random.below(64);
+        const std::int32_t heading = drawFlat(random, plan.intent.firstKind)
+                                         ? (random.below(2) == 0 ? 0 : 32) + random.between(-4, 4)
+                                         : random.below(64);
         constexpr std::int32_t kMost = 100;
         std::vector<Point> points = walk(plan, random, pivot, heading + 32, kMost);
         std::ranges::reverse(points);
@@ -335,12 +387,16 @@ namespace kr::mapgen::pencil::detail {
     }
 
     std::optional<Line> drawLaterLine(const Work& work, core::RandomStream& random, LineKind kind,
-                                      Reach reach) {
+                                      Reach reach, bool serving) {
         const Plan& plan = work.plan;
         std::optional<Line> line;
-        if (reach != Reach::Across && random.below(3) == 0) {
+        if (serving && kind == LineKind::Range) {
+            if (auto points = servingCourse(work, random, reach)) {
+                line = freeLine(plan, random, kind, reach, std::move(*points));
+            }
+        } else if (reach != Reach::Across && random.below(3) == 0) {
             line = joinedLine(plan, random, kind, reach);
-        } else if (auto points = freeCourse(plan, random, reach)) {
+        } else if (auto points = freeCourse(plan, random, kind, reach)) {
             line = freeLine(plan, random, kind, reach, std::move(*points));
         }
         if (!line) {

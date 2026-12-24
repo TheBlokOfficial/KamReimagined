@@ -4,7 +4,7 @@
 #include <kr/core/isqrt.hpp>
 
 #include <algorithm>
-#include <numeric>
+#include <cstdlib>
 
 namespace kr::mapgen::pencil::detail {
 
@@ -13,7 +13,10 @@ namespace kr::mapgen::pencil::detail {
         constexpr std::int32_t kDraws = 32;
         constexpr std::int32_t kMisses = 64;  // before the settlements stand closer
         constexpr std::int32_t kClosest = 50; // between settlements, at least
-        constexpr std::int32_t kEdge = 20;
+        constexpr std::int32_t kEdge = 16;
+        constexpr std::int32_t kOffLine = 20; // from a settlement to the first line's edge
+        constexpr std::int32_t kOffBox = 10;  // from a settlement to another's mine box
+        constexpr std::int32_t kRestarts = 4; // of the settlements on one course
 
         bool boxesApart(const Box& a, const Box& b) {
             constexpr std::int32_t kGap = 6;
@@ -23,27 +26,120 @@ namespace kr::mapgen::pencil::detail {
         // Whether a settlement at `centre` has ground for its mines; sets `home`.
         bool hasMineGround(const Plan& plan, core::RandomStream& random, std::span<const Home> homes,
                            const Line& line, std::span<const Sample> samples, Home& home) {
-            const std::int32_t offset = random.between(-12, 12);
-            if (serves(line, samples, home.centre)) {
+            home.offset = random.between(-20, 20);
+            const std::int32_t further = random.between(0, 12);
+            if (const auto foot = servedFoot(line, samples, home.centre, home.offset)) {
                 home.served = true;
+                home.foot = *foot;
                 return true;
             }
-            const std::int32_t x = home.centre.x / kSub + offset - kMineBoxWide / 2;
-            const std::int32_t near = home.centre.y / kSub - kMineBoxNorth;
-            home.box = {x, near - kMineBoxDeep, x + kMineBoxWide, near};
-            if (home.box.x0 < 0 || home.box.y0 < 0 || home.box.x1 > plan.settings.width) {
-                return false;
-            }
-            return std::ranges::none_of(
-                       samples,
-                       [&](const Sample& s) { return boxDistanceSub(s.at, home.box) - s.half < 6 * kSub; }) &&
-                   std::ranges::all_of(homes, [&](const Home& other) {
-                       return other.served || boxesApart(home.box, other.box);
-                   });
+            const std::int32_t wide = kMineBoxWide + (plan.intent.mountainSplit ? kSplitGap : 0);
+            const auto takes = [&](std::int32_t offset, std::int32_t north) {
+                const std::int32_t x = home.centre.x / kSub + offset - wide / 2;
+                const std::int32_t near = home.centre.y / kSub - north;
+                home.box = {x, near - kMineBoxDeep, x + wide, near};
+                if (home.box.x0 < 0 || home.box.y0 < 0 || home.box.x1 > plan.settings.width) {
+                    return false;
+                }
+                return std::ranges::none_of(samples,
+                                            [&](const Sample& s) {
+                                                return boxDistanceSub(s.at, home.box) - s.half < 6 * kSub;
+                                            }) &&
+                       std::ranges::all_of(homes, [&](const Home& other) {
+                           return boxDistanceSub(other.centre, home.box) >= kOffBox * kSub &&
+                                  (other.served ||
+                                   (boxesApart(home.box, other.box) &&
+                                    boxDistanceSub(home.centre, other.box) >= kOffBox * kSub));
+                       });
+            };
+            // The wanted place first, then ones that take less room.
+            return takes(home.offset, kMineBoxNorth + further) || takes(home.offset / 3, kMineBoxNorth) ||
+                   takes(-home.offset, kMineBoxNorth);
         }
 
-        // The settlements of one course of the first line, or nothing where they do not fit.
-        std::vector<Home> placeHomes(Plan& plan, core::RandomStream& random) {
+        // How many settlements each side of a line across the map is to hold in a team game, and whether
+        // whole teams stand on a side rather than half of each.
+        struct Sides {
+            std::array<std::int32_t, 2> area{-1, -1};
+            std::array<std::int32_t, 2> wanted{};
+            bool parted = false;
+        };
+
+        std::vector<std::int32_t> teamSizes(const Settings& settings) {
+            std::vector<std::int32_t> sizes(static_cast<std::size_t>(teamCount(settings)), 0);
+            for (std::int32_t p = 0; p < settings.players; ++p) {
+                ++sizes[static_cast<std::size_t>(p * teamCount(settings) / settings.players)];
+            }
+            return sizes;
+        }
+
+        // Which teams make up exactly `count` players, as a mask; 0 if none do.
+        std::uint32_t wholeTeams(std::span<const std::int32_t> sizes, std::int32_t count) {
+            for (std::uint32_t mask = 1; mask < (1U << sizes.size()); ++mask) {
+                std::int32_t sum = 0;
+                for (std::size_t t = 0; t < sizes.size(); ++t) {
+                    sum += (mask >> t & 1U) != 0 ? sizes[t] : 0;
+                }
+                if (sum == count) {
+                    return mask;
+                }
+            }
+            return 0;
+        }
+
+        // The two largest open areas and what each is to hold: as near to half as the teams allow.
+        std::optional<Sides> drawSides(const Plan& plan, core::RandomStream& random,
+                                       std::span<const std::int32_t> area) {
+            std::vector<std::int32_t> size(plan.cells.size(), 0);
+            for (const std::int32_t a : area) {
+                if (a >= 0) {
+                    ++size[static_cast<std::size_t>(a)];
+                }
+            }
+            Sides sides;
+            for (std::int32_t side = 0; side < 2; ++side) {
+                const auto largest = std::ranges::max_element(size);
+                if (*largest == 0) {
+                    return std::nullopt;
+                }
+                sides.area[static_cast<std::size_t>(side)] =
+                    static_cast<std::int32_t>(largest - size.begin());
+                *largest = 0;
+            }
+
+            const std::vector<std::int32_t> sizes = teamSizes(plan.settings);
+            const std::int32_t players = plan.settings.players;
+            std::int32_t least = 0;
+            std::int32_t most = 0;
+            for (const std::int32_t s : sizes) {
+                least += s / 2;
+                most += (s + 1) / 2;
+            }
+            const std::int32_t half = players / 2;
+            std::int32_t first = 0;
+            for (std::int32_t n = 1; n < players; ++n) {
+                const bool allowed = (n >= least && n <= most) || wholeTeams(sizes, n) != 0;
+                if (allowed && (first == 0 || std::abs(2 * n - players) < std::abs(2 * first - players))) {
+                    first = n;
+                }
+            }
+            if (first == 0 || std::abs(first - half) > half / 2) {
+                first = std::clamp(half, least, most);
+            }
+            const bool canPart = wholeTeams(sizes, first) != 0;
+            const bool canHalve = first >= least && first <= most;
+            sides.parted = canPart && (!canHalve || random.below(2) == 0);
+            sides.wanted = {first, players - first};
+            if (random.below(2) == 0) {
+                std::swap(sides.area[0], sides.area[1]);
+            }
+            return sides;
+        }
+
+        // The settlements of one course of the first line, or nothing where they do not fit. With `sides`,
+        // each side of the line takes no more than it is to hold.
+        std::vector<Home> placeHomes(Plan& plan, core::RandomStream& random, const Sides* sides,
+                                     std::span<const std::int32_t> area) {
             const Line& line = plan.lines.front();
             const std::vector<Sample> samples = samplesOf(line);
             const std::int32_t players = plan.settings.players;
@@ -54,11 +150,23 @@ namespace kr::mapgen::pencil::detail {
             std::int32_t spacing = std::max(root * 9 / 10, kClosest);
 
             std::vector<Home> homes;
+            std::array<std::int32_t, 2> held{};
             std::int32_t misses = 0;
             while (static_cast<std::int32_t>(homes.size()) < players) {
                 Home home{.centre = {random.between(kEdge, width - kEdge) * kSub,
                                      random.between(kEdge, height - kEdge) * kSub}};
-                const bool apart = std::ranges::all_of(homes, [&](const Home& other) {
+                // Half the draws of a map with a range first look south of it, so that it carries mines.
+                if (line.kind == LineKind::Range && random.below(2) == 0) {
+                    const Sample& foot = samples[static_cast<std::size_t>(
+                        random.below(static_cast<std::int32_t>(samples.size())))];
+                    const Point under{foot.at.x + random.between(-16, 16) * kSub,
+                                      foot.at.y + foot.half + random.between(22, 40) * kSub};
+                    if (under.x >= kEdge * kSub && under.x <= (width - kEdge) * kSub &&
+                        under.y >= kEdge * kSub && under.y <= (height - kEdge) * kSub) {
+                        home.centre = under;
+                    }
+                }
+                bool apart = std::ranges::all_of(homes, [&](const Home& other) {
                     return distanceSub(other.centre, home.centre) >= spacing * kSub;
                 });
                 // Enemies stand on both sides of a line that cuts the map, so the last one stands across it
@@ -68,12 +176,20 @@ namespace kr::mapgen::pencil::detail {
                         homes, [&](const Home& other) { return separates(line, a, other.centre); });
                 };
                 const bool lastOnOneSide =
-                    cutsMap(line) && static_cast<std::int32_t>(homes.size()) == players - 1 &&
-                    !parts(home.centre) &&
+                    sides == nullptr && cutsMap(line) &&
+                    static_cast<std::int32_t>(homes.size()) == players - 1 && !parts(home.centre) &&
                     std::ranges::none_of(homes, [&](const Home& other) { return parts(other.centre); });
-                if (apart && !lastOnOneSide && edgeDistanceSub(samples, home.centre) >= 28 * kSub &&
+                std::size_t side = 0;
+                if (sides != nullptr) {
+                    const std::int32_t in = area[static_cast<std::size_t>(cellAt(plan, home.centre))];
+                    side = in == sides->area[0] ? 0 : 1;
+                    apart = apart && (in == sides->area[0] || in == sides->area[1]) &&
+                            held[side] < sides->wanted[side];
+                }
+                if (apart && !lastOnOneSide && edgeDistanceSub(samples, home.centre) >= kOffLine * kSub &&
                     hasMineGround(plan, random, homes, line, samples, home)) {
                     homes.push_back(home);
+                    ++held[side];
                     misses = 0;
                 } else if (++misses == kMisses) {
                     if (spacing == kClosest) {
@@ -87,13 +203,8 @@ namespace kr::mapgen::pencil::detail {
             return homes;
         }
 
-        // Gives the homes to players: round the map's centre, each team takes a consecutive run, begun where
-        // the most enemy pairs end up across the first line.
-        void seatTeams(Work& work, std::vector<Home> homes) {
-            Plan& plan = work.plan;
-            const std::int32_t players = plan.settings.players;
-            const std::int32_t teams =
-                plan.settings.teams < 2 || plan.settings.teams > players ? players : plan.settings.teams;
+        // Round the map's centre, so that neighbours in the order are neighbours on the map.
+        void sortRound(const Plan& plan, std::vector<Home>& homes) {
             const Point middle{plan.settings.width * kSub / 2, plan.settings.height * kSub / 2};
             const auto lower = [&](Point p) { return p.y < middle.y || (p.y == middle.y && p.x < middle.x); };
             std::ranges::stable_sort(homes, [&](const Home& a, const Home& b) {
@@ -103,6 +214,14 @@ namespace kr::mapgen::pencil::detail {
                 return std::int64_t{a.centre.x - middle.x} * (b.centre.y - middle.y) >
                        std::int64_t{a.centre.y - middle.y} * (b.centre.x - middle.x);
             });
+        }
+
+        // Each team takes a consecutive run round the map's centre, begun where the most enemy pairs end up
+        // across the first line.
+        std::vector<Home> runsRound(const Plan& plan, std::vector<Home> homes) {
+            const std::int32_t players = plan.settings.players;
+            const std::int32_t teams = teamCount(plan.settings);
+            sortRound(plan, homes);
             const auto seat = [&](std::int32_t start, std::int32_t player) -> const Home& {
                 return homes[static_cast<std::size_t>((start + player) % players)];
             };
@@ -121,10 +240,54 @@ namespace kr::mapgen::pencil::detail {
                     best = start;
                 }
             }
+            std::vector<Home> seated;
             for (std::int32_t p = 0; p < players; ++p) {
-                work.homes.push_back(seat(best, p));
+                seated.push_back(seat(best, p));
+            }
+            return seated;
+        }
+
+        // Each team takes its share of each side: all of it on one, or half on each.
+        std::vector<Home> seatSides(const Plan& plan, std::vector<Home> homes, const Sides& sides,
+                                    std::span<const std::int32_t> area) {
+            sortRound(plan, homes);
+            std::array<std::vector<Home>, 2> of;
+            for (const Home& home : homes) {
+                const std::int32_t in = area[static_cast<std::size_t>(cellAt(plan, home.centre))];
+                of[in == sides.area[0] ? 0 : 1].push_back(home);
+            }
+            const std::vector<std::int32_t> sizes = teamSizes(plan.settings);
+            const std::uint32_t whole = sides.parted ? wholeTeams(sizes, sides.wanted[0]) : 0;
+            std::int32_t spare = sides.wanted[0];
+            for (const std::int32_t s : sizes) {
+                spare -= s / 2;
+            }
+            std::vector<Home> seated;
+            std::array<std::size_t, 2> next{};
+            for (std::size_t t = 0; t < sizes.size(); ++t) {
+                std::int32_t first = (whole >> t & 1U) != 0 ? sizes[t] : 0;
+                if (!sides.parted) {
+                    const std::int32_t extra = sizes[t] % 2 != 0 && spare > 0 ? 1 : 0;
+                    spare -= extra;
+                    first = sizes[t] / 2 + extra;
+                }
+                for (std::int32_t i = 0; i < sizes[t]; ++i) {
+                    const std::size_t side = i < first ? 0 : 1;
+                    seated.push_back(of[side][next[side]++]);
+                }
+            }
+            return seated;
+        }
+
+        // Gives the homes to players.
+        void seatTeams(Work& work, std::vector<Home> homes) {
+            Plan& plan = work.plan;
+            const std::int32_t players = plan.settings.players;
+            const std::int32_t teams = teamCount(plan.settings);
+            work.homes = std::move(homes);
+            for (std::int32_t p = 0; p < players; ++p) {
                 plan.nodes.push_back({.kind = NodeKind::Settlement,
-                                      .centre = seat(best, p).centre,
+                                      .centre = work.homes[static_cast<std::size_t>(p)].centre,
                                       .player = p,
                                       .team = p * teams / players});
             }
@@ -134,22 +297,43 @@ namespace kr::mapgen::pencil::detail {
 
     bool placeFirstLineAndSettlements(Work& work) {
         Plan& plan = work.plan;
-        core::RandomStream shape = stream(plan, 2, kDraws);
+        core::RandomStream shape = stream(plan, 2, 1000);
         const Reach reach = drawReach(shape);
+        const bool teamGame = teamCount(plan.settings) < plan.settings.players;
         bool courseFitted = false;
-        for (std::int32_t draw = 0; draw < kDraws; ++draw) {
+        // A line that leaves no room at its length is tried shorter.
+        for (std::int32_t draw = 0; draw < 2 * kDraws; ++draw) {
+            Reach tried = reach;
+            if (draw >= kDraws) {
+                tried = draw < 3 * kDraws / 2 ? Reach::FromEdge : Reach::Inside;
+            }
             core::RandomStream random = stream(plan, 2, draw);
-            const std::optional<Line> line = drawFirstCourse(plan, random, reach);
+            const std::optional<Line> line = drawFirstCourse(plan, random, tried);
             if (!line || !takesCrossings(plan, *line)) {
                 continue;
             }
             courseFitted = true;
             plan.lines.assign(1, *line);
             closeLines(plan);
-            std::vector<Home> homes = placeHomes(plan, random);
-            if (!homes.empty()) {
-                seatTeams(work, std::move(homes));
-                return true;
+            const std::vector<std::int32_t> area = openAreas(plan);
+            for (std::int32_t restart = 0; restart < kRestarts; ++restart) {
+                std::optional<Sides> sides;
+                if (teamGame && cutsMap(*line)) {
+                    sides = drawSides(plan, random, area);
+                    if (!sides) {
+                        break;
+                    }
+                }
+                std::vector<Home> homes = placeHomes(plan, random, sides ? &*sides : nullptr, area);
+                if (homes.empty()) {
+                    continue;
+                }
+                homes = sides ? seatSides(plan, std::move(homes), *sides, area)
+                              : runsRound(plan, std::move(homes));
+                if (teamsBalanced(plan, homes)) {
+                    seatTeams(work, std::move(homes));
+                    return true;
+                }
             }
         }
         plan.failures.emplace_back(courseFitted ? "stage 2: no room for the settlements"

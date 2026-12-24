@@ -115,27 +115,111 @@ namespace kr::mapgen::pencil::detail {
         return false;
     }
 
-    bool serves(const Line& line, std::span<const Sample> samples, Point centre) {
+    std::optional<std::int32_t> servedFoot(const Line& line, std::span<const Sample> samples, Point centre,
+                                           std::int32_t offset) {
         if (line.kind != LineKind::Range) {
-            return false;
+            return std::nullopt;
         }
-        constexpr std::int32_t kHalfSpan = (kIronFoot + kGoldFoot) / 2;
-        for (std::int32_t dx = -kHalfSpan; dx <= kHalfSpan; ++dx) {
-            const std::int32_t x = centre.x + dx * kSub;
-            const bool covered = std::ranges::any_of(samples, [&](const Sample& sample) {
-                const auto s = static_cast<std::size_t>(sample.segment);
-                const std::int32_t run = std::abs(line.points[s + 1].x - line.points[s].x);
-                const std::int32_t rise = std::abs(line.points[s + 1].y - line.points[s].y);
-                const std::int32_t north = centre.y - (sample.at.y + sample.half);
-                // Within 30 degrees of east-west: tan 30 = 0.577.
-                return std::abs(sample.at.x - x) <= kSub && rise * 1000 <= run * 577 && north >= 28 * kSub &&
-                       north <= 40 * kSub;
-            });
-            if (!covered) {
-                return false;
+        constexpr std::int32_t kSpan = kIronFoot + kGoldFoot;
+        constexpr std::int32_t kAside = 24;                 // how far east or west the feet may stand
+        constexpr std::int32_t kReach = kAside + kSpan / 2; // of the columns looked at
+        std::array<bool, 2 * kReach + 1> covered{};
+        for (const Sample& sample : samples) {
+            const std::int32_t north = centre.y - (sample.at.y + sample.half);
+            const std::int32_t from = sample.at.x - centre.x;
+            if (north < 20 * kSub || north > 44 * kSub || std::abs(from) > (kReach + 1) * kSub) {
+                continue;
+            }
+            const auto s = static_cast<std::size_t>(sample.segment);
+            const std::int32_t run = std::abs(line.points[s + 1].x - line.points[s].x);
+            const std::int32_t rise = std::abs(line.points[s + 1].y - line.points[s].y);
+            // Within 30 degrees of east-west: tan 30 = 0.577.
+            if (rise * 1000 > run * 577) {
+                continue;
+            }
+            for (std::int32_t dx = -kReach; dx <= kReach; ++dx) {
+                if (std::abs(from - dx * kSub) <= kSub) {
+                    covered[static_cast<std::size_t>(dx + kReach)] = true;
+                }
             }
         }
-        return true;
+        std::optional<std::int32_t> best;
+        std::int32_t least = 0;
+        for (std::int32_t aside = -kAside; aside <= kAside; ++aside) {
+            const auto first = covered.begin() + (aside - kSpan / 2 + kReach);
+            if (std::all_of(first, first + kSpan + 1, [](bool c) { return c; }) &&
+                (!best || std::abs(aside - offset) < least)) {
+                least = std::abs(aside - offset);
+                best = centre.x + (aside - kSpan / 2) * kSub;
+            }
+        }
+        return best;
+    }
+
+    std::vector<std::int32_t> openAreas(const Plan& plan) {
+        std::vector<std::int32_t> area(plan.cells.size(), -1);
+        std::vector<std::int32_t> open;
+        std::int32_t count = 0;
+        for (std::int32_t c = 0; c < static_cast<std::int32_t>(plan.cells.size()); ++c) {
+            const auto i = static_cast<std::size_t>(c);
+            if (area[i] >= 0 || plan.cells[i].closed != Closed::None) {
+                continue;
+            }
+            area[i] = count;
+            open.assign(1, c);
+            while (!open.empty()) {
+                const std::int32_t cell = open.back();
+                open.pop_back();
+                forNeighbours(plan, cell, [&](std::int32_t next, bool) {
+                    if (area[static_cast<std::size_t>(next)] < 0) {
+                        area[static_cast<std::size_t>(next)] = count;
+                        open.push_back(next);
+                    }
+                });
+            }
+            ++count;
+        }
+        return area;
+    }
+
+    std::int32_t teamCount(const Settings& settings) {
+        return settings.teams < 2 || settings.teams > settings.players ? settings.players : settings.teams;
+    }
+
+    bool teamsBalanced(const Plan& plan, std::span<const Home> homes) {
+        const std::int32_t players = plan.settings.players;
+        const std::int32_t teams = teamCount(plan.settings);
+        if (teams == players) {
+            return true;
+        }
+        const std::vector<std::int32_t> area = openAreas(plan);
+        std::vector<std::int32_t> of;
+        for (const Home& home : homes) {
+            of.push_back(area[static_cast<std::size_t>(cellAt(plan, home.centre))]);
+        }
+        std::vector<std::int32_t> held = of;
+        std::ranges::sort(held);
+        held.erase(std::ranges::unique(held).begin(), held.end());
+
+        bool whole = true;
+        bool even = true;
+        for (std::int32_t team = 0; team < teams; ++team) {
+            std::int32_t least = players;
+            std::int32_t most = 0;
+            std::int32_t size = 0;
+            for (const std::int32_t a : held) {
+                std::int32_t here = 0;
+                for (std::int32_t p = 0; p < players; ++p) {
+                    here += p * teams / players == team && of[static_cast<std::size_t>(p)] == a;
+                }
+                least = std::min(least, here);
+                most = std::max(most, here);
+                size += here;
+            }
+            whole = whole && most == size;
+            even = even && most - least <= 1;
+        }
+        return whole || even;
     }
 
     Point cellCentre(const Plan& plan, std::int32_t cell) {

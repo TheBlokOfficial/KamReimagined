@@ -1,6 +1,7 @@
 #include "pencil_work.hpp"
 
 #include <algorithm>
+#include <array>
 #include <functional>
 #include <map>
 #include <queue>
@@ -21,6 +22,8 @@ namespace kr::mapgen::pencil::detail {
             std::vector<std::vector<Sample>> lines{};
             std::vector<Box> boxes{};
             std::int32_t offSettlements = 0; // tiles
+            std::int32_t apart = kPlacesApart;
+            std::int32_t offLines = kOffLines;
 
             [[nodiscard]] std::int32_t lineDistance(Point at) const {
                 std::int32_t least = 1'000'000;
@@ -46,10 +49,9 @@ namespace kr::mapgen::pencil::detail {
                        at.x <= (plan.settings.width - kOffEdge) * kSub &&
                        at.y <= (plan.settings.height - kOffEdge) * kSub &&
                        plan.cells[static_cast<std::size_t>(cellAt(plan, at))].closed == Closed::None &&
-                       nodeDistance(at, NodeKind::Place) >= kPlacesApart * kSub &&
+                       nodeDistance(at, NodeKind::Place) >= apart * kSub &&
                        nodeDistance(at, NodeKind::Settlement) >= offSettlements * kSub &&
-                       lineDistance(at) >= kOffLines * kSub &&
-                       std::ranges::all_of(boxes, [&](const Box& box) {
+                       lineDistance(at) >= offLines * kSub && std::ranges::all_of(boxes, [&](const Box& box) {
                            return boxDistanceSub(at, box) >= kOffBoxes * kSub;
                        });
             }
@@ -63,8 +65,10 @@ namespace kr::mapgen::pencil::detail {
         for (const Line& line : plan.lines) {
             ground.lines.push_back(samplesOf(line));
         }
-        for (const Mass& mass : plan.masses) {
-            ground.boxes.push_back(work.homes[static_cast<std::size_t>(mass.settlement)].box);
+        for (const Home& home : work.homes) {
+            if (home.raised) {
+                ground.boxes.push_back(home.box);
+            }
         }
 
         const std::int32_t players = plan.settings.players;
@@ -87,6 +91,29 @@ namespace kr::mapgen::pencil::detail {
                     break;
                 }
             }
+        }
+        // A crowded map takes its places closer to everything rather than none.
+        if (count < least) {
+            const Ground wide = ground;
+            ground.offSettlements = 24;
+            ground.apart = 20;
+            ground.offLines = 6;
+            core::RandomStream random = stream(plan, 4, 1001);
+            while (count < least) {
+                std::vector<Point> open;
+                for (std::int32_t c = 0; c < static_cast<std::int32_t>(plan.cells.size()); ++c) {
+                    if (ground.takesPlace(cellCentre(plan, c))) {
+                        open.push_back(cellCentre(plan, c));
+                    }
+                }
+                if (open.empty()) {
+                    break;
+                }
+                add(open[static_cast<std::size_t>(random.below(static_cast<std::int32_t>(open.size())))]);
+            }
+            ground.offSettlements = wide.offSettlements;
+            ground.apart = wide.apart;
+            ground.offLines = wide.offLines;
         }
         if (count < least) {
             plan.failures.emplace_back("stage 4: no room for the places");
@@ -111,6 +138,95 @@ namespace kr::mapgen::pencil::detail {
             add(empty[static_cast<std::size_t>(random.below(static_cast<std::int32_t>(empty.size())))]);
         }
         return true;
+    }
+
+    void settlePockets(Work& work) {
+        constexpr std::int32_t kSmall = 64; // cells
+        constexpr std::int32_t kNarrow = 3; // cells from its bounds to the middle of an area
+        Plan& plan = work.plan;
+        const std::vector<std::int32_t> area = openAreas(plan);
+        const auto total = static_cast<std::int32_t>(plan.cells.size());
+        const std::int32_t wide = plan.cellsWide;
+        const auto beside = [&](std::int32_t c) {
+            return std::array<std::int32_t, 4>{c % wide > 0 ? c - 1 : -1, c % wide + 1 < wide ? c + 1 : -1,
+                                               c - wide, c + wide < total ? c + wide : -1};
+        };
+
+        std::vector<std::uint8_t> held(plan.cells.size(), 0); // by area number
+        for (const Node& node : plan.nodes) {
+            const std::int32_t a = area[static_cast<std::size_t>(cellAt(plan, node.centre))];
+            if (a >= 0) {
+                held[static_cast<std::size_t>(a)] = 1;
+            }
+        }
+        std::vector<std::vector<std::int32_t>> pockets(plan.cells.size());
+        for (std::int32_t c = 0; c < total; ++c) {
+            const std::int32_t a = area[static_cast<std::size_t>(c)];
+            if (a >= 0 && held[static_cast<std::size_t>(a)] == 0) {
+                pockets[static_cast<std::size_t>(a)].push_back(c);
+            }
+        }
+
+        for (const std::vector<std::int32_t>& pocket : pockets) {
+            if (pocket.empty()) {
+                continue;
+            }
+            // Steps in from what bounds the pocket, the map's edge included.
+            std::vector<std::int32_t> depth(plan.cells.size(), 0);
+            std::queue<std::int32_t> open;
+            for (const std::int32_t c : pocket) {
+                if (std::ranges::any_of(beside(c), [&](std::int32_t d) {
+                        return d < 0 || plan.cells[static_cast<std::size_t>(d)].closed != Closed::None;
+                    })) {
+                    depth[static_cast<std::size_t>(c)] = 1;
+                    open.push(c);
+                }
+            }
+            std::int32_t middle = pocket.front();
+            while (!open.empty()) {
+                const std::int32_t c = open.front();
+                open.pop();
+                if (depth[static_cast<std::size_t>(c)] > depth[static_cast<std::size_t>(middle)]) {
+                    middle = c;
+                }
+                for (const std::int32_t d : beside(c)) {
+                    if (d >= 0 && depth[static_cast<std::size_t>(d)] == 0 &&
+                        plan.cells[static_cast<std::size_t>(d)].closed == Closed::None) {
+                        depth[static_cast<std::size_t>(d)] = depth[static_cast<std::size_t>(c)] + 1;
+                        open.push(d);
+                    }
+                }
+            }
+            if (static_cast<std::int32_t>(pocket.size()) >= kSmall &&
+                depth[static_cast<std::size_t>(middle)] >= kNarrow) {
+                plan.nodes.push_back({.kind = NodeKind::Place, .centre = cellCentre(plan, middle)});
+                continue;
+            }
+            // Too small to use: it becomes part of the rock or water round it, from the sides inward.
+            std::vector<std::int32_t> left = pocket;
+            while (!left.empty()) {
+                std::vector<std::int32_t> rest;
+                for (const std::int32_t c : left) {
+                    Cell& cell = plan.cells[static_cast<std::size_t>(c)];
+                    for (const std::int32_t d : beside(c)) {
+                        if (d >= 0 && plan.cells[static_cast<std::size_t>(d)].closed != Closed::None) {
+                            cell.closed = plan.cells[static_cast<std::size_t>(d)].closed;
+                            cell.owner = plan.cells[static_cast<std::size_t>(d)].owner;
+                            break;
+                        }
+                    }
+                    if (cell.closed == Closed::None) {
+                        rest.push_back(c);
+                    } else if (cell.closed == Closed::Mass) {
+                        plan.masses[static_cast<std::size_t>(cell.owner)].cells.push_back(c);
+                    }
+                }
+                if (rest.size() == left.size()) {
+                    break;
+                }
+                left = std::move(rest);
+            }
+        }
     }
 
     namespace {
