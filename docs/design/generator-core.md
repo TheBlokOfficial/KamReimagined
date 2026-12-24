@@ -1,6 +1,6 @@
 # Map generator: a new core
 
-Design of the plan: a map as named things with tasks and relations, made before any terrain. Follows the
+Design of the plan: a map as named things with a role, a cause and a character, made before any terrain. Follows the
 [guiding idea](generator-idea.md); scope in [pencil plan](generator-slices.md#pencil-plan) and
 [plan into terrain](generator-slices.md#plan-into-terrain). Numbers are starting values to tune on sketches; lengths are
 in tiles.
@@ -13,7 +13,6 @@ in tiles.
 | Guaranteed tactics | weak: an area may not take what it needs | strong: ways and narrows are chosen | none, only rejection |
 | No erasing | good | good: crossings precede barriers | poor: a late thing finds the ground taken |
 | 2 to 12 players | poor: 2-3 lines do not give 12 fair areas | good | fair |
-| Unequal width and height | good | good | good |
 | Simplicity | medium | medium; routing long lines is hard | simplest to write, hardest to tune |
 | Testability | medium | good | poor: a fault shows only in figures |
 
@@ -42,12 +41,13 @@ passes. Things are stored in vectors and referred to by index.
 |---|---|---|---|
 | `Settings` | seed, width, height (96..256), players (2..12), teams | | |
 | `Intent` | lead `River`, `Range` or `Both`; manner `Tight` or `Broad`; gapWidth; calm (0..1000) | the map's one idea | read by every stage |
-| `Node` | kind `Settlement` or `Place`, centre, player, team, growthCells | place: `Hold`, `Forward`, `Growth`, `Passage` | borders, ways, deposits |
+| `Node` | kind `Settlement` or `Place`, centre, player, team, growthCells, character of its region | place: `Hold`, `Forward`, `Growth`, `Passage` | borders, ways, deposits |
 | `Line` | kind `River` or `Range`; points; width per point; ends (`Edge`, `Line`, `Mountain`, `Open`) | `Part`, `Carry` (mines) | parts nodes; joins a line; crossings |
 | `Border` | nodes a, b; cells; state `Line`, `Narrow`, `Broad` and open width, both measured | | what pinches it |
 | `Crossing` | border, point, axis, width, kind `Bridge`, `Pass`, `Break`, `Gap` (narrow off the lines) | `Front`, `Flank`, `Link`, `Rear` | line or bodies; ways through |
 | `Way` | from, to (node or map edge), points, kind `Road`, `Path`, `Open`; long road flag | `Front`, `Flank`, `Link`, `Rear` | crossings in walking order |
-| `Mass` | kind `Mountain`, `Lake`, `Wood`, `Outcrop` (rock); cells | `Carry`, `Pinch`, `Hide` | crossing it pinches or hides; settlement |
+| `Mass` | kind `Mountain`, `Lake`, `Wood`, `Outcrop` (rock), `Marsh`; cells | `Carry`, `Pinch`, `Hide`, `Feed` | crossing it pinches or hides; settlement |
+| `Relation` | kind `feeds`, `drainsInto`, `springsFrom`, `endsAt`, `hides`, `guards`, `leadsTo`; from, to; course of a brook or none | cause | any two things |
 | `Deposit` | kind `Iron`, `Gold`, `Coal`, `Stone`; player; foot or centre | a settlement's start | carrier: `Line` or `Mass` |
 | `Plan` | the vectors above, walks, measures, draw indices, failures (empty: passed), notes | | |
 
@@ -121,6 +121,48 @@ behind a crossing, a wood of 80..200 tiles in the inner bend within 20 hides it 
 **10. Measures** (section 5), and place tasks from the ways: 3 or more meet: `Hold`; else nearer one team by 15 or more:
 `Forward`; else within 38 of a settlement: `Growth`; else `Passage`.
 
+**11. Causes and characters.** Runs once on the returned plan, after the measures. It only adds, never fails and causes
+no retry.
+
+Each kind needs and gives; a `Relation` records a met need:
+
+| Kind | Needs | Gives |
+|---|---|---|
+| River | a source and a mouth: the edge or a river, met in stages 2-3 | water for a brook's end; a bridge where a road meets it |
+| Range, mountain | nothing | mine rock, a guard to a settlement, a spring |
+| Outcrop | a range within 24, as its spur; else it is a landmark | a pinch |
+| Lake | an inflow: a spring, or a marsh. An outlet if one is in reach | a pinch, water, a brook's end |
+| Marsh | free ground | a brook to a lake |
+| Wood | water or rock within 24; else none | cover |
+| Settlement, place | a way | a way's end, a meeting |
+| Road | two ends: settlement, mine, place or edge | leads to them; a bridge over a river |
+| Bridge, pass, break, gap | a way and what it gets through | a guard to what lies behind |
+
+A water need is met by (1) a planned thing within 32, (2) a new marsh of 60..200 tiles, (3) the edge within 32. If none
+works the thing keeps its role and has no such cause. A marsh lies over 38 from settlements, 8 from every way and
+shortest walk, 16 from other closed things and off reserved ground. A brook is up to 32 long, is never two water vertices
+in a row, so it blocks nothing, and keeps 3 off deposits and crossings. So no measure changes.
+
+A *scene* is a chain that draws a brook. A map has 1, or 2 (48 apart) with A >= 30000; the rest stays calm, its relations
+only naming what the plan already holds. A chain has at most 3 relations and 1 new thing. Lakes are tried first, then
+springs of mountains and ranges with water in reach, nearest to a way first.
+
+**Character** of a region, by the first rule that fits: a settlement is `Calm`; a place where 3 ways or 2 roads meet is
+`Trodden`; 12 or more cells of contact with water or marsh make `Wet`, with rock `High` (both: `Wet` if lead is `River`,
+`High` if `Range`, else the longer contact), with wood `Shaded`; else `Calm`. The map's manner follows the lead: of `Wet`
+and `High` the one against it holds at most a quarter of the regions, those with the longest contact.
+
+| Character | Shore | Ground | Relief | Plants | Accents |
+|---|---|---|---|---|---|
+| `Calm` | smooth grass bank | grass | gentle | lone broadleaf | none |
+| `Wet` | ragged, water specks | swamp and moss patches | low, flat | bushes, dense at water | deadwood |
+| `High` | stony bank | gravel and grass-dirt | stronger ridges and hollows | sparse pine | stones |
+| `Shaded` | overgrown | dirt under trees | gentle | dense wood, ragged edge | fallen trunks, stumps |
+| `Trodden` | sand landings | earth patches, wide road | flat | cleared 4 off the way | stumps |
+
+The table is for green maps; the climate setting may restate grounds and plants. Deposits, room and ways come first: a
+character changes nothing they need.
+
 A mine needs ore on the two upper corners of its tile and road ground below, hence south feet
 ([terrain facts](../recon/generator-recon/rivers-ridges.md#2-terrain-facts-the-plan-rests-on)).
 
@@ -163,18 +205,20 @@ wąskich przejść”), then seed, players, teams, size, attempt, failures and n
 
 Drawn: rivers and lakes blue at width; ranges, mountains and outcrops grey with the mine foot line; woods green; roads
 solid, paths dashed, open contact as faint wide strokes; bridges, passes, breaks and gaps marked with their width;
-settlements as numbered discs in player colour with the growth land tinted; deposits as small symbols. Things carry
-letters. Each legend line is Polish text built from task and relations, saying what the thing is FOR here:
+settlements as numbered discs in player colour with the growth land tinted; deposits as small symbols; marshes hatched,
+brooks thin dashed blue; each region's character as a word at its node. Things carry letters. Each legend line is Polish
+text saying why the thing is there: its role from the task, then its cause from the relations (K2 has the role alone):
 
 | Thing and task | Legend pattern |
 |---|---|
-| Line `Part` | „rzeka A: dzieli graczy 1, 2 od 3, 4; przejścia B, C” |
-| Range `Carry` and `Part` | „góra D: kopalnie gracza 1, odcina go od rzeki” |
-| Crossing `Front` / `Flank` | „most B: główna droga 1–3” / „wąskie obejście z boku 1–3, dłuższe o 60 %” |
+| Line `Part` | „rzeka A: dzieli graczy 1, 2 od 3, 4; płynie ze skraju na skraj, przejścia B, C” |
+| Range `Carry` and `Part` | „góra D: kopalnie gracza 1, strzeże go od północy; jej źródło spływa do stawu G” |
+| Crossing `Front` / `Flank` | „most B: główna droga 1–3 przez rzekę A” / „wąskie obejście z boku 1–3, dłuższe o 60 %” |
 | Crossing `Rear` / `Link` | „wejście do gracza 2 od tyłu” / „łączy sojuszników 1 i 2” |
-| Place `Hold` | „plac E: zbiega się tu 3 drogi; trzymając go, zamykasz B” |
+| Place `Hold` | „plac E, wydeptany: zbiegają się tu 3 drogi; trzymając go, zamykasz B” |
 | Place `Forward`, `Growth`, `Passage` | „wysunięte miejsce drużyny 1”, „miejsce na rozbudowę gracza 2”, „droga przez plac E do F” |
-| Mass `Pinch` / `Hide` | „staw G: tworzy przesmyk H” / „las I: kryje, dokąd prowadzi przełęcz J” |
+| Mass `Pinch` / `Hide` | „staw G: tworzy przesmyk H; zasila go bagno M” / „las I: rośnie nad wodą, kryje, dokąd prowadzi przełęcz J” |
+| Marsh `Feed` | „bagno M: dzikie i mokre, zasila staw G” |
 
 Sheets, seeds 1-6 each: 2 players at 96x96, 128x128 and 192x112; 3 at 144x144; 4 (2v2) at 192x144; 5 at 160x160; 8 (free
 for all) at 256x160; 8 (4v4) at 192x192; 12 at 256x256. One thumbnail sheet of 4 players at 192x192, seeds 1-24, to judge
@@ -192,6 +236,7 @@ size stands beside the square of the nearest area.
 5. Every settlement has all its deposits on reserved ground, iron for all or none.
 6. 256x96 and 96x256 stay inside the map.
 7. A setting that fails returns `failures` filled and ends.
+8. Stage 11 leaves measures and failures as they were, and a map has no more scenes than its limit.
 
 ## 7. What goes and what stays
 
@@ -209,10 +254,7 @@ what it replaces. Files under `src/mapgen/src/`.
 | `crossings.cpp` | kept; builds only at planned spots, else the map fails |
 | `accept.cpp` | kept; the leak test compares walks |
 | `numbers.*`, `generator.json`, tool | old plan and sketch values and pictures replaced |
-| Prototype branch `feat/mapgen-core-prototype` | layout code not carried over; massifs with ore in slopes, composed coasts, mask feeding and sheets are taken at T1-T3 |
-
-From the [prototype](../recon/generator-recon/core-prototype.md): mine ground is reserved with the settlement (searching
-later is slow), the poorest settlement is bounded (rooms differed 1.4 times), woods are capped (they read as dead dark).
+| [Prototype](../recon/generator-recon/core-prototype.md) branch `feat/mapgen-core-prototype` | layout code not carried over; massifs with ore in slopes, composed coasts, mask feeding and sheets are taken at T1-T3 |
 
 Old tests on border chains, bridges, homes and `sketch_test.cpp` are rewritten or dropped with their subject; those on
 coal, water, earth, transitions, trees, quarries, mine feet and save-load must pass on the new core before the merge.
@@ -225,11 +267,14 @@ All on one branch.
 |---|---|---|---|
 | K1 | Stages 1-5 | bare sheets show lines, settlements, places, regions at all sizes; internal | 650 |
 | K2 | Stages 6-8 and 10, retry, plain Polish legend, tests | narrows, ways, tasks, measures | 800 |
-| K3 | Stage 9, sheets beside `main`'s minimaps | the owner has labelled sheets to judge | 350 |
+| K3 | Stages 9 and 11, marshes, brooks and characters drawn, causes in the legend, sheets beside `main`'s minimaps | the owner has labelled sheets to judge | 650 |
 | T1 | One simple map: plan to masks, lines with crossings, deposit search, walk comparison (no enemy walk over 10 % shorter than planned, open and with each crossing shut); old plan code deleted | same settings, same map | 750 |
 | T2 | Outlines by rank, each cell one owner; mountains with mine slopes, coal and stone | a test catches an overwrite; a legal mine at each foot | 600 |
-| T3 | Tiles, heights, ground along one lie of the land; woods and bodies dressed | the finished map matches the plan | 700 |
+| T3 | Tiles, heights, ground along one lie of the land; woods and bodies dressed; marshes, brooks and the five characters | the finished map matches the plan | 1100 |
 | T4 | All sizes and counts, result tests carried over | the owner, comparing with pictures from `main` at the same sizes and player counts, accepts; the branch merges | 350 |
+
+Scenes that need terrain means the generator lacks come as later slices, each adding its kind and relation to stage 11:
+scarps, then waterfalls with their pools (`fallsOver`), then craters.
 
 Not in the first version: the #90 barrier beyond the Frontier row, rises, filling woods, lakes at river ends, lines
 crossing or running beside each other, shared mountains, winding of ways as a setting, and measures of depth, empty
