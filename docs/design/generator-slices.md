@@ -25,7 +25,12 @@ A new design of how a map comes to be, saying plainly what is thrown away.
   named things, each with its task and its relations (what it bounds, carries, hides, leads to, which town it serves).
   Things come in a fixed order of rank: the earlier one runs freely, the later one sees it and fits itself to it (ends,
   runs along it, or meets it on purpose), with no margins to tune. What play needs, such as room for mines, ranks high, so
-  that it never gets only what is left. Terrain is drawn in the same order, and a later thing never changes an earlier one.
+  that it never gets only what is left. Terrain is drawn in the same order, and nothing is
+  ever erased to make room: a pass is in the plan before its range, which is then drawn as two ends with a gap, and a
+  bridge lies over a river that was led to it. A thing that finds no place sends the plan back, which costs nothing while
+  there is no terrain, instead of cutting into another. Each cell of the terrain has one owner, so a test can catch any
+  step that overwrites another's; a crossing over water and the transition tiles between neighbours are the only shared
+  ones.
   The plan holds no tiles and can be read, drawn with labels and rejected as a plan. Order: towns and roads, crossings, water
   through them, ranges round the roads and towns, deposits in the ranges, woods, then the use of land left over. Each
   thing is afterwards drawn as terrain to fulfil its task, and the finished map is checked against the plan.
