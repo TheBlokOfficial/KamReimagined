@@ -288,6 +288,7 @@ kr_add_tests(host
         host/input_delay_test.cpp
         host/join_check_test.cpp
         host/lobby_room_test.cpp
+        host/map_receiver_test.cpp
          host/match_start_test.cpp
         host/peer_router_test.cpp
         host/return_vote_test.cpp
@@ -304,6 +305,7 @@ kr_add_tests(content
         content/match_assembly_test.cpp
         content/campaign_kam_remake_test.cpp
         content/campaign_catalog_test.cpp
+        content/map_bundle_test.cpp
         content/map_catalog_test.cpp
         content/mp_colors_test.cpp
         content/map_locations_test.cpp
@@ -408,6 +410,7 @@ kr_add_tests(game
         game/viewpoint_test.cpp
         game/lan_room_test.cpp
         game/lobby_session_test.cpp
+        game/map_download_test.cpp
         game/dev_guest_test.cpp
         game/join_flow_test.cpp
         game/guest_start_test.cpp

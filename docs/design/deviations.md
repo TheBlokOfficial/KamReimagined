@@ -43,7 +43,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d86"></a>
 - **#86 Powrót do lobby po wynikach:** zachowuje sloty do rewanżu z nowym ziarnem (Remake: głosowanie nad zapisem albo wyjście). Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
 <a id="d87"></a>
-- **#87 Brak migracji hosta i pobierania map:** gdy host wyjdzie z gry, każdy klient dostaje automatyczny zapis meczu w uzgodnionym punkcie, z którego mecz można wznowić wczytaniem pod nowym hostem (Remake przekazuje hosta pierwszemu klientowi; nowy host za NAT bywa nieosiągalny z internetu). Mapy muszą być te same u wszystkich; pobieranie mapy od hosta (jest w Remake'u) później, poza fazami 7–8. Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
+- **#87 Brak migracji hosta, mapy od serwera dedykowanego niepobierane:** gdy host wyjdzie z gry, każdy klient dostaje automatyczny zapis meczu w uzgodnionym punkcie, z którego mecz można wznowić wczytaniem pod nowym hostem (Remake przekazuje hosta pierwszemu klientowi; nowy host za NAT bywa nieosiągalny z internetu). Mapę hosta można pobrać tylko w grze hostowanej przez gracza; przy serwerze dedykowanym mapy muszą być te same u wszystkich. Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
 <a id="d88"></a>
 - **#88 Powrót rozłączonego gracza:** odzyskuje sterowanie swoim graczem, dopóki host nie potwierdził odpadnięcia (Remake: porażka po rozłączeniu, powrót najwyżej jako obserwator). Ponieważ rozłączony gracz nie przegrywa (#98), jego gracz czeka bez rozkazów i powrót nie ma czego odwracać. Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
 <a id="d89"></a>

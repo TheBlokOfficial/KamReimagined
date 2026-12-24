@@ -21,7 +21,7 @@ namespace kr::menu {
             SetReady,    // guest; `value` 1 = ready, 0 = not ready (the opposite of the row's current state)
             Chat,        // `chatMode`, `value` = the whispered row (Whisper only), `text` = the post
             Start,       // host only: the Start button was clicked while enabled
-            DownloadMap, // the viewer clicked "Download" for the chosen map he lacks; no wire message yet
+            DownloadMap, // the viewer clicked "Download" for the chosen map they lack
             SetPassword, // host only; `text` = the room password, empty removes it
             SetSave      // owner only; `text` = the chosen save's offered name
         };

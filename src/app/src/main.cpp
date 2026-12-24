@@ -70,6 +70,7 @@ int main(int argc, char** argv) {
         paths.dataDir = installDir / "data";
         paths.mapsDir = installDir / "Maps";
         paths.mapsMpDir = installDir / "MapsMP";
+        paths.mapsDlDir = installDir / "MapsDL";
         paths.campaignsDir = installDir / "Campaigns";
         paths.settingsPath = installDir / "settings.json";
         paths.savesDir = installDir / "Saves";

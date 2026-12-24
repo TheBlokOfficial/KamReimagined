@@ -54,6 +54,8 @@ namespace kr::game {
         constexpr std::size_t kClickOrdinal = 9;     // sfxClick in sounds.dat
         constexpr std::uint32_t kLocationText = 561; // "Location %d", as the lobby's Setup panel names them
         constexpr std::uint32_t kWaitingText = 577;  // "Waiting for players:", while the start loads
+        constexpr std::uint32_t kMapUnreadableText = 630; // "An error has occurred while parsing the file %s"
+        constexpr std::uint32_t kMapNotFoundText = 638;   // "Map not found: %s"
         constexpr std::uint32_t kLostConnectionText = 739; // "%s lost connection"
         constexpr std::uint32_t kReconnectedText = 741;    // "%s has reconnected"
         constexpr std::uint32_t kHostDroppedText = 752;    // "The host dropped %s from the game"
@@ -126,7 +128,8 @@ namespace kr::game {
           m_sprites(std::move(sprites)) {
         // Saves store map paths relative to these folders; fixing them now keeps the stored form and its
         // resolution independent of the working directory at save and at load time.
-        for (std::filesystem::path* root : {&m_paths.mapsDir, &m_paths.mapsMpDir, &m_paths.campaignsDir}) {
+        for (std::filesystem::path* root :
+             {&m_paths.mapsDir, &m_paths.mapsMpDir, &m_paths.campaignsDir, &m_paths.mapsDlDir}) {
             std::error_code error;
             const std::filesystem::path absolute = std::filesystem::absolute(*root, error);
             if (!error) {
@@ -600,7 +603,7 @@ namespace kr::game {
             m_chatLog.clear();
             const menu::LobbyPlayers& players = m_menu->lobbyPlayers();
             const menu::LobbySlot& own = players.slots[static_cast<std::size_t>(players.myRow)];
-            m_lobby.emplace(m_mpMaps.maps(), m_ui->texts().text(kLocationText), roomEntropy(), own.name,
+            m_lobby.emplace(m_lobbyMaps, m_ui->texts().text(kLocationText), roomEntropy(), own.name,
                             static_cast<std::uint32_t>(own.flagSprite), drawPlatformEntropy,
                             &m_assets.importData);
             if (const std::optional<std::string> failure = startHosting(request.port, request.serverName)) {
@@ -989,6 +992,7 @@ namespace kr::game {
             m_devGuest.emplace(m_lobby->room(), LobbySession::kRoomPeer);
             m_router->addStandIn(m_devGuest->roomEnd(), DevGuest::kGuestPeer);
         }
+        m_router->offerMapDownloads([this](std::string_view key) { return findLobbyMap(m_lobbyMaps, key); });
         m_router->addEndpoint(*m_listener);
         m_hostBeacon.emplace(net::openBeaconSender());
         if (!m_hostBeacon->instanceId()) {
@@ -1069,9 +1073,10 @@ namespace kr::game {
             m_passwordShown = false;
             m_chatLog.clear();
             m_remote.emplace(
-                std::move(link), m_mpMaps.maps(), m_ui->texts().text(kLocationText),
+                std::move(link), m_lobbyMaps, m_ui->texts().text(kLocationText),
                 [](const content::MapEntry& map) { return content::mapContentHash(map); },
                 &m_assets.importData);
+            m_remote->enableMapDownloads(mapDownloadTarget());
             const std::string address = m_joinTarget.address;
             m_menu->showLobby(menu::LobbyRole::Guest,
                               {.serverName = address + ":" + std::to_string(m_joinTarget.port),
@@ -1203,6 +1208,11 @@ namespace kr::game {
         const auto rosterVersion = m_remote->rosterVersion();
         std::vector<LobbyEvent> events = m_remote->poll();
         const std::optional<RemoteLobby::GuestAbort> abort = m_remote->takeAbort();
+        // Listed before the pages below, one of which may choose it.
+        if (std::optional<content::MapEntry> installed = m_remote->takeInstalled()) {
+            m_menu->addLobbyMap(*installed);
+            content::putMapEntry(m_lobbyMaps, *std::move(installed));
+        }
         for (LobbyEvent& event : events) {
             if (auto* players = std::get_if<menu::LobbyPlayers>(&event)) {
                 const bool syncing = std::exchange(m_syncingRemoteRoster, false);
@@ -1210,6 +1220,14 @@ namespace kr::game {
             } else if (const auto* line = std::get_if<LobbyChat>(&event)) {
                 addLobbyChatLine(*line);
             }
+        }
+        if (const MapDownload& download = m_remote->mapDownload();
+            download.status == MapDownloadStatus::Failed && download.attempt != m_failedDownload) {
+            m_failedDownload = download.attempt;
+            // A whole transfer that does not install is a bad file; without one the host had no map to send.
+            const std::uint32_t text =
+                download.error == content::MapInstallError::None ? kMapNotFoundText : kMapUnreadableText;
+            addLobbySystemLine(m_ui->texts().text(text, m_remote->players().mapName));
         }
         // Turns that follow MatchBegin in the same batch, or precede it, wait in the match from here on.
         passTurnsToMatch();
@@ -1258,7 +1276,7 @@ namespace kr::game {
 
     void Shell::startGuestMatch(const net::MatchSnapshot& snapshot) {
         GuestLoad load = loadGuestStart(
-            *m_remote->start(), snapshot, m_remote->self(), m_mpMaps.maps(),
+            *m_remote->start(), snapshot, m_remote->self(), m_remote->maps(),
             [](const content::MapEntry& map) { return content::mapContentHash(map); }, m_assets.sim,
             m_assets.importData, m_rulesFingerprint, m_log);
         if (!load.match) {
@@ -1279,6 +1297,7 @@ namespace kr::game {
 
     void Shell::dropLobby() {
         m_syncingRemoteRoster = false;
+        m_failedDownload = 0;
         m_hostBeacon.reset();
         m_join.reset();
         m_passwordShown = false;
@@ -1343,12 +1362,30 @@ namespace kr::game {
         m_lobby->syncState();
     }
 
+    MapDownloadTarget Shell::mapDownloadTarget() const {
+        return {.directory = m_paths.mapsDlDir,
+                .rules = {.tiles = m_assets.importData.tileDefinitions,
+                          .houses = m_assets.sim.houseTypes,
+                          .units = m_assets.sim.unitDefinitions.types,
+                          .wares = m_assets.sim.wares,
+                          .fieldStages = m_assets.sim.fieldStages,
+                          .playerColors = m_assets.importData.playerColors,
+                          .houseMaxHealth = m_assets.sim.unitDefinitions.houseMaxHealth},
+                .languageChain = m_ui->languageChain()};
+    }
+
     void Shell::openMenu() {
         const bool firstMenu = !m_menu;
         m_discovery.reset();
         dropLobby(); // it reads the catalogue rescanned below
         const std::span ownMapColors{m_assets.importData.playerColors};
         m_mpMaps = content::MapCatalog::scan(m_paths.mapsMpDir, m_ui->languageChain(), ownMapColors);
+        const content::MapCatalog downloads =
+            content::MapCatalog::scan(m_paths.mapsDlDir, m_ui->languageChain(), ownMapColors);
+        m_lobbyMaps = m_mpMaps.maps();
+        for (const content::MapEntry& map : downloads.maps()) {
+            content::putMapEntry(m_lobbyMaps, map);
+        }
         m_menu.emplace(m_ui->assets(), m_ui->texts(),
                        content::MapCatalog::scan(m_paths.mapsDir, m_ui->languageChain(), ownMapColors),
                        m_mpMaps, m_assets.importData, m_assets.mapPreviewRules, m_settings.menu, m_settings,
@@ -1358,6 +1395,9 @@ namespace kr::game {
                        m_ui->campaignFolders(), m_options.unlockCampaigns,
                        data::areaAccess(m_assets.maturity, playerMode()), !playerMode(), m_chatLog, m_log);
         m_menu->useExternalLobby();
+        for (const content::MapEntry& map : downloads.maps()) {
+            m_menu->addLobbyMap(map);
+        }
         // A rebuilt menu keeps its screen, which may be the one whose frame asked for the rebuild.
         if (firstMenu) {
             m_stack.replaceBottom(std::make_unique<MenuScreen>(MenuScreen::Calls{

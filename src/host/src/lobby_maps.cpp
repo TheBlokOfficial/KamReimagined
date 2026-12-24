@@ -1,3 +1,4 @@
+#include <kr/content/map_bundle.hpp>
 #include <kr/content/match_assembly.hpp>
 #include <kr/content/mp_colors.hpp>
 #include <kr/host/lobby_maps.hpp>
@@ -15,6 +16,15 @@ namespace kr::host {
         }
         const auto found = std::ranges::find(maps, key, &content::MapEntry::name);
         return found == maps.end() ? nullptr : &*found;
+    }
+
+    const content::MapEntry* findLobbyMap(std::span<const content::MapEntry> maps, std::string_view key,
+                                          std::uint32_t hash) {
+        if (key.empty()) {
+            return nullptr;
+        }
+        const content::MapEntry* downloaded = findLobbyMap(maps, content::downloadedMapName(key, hash));
+        return downloaded != nullptr ? downloaded : findLobbyMap(maps, key);
     }
 
     std::vector<std::uint8_t> humanLocations(const content::MapEntry& map) {
@@ -56,7 +66,7 @@ namespace kr::host {
     std::optional<content::MatchRequest> lobbyMatchRequest(const net::MatchStart& start, net::PeerId self,
                                                            std::span<const content::MapEntry> maps,
                                                            const MapHashLookup& mapHash) {
-        const content::MapEntry* map = findLobbyMap(maps, start.mapKey);
+        const content::MapEntry* map = findLobbyMap(maps, start.mapKey, start.mapHash);
         if (map == nullptr) {
             return std::nullopt;
         }

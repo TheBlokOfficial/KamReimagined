@@ -85,6 +85,9 @@ namespace kr::menu {
         // A line of the lobby itself (no sender), e.g. why a start was abandoned; nothing while closed.
         void addSystemLine(ui::UiTree& tree, std::string line);
 
+        // Adds a map to the setup panel's list, replacing the one of the same name.
+        void addMap(ui::UiTree& tree, const content::MapEntry& map) { m_setupPanel->addMap(tree, map); }
+
         // The requests queued by update() since the last call, in the order asked; always empty offline.
         [[nodiscard]] std::vector<LobbyRequest> takeRequests() noexcept {
             return std::exchange(m_requests, {});

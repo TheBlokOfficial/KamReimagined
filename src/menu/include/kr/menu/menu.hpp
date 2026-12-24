@@ -166,6 +166,8 @@ namespace kr::menu {
             m_lobby.addChatLine(m_tree, senderRow, mode, target, text);
         }
         void addLobbySystemLine(std::string line) { m_lobby.addSystemLine(m_tree, std::move(line)); }
+        // Adds a multiplayer map to the lobby's list, replacing the one of the same name.
+        void addLobbyMap(const content::MapEntry& map) { m_lobby.addMap(m_tree, map); }
         [[nodiscard]] const LobbyPlayers& lobbyPlayers() const noexcept { return m_lobby.players(); }
 
         // From now on the server list's Host opens the lobby in external mode and update() reports it with

@@ -183,6 +183,10 @@ namespace kr::host {
         // it: the match runs on that machine, so its owner has to stay the host's own player.
         void setPromoteAllowed(bool allowed) noexcept { m_promoteAllowed = allowed; }
 
+        // Tells the peers, in LobbyState::mapsOffered, that a peer lacking the room's map can fetch it from
+        // this machine (false until set). Broadcasts a change while the room is open.
+        void setMapsOffered(bool offered);
+
         // Replaces the offered names in display order and broadcasts changes while the room is open.
         // Empty and overlong names are ignored, and only the first net::kMaxOfferedSaves valid names are
         // kept.

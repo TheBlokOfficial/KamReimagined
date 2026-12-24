@@ -35,6 +35,10 @@ namespace kr::menu {
         bool muted = false;              // the viewer muted this human: the flag is dimmed, his chat dropped
     };
 
+    // What the viewer's Setup panel offers while they lack the chosen map: the "Download" button, the
+    // progress bar of a running download, or neither when the room sends no maps.
+    enum class MapDownloadView : std::uint8_t { Button, Bar, None };
+
     // The players panel as a view of this model. `slots` are in display order (host first, spectators
     // last): the panel never reorders them.
     struct LobbyPlayers {
@@ -56,6 +60,10 @@ namespace kr::menu {
         std::vector<std::string> locationNames;
         // The name of the map the room has chosen, empty without one; it names a map the viewer lacks.
         std::string mapName;
+        // The name of the viewer's own map for it, which differs from mapName for a downloaded copy; empty
+        // when they have none.
+        std::string heldMapName;
+        MapDownloadView mapDownload = MapDownloadView::Button;
         std::string saveName;                  // the selected save's name, empty in map mode
         std::vector<std::string> offeredSaves; // names in host display order
         // The room's game speed step, 0..kLobbySpeedSteps (the multiplier is 1 + step / 10).
