@@ -31,6 +31,9 @@ design in [map-generator.md](map-generator.md).
   that is only the contour of a noise. A sea has a coast with bays, headlands and a direction; a ground area is composed
   with what stands on and beside it, wide on one side and absent on another; a meadow is a place with edges, not what is
   left over.
+- **The middle is where armies manoeuvre.** Between the settlements lie places worth holding: narrows that guard several
+  ways, with a way round each of them. An open field with nothing to hold is as dead as an unused corner, and a map whose
+  only narrows are the entrances to the settlements has no tactics.
 - **No dead ground.** Open land is there for a town to grow into or for troops to pass through. A stretch that is neither
   belongs to a massif, a sea or a deep wood, or the map is smaller. The land a town can grow into has natural bounds and
   is of similar size for every player.

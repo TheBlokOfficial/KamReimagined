@@ -25,10 +25,12 @@ A new design of how a map comes to be, saying plainly what is thrown away.
   The plan holds no tiles and can be read, drawn with labels and rejected as a plan. Order: towns and roads, crossings, water
   through them, ranges round the roads and towns, deposits in the ranges, woods, then the use of land left over. Each
   thing is afterwards drawn as terrain to fulfil its task, and the finished map is checked against the plan.
-- Unknown land, on some maps and of lower priority: between leaving one's own land and reaching the enemy's lies a stretch
-  that belongs to nobody, with several ways on and more than one entrance to a settlement, where ranges and woods hide
-  which is which until scouts have been there. Other maps let the players' lands meet directly. The rule against dead
-  ground does not count such land as dead.
+- A middle worth fighting over, of high priority: the land between the settlements is a net of a few open places joined by
+  narrows, with loops, not a field and not a corridor. Holding a narrow there counts, because it shuts one way, covers
+  others and forces the enemy round; no single narrow shuts everything. A settlement has more than one entrance, one of
+  them reached from behind by the longer way, and there is depth between the last narrow and the first houses. Ranges and
+  woods hide where a way leads. Measured on the plan: for every narrow, how much longer the enemy's march gets when it is
+  held, and whether a way round is left. Small maps may let the players' lands meet directly.
 - Crossings before rivers: the spot, direction and width of a crossing are fixed with the way it serves, and the river or
   ridge is then drawn through those spots, straight and narrow for a few tiles there. The prototype still picks crossings
   on a finished river.
