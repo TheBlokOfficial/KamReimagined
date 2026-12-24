@@ -243,7 +243,7 @@ namespace kr::mapgen::detail {
     void shapeWater(const Context& context, Content& content);
     // Fits the finished shores to each other: dry ground near water rises gently from its level, and no
     // water vertex stands above a dry neighbour. Takes the final vertex kinds and the bridge tiles.
-    void settleShores(const Context& context, Content& content);
+    void settleShores(const Context& context, const Masks& masks, Content& content);
     // The ground and tiles of the river crossings: a bridge with its paved ends, or a level causeway,
     // each with a worn track.
     void paveCrossings(const Context& context, const Plan& plan, Content& content);

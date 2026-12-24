@@ -391,12 +391,18 @@ namespace kr::mapgen::detail {
         // A tile dug out becomes the stand for the stone north of it while the corners it shares with
         // that stone are still partly raised. The hill therefore climbs gently from the south and from
         // its flanks, where a steeper face would be too steep to stand under; it may drop sharply north.
-        constexpr std::int32_t kStep = 16; // map height units from one vertex to the next
+        // The ground may climb the same way, so the two together are held to less than a step that stops
+        // walking.
+        constexpr std::int32_t kStep = 16;       // map height units from one vertex to the next
+        constexpr std::int32_t kWithGround = 18; // the same, the climb of the ground included
         for (std::int32_t y = side - 2; y >= 0; --y) {
             const auto limit = [&](std::int32_t x, std::int32_t from, std::int32_t row) {
                 if (from >= 0 && from < side) {
-                    lift[cell(side, x, y)] =
-                        std::min(lift[cell(side, x, y)], lift[cell(side, from, row)] + kStep);
+                    const std::size_t here = cell(side, x, y);
+                    const std::size_t there = cell(side, from, row);
+                    const std::int32_t climb = content.under[here] - content.under[there];
+                    lift[here] =
+                        std::min(lift[here], std::max(lift[there] + std::min(kStep, kWithGround - climb), 0));
                 }
             };
             for (std::int32_t x = 0; x < side; ++x) {

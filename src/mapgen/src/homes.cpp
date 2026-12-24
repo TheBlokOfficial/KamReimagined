@@ -25,13 +25,16 @@ namespace kr::mapgen::detail {
         constexpr std::array<std::size_t, 3> kCoalShares{21, 43, 70};
         constexpr std::int32_t kStoneRagged = 14; // tenths of a vertex an outcrop's outline may stray
         constexpr std::int32_t kLongestRun = 3;   // tiles of an outcrop's outline in one straight line
-        constexpr std::int32_t kBareGap = 2;      // vertices an outcrop keeps from the coal's earth
-        constexpr std::int32_t kStrayPercent = 2; // of a field's coal, in lone tiles beside it
-        constexpr std::int32_t kMaxFields = 4;    // of coal per player
-        constexpr std::int32_t kSeedsTried = 8;   // per coal field, before the roomiest is taken
-        constexpr std::int32_t kFar = 100000;     // tenths of a tile, for ground that cannot be walked to
-        constexpr std::int32_t kEvenRounds = 6;   // of laying all coal again until the amounts agree
-        constexpr std::int32_t kBeltRock = 4;     // tiles of ore rock from coal that earth runs up to
+        // The fewest vertices between stone and water: with less, no ring of grass fits beside the shore.
+        constexpr std::int32_t kLeastBankGap = 3;
+        constexpr std::int32_t kBareGap = 2;        // vertices an outcrop keeps from the coal's earth
+        constexpr std::int32_t kStrayPercent = 2;   // of a field's coal, in lone tiles beside it
+        constexpr std::int32_t kSpreadPercent = 95; // of its planned tiles that a field covers at least
+        constexpr std::int32_t kMaxFields = 4;      // of coal per player
+        constexpr std::int32_t kSeedsTried = 8;     // per coal field, before the roomiest is taken
+        constexpr std::int32_t kFar = 100000;       // tenths of a tile, for ground that cannot be walked to
+        constexpr std::int32_t kEvenRounds = 6;     // of laying all coal again until the amounts agree
+        constexpr std::int32_t kBeltRock = 4;       // tiles of ore rock from coal that earth runs up to
 
         std::uint8_t byte(std::int32_t value) {
             return static_cast<std::uint8_t>(std::clamp(value, 0, 150));
@@ -157,8 +160,20 @@ namespace kr::mapgen::detail {
                 // Tiles short of the amount, then how far the outline is from broken up.
                 std::pair<std::int32_t, std::int32_t> flaw{tiles + 1, 0};
                 bool roomy = false; // some seed had room for the whole amount
-                // A cramped start takes a narrower gap rather than less stone, but never none.
-                for (m_apart = 3; m_apart > 0 && !roomy; --m_apart) {
+                // A cramped start takes narrower gaps rather than less stone, but never none: first to other
+                // deposits and rock, then to water.
+                std::vector<std::pair<std::int32_t, std::int32_t>> gaps; // to rock, to water
+                for (std::int32_t bank = m_context.numbers.stone.bankGap; bank >= kLeastBankGap; --bank) {
+                    for (std::int32_t apart = 3; apart > 0; --apart) {
+                        gaps.emplace_back(apart, bank);
+                    }
+                }
+                for (const auto& [apart, bank] : gaps) {
+                    if (roomy) {
+                        break;
+                    }
+                    m_apart = apart;
+                    m_bankGap = bank;
                     std::vector<std::pair<std::int32_t, std::int32_t>> seeds; // penalty, vertex
                     for (std::int32_t draw = 0; draw < 4000 && seeds.size() < 40; ++draw) {
                         const std::int32_t dx = random.signedRange(reach);
@@ -445,7 +460,7 @@ namespace kr::mapgen::detail {
                 // An outcrop on the coal's earth would stand between the coal and its mountain, and stone
                 // lies in grass, which needs room between it and that earth or a bank.
                 if (maskWithin(m_masks.bare, x, y, kBareGap, 1) ||
-                    maskWithin(m_masks.barrier, x, y, m_context.numbers.stone.bankGap - 1, kWater) ||
+                    maskWithin(m_masks.barrier, x, y, m_bankGap - 1, kWater) ||
                     clearance(x, y) < 22 + (m_shape.sample(x, y).toInt() - 128) * 28 / 128) {
                     return false;
                 }
@@ -515,7 +530,8 @@ namespace kr::mapgen::detail {
                 }
                 const std::size_t i = cell(m_side, x, y);
                 const std::int32_t own = m_fromStart[at(player)][i];
-                const std::int32_t stop = 3 + std::clamp((m_ragged.sample(x, y).toInt() - 128) / 20, 0, 3);
+                const std::int32_t stop =
+                    3 + (m_unevenGap ? std::clamp((m_ragged.sample(x, y).toInt() - 128) / 20, 0, 3) : 0);
                 if (m_gap[i] < stop || own == kUnreached || own > kNearby * 10 ||
                     std::min(mineWalk(player, 0, i), mineWalk(player, 1, i)) < tendency.nearest * 10) {
                     return false;
@@ -649,12 +665,25 @@ namespace kr::mapgen::detail {
                     }
                     return laid;
                 };
-                std::int32_t laid = lay(tendency.parts);
-                // Where a further field found no room, the first takes it all.
-                if (tendency.parts > 1 && laid * 100 < quota * 98) {
+                const auto enough = [&](std::int32_t laid) { return laid * 100 >= quota * 98; };
+                const auto again = [&](std::int32_t parts) {
                     m_content = content;
                     m_masks = masks;
-                    laid = lay(1);
+                    return lay(parts);
+                };
+                std::int32_t laid = lay(tendency.parts);
+                // Where a further field found no room, the first takes it all.
+                if (tendency.parts > 1 && !enough(laid)) {
+                    laid = again(1);
+                }
+                // A cramped start gives up the uneven gap to rock and water rather than its coal.
+                if (!enough(laid)) {
+                    m_unevenGap = false;
+                    laid = again(tendency.parts);
+                    if (tendency.parts > 1 && !enough(laid)) {
+                        laid = again(1);
+                    }
+                    m_unevenGap = true;
                 }
                 return laid;
             }
@@ -1173,7 +1202,10 @@ namespace kr::mapgen::detail {
                         around(t, [&](std::size_t n) { pending.push_back(n); });
                     }
                 };
-                while (!open.empty() && units < target - strays) {
+                // A player's coal is also held to a number of tiles, which a body of few thin spots misses
+                // although it holds its share. It grows on, and is thinned to its share below.
+                const auto leastTiles = at(tiles * kSpreadPercent / 100);
+                while (!open.empty() && (units < target - strays || laid.size() < leastTiles)) {
                     const std::int32_t vertex = open.top().second;
                     open.pop();
                     body.push_back(vertex);
@@ -1578,7 +1610,9 @@ namespace kr::mapgen::detail {
             Masks& m_masks;
             Content& m_content;
             std::int32_t m_side;
-            std::int32_t m_apart = 3; // vertices an outcrop keeps from coal and other rock
+            std::int32_t m_apart = 3;   // vertices an outcrop keeps from coal and other rock
+            std::int32_t m_bankGap = 0; // vertices an outcrop keeps from water
+            bool m_unevenGap = true;    // whether coal stops short of rock and water by uneven distances
             core::ValueNoise m_shape;
             core::ValueNoise m_ragged;             // how far coal stops short of rock
             std::vector<std::int32_t> m_clearance; // per vertex, from keepOffStamps()

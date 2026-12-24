@@ -144,7 +144,7 @@ namespace kr::mapgen::detail {
         }
     }
 
-    void settleShores(const Context& context, Content& content) {
+    void settleShores(const Context& context, const Masks& masks, Content& content) {
         const std::int32_t side = context.side();
         const std::size_t vertices = content.kind.size();
         // A bridge's deck keeps the heights it was built with.
@@ -186,8 +186,10 @@ namespace kr::mapgen::detail {
             const std::int32_t floor =
                 level[i] + (out > 0 ? 2 : 1) - std::max(away[i] - kNoDitch, 0) * kBankFall / 10;
             std::int32_t height = std::max(under, floor);
-            // Mountains keep their shape, and level mine fronts their level.
-            if (!isMount(content.kind[i]) && content.pinned[i] == 0) {
+            // Mountains keep their shape, and level mine fronts their level. An outcrop of stone only lies on
+            // the ground and moves with it: left standing, it would grow too steep to quarry.
+            const bool mountain = isMount(content.kind[i]) && masks.barrier.values[i] == kRock;
+            if (!mountain && content.pinned[i] == 0) {
                 height = std::min(height, level[i] + kBankRise + out * kBankRise / 10);
             }
             const std::int32_t change = std::clamp(height, 0, kTop) - under;
@@ -196,12 +198,13 @@ namespace kr::mapgen::detail {
             moved[i] = change;
         }
 
-        // A mountain rises with the ground beside it. A tile of mountain and soft ground is shut only by
-        // the step between them, and filling a ditch at its foot would open a way through the barrier.
+        // A mountain that is a barrier rises with the ground beside it. A tile of mountain and soft ground is
+        // shut only by the step between them, and filling a ditch at its foot would open a way through the
+        // barrier.
         for (std::int32_t y = 0; y < side; ++y) {
             for (std::int32_t x = 0; x < side; ++x) {
                 const std::size_t i = cell(side, x, y);
-                if (!isMount(content.kind[i]) || deck[i] != 0) {
+                if (!isMount(content.kind[i]) || masks.barrier.values[i] != kRock || deck[i] != 0) {
                     continue;
                 }
                 std::int32_t rise = 0;

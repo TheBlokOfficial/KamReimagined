@@ -46,7 +46,7 @@ namespace kr::mapgen {
     struct StoneNumbers {
         // Percent of an outcrop's tiles at stages 1 to 5; their sum is 100.
         std::array<std::int32_t, 5> stageShares{};
-        std::int32_t bankGap = 0; // the fewest vertices from stone to water that it may not undercut
+        std::int32_t bankGap = 0; // vertices from stone to water; a cramped start may get fewer
     };
 
     // Where a player's coal lies and how much of it is enough.
