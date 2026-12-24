@@ -686,27 +686,38 @@ namespace kr::mapgen::detail {
                 const auto earthOrCobble = [&](std::size_t i) {
                     return m_content.kind[i] == dirt || m_content.kind[i] == cobble;
                 };
+                // Puts earth on every plain tile round a vertex, where that can be done.
+                const auto bare = [&](std::size_t vertex) {
+                    bool fits = inland(vertex);
+                    forPlainTiles(vertex, [&](const std::array<std::size_t, 4>& at) {
+                        for (const std::size_t i : at) {
+                            fits = fits && (earthOrCobble(i) ? sandless(i) : inland(i));
+                        }
+                    });
+                    if (!fits) {
+                        return false;
+                    }
+                    forPlainTiles(vertex, [&](const std::array<std::size_t, 4>& at) {
+                        for (const std::size_t i : at) {
+                            if (!earthOrCobble(i)) {
+                                m_content.kind[i] = m_content.ground[i] = dirt;
+                            }
+                            m_bare[i] = 1;
+                        }
+                    });
+                    return true;
+                };
                 for (const std::vector<std::size_t>& run : m_content.paving) {
                     for (const std::size_t vertex : run) {
-                        bool fits = inland(vertex);
-                        forPlainTiles(vertex, [&](const std::array<std::size_t, 4>& at) {
-                            for (const std::size_t i : at) {
-                                fits = fits && (earthOrCobble(i) ? sandless(i) : inland(i));
-                            }
-                        });
-                        if (!fits) {
+                        if (!bare(vertex)) {
                             break;
                         }
-                        forPlainTiles(vertex, [&](const std::array<std::size_t, 4>& at) {
-                            for (const std::size_t i : at) {
-                                if (!earthOrCobble(i)) {
-                                    m_content.kind[i] = m_content.ground[i] = dirt;
-                                }
-                                m_bare[i] = 1;
-                            }
-                        });
                         m_content.kind[vertex] = m_content.ground[vertex] = cobble;
                     }
+                }
+                // Earth that runs off a bridge meets the deck's paving, so no grass may lie beside it.
+                for (const std::size_t vertex : m_content.wornEnds) {
+                    bare(vertex);
                 }
             }
             // Away from hard ground, moves vertices towards grass until every tile has a transition. Rims
