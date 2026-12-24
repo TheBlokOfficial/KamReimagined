@@ -4,6 +4,10 @@ What the generator's queued slices cover; the order and state are in [status.md]
 slice. All follow the [guiding idea](generator-idea.md). Screenshots named here lie in `screenshots/generator/`, kept out
 of git; they show faults or craft, never templates.
 
+A slice that draws something first reads that element's rules and best pictures in the pattern book,
+`screenshots/inspiration/README.md` (157 graded views of hand-made maps by tag; `sources.csv` names the map and the place
+of each, so exact tiles and heights can be read from the file).
+
 ## Pencil plan
 
 The design and a first picture of the new core: a plan of the map as named things with tasks and relations, before any
@@ -65,6 +69,8 @@ usable parts: massifs with ore in their slopes, composed coasts, masks fed to th
 - Ground and relief share one lie of the land: long ridges and hollows with a direction through a whole region, and grass,
   earth and roads that follow it. A hint, not a rule: gentler round a start, though never flat, rougher where nobody
   builds.
+- A river may dry out before it reaches the water it was heading for: it splits into thin tongues in the sand, and its dry
+  bed goes on as hollows along the same course down to the lake.
 - Bridges look used and grown over: the deck is dented unevenly and never one smooth slab, cobbles are broken by earth and
   worn grass, with a few pebbles and mushrooms, and bushes, dead trees or boulders stand at its corners. A wide river gets
   a long bridge with four piers whose whole deck forms an arch. The first row of water behind such a bridge follows the
