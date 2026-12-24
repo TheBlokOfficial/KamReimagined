@@ -77,6 +77,10 @@ namespace kr::data {
     // The map editor page's lists: single-player, multiplayer, downloaded maps.
     inline constexpr std::size_t kEditorMapKindCount = 3;
 
+    // The player name of an install nobody has named. Every such install sends it, so a lobby numbers a
+    // clash of it instead of refusing the join.
+    inline constexpr const char* kDefaultPlayerName = "NoName";
+
     // What the menu pages reopen on. Maps are identified by their folder name.
     struct MenuMemory {
         int mapRadio = 0;                                    // 0..kMapRadioCount-1
@@ -84,7 +88,7 @@ namespace kr::data {
         std::string lastSave;     // name (file stem) of the save last loaded; the Load page selects it
         std::string lastCampaign; // folder name of the campaign selected last on the Campaigns page
         // The server-list page's fields, with Remake's defaults (a visible default server name of our own).
-        std::string playerName = "NoName";
+        std::string playerName = kDefaultPlayerName;
         std::string serverName = "KaM Reimagined Server";
         std::string serverPort = "56789";
         std::string findAddress = "127.0.0.1";

@@ -112,8 +112,9 @@ namespace kr::host {
     // a JoinPolicy (without one, and without acceptAnyBuild(), every joiner is refused as WrongVersion), a
     // different build label or a player build with a dirty or unknown label is JoinRefused{WrongVersion}, a
     // different fingerprint JoinRefused{DataFiles}; then a full room (no open slot, or as many humans seated
-    // as setPlayerLimit allows) is RoomFull and a name already seated NameTaken. A refused peer is sent the
-    // refusal and handed to takeDropped().
+    // as setPlayerLimit allows) is RoomFull and a name already seated NameTaken, except the default name
+    // (data::kDefaultPlayerName), which is seated numbered from 2 ("NoName 2"); the joiner reads its name
+    // from its slot in the state. A refused peer is sent the refusal and handed to takeDropped().
     class LobbyRoom {
     public:
         // `owner` is the peer that owns the room; it still has to be added and join. Without one (a server

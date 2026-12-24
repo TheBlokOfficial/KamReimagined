@@ -1,4 +1,5 @@
 #include <kr/core/random.hpp>
+#include <kr/data/settings.hpp>
 #include <kr/host/lobby_room.hpp>
 #include <kr/net/beacon_codec.hpp>
 #include <kr/sim/house.hpp>
@@ -323,15 +324,24 @@ namespace kr::host {
             refuseJoin(peer, net::JoinRefusedReason::RoomFull);
             return false;
         }
-        if (std::ranges::any_of(m_state.slots, [&](const LobbySlotState& slot) {
-                return isHuman(slot) && slot.name == joining.name;
-            })) {
+        const auto taken = [this](std::string_view name) {
+            return std::ranges::any_of(m_state.slots, [&](const LobbySlotState& slot) {
+                return isHuman(slot) && slot.name == name;
+            });
+        };
+        // Nobody chose the default name, so two players who both have it did not ask to be told apart by
+        // hand: the later one is numbered. The room's state carries the name, so everybody sees the same.
+        std::string name = joining.name;
+        for (int number = 2; joining.name == data::kDefaultPlayerName && taken(name); ++number) {
+            name = joining.name + " " + std::to_string(number);
+        }
+        if (taken(name)) {
             refuseJoin(peer, net::JoinRefusedReason::NameTaken);
             return false;
         }
         *open = LobbySlotState{.kind = LobbySlotKind::Human,
                                .peer = peer,
-                               .name = joining.name,
+                               .name = std::move(name),
                                .flag = joining.flag,
                                .ready = peer == m_owner};
         if (m_save) {
