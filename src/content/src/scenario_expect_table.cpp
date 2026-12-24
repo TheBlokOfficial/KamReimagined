@@ -596,6 +596,21 @@ namespace kr::content {
             }
         }
 
+        void groupNoShots(C& c) {
+            const auto& since = c.entry.group.noShotsSince;
+            if (!since) {
+                return;
+            }
+            c.world.projectiles().forEachAlive(
+                [&](sim::EntityId<sim::Projectile>, const sim::Projectile& shot) {
+                    if (shot.fireTick > *since &&
+                        std::ranges::find(c.track.shooters, shot.shooter) != c.track.shooters.end()) {
+                        c.add(c.subject + "a shot fired at tick " + std::to_string(shot.fireTick) +
+                              ", expected none after " + std::to_string(*since));
+                    }
+                });
+        }
+
         void unitCondition(C& c) {
             const ScenarioUnitExpect& w = c.entry.unit;
             if (!seen(c, w.condition || w.conditionMin || w.conditionMax, "has no condition")) {
@@ -988,6 +1003,7 @@ namespace kr::content {
                      });
              }},
             {"projectilesMin", kGroup, parseInt<g, &GE::projectilesMin, 1>, groupProjectiles},
+            {"noShotsSince", kGroup, parseInt<g, &GE::noShotsSince>, groupNoShots},
             {"canOrderWalk", kGroup, parseCanOrderWalk, groupCanOrderWalk},
             {"unitsPerRow", kGroup, parseInt<g, &GE::unitsPerRow, 1>,
              [](C& c) {
