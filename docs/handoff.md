@@ -1,23 +1,26 @@
-# Handover: map generator, a new core
+# Handover: map generator, the pencil plan
 
-Resume phrase: "generator: rdzeń".
+Resume phrase: "generator: ołówek".
 
-**Start with.** 11.6n, then 11.6h, then 11.6m; what each covers is in
-[generator-slices.md](design/generator-slices.md). For 11.6m the owner's verdict: the generator looks after openings,
-balance and distances, but nobody designs what a player meets on the way, and mending details will not cure it. The
-orchestrator's proposal, accepted: replace the plan, the sketch, the placing of mountains and rivers and the painting of
-ground; keep tiles and transitions, bridges, relief and water, the rules of mines and deposits, acceptance and the
-measurements of hand-made maps. The map shown at thumbnail size should read at first sight.
+**Start with.** 11.6m: rework [generator-core.md](design/generator-core.md) by the scope in
+[generator-slices.md](design/generator-slices.md#pencil-plan), have it reviewed, then labelled sketches for the owner.
+The owner judges ideas on the sketches before any terrain is drawn, and asked for this as the first work of the session.
 
-**Models.** Kept out of git in `screenshots/generator/`: the owner's screenshots `owner-*`, and the sheets
-`character-handmade.png`, `character-closeup.png`, `scarps-handmade.png`, `water-handmade.png`.
+**In flight.** Branch `feat/mapgen-core-prototype` (pushed, not merged, slot1): the layout prototype after three rounds, its
+own version of generator-core.md included. Not to be tuned further; state and weak points in
+[core-prototype.md](recon/generator-recon/core-prototype.md).
 
 **Traps.**
 
-- Parallel agents need a scratch folder each: samples of one were overwritten by another.
-- Three agents ran past 200k tokens on tuning rounds; a brief should bound the rounds and the builds.
-- The coal floor made a map about 29 % slower to build, measured on a busy machine only.
+- Pictures without content cannot be judged: bare strokes on an empty plain told the owner nothing. A sketch needs labels
+  that say what each thing is for; a layout needs the look of a minimap.
+- A better figure is not a better map: the share of dead ground halved because it was plugged with rock.
+- Agents overran their budget when requirements were added while they worked; new wishes go to the next round's brief.
+- Acceptance figures compare only with the same teams and size: 8 players in 2 teams and free for all differ a lot.
 - `paveCrossings` must run before `separateKinds`.
 - `tools/slot.ps1` must not be piped into `Select-Object -First`: the pipeline stops it before it creates the branch.
 - The editor's page recognises failed conditions by the generator's English strings (`generator_view.cpp`), so a changed
   string in `accept.cpp` loses its translation.
+
+**Models.** Kept out of git in `screenshots/generator/`: the owner's screenshots `owner-*`, `pencil-plan-example.png`,
+`earth-handmade.png`, `character-handmade.png`, and the prototype's `layout-*`.

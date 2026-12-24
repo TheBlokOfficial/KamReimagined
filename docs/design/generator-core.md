@@ -1,5 +1,7 @@
 # Map generator: a new core
 
+To be reworked by the [pencil plan](generator-slices.md#pencil-plan): roads, crossings and places come before the large form.
+
 Design note for queue row 11.6m. Follows the [guiding idea](generator-idea.md). Numbers are starting values to tune by
 eye; line counts are estimates. A "cut" is an opening through a barrier.
 

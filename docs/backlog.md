@@ -48,6 +48,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 
 - **B-128** (2026-12-23) Release candidate: a black frame at startup before the loading page appears (250/35). [map](recon/ui-pack-recon/map.md)
 - **B-129** (2026-12-23) Release candidate: ask before the window closes during a match, a test match from the editor included, where unsaved map changes are lost.
+- **B-143** (2026-12-24) A tile with water on two facing corners has no whole picture, so the renderer builds it from a thin mask and the land nearly vanishes. The generator avoids such tiles; maps painted by hand in the editor can still show them.
 
 ## Economy
 
