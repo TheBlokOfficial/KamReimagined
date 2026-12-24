@@ -21,3 +21,15 @@ side in `game/remote_lobby.*`. The hosting shell offers its MapsMP maps. Non-ASC
 - No stall timeout: a host that never answers leaves the guest in Requested or Receiving.
 - Disconnects mid-transfer have no test (loopback has no peer events).
 - A refusal (`MapAbort{0}`) of an earlier request can fail a newer one; the player asks again.
+
+## Interface for T1c (`src/game/src/remote_lobby.hpp`)
+
+- :30 `struct MapDownloadTarget { std::filesystem::path directory; content::KrMapRules rules; std::vector<std::string> languageChain; };`
+- :39 `enum class MapDownloadStatus { Idle, Requested, Receiving, Done, Failed, Aborted };`
+- :41 `struct MapDownload { status; std::uint32_t received; std::uint32_t total; content::MapInstallError error; std::uint32_t attempt; };`
+- :63 `void send(const menu::LobbyRequest&)`: `DownloadMap` starts the download
+- :66 `void enableMapDownloads(MapDownloadTarget target)`
+- :70 `bool canDownloadMap() const`
+- :73 `const MapDownload& mapDownload() const noexcept`
+- :77 `const std::vector<content::MapEntry>& maps() const noexcept`
+- The constructor takes a span and copies it.
