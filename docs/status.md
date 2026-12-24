@@ -33,7 +33,7 @@ tylko plasterki bieżącej fazy; drobiazgi do późniejszych faz czekają w [bac
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 11.6m | Generator | [Plan ołówkiem: projekt i podpisane szkice](design/generator-slices.md#pencil-plan) | 1500/600 | | | |
+| 11.6m | Generator | [Plan ołówkiem](design/generator-slices.md#pencil-plan): K2a z K3a, K2b i K3b z [projektu](design/generator-core.md) (sekcja „Slices”), na końcu podpisane szkice do oceny | 3000/1600 | w toku, gałęzie | | |
 | 11.6o | Generator | [Zamiana planu w teren](design/generator-slices.md#plan-into-terrain) | ? | | | |
 | 11.6k | Generator | [Charakter mapy i śnieg](design/generator-slices.md#character) | 900/300 | | | |
 | 11.6g | Generator | [Góry, skarpy i przepaście](design/generator-slices.md#mountains-and-barriers) | ? | | | |

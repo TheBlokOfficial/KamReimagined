@@ -38,7 +38,9 @@ narrows, with loops: neither a field nor a corridor.
   reached from behind by a longer way. More entrances, not an open side, which only gives a village's people away to
   raids ([strategy](strategy.md)).
 - No convenient border: every line across the net is longer, leaves a way open or lies nearer to the enemy.
-- Depth between the last narrow and the first houses; ranges and woods hide where a way leads.
+- Depth between the last narrow and the first houses; ranges and woods hide where a way leads. No start sits at a crossing.
+- A team stands together on its own side, never with an enemy between its players, also when no line parts the map, and at
+  least one open place that is nobody's lies between enemies.
 - The barrier of [#90](deviations.md#d90) runs through the middle, so both sides can take up forward places before it
   opens; its rules for crossings hold here too. Small maps may let the players' lands meet directly.
 - Measured on the plan: for every narrow, how much longer the enemy's march gets when it is held and whether a way round
