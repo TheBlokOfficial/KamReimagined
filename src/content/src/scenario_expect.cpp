@@ -24,7 +24,7 @@ namespace kr::content {
         void trackGroup(const sim::World& world, const ScenarioIds& ids, const ScenarioExpect& entry,
                         ScenarioTrack& track) {
             if (entry.subject != ScenarioSubjectKind::Group ||
-                (!entry.group.movedSince && !entry.group.projectilesMin)) {
+                (!entry.group.movedSince && !entry.group.projectilesMin && !entry.group.noShotsSince)) {
                 return;
             }
             const auto found = ids.find(entry.id);
@@ -36,7 +36,7 @@ namespace kr::content {
             }
             const bool moves = entry.group.movedSince && world.tickCount() >= *entry.group.movedSince;
             for (const sim::EntityId<sim::Unit> member : group->members) {
-                if (entry.group.projectilesMin &&
+                if ((entry.group.projectilesMin || entry.group.noShotsSince) &&
                     std::ranges::find(track.shooters, member) == track.shooters.end()) {
                     track.shooters.push_back(member);
                 }

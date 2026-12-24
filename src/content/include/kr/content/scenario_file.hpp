@@ -320,6 +320,8 @@ namespace kr::content {
         std::optional<std::uint32_t> movedSince;
         // At least n projectiles shot by members of the group (living or dead) are in flight.
         std::optional<std::uint16_t> projectilesMin;
+        // No projectile in flight shot by a member of the group (living or dead) was fired after this tick.
+        std::optional<std::uint32_t> noShotsSince;
         // Exactly n living members have an order they have not started yet (MemberOrderTask::pending is not
         // None); the others have started it, or have none.
         std::optional<std::uint16_t> pendingOrders;

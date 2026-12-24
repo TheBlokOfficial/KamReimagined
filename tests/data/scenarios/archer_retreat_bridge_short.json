@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "description": "Thirty bowmen in two files on a bridge are ordered a few tiles back, keeping their facing, while eight crossbowmen follow them. Bowmen who have arrived may shoot; those still waiting on the bridge for the ranks behind to move must keep marching, so every living bowman reaches the destination.",
+  "explored": "all",
+  "seed": 5,
+  "localHand": 0,
+  "terrain": {
+    "legend": { ".": "grass", "~": "water" },
+    "rows": [
+      "..........~~~~~~~~~~~~~~~~~~~~~~................",
+      "..........~~~~~~~~~~~~~~~~~~~~~~................",
+      "..........~~~~~~~~~~~~~~~~~~~~~~................",
+      "..........~~~~~~~~~~~~~~~~~~~~~~................",
+      "..........~~~~~~~~~~~~~~~~~~~~~~................",
+      "................................................",
+      "................................................",
+      "..........~~~~~~~~~~~~~~~~~~~~~~................",
+      "..........~~~~~~~~~~~~~~~~~~~~~~................",
+      "..........~~~~~~~~~~~~~~~~~~~~~~................",
+      "..........~~~~~~~~~~~~~~~~~~~~~~................",
+      "..........~~~~~~~~~~~~~~~~~~~~~~................"
+    ]
+  },
+  "players": [ { "hand": 0 }, { "hand": 1 } ],
+  "groups": [
+    { "id": "archers", "type": "bowman", "owner": 0, "at": [13, 5], "count": 30, "columns": 2, "facing": "W" },
+    { "id": "shooters", "type": "crossbowman", "owner": 1, "at": [4, 5], "count": 8, "columns": 4, "facing": "E" }
+  ],
+  "orders": [
+    { "tick": 0, "group": "shooters", "attackUnit": "archers" },
+    { "tick": 60, "group": "archers", "walk": [18, 5] }
+  ],
+  "expect": [
+    { "by": 60, "group": "archers", "projectilesMin": 1, "aliveMin": 20 },
+    { "at": 60, "group": "shooters", "aliveMin": 1 },
+    { "at": 120, "group": "archers", "projectilesMin": 1 },
+    { "at": 200, "group": "archers", "aliveMin": 20, "inside": [18, 0, 32, 11] },
+    { "at": 200, "group": "shooters", "aliveMin": 1 }
+  ]
+}
