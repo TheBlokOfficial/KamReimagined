@@ -4,16 +4,6 @@ What the generator's queued slices cover; the order and state are in [status.md]
 slice. All follow the [guiding idea](generator-idea.md). Screenshots named here lie in `screenshots/generator/`, kept out
 of git; they show faults or craft, never templates.
 
-## Small objects
-
-Seen close up, the maps are empty: hand-made maps hold 65-95 small objects per 1000 tiles, ours none
-([measurement](../recon/generator-recon/map-character.md)).
-
-- Bushes, stones, stumps, dead trees, mushrooms and reeds where they have a reason: at a wood, under rock, by water. The
-  middle of a meadow stays calmer.
-- Single trees thin out at the edge of a wood.
-- Nothing takes building ground from a town.
-
 ## Visible seams
 
 Marks of the machine that do not depend on the core. Causes of the first three:

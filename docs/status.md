@@ -33,7 +33,6 @@ tylko plasterki bieżącej fazy; drobiazgi do późniejszych faz czekają w [bac
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 11.6n | Generator | [Drobne obiekty](design/generator-slices.md#small-objects) | 400/150 | | | |
 | 11.6h | Generator | [Widoczne szwy](design/generator-slices.md#visible-seams) | 1300/350 | | | |
 | 11.6m | Generator | [Nowy rdzeń: projekt i prototyp układu](design/generator-slices.md#new-core) | 1500/300 | | | |
 | 11.6k | Generator | [Charakter mapy i śnieg](design/generator-slices.md#character) | 900/300 | | | |

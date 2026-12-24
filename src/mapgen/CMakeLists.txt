@@ -12,6 +12,7 @@ kr_add_module(mapgen
         src/layout.cpp
         src/numbers.cpp
         src/relief.cpp
+        src/scenery.cpp
         src/sketch.cpp
         src/tiles.cpp
         src/water.cpp)

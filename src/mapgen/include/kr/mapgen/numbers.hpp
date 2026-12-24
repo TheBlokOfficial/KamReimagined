@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace kr::mapgen {
 
@@ -11,6 +12,28 @@ namespace kr::mapgen {
     struct Range {
         std::int32_t low = 0;
         std::int32_t high = 0;
+    };
+
+    // What one kind of place gets: the chance of a small object on a tile, per mille, and the map objects
+    // one is drawn from, weighted by repetition; never empty.
+    struct SceneryPlace {
+        std::int32_t perMille = 0;
+        std::vector<std::uint8_t> objects;
+    };
+
+    // Small objects by place, and the single trees past the edge of a wood.
+    struct SceneryNumbers {
+        std::int32_t townRadius = 0;     // tiles from a start within which only free ground cover lies
+        std::int32_t fringeReach = 0;    // tiles past a wood that single trees reach; at least 1
+        std::int32_t fringePercent = 0;  // chance of one right beside the wood, falling to none at the reach
+        std::vector<std::uint8_t> fresh; // objects that only grow on grass, or reeds in water
+        SceneryPlace shore;              // water by a bank
+        SceneryPlace bank;               // land by water
+        SceneryPlace rock;               // under mountains and outcrops
+        SceneryPlace wood;
+        SceneryPlace woodEdge;
+        SceneryPlace earth;
+        SceneryPlace meadow;
     };
 
     // Stone, coal, iron, gold: the order of data::DepositResource.
@@ -110,6 +133,7 @@ namespace kr::mapgen {
         std::int32_t woodPercent = 0;
         std::int32_t strayPerMille = 0;
         std::int32_t timberTrees = 0;
+        SceneryNumbers scenery;
         std::int32_t candidates = 0;
         std::int32_t maps = 0;
         std::int32_t keepCharacter = 0;

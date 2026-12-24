@@ -33,6 +33,7 @@ namespace kr::mapgen::detail {
         Groves,
         Sketch,
         Scenes,
+        Scenery,
     };
 
     // Lattice cells at least this wide are also warped: cut at a level, their squares would show.
@@ -286,6 +287,11 @@ namespace kr::mapgen::detail {
     // seam between the two as well.
     void settleMountains(const Context& context, const Masks& masks, Content& content);
     void buildGroves(const Context& context, const Plan& plan, const Masks& masks, Content& content);
+
+    // Thins single trees out past the woods and strews small objects on the finished tiles. Only what may
+    // be built over goes on town ground, and nothing that stops a step on a way or a deposit. Returns the
+    // small objects per thousand land tiles.
+    std::int32_t placeScenery(const Context& context, const Plan& plan, const Masks& masks, Content& content);
 
     // The base a tile with its own look gives the simulation; sim::kTileBaseNone without one.
     [[nodiscard]] std::uint8_t tileBaseOf(const content::ImportData& import, const data::TileLook& look);
