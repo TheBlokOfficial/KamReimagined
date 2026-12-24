@@ -192,13 +192,17 @@ namespace kr::mapgen::detail {
         VertexMask bare;     // the earth coal lies on, which stays earth
     };
 
+    // What Content::pinned holds on the crest of a bank that stands above the water on purpose, so that
+    // the water beside it is not raised towards it.
+    inline constexpr std::uint8_t kPinnedCrest = 2;
+
     // The terrain of a map before it is written to a document. Heights are in KaM Remake units (0..100).
     struct Content {
         std::vector<std::uint8_t> kind;   // per vertex: sim::TerrainKind of the surface
         std::vector<std::uint8_t> ground; // per vertex: the plain kind under it
         std::vector<std::uint8_t> height; // per vertex
         std::vector<std::uint8_t> under;  // per vertex: height under a mountain, else `height`
-        std::vector<std::uint8_t> pinned; // per vertex: 1 where limitSlopes() must not move the ground
+        std::vector<std::uint8_t> pinned; // per vertex: not 0 where the ground must not be moved
         std::vector<std::uint8_t> object; // per tile
         std::vector<std::uint8_t> deposit;
         // Per tile: 1 + the quarter turns clockwise of the tile's picture, 0 where it may be any.

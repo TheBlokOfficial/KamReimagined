@@ -27,6 +27,10 @@ namespace kr::mapgen::detail {
         constexpr std::int32_t kFord = 4;      // the most water vertices an earth ford is laid through
         constexpr std::int32_t kFordWidth = 2; // tiles of earth a ford is walked over
         constexpr std::int32_t kSight = 24;    // tiles within which two crossings are seen together
+        // Height units: how far the banks along an earth ford stand above its track, and how much a vertex
+        // of them strays from that, so that they do not look ruled.
+        constexpr std::int32_t kCrestRise = 11;
+        constexpr std::int32_t kCrestPlay = 2;
         // Height units: how much of a face's drop the ground takes away at each end of a bridge, so that
         // the wall runs almost level into the bank rather than folding up within one tile.
         constexpr std::int32_t kEndTaper =
@@ -650,7 +654,7 @@ namespace kr::mapgen::detail {
                     return std::max({crossing.from - along, along - crossing.to, 0});
                 };
 
-                // The crossing lies level, between the heights of its two banks.
+                // The deck or track lies level, between the heights of its two banks.
                 const std::int32_t middle = (crossing.firstLine + crossing.lastLine) / 2;
                 std::int32_t level = 0;
                 for (const std::int32_t end : {crossing.from, crossing.to}) {
@@ -678,7 +682,20 @@ namespace kr::mapgen::detail {
                                    // straight into the bank instead of folding up within the last tile.
                                    const bool foot = crossing.bridge && aside == 1 && pastEnd(along) == 0;
                                    const std::int32_t meets = foot ? level - drop : level;
-                                   lift(i, own + (meets - own) * (kEaseBank - pastEnd(along)) / kEaseBank);
+                                   const std::int32_t weight = kEaseBank - pastEnd(along);
+                                   std::int32_t height = own + (meets - own) * weight / kEaseBank;
+                                   // The outermost dry lines of an earth ford rise from the water to a low
+                                   // bank, which leaves the track between them and sinks into the land past
+                                   // the ends. The step to the track stays well below one that stops walking.
+                                   if (!crossing.bridge &&
+                                       (line == crossing.firstLine || line == crossing.lastLine)) {
+                                       const std::int32_t stray =
+                                           rough.sample(x, y).toInt() * (2 * kCrestPlay + 1) / 256 -
+                                           kCrestPlay;
+                                       height += (kCrestRise + stray) * weight / kEaseBank;
+                                       content.pinned[i] = kPinnedCrest;
+                                   }
+                                   lift(i, height);
                                    // The ground comes to the deck, and is not let down to the water again.
                                    if (crossing.bridge && aside == 0) {
                                        content.pinned[i] = 1;
