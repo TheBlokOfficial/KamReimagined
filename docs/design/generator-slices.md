@@ -65,6 +65,10 @@ usable parts: massifs with ore in their slopes, composed coasts, masks fed to th
 - Ground and relief share one lie of the land: long ridges and hollows with a direction through a whole region, and grass,
   earth and roads that follow it. A hint, not a rule: gentler round a start, though never flat, rougher where nobody
   builds.
+- Bridges look used and grown over: the deck is dented unevenly and never one smooth slab, cobbles are broken by earth and
+  worn grass, with a few pebbles and mushrooms, and bushes, dead trees or boulders stand at its corners. A wide river gets
+  a long bridge with four piers whose whole deck forms an arch. The first row of water behind such a bridge follows the
+  same arch, so that the water does not seem to climb to the deck.
 - Small things left: fords wide and cut off square, a hard shadow beside north-south bridges, one-tile tails and square
   patches in stone, a coal field ending straight at the map's edge.
 ## Character
