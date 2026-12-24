@@ -42,6 +42,13 @@ namespace kr::mapgen {
         std::int32_t tiles = 0; // deposit tiles per player
     };
 
+    // How an outcrop of stone is laid.
+    struct StoneNumbers {
+        // Percent of an outcrop's tiles at stages 1 to 5; their sum is 100.
+        std::array<std::int32_t, 5> stageShares{};
+        std::int32_t bankGap = 0; // the fewest vertices from stone to water that it may not undercut
+    };
+
     // Where a player's coal lies and how much of it is enough.
     struct CoalNumbers {
         // Walks from an iron or gold mine to a field, tiles: the farthest a field begins on a map that
@@ -122,6 +129,7 @@ namespace kr::mapgen {
         Range openingWidth;   // walkable tiles
         std::int32_t openingSpacing = 0;
         std::array<DepositNumbers, 4> deposits{};
+        StoneNumbers stone;
         CoalNumbers coal;
         std::int32_t walkTolerance = 0;
         std::int32_t mineSites = 0; // mines per metal that must stand together

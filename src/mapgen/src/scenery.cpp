@@ -55,6 +55,20 @@ namespace kr::mapgen::detail {
             }
             return false;
         };
+        // Whether one of the tiles round the vertex (x, y) is water at all four corners.
+        const auto openWater = [&](std::int32_t x, std::int32_t y) {
+            const auto wet = [&](std::int32_t vx, std::int32_t vy) {
+                return vx >= 0 && vy >= 0 && vx <= size && vy <= size && waterKind(terrain.kindAt(vx, vy));
+            };
+            for (std::int32_t ty = y - 1; ty <= y; ++ty) {
+                for (std::int32_t tx = x - 1; tx <= x; ++tx) {
+                    if (wet(tx, ty) && wet(tx + 1, ty) && wet(tx, ty + 1) && wet(tx + 1, ty + 1)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
         const auto mount = [](TerrainKind kind) { return isMount(static_cast<std::uint8_t>(kind)); };
         const auto townAway = [&](std::int32_t x, std::int32_t y) {
             std::int32_t away = size * 2;
@@ -81,6 +95,43 @@ namespace kr::mapgen::detail {
             return !((a && !b && !c) || (b && c && !a));
         };
 
+        // Per tile round the crossings: 2 where nothing is strewn, as it would be drawn over a bridge's
+        // walls and piers; 1 where nothing that stops a step stands, on a ford and before a bridge's ends.
+        std::vector<std::uint8_t> crossed(content.object.size(), 0);
+        for (const Border& border : plan.borders) {
+            for (const Opening& opening : border.openings) {
+                const Crossing& way = opening.crossing;
+                if (!opening.river || way.to <= way.from) {
+                    continue;
+                }
+                // Raises the tiles of the lines and ends, both inclusive, to `level`.
+                const auto mark = [&](std::int32_t firstLine, std::int32_t lastLine, std::int32_t from,
+                                      std::int32_t to, std::uint8_t level) {
+                    for (std::int32_t line = std::max(firstLine, 0); line <= std::min(lastLine, size - 1);
+                         ++line) {
+                        for (std::int32_t along = std::max(from, 0); along <= std::min(to, size - 1);
+                             ++along) {
+                            std::uint8_t& tile =
+                                crossed[way.northSouth ? cell(size, line, along) : cell(size, along, line)];
+                            tile = std::max(tile, level);
+                        }
+                    }
+                };
+                mark(way.firstLine - 1, way.lastLine, way.from - 4, way.to + 3, 1);
+                if (way.bridge) {
+                    mark(way.firstLine - 3, way.lastLine + 2, way.from - 2, way.to + 1, 2);
+                }
+            }
+        }
+        for (std::int32_t y = 0; y < size; ++y) {
+            for (std::int32_t x = 0; x < size; ++x) {
+                const std::size_t i = cell(size, x, y);
+                if (crossed[i] != 0 && treeAt(x, y)) {
+                    content.object[i] = sim::Terrain::kNoObject;
+                }
+            }
+        }
+
         // Single trees beyond the edge of a wood, fewer the farther out, so that no wood ends at a line.
         const std::vector<std::uint8_t> woods = content.object;
         core::RandomStream fringe = context.random(Pass::Scenery, 0);
@@ -103,6 +154,7 @@ namespace kr::mapgen::detail {
                     !fringe.chance(numbers.fringePercent * (numbers.fringeReach + 1 - nearest),
                                    100 * numbers.fringeReach) ||
                     townAway(x, y) < numbers.townRadius + 4 || !mayBlock(x, y) || paved(x, y) ||
+                    crossed[cell(size, x, y)] != 0 ||
                     content.deposit[cell(size, x, y)] != sim::kDepositNone ||
                     kindWithin(x, y, 5, [](TerrainKind kind) {
                         return kind == TerrainKind::Iron || kind == TerrainKind::Gold ||
@@ -150,7 +202,7 @@ namespace kr::mapgen::detail {
                 land += cache.passable(x, y, sim::Passability::Fish) ? 0 : 1;
                 if (x < 1 || y < 1 || x >= size - 1 || y >= size - 1 ||
                     content.object[i] != sim::Terrain::kNoObject || content.deposit[i] != sim::kDepositNone ||
-                    paved(x, y) || kindWithin(x, y, 1, mount)) {
+                    crossed[i] == 2 || paved(x, y) || kindWithin(x, y, 1, mount)) {
                     continue;
                 }
                 const auto treeWithin = [&](std::int32_t reach) {
@@ -165,8 +217,10 @@ namespace kr::mapgen::detail {
                 };
                 const SceneryPlace* place = &numbers.meadow;
                 if (shore) {
-                    // Reeds stand in the water only where the bank is beside them.
-                    if (!kindWithin(x, y, 1, [](TerrainKind kind) { return !waterKind(kind); })) {
+                    // Reeds stand in the water only where the bank is beside them, and only where a whole
+                    // tile of water touches them: in a thinner sliver they look to stand on the grass.
+                    if (!openWater(x, y) ||
+                        !kindWithin(x, y, 1, [](TerrainKind kind) { return !waterKind(kind); })) {
                         continue;
                     }
                     place = &numbers.shore;
@@ -199,6 +253,9 @@ namespace kr::mapgen::detail {
                     continue;
                 }
                 const bool wall = rules.allBlocked(object) || !rules.canBeRemoved(object);
+                if (crossed[i] != 0 && (wall || rules.diagonalBlocked(object))) {
+                    continue;
+                }
                 if (wall) {
                     // It takes building ground and its tile: only out of town, with free ground all round.
                     bool open = town >= numbers.townRadius + 4 && mayBlock(x, y);
