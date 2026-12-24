@@ -136,6 +136,7 @@ namespace kr::game {
                                     const content::ImportData* importData) {
         menu::LobbyPlayers players;
         players.mapName = state.mapKey;
+        players.heldMapName = map != nullptr ? map->name : std::string{};
         players.saveName = state.saveName;
         players.offeredSaves = state.offeredSaves;
         players.speedStep = std::min<int>(state.speedStep, menu::kLobbySpeedSteps);

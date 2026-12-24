@@ -32,6 +32,8 @@ namespace kr::game {
         }
         if (request.kind == menu::LobbyRequest::Kind::DownloadMap) {
             requestMap();
+            // The page shows the bar from the click on, so it is told even when nothing was asked for.
+            m_shownDownload.reset();
             return;
         }
         for (const net::Message& message : wireRequests(request, m_state, m_maps, m_mapHash)) {
@@ -50,8 +52,20 @@ namespace kr::game {
     }
 
     menu::LobbyPlayers RemoteLobby::players() const {
-        return lobbyPlayers(m_state, m_link.self, findLobbyMap(m_maps, m_state.mapKey, m_state.mapHash),
-                            m_locationFormat, m_importData);
+        menu::LobbyPlayers players =
+            lobbyPlayers(m_state, m_link.self, findLobbyMap(m_maps, m_state.mapKey, m_state.mapHash),
+                         m_locationFormat, m_importData);
+        players.mapDownload = downloadView();
+        return players;
+    }
+
+    menu::MapDownloadView RemoteLobby::downloadView() const noexcept {
+        // An installed map keeps the bar until the room's state says this peer holds it.
+        if (downloading() || m_download.status == MapDownloadStatus::Done) {
+            return menu::MapDownloadView::Bar;
+        }
+        return m_downloads && m_state.mapsOffered ? menu::MapDownloadView::Button
+                                                  : menu::MapDownloadView::None;
     }
 
     std::vector<LobbyEvent> RemoteLobby::poll() {
@@ -61,6 +75,7 @@ namespace kr::game {
         }
         if (m_showFirst) {
             m_showFirst = false;
+            m_shownDownload = downloadView();
             events.emplace_back(players());
             reportMissingMap();
         }
@@ -69,6 +84,10 @@ namespace kr::game {
         }
         for (const net::Received& received : m_link.transport->poll()) {
             handle(received, events);
+        }
+        if (const menu::MapDownloadView view = downloadView(); m_shownDownload != view) {
+            m_shownDownload = view;
+            events.emplace_back(players());
         }
         return events;
     }
@@ -513,9 +532,8 @@ namespace kr::game {
             const content::MapCatalog downloads = content::MapCatalog::scan(
                 m_downloads->directory, m_downloads->languageChain, m_downloads->rules.playerColors);
             if (const content::MapEntry* map = findLobbyMap(downloads.maps(), installed.folder)) {
-                std::erase_if(m_maps,
-                              [&](const content::MapEntry& entry) { return entry.name == map->name; });
-                m_maps.push_back(*map);
+                content::putMapEntry(m_maps, *map);
+                m_installed = *map;
                 listed = holdsMap();
             }
         }

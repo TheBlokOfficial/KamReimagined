@@ -131,10 +131,12 @@ TEST_CASE("A guest downloads the host's map, again after a change of map, and ca
     session.send(pageRequest(menu::LobbyRequest::Kind::SetMap, meadow));
     frame();
     REQUIRE(guest.canDownloadMap());
+    CHECK(guest.players().mapDownload == menu::MapDownloadView::Button);
     guest.send(pageRequest(menu::LobbyRequest::Kind::DownloadMap));
     frame();
     frame();
     REQUIRE(guest.mapDownload().status == game::MapDownloadStatus::Receiving);
+    CHECK(guest.players().mapDownload == menu::MapDownloadView::Bar);
     REQUIRE(guest.mapDownload().received < guest.mapDownload().total);
 
     session.send(pageRequest(menu::LobbyRequest::Kind::SetMap, other));
@@ -144,6 +146,8 @@ TEST_CASE("A guest downloads the host's map, again after a change of map, and ca
     CHECK(guest.mapDownload().status == game::MapDownloadStatus::Aborted);
     CHECK(room.state().slots[1].mapBytesDone == 0);
     CHECK_FALSE(fs::exists(root / "downloads"));
+    CHECK(guest.players().mapDownload == menu::MapDownloadView::Button);
+    CHECK_FALSE(guest.takeInstalled());
 
     REQUIRE(guest.canDownloadMap());
     download();
@@ -161,9 +165,36 @@ TEST_CASE("A guest downloads the host's map, again after a change of map, and ca
     CHECK(held->name == content::downloadedMapName(meadow, room.state().mapHash));
     CHECK(content::mapContentHash(*held) == room.state().mapHash);
     CHECK(data::readMap(held->mapPath).ok());
+    // Both downloads are listed, the page names the guest's own copy and the last one is handed out once.
+    CHECK(guest.maps().size() == 2);
+    CHECK(guest.players().heldMapName == held->name);
+    const std::optional<content::MapEntry> installed = guest.takeInstalled();
+    REQUIRE(installed);
+    CHECK(installed->name == held->name);
+    CHECK_FALSE(guest.takeInstalled());
     CHECK_FALSE(guest.canDownloadMap());
     guest.send(pageRequest(menu::LobbyRequest::Kind::SetReady, {}, 1));
     frame();
     CHECK(room.state().slots[1].ready);
+
+    // A room that sends no maps, as a dedicated server's, leaves neither button nor bar.
+    net::LoopbackPair silent = net::makeLoopbackPair(game::LobbySession::kRoomPeer, kGuest);
+    game::JoinedLink unoffered;
+    unoffered.host = game::LobbySession::kRoomPeer;
+    unoffered.self = kGuest;
+    unoffered.state = room.state();
+    unoffered.state.mapsOffered = false;
+    unoffered.transport = std::move(silent.second);
+    game::RemoteLobby lacking(std::move(unoffered), {}, "Location %d",
+                              [](const content::MapEntry& map) { return content::mapContentHash(map); });
+    lacking.enableMapDownloads({.directory = root / "other",
+                                .rules = {.tiles = {},
+                                          .houses = tables.houses,
+                                          .units = tables.units,
+                                          .wares = tables.wares,
+                                          .fieldStages = tables.fields,
+                                          .playerColors = {}},
+                                .languageChain = {"eng"}});
+    CHECK(lacking.players().mapDownload == menu::MapDownloadView::None);
     fs::remove_all(root);
 }

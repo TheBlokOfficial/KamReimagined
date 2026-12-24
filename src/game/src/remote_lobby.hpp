@@ -76,7 +76,14 @@ namespace kr::game {
         // is loaded from (findLobbyMap with the room's hash). A download invalidates references into it.
         [[nodiscard]] const std::vector<content::MapEntry>& maps() const noexcept { return m_maps; }
 
-        // Takes what the host sent: a new state for the page, chat lines. A state older than the one shown
+        // The map installed by a download since the last call, once; maps() holds it too.
+        [[nodiscard]] std::optional<content::MapEntry> takeInstalled() noexcept {
+            return std::exchange(m_installed, std::nullopt);
+        }
+
+        // Takes what the host sent: a new state for the page, chat lines. A page is also given when what it
+        // offers about a missing map changed without a state, as after a refused download or a send() of
+        // DownloadMap. A state older than the one shown
         // is dropped. When the chosen map is missing here or its content hash differs from the host's and the
         // state does not yet show this peer as lacking it, the host is told (MapMissing), so this peer cannot
         // ready. The messages of a match start are kept for the start's accessors below rather than turned
@@ -188,6 +195,8 @@ namespace kr::game {
         void sendToHost(const net::Message& message);
         void requestMap();
         void takeState(const net::LobbyState& state);
+        // What the page offers about a missing map.
+        [[nodiscard]] menu::MapDownloadView downloadView() const noexcept;
         // Handles a map download message. True when `message` was one.
         [[nodiscard]] bool handleMap(const net::Message& message, std::vector<LobbyEvent>& events);
         void takeChunk(const net::MapChunk& chunk, std::vector<LobbyEvent>& events);
@@ -206,6 +215,8 @@ namespace kr::game {
         std::optional<MapDownloadTarget> m_downloads;
         MapDownload m_download;
         host::MapReceiver m_receiver;
+        std::optional<content::MapEntry> m_installed;         // until taken
+        std::optional<menu::MapDownloadView> m_shownDownload; // that of the last page given
         std::string m_locationFormat;
         MapHashLookup m_mapHash;
         const content::ImportData* m_importData;

@@ -45,6 +45,10 @@ namespace kr::menu {
         // Enables the controls for the host and disables them for a guest.
         void setHost(ui::UiTree& tree, bool host);
 
+        // Adds `map` to the list the panel was built with, replacing the one of the same name; the chosen
+        // map stays chosen.
+        void addMap(ui::UiTree& tree, const content::MapEntry& map);
+
         // Choosing Saved refills the picker without changing the map. A save row emits SaveRequested and
         // keeps the current selection until the room responds. Map and option edits report their own events.
         [[nodiscard]] SetupChange update(ui::UiTree& tree, const ui::UiUpdate& update);
@@ -55,10 +59,10 @@ namespace kr::menu {
 
         // Shows the transfer panel in place of the map preview while the viewer lacks the chosen map
         // (`total` bytes, `done` received so far; 0 = he has it, which restores the map's own view). The
-        // panel shows the map's name and an empty description, and a "Download" button until it is
-        // clicked, then a progress bar. Call it every frame; it changes controls only when they differ.
+        // panel shows the map's name and an empty description, and what `view` says: the "Download" button,
+        // the progress bar or neither. Call it every frame; it changes controls only when they differ.
         void showDownload(ui::UiTree& tree, const std::string& mapName, std::uint32_t done,
-                          std::uint32_t total);
+                          std::uint32_t total, MapDownloadView view);
 
         [[nodiscard]] const LobbySetup& setup() const noexcept { return m_setup; }
 
@@ -91,7 +95,7 @@ namespace kr::menu {
         void showMap(ui::UiTree& tree);
         void showPreview(ui::UiTree& tree);
         // Sets the button and the bar of the transfer panel for `done` of `total` bytes.
-        void layoutTransfer(ui::UiTree& tree, std::uint32_t done, std::uint32_t total);
+        void layoutTransfer(ui::UiTree& tree, std::uint32_t done, std::uint32_t total, MapDownloadView view);
 
         // The match options at the bottom of the panel: peacetime (shown disabled at 0, the game has none),
         // the peacetime game speed (disabled with it) and the game speed. The speed and the "Dynamic fog"
@@ -124,9 +128,9 @@ namespace kr::menu {
         ui::ControlId m_downloadButton = ui::kNoControl;
         ui::ControlId m_downloadBar = ui::kNoControl;
         std::string m_downloadingText;
-        bool m_missing = false;   // the transfer panel is shown
-        bool m_requested = false; // "Download" was clicked for the current missing map
+        bool m_missing = false; // the transfer panel is shown
         std::string m_missingName;
+        std::string m_roomName; // the room's name for its map, which a downloaded copy's own name extends
         std::array<data::Rgb8, content::kMaxPlayers> m_defaultColors;
         std::optional<data::Palette> m_palette;
         content::MapPreviewRules m_previewRules;

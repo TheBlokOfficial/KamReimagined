@@ -205,7 +205,9 @@ namespace kr::menu {
 
     void LobbySetupPanel::showRoom(ui::UiTree& tree, const LobbyPlayers& players) {
         const int mapType = m_setup.mapType == kSavedType ? 0 : m_setup.mapType;
-        LobbyMapChoice choice = lobbyMapChoice(m_maps, players.mapName, mapType);
+        m_roomName = players.mapName;
+        const std::string& own = players.heldMapName.empty() ? players.mapName : players.heldMapName;
+        LobbyMapChoice choice = lobbyMapChoice(m_maps, own, mapType);
         if (!players.saveName.empty()) {
             choice.mapType = kSavedType;
         } else if (m_host && m_setup.saveName.empty() &&
@@ -233,6 +235,11 @@ namespace kr::menu {
         }
     }
 
+    void LobbySetupPanel::addMap(ui::UiTree& tree, const content::MapEntry& map) {
+        content::putMapEntry(m_maps, map);
+        refill(tree);
+    }
+
     void LobbySetupPanel::chooseMap(int index) {
         m_setup.mapIndex = index;
         m_setup.locationNames.clear();
@@ -253,11 +260,10 @@ namespace kr::menu {
     }
 
     void LobbySetupPanel::showDownload(ui::UiTree& tree, const std::string& mapName, std::uint32_t done,
-                                       std::uint32_t total) {
+                                       std::uint32_t total, MapDownloadView view) {
         if (total == 0) {
             if (m_missing) {
                 m_missing = false;
-                m_requested = false;
                 m_missingName.clear();
                 tree.control(m_transferPanel).visible = false;
                 showMap(tree);
@@ -272,15 +278,15 @@ namespace kr::menu {
             tree.control(m_transferPanel).visible = true;
             showMap(tree);
         }
-        layoutTransfer(tree, done, total);
+        layoutTransfer(tree, done, total, view);
     }
 
-    void LobbySetupPanel::layoutTransfer(ui::UiTree& tree, std::uint32_t done, std::uint32_t total) {
-        const bool barShown = m_requested || done > 0;
-        tree.control(m_downloadButton).visible = !barShown;
+    void LobbySetupPanel::layoutTransfer(ui::UiTree& tree, std::uint32_t done, std::uint32_t total,
+                                         MapDownloadView view) {
+        tree.control(m_downloadButton).visible = view == MapDownloadView::Button;
         ui::Control& bar = tree.control(m_downloadBar);
-        bar.visible = barShown;
-        // Before the first chunk Remake's bar reads "0kb downloading... 0kb": the click reports a total of 1.
+        bar.visible = view == MapDownloadView::Bar;
+        // Before the first chunk the map's size is not known, so both figures read 0.
         const bool started = done > 0;
         bar.percent =
             started ? static_cast<float>(static_cast<double>(done) / static_cast<double>(total)) : 0.0F;
@@ -303,7 +309,12 @@ namespace kr::menu {
         } else if (m_missing) {
             name.text = m_missingName;
         } else {
-            name.text = map != nullptr ? map->name : random ? kRandomMapName : m_noMapText;
+            if (map != nullptr) {
+                // A guest reads the room's name, without the suffix of their downloaded copy.
+                name.text = m_host || m_roomName.empty() ? map->name : m_roomName;
+            } else {
+                name.text = random ? kRandomMapName : m_noMapText;
+            }
         }
         if (m_missing) {
             tree.setMemoText(m_description, {});
@@ -481,9 +492,7 @@ namespace kr::menu {
         }
         for (const ui::UiClick& click : update.clicks) {
             if (click.button == platform::MouseButton::Left && click.control == m_downloadButton &&
-                m_missing && !m_requested) {
-                m_requested = true;
-                layoutTransfer(tree, 0, 1);
+                m_missing) {
                 if (result.event == SetupEvent::None) {
                     result.event = SetupEvent::DownloadRequested;
                 }
