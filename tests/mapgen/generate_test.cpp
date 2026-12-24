@@ -1084,3 +1084,29 @@ TEST_CASE("Water never stands above the land beside it", "[mapgen]") {
         CHECK(over == 0);
     }
 }
+
+// The tile set has no whole picture for water on facing corners, so such a tile is drawn cut.
+TEST_CASE("No tile has water on two facing corners alone", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    for (const GeneratorSettings& settings : kMixedSettings) {
+        CAPTURE(settings.players);
+        const GenerateResult result = generate(settings, gameData().rules());
+        REQUIRE(result.map);
+        const sim::Terrain& terrain = result.map->map.terrain;
+        const auto wet = [&](std::int32_t x, std::int32_t y) {
+            return terrain.kindAt(x, y) == sim::TerrainKind::Water;
+        };
+        std::int32_t cut = 0;
+        for (std::int32_t y = 0; y < terrain.height(); ++y) {
+            for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                cut += wet(x, y) == wet(x + 1, y + 1) && wet(x + 1, y) == wet(x, y + 1) &&
+                               wet(x, y) != wet(x + 1, y)
+                           ? 1
+                           : 0;
+            }
+        }
+        CHECK(cut == 0);
+    }
+}

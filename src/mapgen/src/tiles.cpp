@@ -50,9 +50,125 @@ namespace kr::mapgen::detail {
                 // along a whole river bank.
                 layPaving();
                 separateSoft();
+                closeCutShores();
             }
 
         private:
+            // Water has a whole transition picture only on a tile with one kind of land, on corners that
+            // are side by side. Any other shore tile is put together from the thin masks of the soft
+            // kinds, which leave its land all but missing, so that it looks cut out beside its
+            // neighbours. Two kinds of land become one, and of two corners of land that face each other
+            // one floods. A vertex only ever turns to water or to grass, so this ends.
+            void closeCutShores() {
+                const std::uint8_t water = kindByte(TerrainKind::Water);
+                bool changed = true;
+                while (changed) {
+                    changed = false;
+                    for (std::int32_t y = 0; y < m_context.size; ++y) {
+                        for (std::int32_t x = 0; x < m_context.size; ++x) {
+                            const std::size_t tile = cell(m_context.size, x, y);
+                            if (!m_content.looks.empty() &&
+                                m_content.looks[tile].baseTile != data::kNoSavedLook) {
+                                continue;
+                            }
+                            const std::array<std::size_t, 4> at = corners(x, y);
+                            std::array<bool, 4> wet{};
+                            std::ranges::transform(at, wet.begin(),
+                                                   [&](std::size_t i) { return m_content.kind[i] == water; });
+                            if (std::ranges::none_of(wet, std::identity{})) {
+                                continue;
+                            }
+                            if (wet[0] == wet[2] && wet[1] == wet[3] && wet[0] != wet[1]) {
+                                changed = flood(at[wet[0] ? 1 : 0], at[wet[0] ? 3 : 2]) || changed;
+                                continue;
+                            }
+                            std::uint8_t land = water;
+                            bool mixed = false;
+                            for (const std::size_t i : at) {
+                                const std::uint8_t kind = m_content.kind[i];
+                                mixed = mixed || (kind != water && land != water && kind != land);
+                                land = kind != water ? kind : land;
+                            }
+                            if (mixed) {
+                                changed = unifyLand(at) || changed;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Gives the soft land of one tile a single kind: earth where a paved end or the coal's floor
+            // reaches it, which cobbles and coal need, else grass.
+            bool unifyLand(const std::array<std::size_t, 4>& at) {
+                const bool earthy = std::ranges::any_of(
+                    at, [&](std::size_t i) { return !isHard(m_content.kind[i]) && m_bare[i] != 0; });
+                const std::uint8_t target = kindByte(earthy ? TerrainKind::Dirt : TerrainKind::Grass);
+                bool changed = false;
+                for (const std::size_t i : at) {
+                    const std::uint8_t kind = m_content.kind[i];
+                    if (isHard(kind) || kind == target || kind == kindByte(TerrainKind::CobbleStone)) {
+                        continue;
+                    }
+                    m_content.kind[i] = m_content.ground[i] = target;
+                    m_bare[i] = earthy ? 1 : 0;
+                    changed = true;
+                }
+                return changed;
+            }
+
+            // How much of the four vertices beside `vertex` is water; -1 when it has to stay dry: rock, a
+            // level mine front, ground next to rock or cobbles, which would then share a tile with water and
+            // soft ground, or ground a deposit or a bridge lies on.
+            [[nodiscard]] std::int32_t floodable(std::size_t vertex) const {
+                bool held = m_content.pinned[vertex] != 0;
+                forNeighbours(vertex, [&](std::size_t n) {
+                    held = held || isMount(m_content.kind[n]) ||
+                           m_content.kind[n] == kindByte(TerrainKind::CobbleStone);
+                });
+                if (held) {
+                    return -1;
+                }
+                const auto x = static_cast<std::int32_t>(vertex) % m_side;
+                const auto y = static_cast<std::int32_t>(vertex) / m_side;
+                for (std::int32_t ty = std::max(y - 1, 0); ty <= std::min(y, m_context.size - 1); ++ty) {
+                    for (std::int32_t tx = std::max(x - 1, 0); tx <= std::min(x, m_context.size - 1); ++tx) {
+                        const std::size_t tile = cell(m_context.size, tx, ty);
+                        if (m_content.deposit[tile] != sim::kDepositNone ||
+                            (!m_content.looks.empty() &&
+                             m_content.looks[tile].baseTile != data::kNoSavedLook)) {
+                            return -1;
+                        }
+                    }
+                }
+                std::int32_t count = 0;
+                forNeighbours(vertex, [&](std::size_t n) {
+                    const std::size_t apart = n > vertex ? n - vertex : vertex - n;
+                    count += (apart == 1 || apart == static_cast<std::size_t>(m_side)) &&
+                             m_content.kind[n] == kindByte(TerrainKind::Water);
+                });
+                return count;
+            }
+
+            // Turns to water whichever of the two vertices has more water round it, so that an islet or a
+            // thin spit goes rather than a bank.
+            bool flood(std::size_t a, std::size_t b) {
+                const std::int32_t first = floodable(a);
+                const std::int32_t second = floodable(b);
+                if (first < 0 && second < 0) {
+                    return false;
+                }
+                const std::size_t vertex = first >= second ? a : b;
+                std::uint8_t level = m_content.height[vertex];
+                forNeighbours(vertex, [&](std::size_t n) {
+                    if (m_content.kind[n] == kindByte(TerrainKind::Water)) {
+                        level = std::min(level, m_content.height[n]);
+                    }
+                });
+                m_content.kind[vertex] = m_content.ground[vertex] = kindByte(TerrainKind::Water);
+                m_content.height[vertex] = m_content.under[vertex] = level;
+                return true;
+            }
+
             [[nodiscard]] std::array<std::size_t, 4> corners(std::int32_t x, std::int32_t y) const {
                 return {cell(m_side, x, y), cell(m_side, x + 1, y), cell(m_side, x + 1, y + 1),
                         cell(m_side, x, y + 1)};
