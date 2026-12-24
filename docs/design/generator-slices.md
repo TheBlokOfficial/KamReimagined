@@ -28,8 +28,10 @@ A new design of how a map comes to be, saying plainly what is thrown away.
 - A middle worth fighting over, of high priority: the land between the settlements is a net of a few open places joined by
   narrows, with loops, not a field and not a corridor. Holding a narrow there counts, because it shuts one way, covers
   others and forces the enemy round; no single narrow shuts everything. Sitting at home must not be the
-  best defence: a settlement's own entrances are wider or more numerous than the narrows further out, one of them reached
-  from behind by a longer way, so that a defender gains by going forward. Nor is there one convenient border: the net is
+  best defence: a settlement has more entrances than there are narrows further out, one of them reached from behind by a
+  longer way, so that a defender gains by going forward. More entrances, not an open side: open ground beside a village
+  only gives its people away to raids ([strategy](strategy.md)). The barrier of [#90](deviations.md#d90) runs through the
+  middle, so both sides can take up forward places before it opens; its rules for crossings hold here too. Nor is there one convenient border: the net is
   irregular, and every line across it costs something, being longer, leaving a way open or lying nearer to the enemy.
   There is depth between the last narrow and the first houses, and ranges and woods hide where a way leads. Measured on
   the plan: for every narrow, how much longer the enemy's march gets when it is held, and whether a way round is left; for

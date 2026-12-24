@@ -34,7 +34,9 @@ design in [map-generator.md](map-generator.md).
 - **The middle is where armies manoeuvre.** Between the settlements lie places worth holding: narrows that guard several
   ways, with a way round each of them. An open field with nothing to hold is as dead as an unused corner, and a map whose
   only narrows are the entrances to the settlements has no tactics. The settlements themselves are harder to close than
-  places further out, which draws defenders forward, and no single line is the obvious border.
+  places further out, which draws defenders forward, and no single line is the obvious border. The
+  land rewards splitting an army over several places: one great host cannot cover all ways, gains little from its numbers
+  in a narrow, and a battle lost costs ground with another line behind it, not the match.
 - **No dead ground.** Open land is there for a town to grow into or for troops to pass through. A stretch that is neither
   belongs to a massif, a sea or a deep wood, or the map is smaller. The land a town can grow into has natural bounds and
   is of similar size for every player.

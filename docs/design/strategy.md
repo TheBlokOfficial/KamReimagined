@@ -20,6 +20,8 @@ Jak grać, według właściciela: kontry, nawyki, błędy. Każda reguła wskazu
 - **Kto przechodzi przez obstawiony most, przegrywa.** Opiera się na: łucznicy ostrzeliwują przechodzących; przy jedynym przejściu żadna strona nie ruszy i gra staje.
 - **Przejść powinno być trochę więcej, niż da się obsadzić.** Opiera się na: wtedy można niepostrzeżenie przerzucić armię na inne przejście, a obrońca jednym nie obroni całej strony.
 - **Jedno przejście trzyma jedna armia; ogranicza uwaga gracza, nie liczba wojska.** Opiera się na: każda kolejna armia to osobne miejsce do pilnowania.
+- **Kto może tanio zamknąć własną wioskę, nie wychodzi na środek.** Opiera się na: środek nie daje surowców, więc wart jest tyle, o ile łatwiej bronić się tam niż przy domu.
+- **Wojsko rozdzielone na kilka punktów przeżywa przegraną bitwę.** Opiera się na: po utracie jednego punktu zostają inne i następna linia, a po utracie całej armii wieś jest bez obrony.
 - **Sojusznik sam wśród wrogów ginie od razu.** Opiera się na: kilku sąsiadów atakuje naraz, a pomoc nie zdąża.
 
 ## Kontry
