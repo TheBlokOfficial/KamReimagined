@@ -30,7 +30,8 @@ design in [map-generator.md](map-generator.md).
   serves a way, and no two stand side by side.
 - **A start is laid out like a town.** It has quarters a player recognises at once: an industrial one where iron, gold and
   coal lie together, stone close to the storehouse, a wood for timber, open even ground for fields. The storehouse stands
-  where the quarters meet. Each quarter has its own ground and plants, and every start arranges them differently.
+  where the quarters meet, with no ring of empty ground about it: rock may stand right beside it. What counts is that the
+  town has enough connected ground to spread over from there, in whatever direction it lies. Each quarter has its own ground and plants, and every start arranges them differently.
 - **Sand is a common ground**, not only a rim of water: a beach widens into the land, reaches the foot of a mountain or
   runs through a town, with islets of grass and trees in it.
 - **Earth has a job.** It is either the main ground of a region or a road: a long, clear band that leads between towns,
