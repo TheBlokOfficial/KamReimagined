@@ -17,6 +17,9 @@ A new design of how a map comes to be, saying plainly what is thrown away.
   region, and grass, earth and roads that follow it. Folds are not separate bumps, and ground is not separate patches.
 - A hint from hand-made maps, not a rule: land round a start is gentler, though never flat, and land where nobody builds
   is rougher, which also shows where the starts are.
+- Crossings before rivers: the spot, direction and width of a crossing are fixed with the way it serves, and the river or
+  ridge is then drawn through those spots, straight and narrow for a few tiles there. The prototype still picks crossings
+  on a finished river.
 - Roads of earth or sand along the ways ([figures](../recon/generator-recon/earth-and-land.md)).
 - Sources: [strongest compositions](../recon/generator-recon/map-character.md),
   [rivers and ridges](../recon/generator-recon/rivers-ridges.md), `composition-reference.webp`.
