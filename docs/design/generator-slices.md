@@ -17,6 +17,10 @@ A new design of how a map comes to be, saying plainly what is thrown away.
   region, and grass, earth and roads that follow it. Folds are not separate bumps, and ground is not separate patches.
 - A hint from hand-made maps, not a rule: land round a start is gentler, though never flat, and land where nobody builds
   is rougher, which also shows where the starts are.
+- The skeleton is a few long unbroken lines: a river, a range, a road. A line that crosses the map and divides it gives a
+  whole even by accident, as the present generator's rivers do (`owner-river-composition-minimap.png`), while separate
+  spots never add up to one. The plan starts with two or three such lines that meet, cross or run side by side on
+  purpose, and hangs the rest on them. They need not include a river.
 - A pencil plan before any terrain: towns, roads, crossings, the river's course, ranges, woods and starting deposits as
   named things, each with its task and its relations (what it bounds, carries, hides, leads to, which town it serves).
   Things come in a fixed order of rank: the earlier one runs freely, the later one sees it and fits itself to it (ends,
