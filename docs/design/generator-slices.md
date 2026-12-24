@@ -19,7 +19,9 @@ A new design of how a map comes to be, saying plainly what is thrown away.
   is rougher, which also shows where the starts are.
 - A pencil plan before any terrain: towns, roads, crossings, the river's course, ranges, woods and starting deposits as
   named things, each with its task and its relations (what it bounds, carries, hides, leads to, which town it serves).
-  It holds no tiles and can be read, drawn with labels and rejected as a plan. Order: towns and roads, crossings, water
+  Each thing claims its room, with a margin to its neighbours; conflicts are settled in the plan, two things share room
+  only when the plan says so (a cliff over water, a bridge), and drawing terrain never leaves the claimed room.
+  The plan holds no tiles and can be read, drawn with labels and rejected as a plan. Order: towns and roads, crossings, water
   through them, ranges round the roads and towns, deposits in the ranges, woods, then the use of land left over. Each
   thing is afterwards drawn as terrain to fulfil its task, and the finished map is checked against the plan.
 - Crossings before rivers: the spot, direction and width of a crossing are fixed with the way it serves, and the river or
