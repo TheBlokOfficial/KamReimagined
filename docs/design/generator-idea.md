@@ -18,8 +18,11 @@ design in [map-generator.md](map-generator.md).
 - **Things keep apart or belong together.** Two neighbours, such as a mountain and a river, have real ground between them
   or form one scene on purpose, such as a cliff over water. A river has a source and a mouth. Crossings are few, each
   serves a way, and no two stand side by side.
-- **Earth is a ground of its own.** It has its own places and its own broad shapes; it is neither a variant of grass nor a
-  fringe drawn round everything else.
+- **Earth has a job.** It is either the main ground of a region or a road: a long, clear band that leads between towns,
+  crossings and passes, forks and joins. It is neither a variant of grass nor a fringe drawn round everything else. A road
+  may be of sand instead, one kind for the whole map.
+- **One hand for the whole map.** The mountains of a map share a manner: where one range is long and thick, all are;
+  where they are short and scattered, all are. The same holds for water and woods.
 - **Every large shape has a cause.** Two marks give a machine away: a band at an even distance round a thing, and a blob
   that is only the contour of a noise. A sea has a coast with bays, headlands and a direction; a ground area is composed
   with what stands on and beside it, wide on one side and absent on another; a meadow is a place with edges, not what is
