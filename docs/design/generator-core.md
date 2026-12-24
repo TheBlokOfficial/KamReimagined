@@ -232,7 +232,7 @@ On the grid; walks in tiles.
 |---|---|---|
 | Reach | every settlement walks to every other | **rejects** |
 | Hold | per narrow of a `Front` or `Flank` way: growth of its enemy pair's walk with it shut | **rejects** unless each pair of neighbouring enemies has 2 such narrows on different ways, each with growth of 12..100 % (A / P up to 5000: 1 narrow) |
-| Way round | shutting any one crossing leaves every enemy pair a way | **rejects** with A / P over 5000, else reported |
+| Way round | shutting any one narrow crossing leaves every enemy pair a way; where a small map has room for one crossing only, its line ends inside the map or that crossing is wide (marsh or broad pass) | **rejects** at every size |
 | Closing cost | on the region graph, a border's open width its capacity. *Home*: the sum over the settlement's own borders. *Outer*: the smallest cut between it and all enemies using none of them | **rejects** unless home is at least 5/4 of outer |
 | Growth land | room for a town: spread from the storehouse over ground that can be built on or walked, round rock, water and deposits, to a walk of 38, only where it is 4 or more tiles wide; counted: the buildable tiles (no wood) reached and nearer to this storehouse than to another. The fields quarter counts in it and is reported apart | **rejects** under 1300, or if the poorest has under 80 % of the mean |
 | Deposits | all of stage 9 placed | **rejects** |
@@ -320,8 +320,3 @@ scarps, then waterfalls with their pools (`fallsOver`), then craters.
 Not in the first version: the #90 barrier beyond the Frontier row, rises, filling woods, lakes at river ends, lines
 crossing or running beside each other, winding of ways as a setting, and measures of depth, empty stretch and balance.
 Each is added when a sheet shows the fault it cures.
-
-## 9. Question for the owner
-
-May a small map (A / P up to 5000) have one crossing that shuts everything between two enemies? Recommended: yes,
-reported; larger maps never.

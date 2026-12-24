@@ -18,11 +18,9 @@ folded into generator-core.md: [K2a](recon/generator-recon/pencil-k2a.md),
 [K3a](recon/generator-recon/pencil-k3a-handover.md). `feat/mapgen-core-prototype` (pushed) is kept only for the parts named in
 generator-slices.md, "Plan into terrain".
 
-**Open decisions.**
-
-- May a small map have one crossing that shuts everything between two enemies? Recommended: no. Where a second one does not
-  fit, the line ends inside the map or the only crossing is wide, a marsh or a broad pass. This turns round the
-  recommendation in generator-core.md, section 9, and its measure.
+**Decided, not yet in the code.** No single narrow crossing shuts everything between enemies, on small maps either
+(generator-core.md, measure "Way round"). Its stage 6, the measure "Hold" and the test in section 7 or 8 still make an
+exception for A / P up to 5000: bring them in line with K2b.
 
 **Traps.**
 
