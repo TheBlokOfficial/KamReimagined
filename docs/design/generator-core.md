@@ -1,232 +1,243 @@
 # Map generator: a new core
 
-To be reworked by the [pencil plan](generator-slices.md#pencil-plan): roads, crossings and places come before the large form.
+Design of the plan: a map as named things with tasks and relations, made before any terrain. Follows the
+[guiding idea](generator-idea.md); scope in [pencil plan](generator-slices.md#pencil-plan) and
+[plan into terrain](generator-slices.md#plan-into-terrain). Numbers are starting values to tune on sketches; lengths are
+in tiles.
 
-Design note for queue row 11.6m. Follows the [guiding idea](generator-idea.md). Numbers are starting values to tune by
-eye; line counts are estimates. A "cut" is an opening through a barrier.
+## 1. Variants
 
-## 1. The present core
-
-**Order** (`src/mapgen/src/generate.cpp:38-76`, `:125-138`): character values; a sketch of blended places and one
-element; homes; a partition into regions; barriers along region borders with openings; deposits; ways from region
-centres to the openings; ground; groves; acceptance.
-
-**Why there is nothing to meet.** Barriers are borders of ownership (`plan.hpp:103-112`), so every player is ringed and
-more players make a finer mosaic. Openings are seeded places on an arc, with no task. Ways come last and only connect
-what exists (`barriers.cpp:363`). The sketch is a smooth field of stone and roughness, not places. The measures judge
-homes and nothing between them.
-
-## 2. Variants
-
-**Shared.** An intent drawn once, then a coarse layout judged before any terrain. Integers only, own `RngDomain::MapGen`
-keys, ties broken by index. **A mine constraint:** only the south foot of rock carries mines
-([terrain facts](../recon/generator-recon/rivers-ridges.md#2-terrain-facts-the-plan-rests-on)), so a town lies south of
-its mountain.
-
-**Outside practice.** Age of Empires II scripts cut connections after terrain
-([RMS](https://docs.racket-lang.org/aoe2-rms/sections.html)): reach without designed encounters. Heroes III generators
-place a template's zone graph ([VCMI](https://vcmi.eu/developers/RMG_Description/)); templates are excluded here.
-Mission-first generation draws what happens before the space, with two routes of different character between the same
-points ([Unexplored](https://gamedeveloper.com/design/unexplored-s-secret-cyclic-dungeon-generation-), search summary).
-
-**A. Form and itinerary.** One large body of rock or water is drawn and divides the map; ways between players cross or
-round it, and each way carries an ordered list of stations. It takes from the strongest hand-made maps the one form that
-reads from afar and the ways that lead the eye
-([compositions](../recon/generator-recon/map-character.md#strongest-compositions)). Risk: a band and small bits on
-every seed.
-
-**B. Journey first.** A graph of towns, fields, necks and crossings is placed in the rectangle by forces, and land fills
-its faces. Encounters and pacing are direct, but the main form is a leftover, many players make a mosaic of faces, and
-embedding without crossing edges is the hardest code.
-
-**C. Carved clearings** out of wild land would flatten most of it again (hand-made maps are about 75 % walkable,
-[numbers](map-generator.md#numbers)), with no form to lead the eye. Rejected.
-
-### How A works
-
-1. **Intent.** Material, crossing manner, climate, and the form's **weight** (0 to 140 per mille of the map), **anchor**
-   (edge to centre, no preference for the middle) and **heading**, all continuous and independent.
-2. **Form.** A spine grows from the anchor by heading, steady curl, bend noise and zero to two forks: diagonal range,
-   arc, horseshoe, ring, fork or short mass come out of the values. Its width is at least 5 tiles, so as the weight
-   falls the body shortens until there is none.
-3. **Sides and towns.** Flood the rest; a way round an end is legal, and so is one side. Towns are chosen by spread of
-   walk to the nearest enemy and by home room, allies together, not by sides: with more teams than sides, the smaller
-   side holds fewer teams.
-4. **Mountains.** Where rock runs roughly east-west north of a town, the spine bends gently to carry its mine feet;
-   otherwise the town gets its own mountain at its back, shared by neighbouring allies with separate feet. Sides are
-   flooded again; a bend that moves a town to another side is refused.
-5. **Routes, chosen explicitly.** For each pair of neighbouring enemy teams (their shortest walk passes no third team's
-   town): a **front**, the shortest route by a cut, round an end or over open ground, meant to be wide and direct; and a
-   **flank**, narrower and hidden, 1.3 to 2 times as long and at least 30 tiles from the front's narrows. Between allies
-   parted by the form, or whose way round is over 1.5 times a cut's, a **link**. A cut serving none is not made.
-6. **Stations.** Every way carries ordered stations: it **narrows**, **opens**, shows a **sight** or offers a
-   **choice**. A front and a flank have at least one narrows and one opens; no stretch exceeds 45 tiles without a
-   station; a station shared by ways is one place. A way with no cut gets its narrows from a pair of echoes or a wood.
-7. **Echoes.** Small masses of the form's material along its grain: first to make narrows and to part front from flank,
-   then as answering groups on both banks. The rest stays calm.
-
-**What reads at first sight.** With a heavy form, the form: the next largest mass may be at most as large as the body
-at weight 40 and under, falling evenly to 35 % of it at 140. With a light form or none, the **meeting ground**: the
-largest opening, where the main ways converge, with one sight in it and wood framing it. Its radius is
-`12 + (140 - weight) * 21 / 140` tiles, so it grows as the form shrinks. It is one continuous rule, not a map type.
-
-**Many players.** The body does not multiply with players, and no player gets a border: team towns are parted by open
-ground. Length scales with the diagonal, and width and height are separate inputs throughout.
-
-### Measures, redraw and bounds
-
-Measured on the layout grid, by team; walks in tiles.
-
-| Measure | Rejects when |
-|---|---|
-| Balance | a team's mean walk to the nearest enemy, or mean home room, is over 15 % from the mean of teams; any town has under 1300 buildable tiles within radius 33, counting what its mountain takes |
-| Warning | a town core is under 25 tiles past the last narrows of an enemy way |
-| Dependence | plugging one cut leaves an enemy pair with no way, on a map with over 5000 tiles a player |
-| Solitude | a player's nearest ally is over 1.3 times as far as the nearest enemy, or the way there passes an enemy town |
-
-Also rejected: towns under 50 tiles apart, or an enemy pair without a front. Dropped: **exposure** (towns are no longer
-ringed; warning and stations cover it), **watch** (flank distance from the front) and **manoeuvre** (the flank's length
-range).
-
-**Redraw:** at most 8 layouts, the first 5 keeping the intent, as `generate.cpp:20-25` keeps the character, so easy
-shapes do not win by rejection; up to 12 town placements in each. When none passes, the one with the fewest failures is
-returned, marked, with reasons.
-
-**Mass bound:** town mountains (about 300 tiles each, 500 shared) and echoes (at most 250 each) together take at most
-10 % of the map, all rock and water masses at most 18 %. Echoes go first, then the form's weight is cut.
-
-## 3. Recommendation
-
-**A**, with B's itinerary. Runner-up **B**, drawn only if A's sheets fail to convince after one round of corrections.
-Deciding reason: a readable form cannot be added to a graph afterwards, while stations can be added to a form.
-
-## 4. What goes and what stays
-
-Files under `src/mapgen/src/` unless given.
-
-| File | Fate |
-|---|---|
-| `sketch.cpp`, `sketch.hpp`, `layout.cpp`, `chains.cpp` | thrown; a small spine-source-mouth chain and `course` stay for water flow |
-| `barriers.cpp` | `stampSegment`, `stampPath` kept; `rasterise` rewritten; the rest thrown |
-| `ground.cpp` | `buildGround` replaced; `buildGroves` kept |
-| `generate.cpp`, `plan.hpp`, `work.hpp` | plan types and drawing replaced; attempt loop kept |
-| `homes.cpp` | deposit and mountain rules kept; sites come from the layout |
-| `relief.cpp` | kept; the great mountain or level lake comes from the body's area; roughness computed from places |
-| `crossings.cpp` | kept; seeks only within 8 tiles of the planned cut, else the layout fails |
-| `accept.cpp` | kept; the leak test is replaced by walk comparison |
-| `tiles.cpp`, `water.cpp`, `document.cpp` | kept |
-| `numbers.*`, `generator.json`, `tools/mapgen/main.cpp` | plan and sketch values and pictures replaced |
-
-**Interface.** The `Layout` of section 5, plus `Masks` filled from it. `homeOf[i] == player` keeps the meaning of
-`regionOf[i] == player` (`homes.cpp`, `accept.cpp:301`).
-
-- **Cuts must hold.** `layCrossings` may now move a bridge far along the river, away from its stations. The layout
-  therefore picks a cut where the spine runs within 20 degrees of a row or column and thins the body there (water at
-  most 11 vertices across).
-- **Leaks.** For each enemy pair, the walk on the finished terrain may not be over 10 % shorter than planned, open and
-  with each cut plugged. This also works where a way goes round an end.
-
-**Tests.** `generate_test.cpp` cases on border chains, bridges and homes off the main feature, and `sketch_test.cpp`,
-rest on the old plan: rewrite for the new core, including the no-grid check of finished maps, or drop with their
-subject. The cases on coal, water, earth, transitions and trees, quarries, mine feet and save-load read the result: run
-them against the new core before T6; they are not deleted with the old one.
-
-## 5. The prototype (A alone)
-
-A sample tool that composes and draws layouts. No terrain, ore search, acceptance or editor; the present generator is
-not changed.
-
-**Files**, with lines. `src/mapgen/include/kr/mapgen/compose.hpp` (110): types, settings, numbers, `composeLayout`.
-`src/mapgen/src/compose_form.cpp` (330): intent, stroke, grid, flood, sides, towns, mountains.
-`src/mapgen/src/compose_ways.cpp` (390): routes, cuts, stations, echoes, meeting ground, measures, redraw.
-`tools/mapgen/layout_picture.cpp`, `main.cpp`, CMake (280): pictures, strips, sheets, `mapgen --layout`.
-`tests/mapgen/compose_test.cpp` (90): the pins below. About **1200 lines**, read about 900, in two slices: P1a form,
-towns, pictures (600); P1b ways, stations, measures, strips (600).
-
-**Types**, in `kr::mapgen::compose`, apart from the old `Place`. Points are `mapgen::Point`; lengths in tiles unless
-a point.
-
-```cpp
-enum class Task : std::uint8_t { Front, Flank, Link };
-enum class StationKind : std::uint8_t { Narrows, Opens, Sight, Choice };
-enum class Role : std::uint8_t { Body, Echo, TownMountain, Pond };
-struct Settings { std::uint64_t seed; std::int32_t width, height, players, teams; };  // edges 96..256
-struct Intent { Material material; bool bridges; std::int32_t climate, weight, anchorX, anchorY, heading; };
-struct Mass { Role role; Material material; std::vector<Point> spine; std::vector<std::int32_t> radius;  // sub-units
-              std::int32_t player, joins; Source source; Mouth mouth; };   // -1 none; joins: river it flows into
-struct Cut { std::int32_t mass, point, width; Task task; };
-struct Station { StationKind kind; Point centre; std::int32_t radius, cut; };
-struct Way { Task task; std::int32_t from, to, walk; std::vector<Point> points; std::vector<std::int32_t> width,
-             stations; };                                  // players; stations in walking order
-struct Wood { Point centre; std::int32_t radius; };
-struct MineFoot { std::int32_t player, mass; Point west, east; };
-struct PairWalk { std::int32_t a, b, open; std::vector<std::int32_t> plugged; };     // plugged: per cut
-struct Layout { Settings settings; Intent intent; std::vector<Point> homes; std::vector<std::uint8_t> homeOf;
-                std::vector<Mass> masses; std::vector<Cut> cuts; std::vector<Station> stations;
-                std::vector<Way> ways; std::vector<Wood> woods; std::vector<MineFoot> feet;
-                std::vector<PairWalk> walks; std::vector<std::string> failures; };    // empty: passed
-[[nodiscard]] Layout composeLayout(const Settings&, const Numbers&);
-```
-
-`Numbers` holds every value of section 2 with these defaults in code; it moves to the data file at T1.
-
-**Steps** follow "How A works", with these choices.
-
-- **Grid:** one node per 4 tiles, 8 neighbours (at most 64x64). A *step* is blocked when its segment comes within a
-  mass's radius of its spine, so thin bodies do not leak through diagonals.
-- **Stroke:** headings from an integer table of 64 directions; steps of 4 tiles; curl and noise per step; a spine ends
-  at the map edge, at its length (area / width) or before crossing itself, except to close a ring.
-- **Routes:** one flood per town per round with all cuts shut. A cut candidate every 4 tiles of spine costs
-  `walk(a, near bank) + span + walk(far bank, b)`; a way round is the plain flood; a detour with no barrier goes by a
-  waypoint off the direct line. Front is the minimum, flank the cheapest candidate meeting step 5's range and distance.
-  Teams facing along a long line get a further cut per 80 tiles. Every town gets a way to its team's front.
-- **Cut widths:** passes 8 tiles for front and link, 5 for flank; bridges 5-6, a flank differing by its surroundings.
-- **Random keys:** one new `Pass` value at the end of the enum; subject is the step, nonce the attempt and candidate.
-
-**Picture**, without edge noise: map rectangle; water and rock masses at true width; town mountains as blobs with the
-mine foot line at real size; woods green, meeting ground and fields pale; ways at width, front, flank and link told
-apart; cuts marked; town discs of home size in team colour; station symbols. Caption: seed, players, teams, size,
-weight, failures, measured time. **Under it**, one strip per front and flank of each enemy pair: stations in order with
-walking distances.
-
-**Cases**, seeds 1-6 each: 2 players 128x128 and 192x112 (narrow); 3 free for all 144x144; 4 (2v2) 192x144; 5 free for
-all 160x160; 8 (4v4) 160x256; 12 free for all 256x256. **One more sheet:** 4 players, 192x192, seeds 1-24 as 96 px
-thumbnails without ways or symbols, to judge repetition and reading at once.
-
-**Test pins:** same settings give equal layouts in every field, also after a run with another seed or player count;
-every enemy team pair that neighbours has a front; every cut has a task and is walkable; each way's stations are in
-walking order; 192x112 and 112x192 keep everything inside the map. No test of looks or shares.
-
-## 6. Slices and the visible seams
-
-| # | Slice | Done when | Read / write |
+| | A: lines first, places in the areas between | B: graph first, barriers routed between | C: things drawn by rank, measured after |
 |---|---|---|---|
-| P1a, P1b | The prototype | the owner has A's sheets | 900 / 1200 |
-| R | `width` and `height` through the kept parts; may run beside P1 | square maps byte-identical | 2500 / 350 |
-| T1 | Thin path: layout to masks, rivers or ridges with cuts, present deposit search, plain ground, walk comparison; tool only | same settings, same map; walks hold; crossings stay within 8 tiles | 2200 / 750 |
-| T2 | Deposits at the planned feet, coal and stone with them | a legal mine at each foot, iron for all or none | 1800 / 500 |
-| T3 | Ground painted from stations and ways | calm land, leading ways | 900 / 400 |
-| T4 | Stations and echoes dressed | things to meet | 1000 / 350 |
-| T5 | Large maps tuned, result tests carried over; the editor's button switches | the owner prefers it | 1000 / 300 |
-| T6 | Old pipeline removed | | 800 / 50 |
+| Composition | strong: the lines carry it | weak: lines zigzag between given nodes | by luck |
+| Guaranteed tactics | weak: an area may not take what it needs | strong: ways and narrows are chosen | none, only rejection |
+| No erasing | good | good: crossings precede barriers | poor: a late thing finds the ground taken |
+| 2 to 12 players | poor: 2-3 lines do not give 12 fair areas | good | fair |
+| Unequal width and height | good | good | good |
+| Simplicity | medium | medium; routing long lines is hard | simplest to write, hardest to tune |
+| Testability | medium | good | poor: a fault shows only in figures |
 
-**Visible seams** (causes in
-[rock-edges](../recon/generator-recon/rock-edges.md)):
+**Recommended: B with the course of the first long line drawn before the settlements, and places and ways after them.**
+This departs from the scope's order of rank because a line keeps 28 from every settlement, settlements stand as little as
+50 apart, and so on maps for 5 or more players a line drawn after them seldom fits.
 
-| Point | With the new core | When |
+Mature generators: Age of Empires II scripts clear connections after the terrain
+([RMS](https://docs.racket-lang.org/aoe2-rms/sections.html)), which is erasing; Heroes III generators place a template's
+zone graph ([VCMI](https://vcmi.eu/developers/RMG_Description/)), and templates are excluded here; mission-first
+generation draws two routes of different character before the space
+([Unexplored](https://gamedeveloper.com/design/unexplored-s-secret-cyclic-dungeon-generation-)).
+
+## 2. The plan's data
+
+**Geometry.** A grid of 2-tile cells. Each open cell belongs to one node (its *region*); lines, mountains and bodies
+close cells, and a cell has one closed owner. The graph is the adjacency of regions, planar by construction. A border
+between regions never draws anything: a narrow is the ground between two bodies, or between a body and a line, a mountain
+or the map's edge, so a way round comes with it.
+
+Unit `src/mapgen` (`include/kr/mapgen/pencil_plan.hpp`, `src/pencil_*.cpp`), namespace `kr::mapgen::pencil`. It includes
+core, `RngDomain`, and `Point` and `Pass` (moved to headers of their own), and nothing of terrain, content or the old
+passes. Things are stored in vectors and referred to by index.
+
+| Thing | Fields | Task | Relations |
+|---|---|---|---|
+| `Settings` | seed, width, height (96..256), players (2..12), teams | | |
+| `Intent` | lead `River`, `Range` or `Both`; manner `Tight` or `Broad`; gapWidth; calm (0..1000) | the map's one idea | read by every stage |
+| `Node` | kind `Settlement` or `Place`, centre, player, team, growthCells | place: `Hold`, `Forward`, `Growth`, `Passage` | borders, ways, deposits |
+| `Line` | kind `River` or `Range`; points; width per point; ends (`Edge`, `Line`, `Mountain`, `Open`) | `Part`, `Carry` (mines) | parts nodes; joins a line; crossings |
+| `Border` | nodes a, b; cells; state `Line`, `Narrow`, `Broad` and open width, both measured | | what pinches it |
+| `Crossing` | border, point, axis, width, kind `Bridge`, `Pass`, `Break`, `Gap` (narrow off the lines) | `Front`, `Flank`, `Link`, `Rear` | line or bodies; ways through |
+| `Way` | from, to (node or map edge), points, kind `Road`, `Path`, `Open`; long road flag | `Front`, `Flank`, `Link`, `Rear` | crossings in walking order |
+| `Mass` | kind `Mountain`, `Lake`, `Wood`, `Outcrop` (rock); cells | `Carry`, `Pinch`, `Hide` | crossing it pinches or hides; settlement |
+| `Deposit` | kind `Iron`, `Gold`, `Coal`, `Stone`; player; foot or centre | a settlement's start | carrier: `Line` or `Mass` |
+| `Plan` | the vectors above, walks, measures, draw indices, failures (empty: passed), notes | | |
+
+**Entry:** `Plan composePlan(const Settings&, const Numbers&)`. Numbers have defaults in code until the data file.
+
+**Rock is long, not thick.** No rock is more than 11 across (range, mountain or outcrop), and rock takes at most 15 % of
+the map. A later range that would pass the share is left out, then the first is thinned down to 6, then the attempt fails.
+Spare land is never filled with rock: it becomes places and ways (stage 4).
+
+## 3. Algorithm
+
+Below, A = width x height, P = players. A thing marked *required* that finds no place after its 32 draws fails the stage
+(section 4). An optional one is left out.
+
+**1. Intent.** `lead`: river 400, range 400, both 200 of 1000 (then the first line's kind is an even draw). `manner`: even.
+`gapWidth`: one per map, 6..8 if `Tight`, 8..10 if `Broad`. `calm`: even. Later barriers and bodies take the lead's kind
+(water or rock) with 700 of 1000, else rock or water for a line, wood for a body; with `Both` the second line takes the
+other kind with 700.
+
+**2. First line's course, then settlements** (required together). The course runs from edge to edge: step 12, heading
+drifts at most 2 of 64 per step (integer direction table), and it has 2 stretches 56 apart that can take a crossing. A
+river stretch can when it is within 4 of 64 of a row or column. Range thickness is drawn once per map, 7..11; river width
+5..11, growing downstream. Then settlements: spacing s = 0.9 isqrt(A / P), at least 50; take the first draw s from all
+others and 28 from the line's edge, after each 64 misses s x 9/10. Centre 20 from the edges. Enemies stand on both sides
+of the line. Each draw needs ground for its mines: either the line is a range passing 28..40 north of it, within 30
+degrees of east-west for 34, or a box 36 wide and 14 deep, its near side 20 north of the centre, lies in the map, 6 clear
+of the line and of other boxes. Order positions by angle round the map centre; each team takes a consecutive run, starting
+where most enemy pairs end up across the line.
+
+**3. Later line, mines' ground.** A second barrier (river or range) is wanted with 700 of 1000 if A >= 30000, else 300,
+and always with `Both`, where it ends on the first. It keeps 20 from settlements and boxes. It ends on an edge, on the
+first line, on a mountain, or, a range only, tapering in open ground; a river runs from edge to edge or into a river.
+Lines never cross or run beside each other. Then each settlement's mines get a carrier: a range serving it (as in stage 2),
+else its own mountain in its box, 8..11 thick. Feet: 20 for iron, 14 for gold. The mountain's cells are closed here, and
+coal (8..25 from the centre, at the foot or beside it) and stone (10..25) get reserved ground, sized from `generator.json`,
+none nearer to another settlement.
+
+**4. Places** (required up to the minimum). Count clamp(A / 3000 - P, max(2, (P + 1) / 2), 2P + 6), 28 apart,
+max(28, 3s/5) from settlements, 10 off lines, 6 off boxes. Then, while open land further than 38 from every settlement
+and further than 32 from every place or line remains and the count is under 2P + 6, add a place there.
+
+**5. Regions.** Simultaneous flood from all node centres (cost 10 straight, 14 diagonal; settlements' cost x 3/4), never
+through closed cells nor diagonally between two of them; ties by node index.
+
+**6. Ways with tasks, and their crossings** (required). Ways are shortest routes on the region graph, edge cost the
+distance between nodes. A line border is passable only where its course can take a crossing, at an added cost of 40
+(`Tight`) or 15 (`Broad`). Enemies are neighbours when their route passes no third settlement's region. Each such pair
+gets a `Front` and a `Flank` sharing no crossing, the flank never using one within 56 of the front's bridge (32 of its
+pass) and paying 50 % more for the front's places. Neighbouring allies get a `Link`; each settlement without one gets a
+`Rear` way, on no shortest route. A crossing sits at the point of the border nearest the straight join of the two nodes;
+two closer than 56 (bridges) or 32 are merged unless they are a front and its flank. With A / P up to 5000 a pair may have
+the front alone. Bridge 4 wide, pass 6..10, break (`Broad` only) 16..28. Then every place is put on at least 2 ways.
+**Long road** (required): a chain of ways, 0.7 of the shorter side or more, from an edge or a mountain through 2 or more
+places; it closes nothing. Up to 2 further road chains of 40 or more; other ways are paths or open contact.
+
+So every map has 2 or 3 long lines: 1 or 2 barriers and the road.
+
+**7. Lines' final course.** Each bridge gets 10 tiles of river exactly along its row or column, blended over 24, water at
+most 11 across. Widths are set, then the regions are flooded again.
+
+**8. Bodies.** Narrows off the lines are chosen from borders that a `Front` or `Flank` way uses: at least max(1, P / 2);
+more while bodies are under (1000 - calm) / 1000 of the cap, (places + 1) / 2. A chosen border has a junction (three
+regions meet, or a border meets a line) at each end. If one end is a line, mountain or edge, one body grows from the
+other junction until `gapWidth` stays open; else one body grows from each, and the border is at most 70 (one body: 45).
+A body is a lake, wood or outcrop of 200..450 tiles, at most twice as long as broad, 28 or more from a settlement, 3 off
+every way; its other borders keep 16 open; it touches at most one other closed thing.
+
+**9. Deposits and hiding woods.** Deposits on the ground reserved in stage 3, iron for all or none. Where a way turns
+behind a crossing, a wood of 80..200 tiles in the inner bend within 20 hides it (optional). Woods take at most 25 % of A.
+
+**10. Measures** (section 5), and place tasks from the ways: 3 or more meet: `Hold`; else nearer one team by 15 or more:
+`Forward`; else within 38 of a settlement: `Growth`; else `Passage`.
+
+A mine needs ore on the two upper corners of its tile and road ground below, hence south feet
+([terrain facts](../recon/generator-recon/rivers-ridges.md#2-terrain-facts-the-plan-rests-on)).
+
+## 4. Determinism, failure and retry
+
+- Integers only, integer square root, vectors in index order, no hashed containers, ties by index. Own RNG: domain
+  `MapGen`, `Pass::Plan`, subject = stage and thing index, nonce = the draw index of its own stage.
+- Each stage has its own draw index. A failure in stage k raises the index of the stage that owns the cause (k itself; for
+  a rejecting measure, stage 4) and resets those after it. After 4 failures in a row at one stage the index of the stage
+  before it rises. At most 48 attempts, each rebuilt from empty. The indices are the attempt's record and enough to
+  rebuild it.
+- The first passing attempt is returned; no scoring picks between passing plans. After 48, the one that reached the latest
+  stage, then with the fewest rejecting measures, then the earliest, is returned with `failures` filled; the tool draws it
+  with its reasons.
+- Settings with A / P under 3500 are refused.
+
+## 5. Measures
+
+On the grid; walks in tiles.
+
+| Measure | Definition | Verdict |
 |---|---|---|
-| Green line, straight earth edges | split: strip and apron are in `buildGround`, wasted; rim kinds and coal earth survive | rim and coal now, the rest in T3 |
-| Ore specks along a barren foot | survives (`tiles.cpp`) | now |
-| Deposit rim round a neighbour, gap between deposits | survives: outlines and deposit rules kept | now |
-| Coal cut by the mountain, too pale | survives: T2 only changes where coal is sought | now |
-| Hard dark banks | survives (`tiles.cpp`, `water.cpp`) | now |
-| Faint folds | survives (`relief.cpp`) | now |
+| Reach | every settlement walks to every other | **rejects** |
+| Hold | per narrow of a `Front` or `Flank` way: growth of its enemy pair's walk with it shut | **rejects** unless each pair of neighbouring enemies has 2 such narrows on different ways, each with growth of 12..100 % (A / P up to 5000: 1 narrow) |
+| Way round | shutting any one crossing leaves every enemy pair a way | **rejects** with A / P over 5000, else reported |
+| Closing cost | on the region graph, a border's open width its capacity. *Home*: the sum over the settlement's own borders. *Outer*: the smallest cut between it and all enemies using none of them | **rejects** unless home is at least 5/4 of outer |
+| Growth land | open cells without wood, nearest to the settlement, within a walk of 38; in tiles | **rejects** under 1300, or if the poorest has under 80 % of the mean |
+| Deposits | all of stage 9 placed | **rejects** |
+| Dead ground | per mille of open cells outside all growth land and over 8 from a way | reported; over 250 with the places at their cap: note „mapa za duża na P graczy” |
+| Frontier | where walks from the two nearest teams differ by under 8: forward places per team within 15, crossings on it | reported |
 
-Elsewhere in the queue, small objects survive, character slices wait for T3, and the fix for huge main mountains is
-wasted.
+The cut of *Closing cost* runs on a few dozen nodes, so a plain augmenting-path search does. The bounds of *Hold* and
+*Closing cost* are tuned on K2's first sheets.
 
-## 7. Questions for the owner
+## 6. Sketch output
 
-Each with the recommended answer. May the main form leave a way round its end? Yes. How often a weak form or none? An
-even draw of the weight, adjusted on the 24-seed sheet. Old generator in the editor until the new one wins? Yes, the
-button switches at T5. Fix the surviving seams now? Yes.
+`tools/mapgen` gets `--plan` with `--width` and `--height`; `plan_svg.cpp` writes one SVG per plan. Map at 4 px per tile
+in true proportions, a legend column beside it, and a caption opening with the intent in Polish („rzeka dzieli mapę, mało
+wąskich przejść”), then seed, players, teams, size, attempt, failures and notes.
+
+Drawn: rivers and lakes blue at width; ranges, mountains and outcrops grey with the mine foot line; woods green; roads
+solid, paths dashed, open contact as faint wide strokes; bridges, passes, breaks and gaps marked with their width;
+settlements as numbered discs in player colour with the growth land tinted; deposits as small symbols. Things carry
+letters. Each legend line is Polish text built from task and relations, saying what the thing is FOR here:
+
+| Thing and task | Legend pattern |
+|---|---|
+| Line `Part` | „rzeka A: dzieli graczy 1, 2 od 3, 4; przejścia B, C” |
+| Range `Carry` and `Part` | „góra D: kopalnie gracza 1, odcina go od rzeki” |
+| Crossing `Front` / `Flank` | „most B: główna droga 1–3” / „wąskie obejście z boku 1–3, dłuższe o 60 %” |
+| Crossing `Rear` / `Link` | „wejście do gracza 2 od tyłu” / „łączy sojuszników 1 i 2” |
+| Place `Hold` | „plac E: zbiega się tu 3 drogi; trzymając go, zamykasz B” |
+| Place `Forward`, `Growth`, `Passage` | „wysunięte miejsce drużyny 1”, „miejsce na rozbudowę gracza 2”, „droga przez plac E do F” |
+| Mass `Pinch` / `Hide` | „staw G: tworzy przesmyk H” / „las I: kryje, dokąd prowadzi przełęcz J” |
+
+Sheets, seeds 1-6 each: 2 players at 96x96, 128x128 and 192x112; 3 at 144x144; 4 (2v2) at 192x144; 5 at 160x160; 8 (free
+for all) at 256x160; 8 (4v4) at 192x192; 12 at 256x256. One thumbnail sheet of 4 players at 192x192, seeds 1-24, to judge
+repetition. Beside each sketch stands the present generator's minimap for the same seed and players: the terrain PNG
+written by the tool built from `main`, given by `--beside <dir>`. The present tool makes square maps only, so an unequal
+size stands beside the square of the nearest area.
+
+**Tests** (`tests/mapgen/pencil_plan_test.cpp`):
+
+1. A recorded digest of all plan fields for 3 settings, and equal plans from equal settings.
+2. About 40 seeds at 2, 8 and 12 players: the plan passes within the limit and has its first line.
+3. A plain flood on the cell grid, not through the graph: every settlement reaches every other, also with any one
+   crossing filled in (A / P over 5000).
+4. No cell has two closed owners and no way passes a closed cell.
+5. Every settlement has all its deposits on reserved ground, iron for all or none.
+6. 256x96 and 96x256 stay inside the map.
+7. A setting that fails returns `failures` filled and ends.
+
+## 7. What goes and what stays
+
+The new generator replaces the present one on a branch; the two are never kept side by side, so each terrain slice deletes
+what it replaces. Files under `src/mapgen/src/`.
+
+| Part | Fate |
+|---|---|
+| `sketch.*`, `layout.cpp`, `chains.cpp` | removed at T1; `course` stays for water flow |
+| `barriers.cpp` | `stampSegment`, `stampPath` kept; `rasterise` rewritten; the rest removed at T1 |
+| `generate.cpp`, `plan.hpp`, `work.hpp` | old plan types replaced at T1 |
+| `ground.cpp` | `buildGround` replaced at T3, ending its straight earth edges; `buildGroves` kept |
+| `homes.cpp` | deposit and mountain rules kept; sites come from the plan |
+| `relief.cpp`, `scenery.cpp`, `tiles.cpp`, `water.cpp`, `document.cpp` | kept; their visible seams survive the change |
+| `crossings.cpp` | kept; builds only at planned spots, else the map fails |
+| `accept.cpp` | kept; the leak test compares walks |
+| `numbers.*`, `generator.json`, tool | old plan and sketch values and pictures replaced |
+| Prototype branch `feat/mapgen-core-prototype` | layout code not carried over; massifs with ore in slopes, composed coasts, mask feeding and sheets are taken at T1-T3 |
+
+From the [prototype](../recon/generator-recon/core-prototype.md): mine ground is reserved with the settlement (searching
+later is slow), the poorest settlement is bounded (rooms differed 1.4 times), woods are capped (they read as dead dark).
+
+Old tests on border chains, bridges, homes and `sketch_test.cpp` are rewritten or dropped with their subject; those on
+coal, water, earth, transitions, trees, quarries, mine feet and save-load must pass on the new core before the merge.
+
+## 8. Slices
+
+All on one branch.
+
+| # | Slice | Done when | Lines written |
+|---|---|---|---|
+| K1 | Stages 1-5 | bare sheets show lines, settlements, places, regions at all sizes; internal | 650 |
+| K2 | Stages 6-8 and 10, retry, plain Polish legend, tests | narrows, ways, tasks, measures | 800 |
+| K3 | Stage 9, sheets beside `main`'s minimaps | the owner has labelled sheets to judge | 350 |
+| T1 | One simple map: plan to masks, lines with crossings, deposit search, walk comparison (no enemy walk over 10 % shorter than planned, open and with each crossing shut); old plan code deleted | same settings, same map | 750 |
+| T2 | Outlines by rank, each cell one owner; mountains with mine slopes, coal and stone | a test catches an overwrite; a legal mine at each foot | 600 |
+| T3 | Tiles, heights, ground along one lie of the land; woods and bodies dressed | the finished map matches the plan | 700 |
+| T4 | All sizes and counts, result tests carried over | the owner, comparing with pictures from `main` at the same sizes and player counts, accepts; the branch merges | 350 |
+
+Not in the first version: the #90 barrier beyond the Frontier row, rises, filling woods, lakes at river ends, lines
+crossing or running beside each other, shared mountains, winding of ways as a setting, and measures of depth, empty
+stretch and balance. Each is added when a sheet shows the fault it cures.
+
+## 9. Questions for the owner
+
+| Question | Recommendation |
+|---|---|
+| May a small map (A / P up to 5000) have one crossing that shuts everything between two enemies? | Yes, reported; larger maps never |
+| Mines face south only, so every settlement has rock to its north. Accept that sameness? | Yes; judge on the 24-seed sheet, vary by serving ranges and east-west offset |
