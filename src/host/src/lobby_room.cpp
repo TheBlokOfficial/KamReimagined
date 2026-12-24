@@ -76,6 +76,13 @@ namespace kr::host {
         m_state.fog = true;
     }
 
+    void LobbyRoom::setMapsOffered(bool offered) {
+        if (m_state.mapsOffered != offered) {
+            m_state.mapsOffered = offered;
+            broadcast();
+        }
+    }
+
     void LobbyRoom::setOfferedSaves(std::vector<std::string> names) {
         std::erase_if(
             names, [](const std::string& name) { return name.empty() || name.size() > net::kMaxLobbyText; });

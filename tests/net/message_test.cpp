@@ -565,7 +565,11 @@ TEST_CASE("the v4 messages keep their wire kinds", "[net]") {
     CHECK(bytesOf(VoteReturn{})[1] == std::byte{26});
     CHECK(bytesOf(VoteState{})[1] == std::byte{27});
     CHECK(bytesOf(ReturnToLobby{})[1] == std::byte{28});
-    CHECK(kProtocolVersion == 20);
+    CHECK(bytesOf(MapFetch{})[1] == std::byte{29});
+    CHECK(bytesOf(MapOffer{})[1] == std::byte{30});
+    CHECK(bytesOf(MapChunk{})[1] == std::byte{31});
+    CHECK(bytesOf(MapAbort{})[1] == std::byte{32});
+    CHECK(kProtocolVersion == 21);
 }
 
 TEST_CASE("GameSpeed round trips 1..255 and refuses zero and a wrong length", "[net]") {
@@ -836,4 +840,41 @@ TEST_CASE("a saved MatchSnapshot carries consecutive sealed turns including empt
     std::optional<std::uint32_t> failedStart;
     CHECK_FALSE(decodeMessage(bytesOf(snapshot), &failedStart).has_value());
     CHECK(failedStart == snapshot.startId);
+}
+
+TEST_CASE("the map download messages round trip and refuse what is out of bounds", "[net]") {
+    const std::vector<std::byte> piece(kMaxMapChunkBytes, std::byte{7});
+    const std::vector<Message> messages = {
+        MapFetch{.mapHash = 9},
+        MapOffer{.transferId = 1, .mapHash = 9, .packedBytes = 100, .rawBytes = 300},
+        MapChunk{.transferId = 1, .offset = 16, .bytes = piece},
+        MapAbort{.transferId = 0, .reason = MapAbortReason::Unavailable}};
+    for (const Message& message : messages) {
+        const std::vector<std::byte> bytes = bytesOf(message);
+        const auto decoded = decodeMessage(bytes);
+        REQUIRE(decoded.has_value());
+        CHECK(decoded->index() == message.index());
+        CHECK(bytesOf(*decoded) == bytes);
+        CHECK_FALSE(decodeMessage({bytes.data(), bytes.size() - 1}).has_value());
+        std::vector<std::byte> longer = bytes;
+        longer.push_back(std::byte{0});
+        CHECK_FALSE(decodeMessage(longer).has_value());
+    }
+
+    const auto refused = [](const Message& message) { return !decodeMessage(bytesOf(message)).has_value(); };
+    constexpr auto packed = static_cast<std::uint32_t>(kMaxMapPackedBytes);
+    constexpr auto raw = static_cast<std::uint32_t>(kMaxMapRawBytes);
+    CHECK(refused(MapOffer{.transferId = 0, .mapHash = 9, .packedBytes = 1, .rawBytes = 1}));
+    CHECK(refused(MapOffer{.transferId = 1, .mapHash = 9, .packedBytes = 0, .rawBytes = 1}));
+    CHECK(refused(MapOffer{.transferId = 1, .mapHash = 9, .packedBytes = packed + 1, .rawBytes = 1}));
+    CHECK(refused(MapOffer{.transferId = 1, .mapHash = 9, .packedBytes = 1, .rawBytes = 0}));
+    CHECK(refused(MapOffer{.transferId = 1, .mapHash = 9, .packedBytes = 1, .rawBytes = raw + 1}));
+    CHECK(refused(MapChunk{.transferId = 0, .offset = 0, .bytes = piece}));
+    CHECK(refused(MapChunk{.transferId = 1, .offset = 0, .bytes = {}}));
+    CHECK(refused(MapChunk{
+        .transferId = 1, .offset = 0, .bytes = std::vector<std::byte>(kMaxMapChunkBytes + 1)}));
+    CHECK(refused(MapChunk{.transferId = 1, .offset = 0xFFFF'FFFFU, .bytes = piece}));
+    std::vector<std::byte> abort = bytesOf(MapAbort{});
+    abort.back() = std::byte{3}; // no such reason
+    CHECK_FALSE(decodeMessage(abort).has_value());
 }
