@@ -76,6 +76,9 @@ usable parts: massifs with ore in their slopes, composed coasts, masks fed to th
   crossing without a bridge, planned as such next to bridges and fords.
 - A beach has pointed spits and stands close under a cliff, with the rock running down to the sand and a stray rock on a
   spit; the shore across the water is of another kind.
+- A river that begins or ends at a range stops at its foot and never cuts into it. It comes out of a dark cave mouth in a
+  face looking down the screen (pattern book 0199), or down a waterfall beside the rock. A range that offers neither gets
+  no river; the plan gives that river another end.
 - A river may dry out before it reaches the water it was heading for: it splits into thin tongues in the sand, and its dry
   bed goes on as hollows along the same course down to the lake.
 - Bridges look used and grown over: the deck is dented unevenly and never one smooth slab, cobbles are broken by earth and
