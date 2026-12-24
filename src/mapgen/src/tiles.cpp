@@ -34,8 +34,8 @@ namespace kr::mapgen::detail {
             void run() {
                 separateHard();
                 // Opening ground beside water and merging rock kinds make mine feet, and a foot broken
-                // for that may leave two rock kinds on soft ground, so the two take turns until neither
-                // finds anything. Rock only shrinks, so this ends.
+                // for that may leave a metal's ore and barren rock on soft ground, so the two take turns
+                // until neither finds anything. Rock only shrinks, so this ends.
                 while (closeEmptyMineFeet(m_context, m_content)) {
                     separateHard();
                 }
@@ -207,7 +207,10 @@ namespace kr::mapgen::detail {
                 return rank;
             }
 
-            // Leaves no tile where two hard kinds meet soft ground, or meet without a transition. Every
+            // Leaves no tile where water and rock meet soft ground, or a metal's ore and barren rock do, or
+            // two hard kinds meet on rock and water alone without a transition. Two mountains of different
+            // rock may share a tile with soft ground: three surfaces there barely show, while handing that
+            // tile to one rock would do the same to the next one, round the other's whole outline. Every
             // change either turns a hard vertex soft for good or raises a mountain vertex's rank, so this
             // ends.
             void separateHard() {
@@ -270,11 +273,37 @@ namespace kr::mapgen::detail {
                 if (count < 2 || (!soft && !wet && count == 2 && paired(mounts[0], mounts[1]))) {
                     return false;
                 }
+                // The metal that holds two of the tile's kinds, its ore and its barren rock.
+                std::int32_t metals = 0;
+                std::uint8_t twice = 0;
+                for (std::int32_t k = 0; k < count; ++k) {
+                    const std::uint8_t metal = barrenKind(mounts[static_cast<std::size_t>(k)]);
+                    if (std::any_of(mounts.begin(), mounts.begin() + k,
+                                    [&](std::uint8_t kind) { return barrenKind(kind) == metal; })) {
+                        twice = metal;
+                    } else {
+                        ++metals;
+                    }
+                }
+                // Where two mountains meet, only the kinds of one of them are still to be settled.
+                const bool meeting = soft && metals == 2;
+                if (meeting) {
+                    if (count == metals) {
+                        return false;
+                    }
+                    for (const std::size_t i : at) {
+                        if (barrenKind(m_content.kind[i]) == twice &&
+                            (barrenKind(m_content.kind[best]) != twice || rank[i] > rank[best])) {
+                            best = i;
+                        }
+                    }
+                }
                 // Ore stays on a player's own mine mountain: passed on over other rock it would run along
                 // a whole foot that holds none, as specks no miner finds. A vertex under a deposit keeps
-                // its kind. Beside soft ground the rock next to it must be the same ore, or the tile would
-                // hold three kinds: on the mine mountain it takes the ore, which keeps the mine sites,
-                // elsewhere it opens to earth. So does another rock's deposit where it meets the winner.
+                // its kind. Beside soft ground the rock of the same metal next to it must be the same ore,
+                // or the tile would hold two surfaces of one mountain: on the mine mountain it takes the
+                // ore, which keeps the mine sites, elsewhere it opens to earth. Where three rocks meet one
+                // tile, two are too many: the winner takes over, and another rock's deposit opens to earth.
                 const std::uint8_t target = barrenKind(m_content.kind[best]);
                 std::uint8_t ore = target; // of a deposit on this tile; `target` when it has none
                 for (const std::size_t i : at) {
@@ -286,7 +315,7 @@ namespace kr::mapgen::detail {
                 bool changed = false;
                 for (const std::size_t i : at) {
                     const std::uint8_t kind = m_content.kind[i];
-                    if (!isMount(kind)) {
+                    if (!isMount(kind) || (meeting && barrenKind(kind) != target)) {
                         continue;
                     }
                     const bool deposited = rank[i] >= kDeposited;

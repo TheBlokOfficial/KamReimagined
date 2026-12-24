@@ -277,9 +277,10 @@ namespace kr::mapgen::detail {
     // A way from every region's seed to each of its openings, round the deposits; widens the keep-open mask.
     void routeWays(const Context& context, Plan& plan, Masks& masks);
     void buildGround(const Context& context, const Plan& plan, const Masks& masks, Content& content);
-    // Reshapes the vertex kinds until no tile holds three, or two the tile set has no transition between,
-    // and no legal mine place is left without ore, then settles the mountain heights on those final kinds.
-    // Deposits stay where they are; water and rock stay shut.
+    // Reshapes the vertex kinds until no tile holds three, save soft ground where two mountains of
+    // different rock meet, or two the tile set has no transition between, and no legal mine place is left
+    // without ore, then settles the mountain heights on those final kinds. Deposits stay where they are;
+    // water and rock stay shut.
     void separateKinds(const Context& context, const Masks& masks, Content& content);
     // Removes south edge vertices of mountains until no legal mine plan is left without ore in the
     // rectangle its miner digs in. Mountain only shrinks, and only along edges facing down the map. True
