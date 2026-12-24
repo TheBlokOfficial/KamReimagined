@@ -181,6 +181,39 @@ TEST_CASE("Equal settings give identical maps", "[mapgen]") {
     CHECK(bytes(*first.map) == bytes(*second.map));
 }
 
+TEST_CASE("Small objects leave the building ground of a town free", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const sim::TreeRules& trees = gameData().sim.treeRules;
+    for (const GeneratorSettings& settings : {GeneratorSettings{.seed = 1, .players = 2},
+                                              GeneratorSettings{.seed = 3, .players = 8, .teams = 2}}) {
+        CAPTURE(settings.players);
+        const GenerateResult result = generate(settings, gameData().rules());
+        REQUIRE(result.map);
+        const sim::Terrain& terrain = result.map->map.terrain;
+        std::int32_t blocking = 0;
+        for (std::int32_t y = 0; y < terrain.height(); ++y) {
+            for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                const std::uint8_t object = terrain.objectAt(x, y);
+                if (object == sim::Terrain::kNoObject || trees.startAge(object) != 0) {
+                    continue;
+                }
+                const data::MapElement& element = gameData().sim.mapElements[object];
+                for (const Point& home : result.plan.homes) {
+                    const std::int32_t dx = x - home.x / kSub;
+                    const std::int32_t dy = y - home.y / kSub;
+                    if (dx * dx + dy * dy < 12 * 12) {
+                        blocking += !element.canBeRemoved || element.allBlocked || element.diagonalBlocked;
+                    }
+                }
+            }
+        }
+        CHECK(blocking == 0);
+        CHECK(result.report.smallObjects > 40);
+    }
+}
+
 // A field thins out towards its edge, so its tile count alone does not tell what it holds.
 TEST_CASE("The coal of a generated map smelts all its iron and gold", "[mapgen]") {
     if (content::testing::gamePackDir().empty()) {
@@ -729,7 +762,7 @@ TEST_CASE("Tiles have their transitions, woods one tree family, and trees stand 
                             ? 1
                             : 0;
                 }
-                if (terrain.objectAt(x, y) == sim::Terrain::kNoObject) {
+                if (trees.startAge(terrain.objectAt(x, y)) == 0) {
                     continue;
                 }
                 // A tree is drawn standing on the top left vertex of its tile, where four tiles meet.
@@ -747,7 +780,7 @@ TEST_CASE("Tiles have their transitions, woods one tree family, and trees stand 
                 for (std::int32_t ny = y; ny <= std::min(y + 3, terrain.height() - 1); ++ny) {
                     for (std::int32_t nx = std::max(x - 3, 0); nx <= std::min(x + 3, terrain.width() - 1);
                          ++nx) {
-                        if (terrain.objectAt(nx, ny) != sim::Terrain::kNoObject &&
+                        if (trees.startAge(terrain.objectAt(nx, ny)) != 0 &&
                             trees.treeTypeOf(corners(x, y)) != trees.treeTypeOf(corners(nx, ny))) {
                             ++mixed;
                         }

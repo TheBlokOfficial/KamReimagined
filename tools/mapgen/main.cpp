@@ -370,7 +370,8 @@ namespace {
             number(character.ruggedness) + ", unevenness " + number(character.unevenness) + ", middle " +
             number(character.middle) + "\nshares (per mille): walkable " + number(report.walkable) +
             ", buildable " + number(report.buildable) + ", water " + number(report.water) + ", trees " +
-            number(report.trees) + "\nopening widths:";
+            number(report.trees) + ", small objects (of land) " + number(report.smallObjects) +
+            "\nopening widths:";
         for (const mapgen::Border& border : result.plan.borders) {
             for (const mapgen::Opening& opening : border.openings) {
                 text += " " + number(opening.width);
