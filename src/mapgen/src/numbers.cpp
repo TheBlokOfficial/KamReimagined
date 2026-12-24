@@ -88,6 +88,7 @@ namespace kr::mapgen {
         n.relief.homeBlend = read.member(relief, "homeBlend");
         n.relief.maxStep = read.member(relief, "maxStep");
         n.relief.foldStretch = read.range(relief, "foldStretch");
+        n.relief.foldStrength = read.range(relief, "foldStrength");
         const auto directions = relief.find("foldDirections").elements();
         std::int64_t weights = 0;
         for (std::size_t i = 0; i < n.relief.foldDirections.size() && i < directions.size(); ++i) {

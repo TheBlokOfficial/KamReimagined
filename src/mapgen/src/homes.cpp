@@ -133,7 +133,8 @@ namespace kr::mapgen::detail {
         public:
             Depositor(const Context& context, const Plan& plan, Masks& masks, Content& content)
                 : m_context(context), m_plan(plan), m_masks(masks), m_content(content),
-                  m_side(context.side()), m_shape(context.noise(Pass::Homes, 0, 4)) {}
+                  m_side(context.side()), m_shape(context.noise(Pass::Homes, 0, 4)),
+                  m_ragged(context.noise(Pass::Scenes, 1, 5)) {}
 
             // An outcrop of `tiles` stone tiles about `walk` tiles from the player's start. It grows into the
             // free ground round a seed, stretched along a drawn direction, so it takes the shape the room
@@ -148,36 +149,39 @@ namespace kr::mapgen::detail {
                 const std::int32_t hx = m_plan.homes[at(player)].x / kSub;
                 const std::int32_t hy = m_plan.homes[at(player)].y / kSub;
 
-                std::vector<std::pair<std::int32_t, std::int32_t>> seeds; // penalty, vertex
-                for (std::int32_t draw = 0; draw < 4000 && seeds.size() < 40; ++draw) {
-                    const std::int32_t dx = random.signedRange(reach);
-                    const std::int32_t dy = random.signedRange(reach);
-                    const std::int32_t off = std::abs(distance(dx, dy) - target);
-                    // Farther than planned rather than not at all.
-                    if (off > (draw < 1000 ? tolerance : (draw < 2000 ? 3 * tolerance : 6 * tolerance))) {
-                        continue;
-                    }
-                    const std::int32_t x = hx + dx;
-                    const std::int32_t y = hy + dy;
-                    // Seeds near the edge of the start's reach would grow out of it.
-                    if (distance(dx, dy) > kNearby - 12 || !free(x, y)) {
-                        continue;
-                    }
-                    const bool abroad = m_plan.regionOf[cell(m_side, x, y)] != player;
-                    seeds.emplace_back(off + (abroad ? 20 : 0),
-                                       static_cast<std::int32_t>(cell(m_side, x, y)));
-                }
-                std::stable_sort(seeds.begin(), seeds.end(),
-                                 [](const auto& a, const auto& b) { return a.first < b.first; });
-
                 Patch best;
-                for (const auto& [penalty, seed] : seeds) {
-                    Patch grown = growStone(player, seed, tiles, random);
-                    if (grown.tiles.size() > best.tiles.size()) {
-                        best = std::move(grown);
+                // A cramped start takes a narrower gap rather than less stone, but never none.
+                for (m_apart = 3; m_apart > 0 && best.tiles.size() < at(tiles); --m_apart) {
+                    std::vector<std::pair<std::int32_t, std::int32_t>> seeds; // penalty, vertex
+                    for (std::int32_t draw = 0; draw < 4000 && seeds.size() < 40; ++draw) {
+                        const std::int32_t dx = random.signedRange(reach);
+                        const std::int32_t dy = random.signedRange(reach);
+                        const std::int32_t off = std::abs(distance(dx, dy) - target);
+                        // Farther than planned rather than not at all.
+                        if (off > (draw < 1000 ? tolerance : (draw < 2000 ? 3 * tolerance : 6 * tolerance))) {
+                            continue;
+                        }
+                        const std::int32_t x = hx + dx;
+                        const std::int32_t y = hy + dy;
+                        // Seeds near the edge of the start's reach would grow out of it.
+                        if (distance(dx, dy) > kNearby - 12 || !free(x, y)) {
+                            continue;
+                        }
+                        const bool abroad = m_plan.regionOf[cell(m_side, x, y)] != player;
+                        seeds.emplace_back(off + (abroad ? 20 : 0),
+                                           static_cast<std::int32_t>(cell(m_side, x, y)));
                     }
-                    if (best.tiles.size() >= at(tiles)) {
-                        break;
+                    std::stable_sort(seeds.begin(), seeds.end(),
+                                     [](const auto& a, const auto& b) { return a.first < b.first; });
+
+                    for (const auto& [penalty, seed] : seeds) {
+                        Patch grown = growStone(player, seed, tiles, random);
+                        if (grown.tiles.size() > best.tiles.size()) {
+                            best = std::move(grown);
+                        }
+                        if (best.tiles.size() >= at(tiles)) {
+                            break;
+                        }
                     }
                 }
                 if (!best.tiles.empty()) {
@@ -193,7 +197,9 @@ namespace kr::mapgen::detail {
                 const CoalTendency tendency = coalTendency(m_context);
                 const Content content = m_content;
                 const Masks masks = m_masks;
-                const std::int32_t least = m_context.numbers.coal.floor;
+                // The floor is also counted in tiles held, and a small field of full stages covers fewer
+                // than the units it was laid from stand for.
+                const std::int32_t least = m_context.numbers.coal.floor * 106 / 100;
                 std::int32_t tiles = quota;
                 for (std::int32_t round = 0; round < kEvenRounds; ++round) {
                     // A smaller field leaves different ground to the players after it, so all are laid again.
@@ -255,7 +261,7 @@ namespace kr::mapgen::detail {
                     // A narrower and lower mountain, closer to its neighbours, still holds the quota.
                     wider = std::max(0, (12 - foot) / 2);
                     rows = kMassifRows - 2;
-                    margin = 0;
+                    margin = 1; // two metals never touch
                     spot = search(player, walk + 5, 7, subject, fits, Spot{-foot / 2, 4});
                 }
                 if (!spot) {
@@ -424,7 +430,24 @@ namespace kr::mapgen::detail {
                     clearance(x, y) < 22 + (m_shape.sample(x, y).toInt() - 128) * 28 / 128) {
                     return false;
                 }
-                return openSouth(x, y) && !inCore(x, y);
+                return apart(x, y) && openSouth(x, y) && !inCore(x, y);
+            }
+
+            // Whether no coal and no rock but stone lies within m_apart vertices, so that an outcrop
+            // and another deposit never share a tile's rim.
+            [[nodiscard]] bool apart(std::int32_t x, std::int32_t y) const {
+                for (std::int32_t vy = std::max(y - m_apart, 0); vy <= std::min(y + m_apart, m_side - 1);
+                     ++vy) {
+                    for (std::int32_t vx = std::max(x - m_apart, 0); vx <= std::min(x + m_apart, m_side - 1);
+                         ++vx) {
+                        const std::uint8_t kind = m_content.kind[cell(m_side, vx, vy)];
+                        if (m_masks.stamped.at(vx, vy) == kWalked || m_masks.barrier.at(vx, vy) == kRock ||
+                            (isMount(kind) && kind != kindByte(TerrainKind::Stone))) {
+                            return false;
+                        }
+                    }
+                }
+                return true;
             }
 
             // Stonemasons dig a stone tile from the tile south of it, so a mountain or water just south of
@@ -450,7 +473,8 @@ namespace kr::mapgen::detail {
 
             // Whether the player's coal may take the vertex. A mine front is open to it, but every other
             // stamp keeps a vertex off, and rock and water two, which leaves room for the ring of earth
-            // round coal. The ground must be nearer the player's start on foot than anyone's, so that the
+            // round coal, and by patches farther, so that coal does not follow a foot at one distance.
+            // The ground must be nearer the player's start on foot than anyone's, so that the
             // coal counts as theirs, and no nearer a mine than the map keeps its coal.
             [[nodiscard]] bool coalFree(std::int32_t player, std::int32_t x, std::int32_t y,
                                         const CoalTendency& tendency) const {
@@ -459,7 +483,8 @@ namespace kr::mapgen::detail {
                 }
                 const std::size_t i = cell(m_side, x, y);
                 const std::int32_t own = m_fromStart[at(player)][i];
-                if (m_gap[i] < 3 || own == kUnreached || own > kNearby * 10 ||
+                const std::int32_t stop = 3 + std::clamp((m_ragged.sample(x, y).toInt() - 128) / 20, 0, 3);
+                if (m_gap[i] < stop || own == kUnreached || own > kNearby * 10 ||
                     std::min(mineWalk(player, 0, i), mineWalk(player, 1, i)) < tendency.nearest * 10) {
                     return false;
                 }
@@ -687,9 +712,9 @@ namespace kr::mapgen::detail {
                 }
                 return best;
             }
-            // A ribbon along the outline of the rock near the seed, `belt` vertices of earth off it and
-            // `width` broad, spreading wider only where the ribbon has no more room. It frays with the
-            // distance from the seed.
+            // A field round the seed, held within `belt` and `width` vertices of the rock but not drawn to
+            // it, so that it lies on one side of a mountain rather than following its foot round. It frays
+            // with the distance from the seed.
             [[nodiscard]] Patch growCoal(std::int32_t player, std::int32_t seed, std::int32_t tiles,
                                          std::int32_t belt, std::int32_t width,
                                          const CoalTendency& tendency) const {
@@ -698,12 +723,11 @@ namespace kr::mapgen::detail {
                 const core::ValueNoise fray = m_context.noise(Pass::Scenes, 0, 6);
                 const auto price = [&](std::int32_t x, std::int32_t y) {
                     const std::size_t i = cell(m_side, x, y);
-                    const std::int32_t low = 20 + belt * 10 + (m_shape.sample(x, y).toInt() - 128) * 12 / 128;
-                    const std::int32_t off = std::max({low - m_rock[i], m_rock[i] - low - width * 10, 0});
+                    const std::int32_t off = std::max(m_rock[i] - 20 - (belt + width) * 10, 0);
                     const std::int32_t from = distance((x - sx) * 16, (y - sy) * 16);
                     const bool abroad = m_plan.regionOf[i] != player;
-                    return from + std::min(off, 80) * 3 +
-                           (fray.sample(x, y).toInt() - 128) * (32 + std::min(from / 8, 48)) / 128 +
+                    return from + std::min(off, 80) * 2 +
+                           (fray.sample(x, y).toInt() - 128) * (32 + std::min(from / 3, 96)) / 128 +
                            (abroad ? 24 : 0);
                 };
                 return grow(
@@ -871,9 +895,10 @@ namespace kr::mapgen::detail {
                         }
                     }
                 };
-                // A tile is at most one stage above its thinnest neighbour, bare ones included: a full
-                // tile beside a faint one shows the grid as a black square. Stages only rise as the body
-                // grows, so raising a tile may let its neighbours rise in turn.
+                // A tile is at most one stage above its thinnest neighbour: a full tile beside a faint one
+                // shows the grid as a black square. The second stage may lie on the field's very edge, or
+                // the whole of it reads pale. Stages only rise as the body grows, so raising a tile may let
+                // its neighbours rise in turn.
                 std::vector<std::size_t> pending;
                 const auto settle = [&] {
                     while (!pending.empty()) {
@@ -881,8 +906,8 @@ namespace kr::mapgen::detail {
                         pending.pop_back();
                         std::int32_t low = 4;
                         around(t, [&](std::size_t n) { low = std::min<std::int32_t>(low, stage[n]); });
-                        const std::int32_t may =
-                            std::min({std::popcount(corners[t]), std::int32_t{most[t]}, low + 1});
+                        const std::int32_t may = std::min(
+                            {std::popcount(corners[t]), std::int32_t{most[t]}, std::max(low + 1, 2)});
                         if (may <= stage[t]) {
                             continue;
                         }
@@ -904,7 +929,7 @@ namespace kr::mapgen::detail {
                         const std::size_t t = cell(size, tx, ty);
                         if (most[t] == 0) {
                             const std::int32_t draw = thin.sample(tx, ty).toInt();
-                            most[t] = draw < 48 ? 1 : (draw < 66 ? 2 : (draw < 86 ? 3 : 4));
+                            most[t] = draw < 40 ? 1 : (draw < 54 ? 2 : (draw < 72 ? 3 : 4));
                             laid.push_back(static_cast<std::int32_t>(t));
                         }
                         corners[t] = static_cast<std::uint8_t>(corners[t] | (1U << k));
@@ -956,7 +981,9 @@ namespace kr::mapgen::detail {
                         const std::size_t t = at(tilesLeft[pick]);
                         bool fades = true;
                         around(t, [&](std::size_t n) {
-                            fades = fades && std::abs(stage[t] + step - stage[n]) <= 1;
+                            const std::int32_t next = stage[t] + step;
+                            fades = fades && (std::abs(next - stage[n]) <= 1 ||
+                                              std::max<std::int32_t>(next, stage[n]) <= 2);
                         });
                         if (fades) {
                             stage[t] = static_cast<std::uint8_t>(stage[t] + step);
@@ -1294,7 +1321,9 @@ namespace kr::mapgen::detail {
             Masks& m_masks;
             Content& m_content;
             std::int32_t m_side;
+            std::int32_t m_apart = 3; // vertices an outcrop keeps from coal and other rock
             core::ValueNoise m_shape;
+            core::ValueNoise m_ragged;             // how far coal stops short of rock
             std::vector<std::int32_t> m_clearance; // per vertex, from keepOffStamps()
             std::vector<Front> m_fronts;           // of the mountains that found a place
             // Per vertex, from measureGround(): walks by player, and by player and metal, in tenths of a

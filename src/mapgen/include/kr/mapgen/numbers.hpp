@@ -69,6 +69,7 @@ namespace kr::mapgen {
         std::int32_t homeBlend = 0; // width over which level home ground passes into the land round it
         std::int32_t maxStep = 0;   // the most that neighbouring vertices of the base ground differ
         Range foldStretch;          // how long the folds of a map are against their breadth, percent
+        Range foldStrength;         // how high a map's swells and folds stand outside its towns, percent
         // How often the folds of a map run at 0, 22.5, ... 157.5 degrees, clockwise from east; weights,
         // their sum above 0.
         std::array<std::int32_t, 8> foldDirections{};
