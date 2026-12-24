@@ -1,6 +1,6 @@
 // Generates maps without the game: the map, a report, a plan picture, a terrain picture and the composition
 // sketch beside the terrain per seed, or contact sheets of 20 maps. With --layout it draws sheets of
-// composed layouts instead. Built to judge the generator by eye and to tune its numbers.
+// composed maps as minimaps instead. Built to judge the generator by eye and to tune its numbers.
 
 #include "image.hpp"
 #include "layout_picture.hpp"
@@ -364,7 +364,7 @@ namespace {
     int usage() {
         std::fprintf(stderr, "usage: mapgen [--seed a[..b]] [--players n] [--teams t] [--size s] [--sheet] "
                              "[--stats] [--out <dir>] [--data <dir>]\n"
-                             "       mapgen --layout [--out <dir>]\n");
+                             "       mapgen --layout [--out <dir>] [--data <dir>]\n");
         return 2;
     }
 
@@ -415,10 +415,6 @@ namespace {
             }
         }
 
-        if (layout) {
-            return tool::writeLayoutSheets(out) ? 0 : 1;
-        }
-
         const auto sim = content::loadSimData(dataDir, dataDir / "packs");
         if (!sim.ok()) {
             std::fprintf(stderr, "%s\n", sim.error.c_str());
@@ -436,6 +432,9 @@ namespace {
         }
         const mapgen::GeneratorRules rules{
             .sim = *sim.data, .import = *imported.data, .numbers = numbers.numbers};
+        if (layout) {
+            return tool::writeLayoutSheets(out, dataDir, rules) ? 0 : 1;
+        }
         const content::KrMapRules mapRules{.tiles = imported.data->tileDefinitions,
                                            .houses = sim.data->houseTypes,
                                            .units = sim.data->unitDefinitions.types,

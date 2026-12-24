@@ -2,95 +2,177 @@
 
 #include "image.hpp"
 
+#include <kr/content/kr_map.hpp>
+#include <kr/content/map_preview.hpp>
+#include <kr/data/pack_file.hpp>
 #include <kr/mapgen/compose.hpp>
+#include <kr/sim/passability.hpp>
 
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <optional>
 
 namespace tool {
 
     namespace {
 
         namespace compose = kr::mapgen::compose;
+        using kr::mapgen::kSub;
         using kr::mapgen::Point;
 
-        constexpr Color kLand{146, 168, 98};
-        constexpr Color kWater{52, 96, 156};
-        constexpr Color kRock{104, 98, 92};
-        constexpr Color kMountain{128, 100, 74};
-        constexpr Color kFoot{255, 236, 120};
-        constexpr int kTownRadius = 16; // tiles
-
-        // The layout with its longer edge `pixels` long.
-        Image picture(const compose::Layout& layout, int pixels) {
-            const int longer = std::max(layout.settings.width, layout.settings.height);
-            const std::int64_t whole = std::int64_t{longer} * kr::mapgen::kSub;
-            const auto px = [&](std::int64_t sub) { return static_cast<int>(sub * pixels / whole); };
-            Image image(px(layout.settings.width * kr::mapgen::kSub),
-                        px(layout.settings.height * kr::mapgen::kSub));
-            image.fill(0, 0, image.width, image.height, kLand);
-            // Everything within a radius, changing evenly from `ra` to `rb`, of the segment from a to b.
-            const auto capsule = [&](Point a, Point b, int ra, int rb, Color color) {
-                const int reach = std::max(ra, rb);
-                const std::int64_t dx = b.x - a.x;
-                const std::int64_t dy = b.y - a.y;
-                const std::int64_t span = dx * dx + dy * dy;
-                for (int y = px(std::min(a.y, b.y) - reach); y <= px(std::max(a.y, b.y) + reach); ++y) {
-                    for (int x = px(std::min(a.x, b.x) - reach); x <= px(std::max(a.x, b.x) + reach); ++x) {
-                        const std::int64_t wx = (2 * x + 1) * whole / (2 * pixels) - a.x;
-                        const std::int64_t wy = (2 * y + 1) * whole / (2 * pixels) - a.y;
-                        const std::int64_t along =
-                            span == 0 ? 0
-                                      : std::clamp<std::int64_t>((wx * dx + wy * dy) * 1024 / span, 0, 1024);
-                        const std::int64_t ex = wx - dx * along / 1024;
-                        const std::int64_t ey = wy - dy * along / 1024;
-                        const std::int64_t radius = ra + (rb - ra) * along / 1024;
-                        if (ex * ex + ey * ey <= radius * radius) {
-                            image.set(x, y, color);
-                        }
-                    }
+        // The mean colour of every tile, black for a missing one.
+        std::vector<kr::data::Rgb8> tileColors(const std::vector<kr::data::RxxSprite>& tileset) {
+            std::vector<kr::data::Rgb8> colors(tileset.size());
+            for (const kr::data::RxxSprite& sprite : tileset) {
+                const std::size_t pixels = static_cast<std::size_t>(sprite.width) * sprite.height;
+                if (!sprite.present || sprite.index < 1 || pixels == 0 ||
+                    static_cast<std::size_t>(sprite.index) > colors.size()) {
+                    continue;
                 }
-            };
-            for (const compose::Mass& mass : layout.masses) {
-                const Color color = mass.role == compose::Role::TownMountain       ? kMountain
-                                    : mass.material == kr::mapgen::Material::Water ? kWater
-                                                                                   : kRock;
-                for (std::size_t i = 0; i + 1 < mass.spine.size(); ++i) {
-                    capsule(mass.spine[i], mass.spine[i + 1], mass.radius[i], mass.radius[i + 1], color);
+                std::array<std::uint64_t, 4> sum{};
+                for (std::size_t i = 0; i < pixels * 4; ++i) {
+                    sum[i % 4] += sprite.rgba[i];
                 }
+                const auto mean = [&](std::size_t c) { return static_cast<std::uint8_t>(sum[c] / pixels); };
+                colors[static_cast<std::size_t>(sprite.index - 1)] = {mean(0), mean(1), mean(2)};
             }
-            for (std::size_t p = 0; p < layout.homes.size(); ++p) {
-                const auto team = static_cast<std::size_t>(layout.settings.teamOf(static_cast<int>(p)));
-                const Color own = kPlayers[team % kPlayers.size()];
-                const int cx = px(layout.homes[p].x);
-                const int cy = px(layout.homes[p].y);
-                const int radius = px(kTownRadius * kr::mapgen::kSub);
-                for (int y = -radius; y <= radius; ++y) {
-                    for (int x = -radius; x <= radius; ++x) {
-                        const int square = x * x + y * y;
-                        const int ix = cx + x;
-                        const int iy = cy + y;
-                        if (square > radius * radius || ix < 0 || iy < 0 || ix >= image.width ||
-                            iy >= image.height) {
-                            continue;
-                        }
-                        const auto i = static_cast<std::size_t>((iy * image.width + ix) * 3);
-                        const bool rim = square > (radius - 2) * (radius - 2);
-                        const int share = rim ? 100 : 35;
-                        image.set(ix, iy,
-                                  {image.pixels[i] + (own.r - image.pixels[i]) * share / 100,
-                                   image.pixels[i + 1] + (own.g - image.pixels[i + 1]) * share / 100,
-                                   image.pixels[i + 2] + (own.b - image.pixels[i + 2]) * share / 100});
-                    }
-                }
-                image.disc(cx, cy, std::max(px(3 * kr::mapgen::kSub), 2), own);
-            }
-            for (const compose::MineFoot& foot : layout.feet) {
-                capsule(foot.west, foot.east, kr::mapgen::kSub, kr::mapgen::kSub, kFoot);
-            }
-            return image;
+            return colors;
         }
+
+        // The towns that cannot be walked to from the first, on the finished terrain.
+        int cutOff(const kr::sim::Terrain& terrain, const std::vector<Point>& homes,
+                   const kr::mapgen::GeneratorRules& rules) {
+            kr::sim::PassabilityCache cache;
+            const kr::sim::PassabilityRules passability(rules.sim.terrainKinds, rules.sim.mapElements,
+                                                        rules.sim.deposits);
+            cache.rebuild(terrain, passability);
+            const int width = terrain.width();
+            std::vector<char> seen(static_cast<std::size_t>(width * terrain.height()), 0);
+            const auto tile = [&](Point p) { return p.y / kSub * width + p.x / kSub; };
+            std::vector<int> open{tile(homes.front())};
+            while (!open.empty()) {
+                const int from = open.back();
+                open.pop_back();
+                for (const auto& [dx, dy] : {std::pair{0, 0}, std::pair{1, 0}, std::pair{-1, 0},
+                                             std::pair{0, 1}, std::pair{0, -1}}) {
+                    const int x = from % width + dx;
+                    const int y = from / width + dy;
+                    if (terrain.containsTile(x, y) && seen[static_cast<std::size_t>(y * width + x)] == 0 &&
+                        cache.passable(x, y, kr::sim::Passability::Walk)) {
+                        seen[static_cast<std::size_t>(y * width + x)] = 1;
+                        open.push_back(y * width + x);
+                    }
+                }
+            }
+            return static_cast<int>(std::ranges::count_if(
+                homes, [&](Point home) { return seen[static_cast<std::size_t>(tile(home))] == 0; }));
+        }
+
+        class Studio {
+        public:
+            Studio(std::filesystem::path maps, const kr::mapgen::GeneratorRules& rules,
+                   const std::vector<kr::data::RxxSprite>& tileset)
+                : m_maps(std::move(maps)), m_rules(rules),
+                  m_preview(kr::content::makeMapPreviewRules(rules.sim, rules.import, tileColors(tileset))) {}
+
+            // The game's minimap of the map's north west `width` by `height` tiles, `scale` pixels per
+            // tile, with a numbered disc in its side's colour on every start.
+            Image minimap(const kr::content::MapDocument& map, const std::string& name, int width, int height,
+                          int scale, const std::vector<Point>& homes, int teams) {
+                const kr::content::KrMapRules mapRules{.tiles = m_rules.import.tileDefinitions,
+                                                       .houses = m_rules.sim.houseTypes,
+                                                       .units = m_rules.sim.unitDefinitions.types,
+                                                       .wares = m_rules.sim.wares,
+                                                       .fieldStages = m_rules.sim.fieldStages,
+                                                       .playerColors = m_rules.import.playerColors};
+                for (const kr::content::MapIssue& issue :
+                     kr::content::writeKrMap(m_maps / name, name, map, mapRules)) {
+                    std::fprintf(stderr, "%s: %s: %s\n", name.c_str(), issue.where.c_str(),
+                                 issue.message.c_str());
+                }
+                Image image(width * scale, height * scale);
+                const auto source = kr::content::readMapPreview(m_maps / name / (name + ".krmap"), m_preview);
+                if (!source) {
+                    m_failed = true;
+                    return image;
+                }
+                const kr::content::MapPreviewImage preview =
+                    kr::content::renderMapPreview(*source, m_preview, std::nullopt, {}, true).image;
+                for (int y = 0; y < height; ++y) {
+                    for (int x = 0; x < width; ++x) {
+                        const auto i = static_cast<std::size_t>((y * preview.width + x) * 4);
+                        image.fill(x * scale, y * scale, scale, scale,
+                                   {preview.rgba[i], preview.rgba[i + 1], preview.rgba[i + 2]});
+                    }
+                }
+                const int players = static_cast<int>(homes.size());
+                for (int p = 0; p < players; ++p) {
+                    const Point home = homes[static_cast<std::size_t>(p)];
+                    const int x = home.x * scale / kSub;
+                    const int y = home.y * scale / kSub;
+                    const int side = teams == 0 ? p : p * teams / players;
+                    const std::string number = std::to_string(p + 1);
+                    const int half = static_cast<int>(number.size()) * 4;
+                    image.disc(x, y, 13, {0, 0, 0});
+                    image.disc(x, y, 12, kPlayers[static_cast<std::size_t>(side) % kPlayers.size()]);
+                    image.fill(x - half, y - 7, 2 * half, 14, {0, 0, 0});
+                    image.text(x - half + 1, y - 5, number, 2);
+                }
+                return image;
+            }
+
+            Image composed(const compose::Settings& settings, int scale) {
+                const auto started = std::chrono::steady_clock::now();
+                const compose::Layout layout = compose::composeLayout(settings, {});
+                const compose::Covers covers = compose::paintCovers(layout);
+                const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - started);
+                const kr::content::MapDocument map = compose::buildMap(layout, covers, m_rules);
+                std::array<int, 11> count{};
+                for (int y = 0; y < settings.height; ++y) {
+                    for (int x = 0; x < settings.width; ++x) {
+                        ++count[static_cast<std::size_t>(covers.at(x, y))];
+                    }
+                }
+                const int tiles = settings.width * settings.height;
+                constexpr std::array<const char*, 4> kTasks{"parts", "flanks", "leads", "none"};
+                std::printf(
+                    "seed %llu p%d t%d %dx%d %s %s: per mille rock %d water %d earth %d wood %d, coal %d "
+                    "stone %d a player, cuts %d, cut off %d, %d ms",
+                    static_cast<unsigned long long>(settings.seed), settings.players, settings.teams,
+                    settings.width, settings.height, kTasks[static_cast<std::size_t>(layout.intent.task)],
+                    layout.intent.material == kr::mapgen::Material::Water ? "water" : "rock",
+                    (count[5] + count[6] + count[7] + count[8]) * 1000 / tiles,
+                    (count[3] + count[4]) * 1000 / tiles, count[1] * 1000 / tiles, count[2] * 1000 / tiles,
+                    count[9] / settings.players, count[10] / settings.players,
+                    static_cast<int>(layout.cuts.size()), cutOff(map.map.terrain, layout.homes, m_rules),
+                    static_cast<int>(took.count()));
+                for (const std::string& failure : layout.failures) {
+                    std::printf("; %s", failure.c_str());
+                }
+                std::printf("\n");
+                const std::string name =
+                    "new-" + std::to_string(settings.seed) + "-p" + std::to_string(settings.players) + "-" +
+                    std::to_string(settings.width) + "x" + std::to_string(settings.height);
+                return minimap(map, name, settings.width, settings.height, scale, layout.homes,
+                               settings.teams);
+            }
+
+            Image present(std::uint64_t seed, int size, int scale) {
+                const kr::mapgen::GenerateResult result =
+                    kr::mapgen::generate({.seed = seed, .players = 4, .teams = 2, .size = size}, m_rules);
+                return minimap(*result.map, "present-" + std::to_string(seed), size, size, scale,
+                               result.plan.homes, 2);
+            }
+            [[nodiscard]] bool failed() const { return m_failed; }
+
+        private:
+            std::filesystem::path m_maps;
+            const kr::mapgen::GeneratorRules& m_rules;
+            kr::content::MapPreviewRules m_preview;
+            bool m_failed = false;
+        };
 
         void paste(Image& sheet, const Image& source, int left, int top) {
             for (int y = 0; y < source.height; ++y) {
@@ -102,89 +184,70 @@ namespace tool {
             }
         }
 
-        struct Timed {
-            compose::Layout layout;
-            long long milliseconds = 0;
-        };
-
-        Timed composed(const compose::Settings& settings) {
-            const auto started = std::chrono::steady_clock::now();
-            Timed result{compose::composeLayout(settings, {})};
-            result.milliseconds =
-                static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                                           std::chrono::steady_clock::now() - started)
-                                           .count());
-            const compose::Layout& layout = result.layout;
-            std::printf(
-                "seed %llu players %d teams %d size %dx%d weight %d %s anchor %d,%d heading %d: %lld ms",
-                static_cast<unsigned long long>(settings.seed), settings.players, settings.teams,
-                settings.width, settings.height, layout.intent.weight,
-                layout.intent.material == kr::mapgen::Material::Water ? "water" : "rock",
-                layout.intent.anchorX, layout.intent.anchorY, layout.intent.heading, result.milliseconds);
-            for (const std::string& failure : layout.failures) {
-                std::printf("; %s", failure.c_str());
-            }
-            std::printf("\n");
-            return result;
-        }
-
     }
 
-    bool writeLayoutSheets(const std::filesystem::path& out) {
-        std::filesystem::create_directories(out);
+    bool writeLayoutSheets(const std::filesystem::path& out, const std::filesystem::path& dataDir,
+                           const kr::mapgen::GeneratorRules& rules) {
+        const auto tileset = kr::data::readSpritePack(dataDir / "packs" / "sprites" / "tileset.krpk");
+        if (!tileset.ok()) {
+            std::fprintf(stderr, "%s\n", tileset.message.c_str());
+            return false;
+        }
+        std::filesystem::create_directories(out / "maps");
+        Studio studio(out / "maps", rules, tileset.value);
+        constexpr int kGap = 10;
+        constexpr int kLabel = 18;
+        constexpr int kEdge = 192;
+        constexpr int kCell = kEdge * 2;
 
-        // Width, height, players, teams.
-        constexpr std::array<std::array<int, 4>, 7> kCases{{{128, 128, 2, 0},
+        Image four(4 * (kCell + kGap), 3 * (kCell + kLabel + kGap));
+        Image compared(4 * (kCell + kGap), 2 * (kCell + kLabel + kGap));
+        for (int i = 0; i < 12; ++i) {
+            const auto seed = static_cast<std::uint64_t>(i + 1);
+            const Image map =
+                studio.composed({.seed = seed, .width = kEdge, .height = kEdge, .players = 4, .teams = 2}, 2);
+            const int left = i % 4 * (kCell + kGap);
+            const int top = i / 4 * (kCell + kLabel + kGap);
+            four.text(left + 2, top + 4, "seed " + std::to_string(seed), 2);
+            paste(four, map, left, top + kLabel);
+            if (i < 4) {
+                compared.text(left + 2, 4, "seed " + std::to_string(seed) + "  present", 2);
+                paste(compared, studio.present(seed, kEdge, 2), left, kLabel);
+                compared.text(left + 2, kCell + kLabel + kGap + 4, "seed " + std::to_string(seed) + "  new",
+                              2);
+                paste(compared, map, left, kCell + 2 * kLabel + kGap);
+            }
+        }
+
+        // Width, height, players, teams; two seeds each, two cases to a row.
+        constexpr std::array<std::array<int, 4>, 6> kCases{{{128, 128, 2, 0},
                                                             {192, 112, 2, 0},
                                                             {144, 144, 3, 0},
-                                                            {192, 144, 4, 2},
                                                             {160, 160, 5, 0},
                                                             {160, 256, 8, 2},
                                                             {256, 256, 12, 0}}};
-        constexpr int kSeeds = 3;
-        constexpr int kCell = 384;
-        constexpr int kLabel = 18;
-        Image cases(kSeeds * (kCell + 8), static_cast<int>(kCases.size()) * (kCell + kLabel + 8));
-        for (std::size_t c = 0; c < kCases.size(); ++c) {
-            for (int s = 0; s < kSeeds; ++s) {
-                const compose::Settings settings{.seed = static_cast<std::uint64_t>(s + 1),
-                                                 .width = kCases[c][0],
-                                                 .height = kCases[c][1],
-                                                 .players = kCases[c][2],
-                                                 .teams = kCases[c][3]};
-                const Timed timed = composed(settings);
-                const int left = s * (kCell + 8);
-                const int top = static_cast<int>(c) * (kCell + kLabel + 8);
-                cases.text(left + 2, top + 4,
-                           std::to_string(settings.seed) + "  p" + std::to_string(settings.players) + " t" +
-                               std::to_string(settings.teams) + "  " + std::to_string(settings.width) + "x" +
-                               std::to_string(settings.height) + "  w" +
-                               std::to_string(timed.layout.intent.weight) + "  f" +
-                               std::to_string(timed.layout.failures.size()) + "  " +
-                               std::to_string(timed.milliseconds) + "ms",
-                           2);
-                paste(cases, picture(timed.layout, kCell), left, top + kLabel);
-            }
+        constexpr int kWide = 512;
+        Image sizes(4 * (kWide + kGap), 3 * (kWide + kLabel + kGap));
+        for (int i = 0; i < 12; ++i) {
+            const auto& [width, height, players, teams] = kCases[static_cast<std::size_t>(i / 2)];
+            const compose::Settings settings{.seed = static_cast<std::uint64_t>(i % 2 + 1),
+                                             .width = width,
+                                             .height = height,
+                                             .players = players,
+                                             .teams = teams};
+            const int left = i % 4 * (kWide + kGap);
+            const int top = i / 4 * (kWide + kLabel + kGap);
+            sizes.text(left + 2, top + 4,
+                       "seed " + std::to_string(settings.seed) + "  " + std::to_string(players) +
+                           " players  " + std::to_string(width) + "x" + std::to_string(height),
+                       2);
+            paste(sizes, studio.composed(settings, std::max(width, height) <= 160 ? 3 : 2), left,
+                  top + kLabel);
         }
-
-        constexpr int kColumns = 6;
-        constexpr int kThumb = 96;
-        Image thumbs(kColumns * (kThumb + 8), 4 * (kThumb + 20));
-        for (int i = 0; i < 24; ++i) {
-            const Timed timed = composed({.seed = static_cast<std::uint64_t>(i + 1),
-                                          .width = 192,
-                                          .height = 192,
-                                          .players = 4,
-                                          .teams = 2});
-            const int left = i % kColumns * (kThumb + 8);
-            const int top = i / kColumns * (kThumb + 20);
-            thumbs.text(left + 2, top + 2, std::to_string(i + 1), 2);
-            paste(thumbs, picture(timed.layout, kThumb), left, top + 14);
-        }
-
-        const bool first = cases.save(out / "layout-forms-cases.png");
-        const bool second = thumbs.save(out / "layout-forms-24.png");
-        return first && second;
+        const bool saved = four.save(out / "layout-minimaps-4p.png") &&
+                           sizes.save(out / "layout-minimaps-sizes.png") &&
+                           compared.save(out / "layout-old-new.png");
+        return saved && !studio.failed();
     }
 
 }

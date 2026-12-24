@@ -1,974 +1,885 @@
-#include "work.hpp"
+#include "compose_work.hpp"
 
-#include <kr/mapgen/compose.hpp>
-
-#include <algorithm>
-#include <array>
 #include <cstdlib>
-#include <functional>
-#include <limits>
-#include <queue>
-#include <utility>
-#include <vector>
 
 namespace kr::mapgen::compose {
 
     namespace {
 
-        using detail::at;
-        using detail::length;
+        using namespace parts;
 
-        constexpr std::int32_t kCellTiles = 4; // between the nodes of the walking grid
-        constexpr std::int32_t kStepTiles = 4; // between the points of a spine
-        constexpr std::int32_t kTurn = 64 * 256;
-        constexpr std::int32_t kFar = std::numeric_limits<std::int32_t>::max();
+        constexpr std::int32_t kTownClear = 19 * kSub; // from a town to rock or water, at least
+        constexpr std::int32_t kFootApart = 17 * kSub; // between two mine feet
+        constexpr std::int32_t kFootHalf = 6 * kSub;   // half the level stretch a mine foot needs
+        constexpr std::int32_t kApart = 8 * kSub;      // clear ground between two bodies
+        constexpr std::int32_t kJoined = 4 * kSub;     // how deep two bodies of one rock overlap at least
+        constexpr std::int32_t kCutsApart = 44 * kSub; // between two ways through bodies
+        constexpr std::int32_t kEmptiest = 21 * kSub;  // the most open country without anything in it
+        constexpr std::int32_t kLeastRadius = 5 * kSub / 2;
 
-        // What a draw is for; each has its own stream, so that one does not shift another's.
-        enum class Draw : std::uint32_t {
-            Material,
-            Weight,
-            AnchorX,
-            AnchorY,
-            Heading,
-            Body,
-            Towns,
-            Mountains
-        };
-
-        core::RandomStream random(std::uint64_t seed, Draw draw, std::int32_t nonce = 0) {
-            return core::RandomStream({.seed = seed,
-                                       .domain = static_cast<std::uint16_t>(sim::RngDomain::MapGen),
-                                       .salt = static_cast<std::uint16_t>(detail::Pass::Compose),
-                                       .subject = static_cast<std::uint32_t>(draw),
-                                       .nonce = static_cast<std::uint32_t>(nonce)});
-        }
-
-        // The unit vector, times 1024, of an angle in 1/kTurn of a turn.
-        Point direction(std::int32_t angle) {
-            static constexpr std::array<std::int32_t, 17> kCos{1024, 1019, 1004, 980, 946, 903, 851, 792, 724,
-                                                               650,  569,  483,  392, 297, 200, 100, 0};
-            const auto cosine = [](std::int32_t step) {
-                const std::int32_t s = step & 63;
-                const std::int32_t folded = s > 32 ? 64 - s : s;
-                return folded > 16 ? -kCos[at(32 - folded)] : kCos[at(folded)];
-            };
-            const std::int32_t turned = angle & (kTurn - 1);
-            const std::int32_t step = turned / 256;
-            const std::int32_t part = turned % 256;
-            const auto between = [&](std::int32_t from) {
-                return (cosine(from) * (256 - part) + cosine(from + 1) * part) / 256;
-            };
-            return {between(step), between(step + 48)};
-        }
-
-        std::int64_t squared(Point a, Point b) {
-            const std::int64_t dx = a.x - b.x;
-            const std::int64_t dy = a.y - b.y;
-            return dx * dx + dy * dy;
-        }
-
-        std::int64_t squaredToSegment(Point p, Point a, Point b) {
-            const std::int64_t dx = b.x - a.x;
-            const std::int64_t dy = b.y - a.y;
-            const std::int64_t whole = dx * dx + dy * dy;
-            const std::int64_t along =
-                whole == 0 ? 0 : std::clamp((p.x - a.x) * dx + (p.y - a.y) * dy, std::int64_t{0}, whole);
-            const Point nearest{a.x + static_cast<std::int32_t>(whole == 0 ? 0 : dx * along / whole),
-                                a.y + static_cast<std::int32_t>(whole == 0 ? 0 : dy * along / whole)};
-            return squared(p, nearest);
-        }
-
-        std::int64_t turnOf(Point a, Point b, Point c) {
-            return std::int64_t{b.x - a.x} * (c.y - a.y) - std::int64_t{b.y - a.y} * (c.x - a.x);
-        }
-
-        // Whether segment pq comes within `radius` of segment ab.
-        bool within(Point p, Point q, Point a, Point b, std::int32_t radius) {
-            const std::int64_t reach = std::int64_t{radius} * radius;
-            const bool crosses = (turnOf(p, q, a) > 0) != (turnOf(p, q, b) > 0) &&
-                                 (turnOf(a, b, p) > 0) != (turnOf(a, b, q) > 0);
-            return crosses || squaredToSegment(p, a, b) < reach || squaredToSegment(q, a, b) < reach ||
-                   squaredToSegment(a, p, q) < reach || squaredToSegment(b, p, q) < reach;
-        }
-
-        // Calls `visit(a, b, radius)` for every segment of the mass.
-        template <typename Visit> void segments(const Mass& mass, const Visit& visit) {
-            for (std::size_t i = 0; i + 1 < mass.spine.size(); ++i) {
-                visit(mass.spine[i], mass.spine[i + 1], (mass.radius[i] + mass.radius[i + 1]) / 2);
-            }
-        }
-
-        // From `p` to the edge of the nearest of the masses, in sub-units; negative inside one.
-        std::int32_t clearance(const std::vector<Mass>& masses, Point p) {
-            std::int32_t nearest = kFar;
-            for (const Mass& mass : masses) {
-                segments(mass, [&](Point a, Point b, std::int32_t radius) {
-                    const auto distance = static_cast<std::int32_t>(
-                        core::isqrt(static_cast<std::uint64_t>(squaredToSegment(p, a, b))));
-                    nearest = std::min(nearest, distance - radius);
-                });
-            }
-            return nearest;
-        }
-
-        // The walking grid. A step is shut when it comes within a mass's radius of its spine, so that a
-        // thin body does not leak through diagonals.
-        struct Grid {
-            static constexpr std::array<std::array<std::int32_t, 2>, 8> kSteps{
-                {{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}}};
-
-            std::int32_t width;
-            std::int32_t height;
-            std::vector<std::uint8_t> shut; // per node, a bit per step
-
-            Grid(const Settings& settings)
-                : width(settings.width / kCellTiles), height(settings.height / kCellTiles),
-                  shut(at(width * height), 0) {}
-
-            [[nodiscard]] std::int32_t nodes() const { return width * height; }
-            [[nodiscard]] static Point point(std::int32_t x, std::int32_t y) {
-                return {(x * kCellTiles + kCellTiles / 2) * kSub, (y * kCellTiles + kCellTiles / 2) * kSub};
-            }
-            [[nodiscard]] Point point(std::int32_t node) const { return point(node % width, node / width); }
-            [[nodiscard]] std::int32_t nodeAt(Point p) const {
-                return std::clamp(p.y / (kCellTiles * kSub), 0, height - 1) * width +
-                       std::clamp(p.x / (kCellTiles * kSub), 0, width - 1);
-            }
-            // The node one step from `node`, or -1 off the grid.
-            [[nodiscard]] std::int32_t next(std::int32_t node, std::size_t step) const {
-                const std::int32_t x = node % width + kSteps[step][0];
-                const std::int32_t y = node / width + kSteps[step][1];
-                return x < 0 || y < 0 || x >= width || y >= height ? -1 : y * width + x;
+        // Composes one layout; the steps run in the order of run().
+        class Composer {
+        public:
+            Composer(Layout& layout, std::int32_t attempt)
+                : m_layout(layout), m_settings(layout.settings), m_attempt(attempt), m_grid(layout.settings) {
             }
 
-            void close(const Mass& mass) {
-                segments(mass, [&](Point a, Point b, std::int32_t radius) {
-                    constexpr std::int32_t kSpan = kCellTiles * kSub;
-                    const std::int32_t reach = radius + 2 * kSpan;
-                    const std::int32_t left = std::max((std::min(a.x, b.x) - reach) / kSpan, 0);
-                    const std::int32_t right = std::min((std::max(a.x, b.x) + reach) / kSpan, width - 1);
-                    const std::int32_t top = std::max((std::min(a.y, b.y) - reach) / kSpan, 0);
-                    const std::int32_t bottom = std::min((std::max(a.y, b.y) + reach) / kSpan, height - 1);
-                    for (std::int32_t y = top; y <= bottom; ++y) {
-                        for (std::int32_t x = left; x <= right; ++x) {
-                            const std::int32_t node = y * width + x;
-                            for (std::size_t step = 0; step < 4; ++step) {
-                                const std::int32_t to = next(node, step);
-                                if (to >= 0 && within(point(node), point(to), a, b, radius)) {
-                                    shut[at(node)] |= static_cast<std::uint8_t>(1U << step);
-                                    shut[at(to)] |= static_cast<std::uint8_t>(1U << (step + 4));
-                                }
-                            }
-                        }
-                    }
-                });
+            void run() {
+                drawForm();
+                carryMines();
+                fillAreas();
+                fillMeadows();
+                nameMetals();
+                cutWays();
+                layRoads();
             }
+            [[nodiscard]] const Grid& grid() const { return m_grid; }
 
-            // Walks from the nearest of the sources to every node, in tenths of a tile. A shut step costs
-            // four times its length: it stands for the detour to a crossing that may be cut there.
-            [[nodiscard]] std::vector<std::int32_t> walk(const std::vector<std::int32_t>& sources) const {
-                using Entry = std::pair<std::int32_t, std::int32_t>;
-                std::vector<std::int32_t> cost(at(nodes()), kFar);
-                std::priority_queue<Entry, std::vector<Entry>, std::greater<>> open;
-                for (const std::int32_t source : sources) {
-                    cost[at(source)] = 0;
-                    open.emplace(0, source);
+        private:
+            [[nodiscard]] core::RandomStream draws(Draw draw) const {
+                return random(m_settings.seed, draw, m_attempt);
+            }
+            [[nodiscard]] Lie lie(Point p) const { return lieAt(m_settings, m_layout.homes, p); }
+            [[nodiscard]] Point inside(Point p) const {
+                return {std::clamp(p.x, 0, m_settings.width * kSub),
+                        std::clamp(p.y, 0, m_settings.height * kSub)};
+            }
+            [[nodiscard]] static std::int32_t apart(Point a, Point b) { return length(a.x - b.x, a.y - b.y); }
+            // The most a mass may reach from `p` before it crowds a town or the ground before a mine.
+            [[nodiscard]] std::int32_t allowed(Point p) const {
+                std::int32_t most = lie(p).near - kTownClear;
+                for (const MineFoot& foot : m_layout.feet) {
+                    most = std::min(most, apart(p, {foot.centre.x, foot.centre.y + 8 * kSub}) - 9 * kSub);
                 }
-                while (!open.empty()) {
-                    const auto [reached, from] = open.top();
-                    open.pop();
-                    if (reached != cost[at(from)]) {
-                        continue;
-                    }
-                    for (std::size_t step = 0; step < 8; ++step) {
-                        const std::int32_t to = next(from, step);
-                        if (to < 0) {
-                            continue;
-                        }
-                        const std::int32_t add =
-                            (step % 2 == 0 ? 40 : 57) * ((shut[at(from)] >> step) & 1U ? 4 : 1);
-                        if (reached + add < cost[at(to)]) {
-                            cost[at(to)] = reached + add;
-                            open.emplace(reached + add, to);
-                        }
-                    }
-                }
-                return cost;
+                return most;
             }
-
-            // Per node the number of its side: the nodes reached from one another over open steps.
-            [[nodiscard]] std::vector<std::int32_t> sides() const {
-                std::vector<std::int32_t> side(at(nodes()), -1);
-                std::vector<std::int32_t> open;
-                std::int32_t count = 0;
-                for (std::int32_t first = 0; first < nodes(); ++first) {
-                    if (side[at(first)] >= 0) {
-                        continue;
-                    }
-                    side[at(first)] = count;
-                    open.assign(1, first);
-                    while (!open.empty()) {
-                        const std::int32_t from = open.back();
-                        open.pop_back();
-                        for (std::size_t step = 0; step < 8; ++step) {
-                            const std::int32_t to = next(from, step);
-                            if (to >= 0 && side[at(to)] < 0 && ((shut[at(from)] >> step) & 1U) == 0) {
-                                side[at(to)] = count;
-                                open.push_back(to);
-                            }
-                        }
-                    }
-                    ++count;
-                }
-                return side;
-            }
-        };
-
-        // Random values at every `spacing`-th step, evenly between them, 0 at step 0.
-        struct Wobble {
-            std::vector<std::int32_t> knots{0};
-            std::int32_t spacing;
-
-            Wobble(core::RandomStream& stream, std::int32_t range, std::int32_t knotSpacing)
-                : spacing(knotSpacing) {
-                for (std::int32_t i = 0; i < 24; ++i) {
-                    knots.push_back(stream.signedRange(range));
+            void add(Mass mass) {
+                if (mass.spine.size() >= 2) {
+                    m_layout.masses.push_back(std::move(mass));
                 }
             }
-            [[nodiscard]] std::int32_t operator()(std::int32_t step) const {
-                const std::size_t i = at(step / spacing) % (knots.size() - 1);
-                const std::int32_t part = step % spacing;
-                return (knots[i] * (spacing - part) + knots[i + 1] * part) / spacing;
-            }
-        };
 
-        struct Stroke {
-            std::vector<Point> spine;
-            bool ring = false;
-        };
-
-        // A spine grown from `origin`, to both sides of it or along `angle` only, with a steady turn per
-        // step and a slow bend. A side ends at the map edge or before the stroke runs into itself; a stroke
-        // that comes back to its other end closes into a ring.
-        Stroke grow(const Settings& settings, core::RandomStream& stream, Point origin, std::int32_t angle,
-                    std::int32_t curl, std::int32_t steps, std::int32_t width, bool bothWays,
-                    const std::vector<Point>& others = {}) {
-            struct Tip {
-                std::vector<Point> points;
-                std::int32_t angle;
-                std::int32_t curl;
-                Wobble wobble;
-                bool done;
-            };
-            constexpr std::int32_t kBend = 5 * 256;
-            // A shorter ring is a small hoop, which reads as a mark rather than as land.
-            constexpr std::int32_t kRingSteps = 32;
-            std::array<Tip, 2> tips{
-                Tip{{origin}, angle, curl, Wobble(stream, kBend, 7), false},
-                Tip{{origin}, angle + kTurn / 2, -curl, Wobble(stream, kBend, 7), !bothWays}};
-            Stroke stroke;
-            // Kept between the body's parts, or it would grow into one lump.
-            const std::int32_t apart = (width + 10) * kSub;
-            std::int32_t used = 0;
-            while (used < steps && !stroke.ring && !(tips[0].done && tips[1].done)) {
-                for (std::size_t side = 0; side < 2 && used < steps && !stroke.ring; ++side) {
-                    Tip& tip = tips[side];
-                    if (tip.done) {
-                        continue;
-                    }
-                    const auto k = static_cast<std::int32_t>(tip.points.size()) - 1;
-                    const Point way = direction(tip.angle + tip.curl * k + tip.wobble(k));
-                    const Point from = tip.points.back();
-                    Point to{from.x + way.x * kStepTiles * kSub / 1024,
-                             from.y + way.y * kStepTiles * kSub / 1024};
-                    const Point inside{std::clamp(to.x, 0, settings.width * kSub),
-                                       std::clamp(to.y, 0, settings.height * kSub)};
-                    tip.done = !(inside == to);
-                    to = inside;
-                    // The points near this tip along the stroke are its neighbours, not a meeting.
-                    const std::int32_t skip = 2 * apart / (kStepTiles * kSub);
-                    bool meets = false;
-                    const Tip& other = tips[1 - side];
-                    for (std::size_t s = 0; s < 2; ++s) {
-                        const auto count = static_cast<std::int32_t>(tips[s].points.size());
-                        for (std::int32_t i = 0; i < count; ++i) {
-                            const std::int32_t alongSpine = s == side ? count - 1 - i : k + i;
-                            meets = meets || (alongSpine > skip && squared(to, tips[s].points[at(i)]) <
-                                                                       std::int64_t{apart} * apart);
-                        }
-                    }
-                    // A fork may touch its parent where it leaves it, and nowhere else.
-                    for (const Point& q : others) {
-                        meets = meets || (squared(origin, q) > 4 * std::int64_t{apart} * apart &&
-                                          squared(to, q) < std::int64_t{apart} * apart);
-                    }
-                    if (meets) {
-                        const Point end = other.points.back();
-                        if (steps >= kRingSteps && used > steps / 2 &&
-                            squared(to, end) < 4 * std::int64_t{apart} * apart) {
-                            tip.points.push_back(to);
-                            tip.points.push_back(end);
-                            stroke.ring = true;
-                        }
-                        tip.done = true;
-                        continue;
-                    }
-                    tip.points.push_back(to);
-                    ++used;
-                }
-            }
-            stroke.spine.assign(tips[1].points.rbegin(), tips[1].points.rend());
-            stroke.spine.insert(stroke.spine.end(), tips[0].points.begin() + 1, tips[0].points.end());
-            return stroke;
-        }
-
-        // The stroke as a mass `width` tiles across on average: thinner towards free ends, but not towards
-        // the map edge, where the body runs on out of sight, and lumpy all along.
-        Mass shaped(const Settings& settings, core::RandomStream& stream, const Stroke& stroke,
-                    std::int32_t width, std::int32_t narrowest, Material material) {
-            Mass mass{.role = Role::Body, .material = material, .spine = stroke.spine};
-            const Wobble lumps(stream, 300, 3);
-            const auto count = static_cast<std::int32_t>(stroke.spine.size());
-            const auto onEdge = [&](Point p) {
-                return p.x == 0 || p.y == 0 || p.x == settings.width * kSub || p.y == settings.height * kSub;
-            };
-            for (std::int32_t i = 0; i < count; ++i) {
-                std::int32_t along = count < 2 ? 500 : i * 1000 / (count - 1);
-                if (stroke.ring || (along < 500 && onEdge(stroke.spine.front())) ||
-                    (along > 500 && onEdge(stroke.spine.back()))) {
-                    along = 500;
-                }
-                const std::int32_t taper = 550 + 600 * (along * (1000 - along) / 250) / 1000;
-                const std::int32_t radius = width * kSub / 2 * taper / 1000 * (1000 + lumps(i + 1)) / 1000;
-                mass.radius.push_back(std::max(radius, narrowest * kSub / 2));
-            }
-            return mass;
-        }
-
-        Intent drawIntent(const Settings& settings, const Numbers& numbers) {
-            const std::uint64_t seed = settings.seed;
-            Intent intent;
-            intent.material = random(seed, Draw::Material).below(2) == 0 ? Material::Water : Material::Rock;
-            intent.weight = random(seed, Draw::Weight).between(0, numbers.weightMax);
-            // The town mountains come out of the same share of the map.
-            const std::int32_t mountains =
-                settings.players * numbers.mountainTiles * 1000 / (settings.width * settings.height);
-            intent.weight = std::clamp(numbers.massPermille - mountains, 0, intent.weight);
-            intent.anchorX = random(seed, Draw::AnchorX).between(50, 950);
-            intent.anchorY = random(seed, Draw::AnchorY).between(50, 950);
-            intent.heading = random(seed, Draw::Heading).below(64);
-            return intent;
-        }
-
-        std::vector<Mass> drawBody(const Settings& settings, const Numbers& numbers, const Intent& intent) {
-            core::RandomStream stream = random(settings.seed, Draw::Body);
-            const std::int32_t area = intent.weight * (settings.width * settings.height / 1000);
-            const std::int32_t diagonal = length(settings.width, settings.height);
-            // How stout the body is for its weight, from a long thin range to a short massif.
-            const std::int32_t stout = stream.between(650, 1900);
-            std::int32_t width = numbers.bodyWidth + intent.weight * diagonal / 2800 * stout / 1000;
-            width = std::max(width, area / (diagonal * 3 / 2));
-
-            const std::int32_t roll = stream.below(100);
-            const std::int32_t forks = roll < 64 ? 0 : (roll < 90 ? 1 : 2);
-            std::array<std::int32_t, 2> share{};
-            std::int32_t shares = 1000;
-            for (std::int32_t f = 0; f < forks; ++f) {
-                share[at(f)] = stream.between(250, 500);
-                shares += share[at(f)];
-            }
-            const std::int32_t whole = area / width; // tiles of spine, forks included
-            const std::int32_t steps = whole * 1000 / shares / kStepTiles;
-            if (steps < 2) {
-                return {};
-            }
-
-            // The turn of the whole spine: mostly a slight sweep, now and then a horseshoe or a ring. No
-            // tighter than the body's own width allows.
-            const std::int32_t bent = stream.below(1000);
-            const std::int32_t turn =
-                (stream.below(2) == 0 ? 1 : -1) *
-                static_cast<std::int32_t>(std::int64_t{kTurn} * bent * bent / 1'000'000);
-            const std::int32_t tightest = 4500 / std::max(width, 6);
-            const std::int32_t curl = std::clamp(turn / steps, -tightest, tightest);
-            const Point anchor{intent.anchorX * settings.width * kSub / 1000,
-                               intent.anchorY * settings.height * kSub / 1000};
-            // A body that would run off the map turns from its heading until most of it lies inside.
-            Stroke main;
-            for (const std::int32_t swing : {0, 7, -7, 14, -14, 22, -22, 32}) {
-                core::RandomStream trial = stream;
-                Stroke grown =
-                    grow(settings, trial, anchor, (intent.heading + swing) * 256, curl, steps, width, true);
-                if (grown.spine.size() > main.spine.size()) {
-                    main = std::move(grown);
-                }
-                if (main.ring || static_cast<std::int32_t>(main.spine.size()) > steps * 8 / 10) {
-                    break;
-                }
-            }
-            std::vector<Mass> masses{
-                shaped(settings, stream, main, width, numbers.bodyWidth, intent.material)};
-
-            const auto points = static_cast<std::int32_t>(main.spine.size());
-            for (std::int32_t f = 0; f < forks && points >= 6 && !main.ring; ++f) {
-                const std::int32_t from = stream.between(points / 4, points * 3 / 4);
-                const Point root = main.spine[at(from)];
-                const Point before = main.spine[at(from - 1)];
-                const Point after = main.spine[at(from + 1)];
-                // The fork leaves at a slant to its parent, to either side.
-                std::int32_t heading = 0;
-                std::int64_t best = std::numeric_limits<std::int64_t>::min();
-                for (std::int32_t h = 0; h < 64; ++h) {
-                    const Point d = direction(h * 256);
-                    const std::int64_t along =
-                        std::int64_t{d.x} * (after.x - before.x) + std::int64_t{d.y} * (after.y - before.y);
-                    if (along > best) {
-                        best = along;
-                        heading = h;
-                    }
-                }
-                // Out of the bend, where an arm does not fill the hollow of the arc.
-                const std::int64_t bend = turnOf(main.spine.front(), root, main.spine.back());
-                heading += (bend > 0 ? -1 : 1) * stream.between(9, 15) + (stream.below(2) == 0 ? 0 : 32);
-                const std::int32_t arm = steps * share[at(f)] / 1000;
-                if (arm < 3) {
-                    continue;
-                }
-                const std::int32_t thick =
-                    std::max(masses.front().radius[at(from)] * 2 * 8 / 10 / kSub, numbers.bodyWidth);
-                const Stroke branch = grow(settings, stream, root, heading * 256, stream.signedRange(256),
-                                           arm, thick, false, main.spine);
-                masses.push_back(shaped(settings, stream, branch, thick, numbers.bodyWidth, intent.material));
-            }
-            std::erase_if(masses, [](const Mass& mass) { return mass.spine.size() < 2; });
-            return masses;
-        }
-
-        // What town choice knows of each node.
-        struct Land {
-            std::vector<std::int32_t> side;
-            std::vector<std::int32_t> room; // buildable tiles within the room radius, mountain taken off
-            std::vector<std::int32_t> open; // the nodes a town may stand on
-        };
-
-        Land survey(const Settings& settings, const Numbers& numbers, const Grid& grid,
-                    const std::vector<Mass>& body) {
-            Land land;
-            land.side = grid.sides();
-            std::vector<std::int32_t> gap(at(grid.nodes()));
-            std::vector<std::int32_t> sideSize(at(grid.nodes()), 0);
-            for (std::int32_t node = 0; node < grid.nodes(); ++node) {
-                gap[at(node)] = clearance(body, grid.point(node));
-                if (gap[at(node)] > 2 * kSub) {
-                    ++sideSize[at(land.side[at(node)])];
-                }
-            }
-            land.room.assign(at(grid.nodes()), 0);
-            const std::int32_t reach = numbers.roomRadius / kCellTiles;
-            for (std::int32_t node = 0; node < grid.nodes(); ++node) {
-                const std::int32_t x = node % grid.width;
-                const std::int32_t y = node / grid.width;
-                std::int32_t count = 0;
-                for (std::int32_t dy = -reach; dy <= reach; ++dy) {
-                    for (std::int32_t dx = -reach; dx <= reach; ++dx) {
-                        const std::int32_t nx = x + dx;
-                        const std::int32_t ny = y + dy;
-                        if (nx < 0 || ny < 0 || nx >= grid.width || ny >= grid.height ||
-                            dx * dx + dy * dy > reach * reach) {
-                            continue;
-                        }
-                        const std::int32_t other = ny * grid.width + nx;
-                        count += gap[at(other)] > 2 * kSub && land.side[at(other)] == land.side[at(node)];
-                    }
-                }
-                land.room[at(node)] = count * kCellTiles * kCellTiles - numbers.mountainTiles;
-            }
-            // Calm ground first; a crowded map takes what there is.
-            for (const std::int32_t calm : {16, 10, 4}) {
-                land.open.clear();
-                for (std::int32_t node = 0; node < grid.nodes(); ++node) {
-                    const Point p = grid.point(node);
-                    const std::int32_t x = p.x / kSub;
-                    const std::int32_t y = p.y / kSub;
-                    // North of the town is its mountain's ground, which water cannot give.
-                    bool north = true;
-                    if (!body.empty() && body.front().material == Material::Water) {
-                        for (const std::int32_t aside : {-12, 0, 12}) {
-                            north =
-                                north && clearance(body, {p.x + aside * kSub, p.y - 20 * kSub}) > 6 * kSub;
-                        }
-                    }
-                    if (x >= calm && x <= settings.width - calm && y >= calm + 12 &&
-                        y <= settings.height - calm && gap[at(node)] >= calm * kSub && north &&
-                        land.room[at(node)] >= numbers.roomTiles &&
-                        sideSize[at(land.side[at(node)])] * kCellTiles * kCellTiles >= numbers.roomTiles) {
-                        land.open.push_back(node);
-                    }
-                }
-                if (static_cast<std::int32_t>(land.open.size()) >= settings.players * 24) {
-                    break;
-                }
-            }
-            return land;
-        }
-
-        struct Towns {
-            std::vector<std::int32_t> nodes; // by player; empty when they do not fit
-            std::vector<std::string> failures;
-            std::int32_t spread = kFar; // of the teams' walks to an enemy, percent
-        };
-
-        // Whether the values differ from their mean by more than `percent`; `worst` takes the difference.
-        bool uneven(const std::vector<std::int32_t>& values, std::int32_t percent, std::int32_t& worst) {
-            std::int64_t sum = 0;
-            for (const std::int32_t value : values) {
-                sum += value;
-            }
-            const auto mean = std::max<std::int64_t>(sum / static_cast<std::int64_t>(values.size()), 1);
-            worst = 0;
-            for (const std::int32_t value : values) {
-                worst = std::max(worst, static_cast<std::int32_t>(std::abs(value - mean) * 100 / mean));
-            }
-            return worst > percent;
-        }
-
-        void judge(const Settings& settings, const Numbers& numbers, const Grid& grid, const Land& land,
-                   Towns& towns) {
-            const std::int32_t teams = settings.teams == 0 ? settings.players : settings.teams;
-            std::vector<std::int32_t> walks(at(teams), 0);
-            std::vector<std::int32_t> rooms(at(teams), 0);
-            std::vector<std::int32_t> members(at(teams), 0);
-            bool alone = false;
-            for (std::int32_t p = 0; p < settings.players; ++p) {
-                const std::vector<std::int32_t> walk = grid.walk({towns.nodes[at(p)]});
-                std::int32_t enemy = kFar;
-                std::int32_t ally = kFar;
-                for (std::int32_t q = 0; q < settings.players; ++q) {
-                    if (q != p) {
-                        std::int32_t& nearest = settings.teamOf(q) == settings.teamOf(p) ? ally : enemy;
-                        nearest = std::min(nearest, walk[at(towns.nodes[at(q)])]);
-                    }
-                }
-                alone = alone || (ally != kFar && ally > enemy / 100 * numbers.allyPercent);
-                walks[at(settings.teamOf(p))] += enemy;
-                rooms[at(settings.teamOf(p))] += land.room[at(towns.nodes[at(p)])];
-                ++members[at(settings.teamOf(p))];
-            }
-            for (std::size_t t = 0; t < walks.size(); ++t) {
-                walks[t] /= members[t];
-                // Room past twice the need is no advantage.
-                rooms[t] = std::min(rooms[t] / members[t], 2 * numbers.roomTiles);
-            }
-            std::int32_t worst = 0;
-            if (uneven(walks, numbers.balancePercent, towns.spread)) {
-                towns.failures.emplace_back("walks to the enemy differ");
-            }
-            if (uneven(rooms, numbers.balancePercent, worst)) {
-                towns.failures.emplace_back("home room differs");
-            }
-            if (alone) {
-                towns.failures.emplace_back("an ally is farther than the enemy");
-            }
-        }
-
-        // One placement: each team's first town far from the other teams', then its allies close by on the
-        // same side and away from the enemy.
-        Towns place(const Settings& settings, const Numbers& numbers, const Grid& grid, const Land& land,
-                    core::RandomStream& stream, std::int32_t apart) {
-            const std::int32_t teams = settings.teams == 0 ? settings.players : settings.teams;
-            Towns towns;
-            towns.nodes.assign(at(settings.players), -1);
-            std::vector<std::int32_t> taken;
-            const auto room = [&](std::int32_t node) {
-                return std::ranges::all_of(taken, [&](std::int32_t other) {
-                    return squared(grid.point(node), grid.point(other)) >=
-                           std::int64_t{apart * kSub} * (apart * kSub);
-                });
-            };
-            // How far from the edges the towns of this placement keep: from hugging them to well in.
-            const std::int32_t margin =
-                stream.between(14, std::max(std::min(settings.width, settings.height) / 5, 18)) * kSub;
-            // A draw among the nodes whose score is within `slack` of the lowest; -1 when none has one.
-            const auto pick = [&](const std::function<std::int32_t(std::int32_t)>& score,
-                                  const std::function<std::int32_t(std::int32_t)>& slack) {
+            // The nodes at the map's edge that lie about evenly between two sides.
+            [[nodiscard]] std::vector<std::int32_t> rimEnds() const {
                 std::vector<std::pair<std::int32_t, std::int32_t>> found;
-                std::int32_t lowest = kFar;
-                for (const std::int32_t node : land.open) {
-                    const Point at = grid.point(node);
-                    const bool inset = at.x >= margin && at.y >= margin &&
-                                       at.x <= settings.width * kSub - margin &&
-                                       at.y <= settings.height * kSub - margin;
-                    if (!inset || !room(node)) {
-                        continue;
-                    }
-                    const std::int32_t value = score(node);
-                    if (value != kFar) {
-                        found.emplace_back(value, node);
-                        lowest = std::min(lowest, value);
+                for (std::int32_t node = 0; node < m_grid.nodes(); ++node) {
+                    const std::int32_t x = node % m_grid.width;
+                    const std::int32_t y = node / m_grid.width;
+                    if (x == 0 || y == 0 || x == m_grid.width - 1 || y == m_grid.height - 1) {
+                        const Lie there = lie(m_grid.point(node));
+                        found.emplace_back(there.rim + std::max(28 * kSub - there.near, 0) * 4, node);
                     }
                 }
-                if (found.empty()) {
-                    return -1;
+                std::ranges::sort(found);
+                std::vector<std::int32_t> nodes;
+                for (const auto& [rim, node] : found) {
+                    if (rim <= std::max(found.front().first * 2, 14 * kSub)) {
+                        nodes.push_back(node);
+                    }
                 }
-                const std::int32_t most = lowest + slack(lowest);
-                std::erase_if(found, [&](const auto& entry) { return entry.first > most; });
-                return found[at(stream.below(static_cast<std::int32_t>(found.size())))].second;
-            };
-
-            const std::int32_t loose = stream.between(6, 35); // percent short of the farthest
-            const std::int32_t beside = stream.between(apart, apart + 30) * 10; // walk between allies
-            std::vector<std::int32_t> anchors;
-            std::vector<std::int32_t> firsts(at(teams), -1);
-            for (std::int32_t team = 0; team < teams; ++team) {
-                std::int32_t node = -1;
-                if (anchors.empty()) {
-                    // Away from the middle, so that the next town finds room to be far from it.
-                    node = pick(
-                        [&](std::int32_t n) {
-                            const Point at = grid.point(n);
-                            return -length(at.x - settings.width * kSub / 2,
-                                           at.y - settings.height * kSub / 2);
-                        },
-                        [](std::int32_t lowest) { return -lowest / 2; });
-                } else {
-                    const std::vector<std::int32_t> walk = grid.walk(anchors);
-                    node = pick([&](std::int32_t n) { return -walk[at(n)]; },
-                                [&](std::int32_t lowest) { return -lowest * loose / 100; });
-                }
-                if (node < 0) {
-                    towns.nodes.clear();
-                    return towns;
-                }
-                firsts[at(team)] = node;
-                anchors.push_back(node);
-                taken.push_back(node);
+                return nodes;
             }
-            std::vector<std::vector<std::int32_t>> held(at(teams));
-            for (std::int32_t team = 0; team < teams; ++team) {
-                held[at(team)] = {firsts[at(team)]};
-            }
-            // Players of a team follow each other; the teams take turns, so none gets all the room first.
-            for (std::int32_t turn = 0; turn < settings.players; ++turn) {
-                for (std::int32_t p = 0; p < settings.players; ++p) {
-                    const std::int32_t team = settings.teamOf(p);
-                    std::int32_t index = 0;
-                    for (std::int32_t q = 0; q < p; ++q) {
-                        index += settings.teamOf(q) == team;
-                    }
-                    if (index != turn) {
-                        continue;
-                    }
-                    if (turn == 0) {
-                        towns.nodes[at(p)] = firsts[at(team)];
-                        continue;
-                    }
-                    const std::vector<std::int32_t> own = grid.walk(held[at(team)]);
-                    std::vector<std::int32_t> enemies;
-                    for (std::int32_t t = 0; t < teams; ++t) {
-                        if (t != team) {
-                            enemies.insert(enemies.end(), held[at(t)].begin(), held[at(t)].end());
-                        }
-                    }
-                    const std::vector<std::int32_t> enemy = grid.walk(enemies);
-                    const std::int32_t node = pick(
-                        [&](std::int32_t n) {
-                            return land.side[at(n)] == land.side[at(firsts[at(team)])]
-                                       ? std::abs(own[at(n)] - beside) - enemy[at(n)] / 3
-                                       : own[at(n)] * 2 - enemy[at(n)] / 3;
-                        },
-                        [](std::int32_t) { return 150; });
-                    if (node < 0) {
-                        towns.nodes.clear();
-                        return towns;
-                    }
-                    towns.nodes[at(p)] = node;
-                    held[at(team)].push_back(node);
-                    taken.push_back(node);
-                }
-            }
-            judge(settings, numbers, grid, land, towns);
-            return towns;
-        }
 
-        // The first placement that passes, else the one with the fewest failures and the evenest walks.
-        Towns chooseTowns(const Settings& settings, const Numbers& numbers, const Grid& grid,
-                          const Land& land) {
-            Towns best;
-            for (const std::int32_t apart :
-                 {numbers.townsApart, numbers.townsApart * 3 / 4, numbers.townsApart / 2}) {
-                for (std::int32_t i = 0; i < numbers.townPlacements; ++i) {
-                    core::RandomStream stream = random(settings.seed, Draw::Towns, i);
-                    Towns towns = place(settings, numbers, grid, land, stream, apart);
-                    if (towns.nodes.empty()) {
-                        continue;
-                    }
-                    if (best.nodes.empty() || towns.failures.size() < best.failures.size() ||
-                        (towns.failures.size() == best.failures.size() && towns.spread < best.spread)) {
-                        best = std::move(towns);
-                    }
-                    if (best.failures.empty()) {
-                        break;
-                    }
-                }
-                if (!best.nodes.empty()) {
-                    if (apart < numbers.townsApart) {
-                        best.failures.emplace_back("towns stand too close");
-                    }
-                    break;
-                }
-            }
-            return best;
-        }
-
-        // The southernmost point of the mass in the column of `x`, sought northwards from `south`; false
-        // when none lies within `reach` of it. All in sub-units.
-        bool footAt(const Mass& mass, std::int32_t x, std::int32_t south, std::int32_t reach, Point& foot) {
-            const std::vector<Mass> alone{mass};
-            for (std::int32_t y = south; y >= std::max(south - reach, 0); y -= kSub) {
-                if (clearance(alone, {x, y}) <= 0) {
-                    foot = {x, y};
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        constexpr std::int32_t kFootHalf = 7 * kSub; // half the length of a mine foot
-
-        // Whether rock of the body can carry the mines of the town at `home`, bending it gently so that
-        // its south side runs level a short way north. Adds the foot when it does; else changes nothing.
-        bool bendToTown(Layout& layout, std::int32_t player) {
-            const Point home = layout.homes[at(player)];
-            constexpr std::int32_t kGap = 17 * kSub;  // from the town to the foot
-            constexpr std::int32_t kBend = 9 * kSub;  // the farthest a point is moved
-            constexpr std::int32_t kFlat = 10 * kSub; // either side of the town, moved in full
-            constexpr std::int32_t kEase = 30 * kSub; // either side, past which nothing moves
-            for (std::size_t m = 0; m < layout.masses.size(); ++m) {
-                const Mass& mass = layout.masses[m];
-                if (mass.role != Role::Body || mass.material != Material::Rock) {
-                    continue;
-                }
-                for (std::size_t i = 1; i + 1 < mass.spine.size(); ++i) {
-                    const Point p = mass.spine[i];
-                    const std::int32_t along = std::abs(mass.spine[i + 1].x - mass.spine[i - 1].x);
-                    const std::int32_t across = std::abs(mass.spine[i + 1].y - mass.spine[i - 1].y);
-                    const std::int32_t shift = home.y - kGap - (p.y + mass.radius[i]);
-                    if (std::abs(p.x - home.x) > 6 * kSub || across * 4 > along * 3 ||
-                        std::abs(shift) > kBend) {
-                        continue;
-                    }
-                    std::vector<Mass> bent = layout.masses;
-                    bool fits = true;
-                    for (Mass& other : bent) {
-                        if (other.role != Role::Body) {
+            // A winding line between two nodes along the ground halfway between the sides, a point about
+            // every 9 tiles. An end at the map's edge is carried on to it.
+            [[nodiscard]] std::vector<Point> frontier(std::int32_t from, std::int32_t to,
+                                                      core::RandomStream& stream) const {
+                using Entry = std::pair<std::int32_t, std::int32_t>;
+                const core::ValueNoise bends = mapgen::detail::fieldNoise(
+                    m_settings.seed, static_cast<std::uint32_t>(m_attempt), mapgen::detail::Pass::Compose, 0,
+                    7, m_grid.width, m_grid.height);
+                std::vector<std::int32_t> cost(at(m_grid.nodes()), kFar);
+                std::vector<std::int32_t> parent(cost.size(), -1);
+                std::priority_queue<Entry, std::vector<Entry>, std::greater<>> open;
+                cost[at(from)] = 0;
+                open.emplace(0, from);
+                while (!open.empty()) {
+                    const auto [reached, node] = open.top();
+                    open.pop();
+                    for (std::size_t step = 0; step < 8 && reached == cost[at(node)]; ++step) {
+                        const std::int32_t next = m_grid.next(node, step);
+                        if (next < 0) {
                             continue;
                         }
-                        for (Point& q : other.spine) {
-                            const std::int32_t aside = std::abs(q.x - home.x);
-                            if (aside >= kEase || std::abs(q.y - p.y) > 20 * kSub) {
-                                continue;
-                            }
-                            q.y += shift * std::min(kEase - aside, kEase - kFlat) / (kEase - kFlat);
-                            fits = fits && q.y >= 0 && q.y <= layout.settings.height * kSub;
+                        const Lie there = lie(m_grid.point(next));
+                        const std::int32_t rough =
+                            20 + std::min(there.rim / kSub, 60) * 2 +
+                            std::max(27 - there.near / kSub, 0) * 60 +
+                            std::abs(bends.sample(next % m_grid.width, next / m_grid.width).toInt() - 128);
+                        const std::int32_t sum = reached + rough * (step % 2 == 0 ? 5 : 7);
+                        if (sum < cost[at(next)]) {
+                            cost[at(next)] = sum;
+                            parent[at(next)] = node;
+                            open.emplace(sum, next);
                         }
-                    }
-                    for (const Point& other : layout.homes) {
-                        fits = fits && clearance(bent, other) >= 10 * kSub;
-                    }
-                    Grid before(layout.settings);
-                    Grid after(layout.settings);
-                    for (std::size_t n = 0; n < bent.size(); ++n) {
-                        before.close(layout.masses[n]);
-                        after.close(bent[n]);
-                    }
-                    const std::vector<std::int32_t> was = before.sides();
-                    const std::vector<std::int32_t> is = after.sides();
-                    for (const Point& a : layout.homes) {
-                        for (const Point& b : layout.homes) {
-                            fits = fits && (was[at(before.nodeAt(a))] == was[at(before.nodeAt(b))]) ==
-                                               (is[at(after.nodeAt(a))] == is[at(after.nodeAt(b))]);
-                        }
-                    }
-                    MineFoot foot{.player = player, .mass = static_cast<std::int32_t>(m)};
-                    fits = fits &&
-                           footAt(bent[m], home.x - kFootHalf, home.y - 10 * kSub, 16 * kSub, foot.west) &&
-                           footAt(bent[m], home.x + kFootHalf, home.y - 10 * kSub, 16 * kSub, foot.east);
-                    if (fits) {
-                        layout.masses = std::move(bent);
-                        layout.feet.push_back(foot);
-                        return true;
                     }
                 }
+                std::vector<std::int32_t> nodes;
+                for (std::int32_t node = to; node >= 0; node = parent[at(node)]) {
+                    nodes.push_back(node);
+                }
+                std::vector<Point> line;
+                for (std::size_t i = 0; i < nodes.size(); ++i) {
+                    const bool end = i == 0 || i + 1 == nodes.size();
+                    if (!end && (i % 2 != 0 || i + 2 >= nodes.size())) {
+                        continue;
+                    }
+                    Point p = m_grid.point(nodes[i]);
+                    if (end) {
+                        const std::int32_t x = nodes[i] % m_grid.width;
+                        const std::int32_t y = nodes[i] / m_grid.width;
+                        p.x = x == 0 ? 0 : (x == m_grid.width - 1 ? m_settings.width * kSub : p.x);
+                        p.y = y == 0 ? 0 : (y == m_grid.height - 1 ? m_settings.height * kSub : p.y);
+                    } else {
+                        p.x += stream.signedRange(2 * kSub);
+                        p.y += stream.signedRange(2 * kSub);
+                    }
+                    line.push_back(p);
+                }
+                std::ranges::reverse(line);
+                return line;
             }
-            return false;
-        }
 
-        // A mountain from the column `west` to the column `east`, its south side `gap` tiles north of
-        // `south`, bowed round the town below. False when it does not fit there.
-        bool raiseMountain(const Layout& layout, core::RandomStream& stream, std::int32_t west,
-                           std::int32_t east, std::int32_t south, std::int32_t gap, Mass& mountain) {
-            mountain = {.role = Role::TownMountain, .material = Material::Rock};
-            // Long and low or short and tall, for about the same ground, so that no two look stamped.
-            const std::int32_t tiles = std::max((east - west) / kSub, 8);
-            const std::int32_t thick =
-                std::clamp(140 * kSub / tiles, 4 * kSub, 7 * kSub) * stream.between(85, 120) / 100;
-            const std::int32_t tilt = stream.signedRange(7 * kSub);
-            const std::int32_t arch = stream.between(-12, 24); // sixteenths of a tile, end against middle
-            constexpr std::int32_t kLast = 5;
-            for (std::int32_t i = 0; i <= kLast; ++i) {
-                const std::int32_t radius =
-                    thick * stream.between(70, 125) / 100 * (i == 0 || i == kLast ? 75 : 100) / 100;
-                const std::int32_t off = 2 * i - kLast; // -5..5 along the mountain
-                Point p{west + (east - west) * i / kLast + stream.signedRange(2 * kSub),
-                        south - gap * kSub - radius + arch * (off * off - 9) / 4 + tilt * off / 10 +
-                            stream.signedRange(kSub)};
-                p.x = std::clamp(p.x, 0, layout.settings.width * kSub);
-                p.y = std::clamp(p.y, 0, layout.settings.height * kSub);
-                mountain.spine.push_back(p);
-                mountain.radius.push_back(radius);
+            // A body along `line`, `thin` in general and up to `head` and `tail` broad within `reach` of
+            // its two ends, held off the towns all along. All in sub-units.
+            [[nodiscard]] Mass bodied(const std::vector<Point>& line, std::int32_t thin, std::int32_t head,
+                                      std::int32_t tail, std::int32_t reach,
+                                      core::RandomStream& stream) const {
+                Mass mass{.material = m_layout.intent.material};
+                const std::vector<std::int32_t> arc = mapgen::detail::arcs(line);
+                for (std::size_t i = 0; i < line.size(); ++i) {
+                    std::int32_t radius = thin * stream.between(80, 135) / 100;
+                    for (const auto& [size, away] :
+                         {std::pair{head, arc[i]}, std::pair{tail, arc.back() - arc[i]}}) {
+                        const std::int32_t part = std::max(reach - away, 0) * 3 / 2;
+                        radius = std::max(radius, std::min(size, thin + std::max(size - thin, 0) / kSub *
+                                                                            part / (reach / kSub)));
+                    }
+                    mass.spine.push_back(line[i]);
+                    mass.radius.push_back(
+                        std::clamp(allowed(line[i]), kLeastRadius, std::max(radius, kLeastRadius)));
+                }
+                return mass;
             }
-            // Often a spur runs back from one end, away from the town.
-            const std::int32_t spur = stream.below(5);
-            const Point reach{stream.between(3, 8) * kSub, stream.between(4, 8) * kSub};
-            if (spur < 2) {
-                const bool atEast = stream.below(2) == 0;
-                const Point end = atEast ? mountain.spine.back() : mountain.spine.front();
-                const Point tip{
-                    std::clamp(end.x + (atEast ? reach.x : -reach.x), 0, layout.settings.width * kSub),
-                    std::max(end.y - reach.y, 0)};
-                const auto place = atEast ? mountain.spine.end() : mountain.spine.begin();
-                mountain.spine.insert(place, tip);
-                mountain.radius.insert(atEast ? mountain.radius.end() : mountain.radius.begin(),
-                                       thick * 3 / 4);
+
+            void drawForm() {
+                const Task task = m_layout.intent.task;
+                if (task == Task::None) {
+                    return;
+                }
+                core::RandomStream stream = draws(Draw::Form);
+                const bool water = m_layout.intent.material == Material::Water;
+                const std::int32_t thin =
+                    water ? stream.between(46, 66) : m_layout.intent.rangeHalf * kSub * 4 / 5;
+                const std::vector<std::int32_t> ends = rimEnds();
+                const std::int32_t from = ends[at(stream.below(static_cast<std::int32_t>(ends.size())))];
+                std::int64_t farthest = 0;
+                for (const std::int32_t node : ends) {
+                    farthest = std::max(farthest, squared(m_grid.point(from), m_grid.point(node)));
+                }
+                std::vector<std::int32_t> far;
+                for (const std::int32_t node : ends) {
+                    if (squared(m_grid.point(from), m_grid.point(node)) * 2 >= farthest) {
+                        far.push_back(node);
+                    }
+                }
+                const std::int32_t to = far[at(stream.below(static_cast<std::int32_t>(far.size())))];
+                const std::int32_t head = stream.between(13, 27) * kSub;
+                const std::int32_t tail = stream.between(13, 27) * kSub;
+                const std::int32_t reach = stream.between(26, 48) * kSub;
+                if (task == Task::Lead) {
+                    drawArc(stream, from, thin);
+                    return;
+                }
+                const std::vector<Point> line = frontier(from, to, stream);
+                const auto count = static_cast<std::int32_t>(line.size());
+                if (task == Task::Flanks && count >= 7) {
+                    const std::int32_t open = std::max(count * stream.between(38, 60) / 100, 3);
+                    const std::int32_t first =
+                        std::clamp((count - open) * stream.between(30, 70) / 100, 2, count - open - 2);
+                    // Water that ends in open country ends as a lake.
+                    const std::int32_t inner = water ? 9 * kSub : 0;
+                    add(bodied({line.begin(), line.begin() + first}, thin, head, inner, reach, stream));
+                    add(bodied({line.begin() + first + open, line.end()}, thin, inner, tail, reach, stream));
+                    return;
+                }
+                // A ridge may stop short of the far edge, which leaves a way round it.
+                const std::int32_t shorter = water ? 0 : std::max(stream.between(-20, 32), 0);
+                Mass mass = bodied({line.begin(), line.end() - count * shorter / 100}, thin, head,
+                                   stream.below(3) == 0 ? tail : 0, reach, stream);
+                // A wide place on the way: a lake on the river, a knot in the ridge.
+                const auto points = static_cast<std::int32_t>(mass.spine.size());
+                if (stream.below(100) < 65 && points > 7) {
+                    const std::int32_t knot = stream.between(points / 3, points * 2 / 3);
+                    const std::int32_t most = stream.between(10, 19) * kSub;
+                    for (std::int32_t i = 1; i + 1 < points; ++i) {
+                        const std::int32_t size = most * (3 - std::abs(i - knot)) / 3;
+                        mass.radius[at(i)] = std::max(mass.radius[at(i)],
+                                                      std::min(size, allowed(mass.spine[at(i)]) - 5 * kSub));
+                    }
+                }
+                add(std::move(mass));
             }
-            for (std::size_t i = 0; i < mountain.spine.size(); ++i) {
-                const Point p = mountain.spine[i];
-                if (clearance(layout.masses, p) < mountain.radius[i] + 3 * kSub) {
+
+            // A body bent round an open space between the sides, and a river or ridge that carries it on
+            // to the map's edge.
+            void drawArc(core::RandomStream& stream, std::int32_t edge, std::int32_t thin) {
+                std::int32_t best = 0;
+                std::int32_t score = kFar;
+                for (std::int32_t node = 0; node < m_grid.nodes(); ++node) {
+                    const Point p = m_grid.point(node);
+                    const Lie there = lie(p);
+                    const std::int32_t border =
+                        std::min({p.x, p.y, m_settings.width * kSub - p.x, m_settings.height * kSub - p.y});
+                    const std::int32_t value = there.rim * 2 - std::min(there.near, 60 * kSub) +
+                                               std::max(34 * kSub - border, 0) * 2 + stream.below(6 * kSub);
+                    if (value < score) {
+                        score = value;
+                        best = node;
+                    }
+                }
+                const Point centre = m_grid.point(best);
+                const std::int32_t room = std::clamp(lie(centre).near - 22 * kSub, 13 * kSub, 36 * kSub);
+                const std::int32_t thick = std::clamp(room / 3, 5 * kSub, 10 * kSub);
+                const std::int32_t sweep = kTurn * stream.between(28, 62) / 100;
+                const std::int32_t start = stream.below(kTurn);
+                constexpr std::int32_t kSteps = 8;
+                Mass arc{.material = m_layout.intent.material};
+                for (std::int32_t i = 0; i <= kSteps; ++i) {
+                    const Point way = direction(start + sweep * i / kSteps);
+                    const std::int32_t out = (room - thick) * stream.between(86, 114) / 100;
+                    const std::int32_t full = 65 + 60 * (kSteps - std::abs(2 * i - kSteps)) / kSteps;
+                    arc.spine.push_back(
+                        inside({centre.x + way.x * out / 1024, centre.y + way.y * out / 1024}));
+                    arc.radius.push_back(std::max(thick * full / 100, 3 * kSub));
+                }
+                const Point root = arc.spine[at(kSteps / 2)];
+                add(std::move(arc));
+                if (stream.below(100) < 70) {
+                    std::vector<Point> line = frontier(m_grid.nodeAt(root), edge, stream);
+                    line.front() = root;
+                    add(bodied(line, thin, 0, stream.between(12, 24) * kSub, 34 * kSub, stream));
+                }
+            }
+
+            // The mass whose body holds `p`, or -1.
+            [[nodiscard]] std::int32_t massAt(Point p) const {
+                for (std::size_t m = 0; m < m_layout.masses.size(); ++m) {
+                    bool held = false;
+                    segments(m_layout.masses[m], [&](Point a, Point b, std::int32_t radius) {
+                        held = held || squaredToSegment(p, a, b) < std::int64_t{radius} * radius;
+                    });
+                    if (held) {
+                        return static_cast<std::int32_t>(m);
+                    }
+                }
+                return -1;
+            }
+            [[nodiscard]] bool footFits(Point foot) const {
+                return foot.x >= 11 * kSub && foot.x <= (m_settings.width - 11) * kSub &&
+                       foot.y >= 13 * kSub && foot.y <= (m_settings.height - 12) * kSub &&
+                       std::ranges::all_of(m_layout.feet, [&](const MineFoot& other) {
+                           return apart(foot, other.centre) >= kFootApart;
+                       });
+            }
+
+            // Takes the nearest south slope of rock already there that can hold the player's mines.
+            bool seekFoot(std::int32_t player, Metal metal) {
+                const Point home = m_layout.homes[at(player)];
+                MineFoot best{.player = player, .metal = metal};
+                std::int32_t shortest = 37 * kSub;
+                for (std::int32_t column = -36; column <= 36; column += 3) {
+                    const std::int32_t x = home.x + column * kSub;
+                    std::int32_t open = 0;
+                    for (std::int32_t y = std::min(home.y + 14 * kSub, m_settings.height * kSub);
+                         y >= std::max(home.y - 36 * kSub, 0); y -= kSub) {
+                        const std::int32_t mass = massAt({x, y});
+                        if (mass < 0) {
+                            ++open;
+                            continue;
+                        }
+                        const std::int32_t before = std::exchange(open, 0);
+                        const Mass& body = m_layout.masses[at(mass)];
+                        const std::int32_t away = apart({x, y}, home);
+                        const auto same = [&](std::int32_t aside, std::int32_t down) {
+                            return massAt({x + aside, y + down * kSub}) == mass;
+                        };
+                        const auto free = [&](std::int32_t aside) {
+                            return massAt({x + aside, y + 4 * kSub}) < 0;
+                        };
+                        if (before < 10 || away >= shortest || away < 14 * kSub ||
+                            body.material != Material::Rock ||
+                            (body.metal != Metal::None && body.metal != metal) || !footFits({x, y}) ||
+                            !same(0, -7) || !same(-kFootHalf, -3) || !same(kFootHalf, -3) ||
+                            !free(-kFootHalf) || !free(kFootHalf) || lie({x, y}).near + 5 * kSub < away) {
+                            continue;
+                        }
+                        shortest = away;
+                        best.mass = mass;
+                        best.centre = {x, y};
+                    }
+                }
+                if (best.mass < 0) {
                     return false;
                 }
+                m_layout.masses[at(best.mass)].metal = metal;
+                m_layout.feet.push_back(best);
+                return true;
             }
-            const std::vector<Mass> alone{mountain};
-            return std::ranges::all_of(layout.homes,
-                                       [&](Point home) { return clearance(alone, home) >= 8 * kSub; });
-        }
 
-        void addMountains(Layout& layout) {
-            const Settings& settings = layout.settings;
-            std::vector<bool> served(at(settings.players), false);
-            for (std::int32_t p = 0; p < settings.players; ++p) {
-                served[at(p)] = bendToTown(layout, p);
-            }
-            const auto add = [&](const Mass& mountain, std::int32_t player, std::int32_t x) {
-                MineFoot foot{.player = player, .mass = static_cast<std::int32_t>(layout.masses.size()) - 1};
-                const std::int32_t south = layout.homes[at(player)].y - 8 * kSub;
-                if (footAt(mountain, x - kFootHalf, south, 30 * kSub, foot.west) &&
-                    footAt(mountain, x + kFootHalf, south, 30 * kSub, foot.east)) {
-                    layout.feet.push_back(foot);
-                    served[at(player)] = true;
+            // Fits a new range between the bodies already there. From its third point on it narrows where it
+            // would crowd something and ends where too little is left. False when its foot does not fit or
+            // it would come close to a rock of its own metal without joining it.
+            [[nodiscard]] bool settle(Mass& range) const {
+                const auto own = [&](const Mass& other) {
+                    return other.material == Material::Rock &&
+                           (other.metal == Metal::None || other.metal == range.metal);
+                };
+                for (std::size_t i = 0; i < range.spine.size(); ++i) {
+                    std::int32_t most = allowed(range.spine[i]);
+                    for (const Mass& other : m_layout.masses) {
+                        most =
+                            own(other) ? most : std::min(most, clearance({other}, range.spine[i]) - kApart);
+                    }
+                    if (i < 2 && most < range.radius[i]) {
+                        return false;
+                    }
+                    if (most < 7 * kSub / 2) {
+                        range.spine.resize(i);
+                        range.radius.resize(i);
+                        break;
+                    }
+                    range.radius[i] = std::min(range.radius[i], most);
                 }
-            };
-            core::RandomStream stream = random(settings.seed, Draw::Mountains);
-            // Allies side by side share one mountain, each with their own stretch of its foot.
-            for (std::int32_t p = 0; p < settings.players; ++p) {
-                for (std::int32_t q = p + 1; q < settings.players && !served[at(p)]; ++q) {
-                    const Point a = layout.homes[at(p)];
-                    const Point b = layout.homes[at(q)];
-                    if (served[at(q)] || settings.teamOf(p) != settings.teamOf(q) ||
-                        std::abs(a.x - b.x) < 18 * kSub || std::abs(a.x - b.x) > 56 * kSub ||
-                        std::abs(a.y - b.y) > 9 * kSub) {
+                return std::ranges::all_of(m_layout.masses, [&](const Mass& other) {
+                    std::int32_t closest = kFar;
+                    for (std::size_t i = 0; i < range.spine.size() && own(other); ++i) {
+                        closest = std::min(closest, clearance({other}, range.spine[i]) - range.radius[i]);
+                    }
+                    return closest >= kApart || closest <= -kJoined;
+                });
+            }
+
+            // The points of a mountain in the manner of the map, from `from` on, `percent` of its usual
+            // length, to the side `out` of north and south says. Its breadth swells and falls a little.
+            void runOn(Mass& mountain, Point from, std::int32_t out, std::int32_t percent,
+                       core::RandomStream& stream) const {
+                const Intent& manner = m_layout.intent;
+                const Point way = direction((manner.rangeHeading + stream.signedRange(2)) * 256 +
+                                            (out < 0 ? kTurn / 2 : 0));
+                const std::int32_t steps =
+                    std::max(manner.rangeLength * percent * stream.between(85, 120) / 10000 / 9, 1);
+                Point p = from;
+                for (std::int32_t i = 1; i <= steps; ++i) {
+                    const Point to{p.x + way.x * 9 * kSub / 1024 + stream.signedRange(2 * kSub),
+                                   p.y + way.y * 9 * kSub / 1024 + stream.signedRange(2 * kSub)};
+                    p = inside(to);
+                    mountain.spine.push_back(p);
+                    const std::int32_t taper = i == steps && p == to ? 70 : 100;
+                    mountain.radius.push_back(manner.rangeHalf * kSub * taper / 100 *
+                                              stream.between(85, 125) / 100);
+                    if (!(p == to)) {
+                        return;
+                    }
+                }
+            }
+
+            // Raises rock for the player's mines on the given side of the town, in the manner of the map's
+            // mountains; shorter where no full one fits.
+            bool raiseRange(std::int32_t player, Metal metal, std::int32_t side, core::RandomStream& stream) {
+                const Point home = m_layout.homes[at(player)];
+                for (std::int32_t attempt = 0; attempt < 500; ++attempt) {
+                    const std::int32_t hand = attempt % 3 == 2 ? -side : side;
+                    const bool flank = stream.below(100) < 35;
+                    // Any slope within reach once the usual places are taken.
+                    const bool pressed = attempt >= 90;
+                    const std::int32_t aside = pressed
+                                                   ? stream.between(0, 35)
+                                                   : (flank ? stream.between(21, 31) : stream.between(6, 20));
+                    const std::int32_t north = pressed
+                                                   ? stream.between(-12, 34)
+                                                   : (flank ? stream.between(0, 13) : stream.between(16, 26));
+                    const Point foot{home.x + hand * aside * kSub, home.y - north * kSub};
+                    if (!footFits(foot) ||
+                        clearance(m_layout.masses, {foot.x, foot.y + 5 * kSub}) < 8 * kSub) {
                         continue;
                     }
-                    Mass mountain;
-                    if (raiseMountain(layout, stream, std::min(a.x, b.x) - 4 * kSub,
-                                      std::max(a.x, b.x) + 4 * kSub, std::min(a.y, b.y), 14, mountain)) {
-                        mountain.player = p;
-                        layout.masses.push_back(mountain);
-                        add(mountain, p, a.x);
-                        add(mountain, q, b.x);
-                        // A mountain that only one of the two can mine is not shared.
-                        if (!served[at(p)] || !served[at(q)]) {
-                            if (served[at(p)] || served[at(q)]) {
-                                layout.feet.pop_back();
-                            }
-                            served[at(p)] = false;
-                            served[at(q)] = false;
-                            layout.masses.pop_back();
+                    Mass range{.role = Role::Range, .metal = metal};
+                    const std::int32_t thick =
+                        pressed ? 80 : std::clamp(m_layout.intent.rangeHalf * kSub, 80, 112);
+                    // The heading runs from east by south to west, so its far sense climbs away north.
+                    const std::int32_t out = m_layout.intent.rangeHeading < 4 || attempt % 4 == 3 ? hand : -1;
+                    const std::int32_t east =
+                        direction(m_layout.intent.rangeHeading * 256).x * out < 0 ? -1 : 1;
+                    range.spine = {{foot.x - east * 6 * kSub, foot.y - thick},
+                                   {foot.x + east * 6 * kSub, foot.y - thick}};
+                    range.radius = {thick * stream.between(80, 100) / 100, thick};
+                    runOn(range, range.spine.back(), out, attempt < 50 ? 100 : (attempt < 90 ? 45 : 12),
+                          stream);
+                    if (!settle(range)) {
+                        continue;
+                    }
+                    m_layout.feet.push_back({.player = player,
+                                             .mass = static_cast<std::int32_t>(m_layout.masses.size()),
+                                             .metal = metal,
+                                             .centre = foot});
+                    m_layout.masses.push_back(std::move(range));
+                    return true;
+                }
+                return false;
+            }
+
+            void carryMines() {
+                core::RandomStream stream = draws(Draw::Ranges);
+                // From the edges inwards, so that the towns inside find the ranges of the others.
+                std::vector<std::pair<std::int32_t, std::int32_t>> order;
+                for (std::int32_t p = 0; p < m_settings.players; ++p) {
+                    const Point home = m_layout.homes[at(p)];
+                    order.emplace_back(std::min({home.x, home.y, m_settings.width * kSub - home.x}), p);
+                }
+                std::ranges::sort(order);
+                std::vector<std::string> fewest;
+                std::vector<Mass> masses;
+                std::vector<MineFoot> feet;
+                const std::vector<Mass> before = m_layout.masses;
+                for (std::int32_t round = 0; round < 6; ++round) {
+                    std::vector<std::string> failures;
+                    m_layout.masses = before;
+                    m_layout.feet.clear();
+                    std::size_t shut = order.size();
+                    for (std::size_t i = 0; i < order.size(); ++i) {
+                        const std::int32_t player = order[i].second;
+                        if (!carryMinesOf(player, stream)) {
+                            failures.push_back("no rock for the mines of player " +
+                                               std::to_string(player + 1));
+                            shut = std::min(shut, i);
                         }
                     }
-                }
-            }
-            for (std::int32_t p = 0; p < settings.players; ++p) {
-                if (served[at(p)]) {
-                    continue;
-                }
-                const Point home = layout.homes[at(p)];
-                // It stands to the side away from the nearest enemy, at the town's back.
-                Point enemy{home.x, home.y};
-                std::int64_t nearest = std::numeric_limits<std::int64_t>::max();
-                for (std::int32_t q = 0; q < settings.players; ++q) {
-                    const std::int64_t distance = squared(home, layout.homes[at(q)]);
-                    if (settings.teamOf(q) != settings.teamOf(p) && distance < nearest) {
-                        nearest = distance;
-                        enemy = layout.homes[at(q)];
+                    if (round == 0 || failures.size() < fewest.size()) {
+                        fewest = failures;
+                        masses = m_layout.masses;
+                        feet = m_layout.feet;
                     }
+                    if (failures.empty()) {
+                        break;
+                    }
+                    // The town left without room chooses first in the next round.
+                    std::rotate(order.begin(), order.begin() + static_cast<std::ptrdiff_t>(shut),
+                                order.begin() + static_cast<std::ptrdiff_t>(shut) + 1);
                 }
-                const std::int32_t away = enemy.x > home.x ? -1 : 1;
-                for (std::int32_t attempt = 0; attempt < 4 && !served[at(p)]; ++attempt) {
-                    const std::int32_t half = stream.between(8, 15 - attempt);
-                    const std::int32_t off = stream.between(3, 11);
-                    for (const auto& [aside, gap] :
-                         {std::pair{off, 14}, std::pair{0, 15}, std::pair{-off, 14}, std::pair{off, 21},
-                          std::pair{2 * off, 12}, std::pair{-2 * off, 12}, std::pair{0, 10}}) {
-                        const std::int32_t middle = home.x + away * aside * kSub;
-                        Mass mountain;
-                        if (!raiseMountain(layout, stream, middle - half * kSub, middle + half * kSub, home.y,
-                                           gap, mountain)) {
+                m_layout.masses = masses;
+                m_layout.feet = feet;
+                m_layout.failures.insert(m_layout.failures.end(), fewest.begin(), fewest.end());
+            }
+
+            // Finds or raises rock for both metals of a player; false when one of them has no room.
+            bool carryMinesOf(std::int32_t player, core::RandomStream& stream) {
+                std::array<Metal, 2> metals{Metal::Iron, Metal::Gold};
+                if (stream.below(2) == 0) {
+                    std::swap(metals[0], metals[1]);
+                }
+                bool all = true;
+                std::int32_t side = stream.below(2) == 0 ? 1 : -1;
+                for (const Metal metal : metals) {
+                    if (!seekFoot(player, metal) && !raiseRange(player, metal, side, stream)) {
+                        all = false;
+                        continue;
+                    }
+                    side = m_layout.feet.back().centre.x < m_layout.homes[at(player)].x ? 1 : -1;
+                }
+                return all;
+            }
+
+            // Massifs and lakes that close the edge of the map where ground is to spare, until the map has
+            // its share.
+            void fillAreas() {
+                core::RandomStream stream = draws(Draw::Areas);
+                for (std::int32_t area = 0; area < 16; ++area) {
+                    std::int32_t wet = 0;
+                    std::int32_t hard = 0;
+                    for (std::int32_t node = 0; node < m_grid.nodes(); ++node) {
+                        const std::int32_t mass = massAt(m_grid.point(node));
+                        if (mass >= 0) {
+                            ++(m_layout.masses[at(mass)].material == Material::Water ? wet : hard);
+                        }
+                    }
+                    if ((wet + hard) * 1000 >= m_layout.intent.share * m_grid.nodes()) {
+                        return;
+                    }
+                    const bool water = stream.below(100) < (wet * 2 < hard ? 75 : 12);
+                    const auto spare = [&](Point p) {
+                        return std::min(allowed(p) - 2 * kSub, clearance(m_layout.masses, p) - kApart);
+                    };
+                    Point root{};
+                    std::int32_t room = 0;
+                    for (std::int32_t i = 0; i < 24; ++i) {
+                        const bool level = stream.below(2) == 0;
+                        const bool far = stream.below(2) == 0;
+                        const Point p = level ? Point{stream.below(m_settings.width * kSub),
+                                                      far ? m_settings.height * kSub : 0}
+                                              : Point{far ? m_settings.width * kSub : 0,
+                                                      stream.below(m_settings.height * kSub)};
+                        if (spare(p) > room) {
+                            room = spare(p);
+                            root = p;
+                        }
+                    }
+                    if (room < 7 * kSub) {
+                        continue;
+                    }
+                    Mass body{.role = Role::Area, .material = water ? Material::Water : Material::Rock};
+                    if (water) {
+                        coast(body, root, std::min(room, stream.between(13, 25) * kSub), stream);
+                    } else {
+                        // A mountain that comes in from outside the map.
+                        body.spine.push_back(root);
+                        body.radius.push_back(std::min(room, m_layout.intent.rangeHalf * kSub * 5 / 4));
+                        const Point way = direction(m_layout.intent.rangeHeading * 256);
+                        const std::int64_t inwards =
+                            std::int64_t{way.x} * (m_settings.width * kSub / 2 - root.x) +
+                            std::int64_t{way.y} * (m_settings.height * kSub / 2 - root.y);
+                        runOn(body, root, inwards < 0 ? -1 : 1, 100, stream);
+                        if (!settle(body)) {
                             continue;
                         }
-                        mountain.player = p;
-                        layout.masses.push_back(mountain);
-                        add(mountain, p, middle);
-                        if (served[at(p)]) {
-                            break;
-                        }
-                        layout.masses.pop_back();
                     }
-                }
-                if (!served[at(p)]) {
-                    layout.failures.push_back("no mountain for player " + std::to_string(p));
+
+                    if (water && stream.below(100) < 60) {
+                        leadRiver(body, stream);
+                    }
+                    add(std::move(body));
                 }
             }
+
+            // A water that lies along the map's edge and is broadest at `root`: to one side it draws in to a
+            // headland and opens again into a smaller bay, to the other it runs out long and even.
+            void coast(Mass& sea, Point root, std::int32_t size, core::RandomStream& stream) const {
+                const bool level = root.y == 0 || root.y == m_settings.height * kSub;
+                const std::int32_t hand = stream.below(2) == 0 ? 1 : -1;
+                const std::array<std::int32_t, 4> bays{stream.between(35, 50), stream.between(60, 80),
+                                                       stream.between(35, 55), 0};
+                const std::array<std::int32_t, 4> calm{stream.between(75, 88), stream.between(55, 68),
+                                                       stream.between(35, 48), 0};
+                std::vector<std::pair<Point, std::int32_t>> shore{{root, size}};
+                for (const auto& [profile, sense] : {std::pair{&bays, hand}, std::pair{&calm, -hand}}) {
+                    for (std::int32_t i = 0; i < 3; ++i) {
+                        const std::int32_t off = sense * (i + 1) * size * 9 / 10;
+                        const Point p = level ? Point{root.x + off, root.y} : Point{root.x, root.y + off};
+                        const std::int32_t radius = std::min({size * (*profile)[at(i)] / 100, allowed(p),
+                                                              clearance(m_layout.masses, p) - kApart});
+                        if (!(inside(p) == p) || radius < 4 * kSub) {
+                            break;
+                        }
+                        shore.insert(sense == hand ? shore.end() : shore.begin(), {p, radius});
+                    }
+                }
+                if (shore.size() == 1) {
+                    shore.emplace_back(inside({root.x + 2 * kSub, root.y + 2 * kSub}), size);
+                }
+                for (const auto& [p, radius] : shore) {
+                    sea.spine.push_back(p);
+                    sea.radius.push_back(radius);
+                }
+            }
+
+            // Carries a water on as a river to another edge of the map, where the way there is free.
+
+            void leadRiver(Mass& lake, core::RandomStream& stream) const {
+                const Point from = lake.spine.back();
+                const Point root = lake.spine.front();
+                for (std::int32_t tries = 0; tries < 40; ++tries) {
+                    const std::int32_t along = stream.below(1025);
+                    const std::int32_t x = m_settings.width * kSub;
+                    const std::int32_t y = m_settings.height * kSub;
+                    const std::int32_t border = stream.below(4);
+                    const Point goal = border < 2 ? Point{x * along / 1024, border == 0 ? 0 : y}
+                                                  : Point{border == 2 ? 0 : x, y * along / 1024};
+                    const std::int32_t away = apart(goal, from);
+                    if (away < 30 * kSub || away > 100 * kSub || apart(goal, root) < 60 * kSub) {
+                        continue;
+                    }
+                    const Point side{(goal.y - from.y) / 5, (from.x - goal.x) / 5};
+                    const std::int32_t bow = stream.signedRange(100);
+                    const std::int32_t steps = away / (8 * kSub);
+                    std::vector<Point> way;
+                    bool free = true;
+                    for (std::int32_t i = 1; i <= steps; ++i) {
+                        const std::int32_t swell = bow * 4 * i * (steps - i) / (steps * steps);
+                        const Point p =
+                            inside({from.x + (goal.x - from.x) * i / steps + side.x * swell / 100,
+                                    from.y + (goal.y - from.y) * i / steps + side.y * swell / 100});
+                        way.push_back(p);
+                        free = free && allowed(p) >= 5 * kSub &&
+                               clearance(m_layout.masses, p) >= kApart + 4 * kSub;
+                    }
+                    if (!free) {
+                        continue;
+                    }
+                    for (const Point& p : way) {
+                        lake.spine.push_back(p);
+                        lake.radius.push_back(stream.between(42, 58));
+                    }
+                    return;
+                }
+            }
+
+            // Gives open country something of its own wherever a wide stretch has nothing: woods, knolls and
+            // ponds. The ground of the towns stays calm.
+            void fillMeadows() {
+                core::RandomStream stream = draws(Draw::Meadows);
+                bool knoll = stream.below(2) == 0;
+                for (std::int32_t place = 0; place < 60; ++place) {
+                    std::int32_t widest = 0;
+                    Point centre{};
+                    for (std::int32_t node = 0; node < m_grid.nodes(); ++node) {
+                        const Point p = m_grid.point(node);
+                        std::int32_t free = std::min(lie(p).near - 6 * kSub, clearance(m_layout.masses, p));
+                        for (const Wood& other : m_layout.woods) {
+                            free = std::min(free, apart(p, other.centre) - other.radius);
+                        }
+                        if (free > widest) {
+                            widest = free;
+                            centre = p;
+                        }
+                    }
+                    if (widest < kEmptiest) {
+                        return;
+                    }
+                    centre = inside(
+                        {centre.x + stream.signedRange(5 * kSub), centre.y + stream.signedRange(5 * kSub)});
+                    const std::int32_t size = std::min(widest - 6 * kSub, stream.between(9, 18) * kSub);
+                    const std::int32_t roll = stream.below(100);
+                    if (roll < 62 || allowed(centre) < 14 * kSub ||
+                        clearance(m_layout.masses, centre) < 20 * kSub) {
+                        m_layout.woods.push_back({.centre = centre, .radius = size});
+                        continue;
+                    }
+                    Mass body{.role = Role::Outcrop, .material = knoll ? Material::Rock : Material::Water};
+                    knoll = !knoll;
+                    const Point way = direction(stream.below(kTurn));
+                    const std::int32_t half = stream.between(3, 8) * kSub;
+                    for (const std::int32_t along : {-1, 0, 1}) {
+                        body.spine.push_back(
+                            inside({centre.x + way.x * along * half / 1024 + stream.signedRange(40),
+                                    centre.y + way.y * along * half / 1024 + stream.signedRange(40)}));
+                        body.radius.push_back(stream.between(4, 7) * kSub);
+                    }
+                    add(std::move(body));
+                }
+            }
+
+            void nameMetals() {
+                core::RandomStream stream = draws(Draw::Metals);
+                const Metal form = stream.below(100) < 60 ? Metal::Iron : Metal::Gold;
+                for (Mass& mass : m_layout.masses) {
+                    if (mass.material == Material::Rock && mass.metal == Metal::None) {
+                        const bool gold = stream.below(100) < 45;
+                        mass.metal = mass.role == Role::Form ? form : (gold ? Metal::Gold : Metal::Iron);
+                    }
+                }
+            }
+
+            void closeGrid() {
+                m_grid = Grid(m_settings);
+                for (const Mass& mass : m_layout.masses) {
+                    m_grid.close(mass);
+                }
+                for (const Cut& cut : m_layout.cuts) {
+                    m_grid.open(cut);
+                }
+            }
+
+            // Cuts the mass through at spine point `point`, drawing water in to what a bridge spans.
+            void cutAt(std::int32_t index, std::int32_t point) {
+                Mass& mass = m_layout.masses[at(index)];
+                const Point before = mass.spine[at(point - 1)];
+                const Point after = mass.spine[at(point + 1)];
+                const std::int32_t along = std::max(apart(after, before), 1);
+                const bool water = mass.material == Material::Water;
+                if (water) {
+                    mass.radius[at(point)] = std::min(mass.radius[at(point)], 50);
+                    mass.radius[at(point - 1)] = std::min(mass.radius[at(point - 1)], 6 * kSub);
+                    mass.radius[at(point + 1)] = std::min(mass.radius[at(point + 1)], 6 * kSub);
+                }
+                const std::int32_t half = mass.radius[at(point)] + 7 * kSub;
+                m_layout.cuts.push_back(
+                    {.mass = index,
+                     .centre = mass.spine[at(point)],
+                     .aside = {static_cast<std::int32_t>(std::int64_t{before.y - after.y} * half / along),
+                               static_cast<std::int32_t>(std::int64_t{after.x - before.x} * half / along)},
+                     .width = water ? 5 : 8});
+                closeGrid();
+            }
+
+            // Cuts through the mass nearest to where a way is shut. False when another cut is in sight.
+            bool cutNear(Point p) {
+                std::int32_t mass = -1;
+                std::int32_t point = -1;
+                std::int32_t nearest = 60 * kSub;
+                for (std::size_t m = 0; m < m_layout.masses.size(); ++m) {
+                    const Mass& body = m_layout.masses[m];
+                    for (std::size_t i = 1; i + 1 < body.spine.size(); ++i) {
+                        const Point q = body.spine[i];
+                        const std::int32_t away = apart(p, q) + body.radius[i];
+                        const bool taken = std::ranges::any_of(m_layout.cuts,
+                                                               [&](const Cut& cut) {
+                                                                   return apart(cut.centre, q) < kCutsApart;
+                                                               }) ||
+                                           std::ranges::any_of(m_layout.feet, [&](const MineFoot& foot) {
+                                               return apart(foot.centre, q) < 15 * kSub;
+                                           });
+                        if (!taken && away < nearest) {
+                            nearest = away;
+                            mass = static_cast<std::int32_t>(m);
+                            point = static_cast<std::int32_t>(i);
+                        }
+                    }
+                }
+                if (mass < 0) {
+                    return false;
+                }
+                cutAt(mass, point);
+                return true;
+            }
+
+            // Cuts only where a town is shut off, on the shortest way to it, and once more through a long
+            // form that parts the sides, far from the first, so that no single crossing decides a map.
+            void cutWays() {
+                closeGrid();
+                const auto node = [&](std::size_t town) { return m_grid.nodeAt(m_layout.homes[town]); };
+                for (std::size_t town = 1; town < m_layout.homes.size(); ++town) {
+                    for (std::int32_t round = 0; round < 4; ++round) {
+                        const std::vector<std::int32_t> side = m_grid.sides();
+                        if (side[at(node(0))] == side[at(node(town))]) {
+                            break;
+                        }
+                        const std::int32_t shut = m_grid.firstShut(m_grid.walk({node(0)}), node(town));
+                        if (shut < 0 || !cutNear(m_grid.point(shut))) {
+                            break;
+                        }
+                    }
+                }
+                const auto own =
+                    std::ranges::count_if(m_layout.cuts, [](const Cut& cut) { return cut.mass == 0; });
+                if (m_layout.intent.task != Task::Part || own != 1 ||
+                    m_layout.masses.front().role != Role::Form) {
+                    return;
+                }
+                const Mass& form = m_layout.masses.front();
+                std::int32_t best = -1;
+                std::int32_t score = -kFar;
+                for (std::int32_t i = 2; i + 2 < static_cast<std::int32_t>(form.spine.size()); ++i) {
+                    const Point p = form.spine[at(i)];
+                    std::int32_t away = 80 * kSub;
+                    for (const Cut& cut : m_layout.cuts) {
+                        away = std::min(away, apart(p, cut.centre));
+                    }
+                    const std::int32_t value = away - 2 * form.radius[at(i)] - lie(p).near;
+                    if (away >= kCutsApart && value > score) {
+                        score = value;
+                        best = i;
+                    }
+                }
+                if (best >= 0) {
+                    cutAt(0, best);
+                }
+            }
+
+            // The walked ways from every town to its nearest enemy and its nearest ally.
+            void layRoads() {
+                std::vector<std::pair<std::int32_t, std::int32_t>> laid;
+                const auto towns = static_cast<std::int32_t>(m_layout.homes.size());
+                const auto node = [&](std::int32_t town) { return m_grid.nodeAt(m_layout.homes[at(town)]); };
+                for (std::int32_t p = 0; p < towns; ++p) {
+                    const std::vector<std::int32_t> cost = m_grid.walk({node(p)});
+                    std::array<std::int32_t, 2> goals{-1, -1};
+                    for (std::int32_t q = 0; q < towns; ++q) {
+                        std::int32_t& goal = goals[m_settings.teamOf(q) == m_settings.teamOf(p) ? 1 : 0];
+                        if (q != p && (goal < 0 || cost[at(node(q))] < cost[at(node(goal))])) {
+                            goal = q;
+                        }
+                    }
+                    for (const std::int32_t goal : goals) {
+                        const std::pair pair{std::min(p, goal), std::max(p, goal)};
+                        if (goal < 0 || std::ranges::find(laid, pair) != laid.end()) {
+                            continue;
+                        }
+                        laid.push_back(pair);
+                        const std::vector<std::int32_t> way = m_grid.trace(cost, node(goal));
+                        std::vector<Point> road;
+                        for (std::size_t i = 0; i < way.size(); ++i) {
+                            if (i % 3 == 0 || i + 1 == way.size()) {
+                                road.push_back(m_grid.point(way[i]));
+                            }
+                        }
+                        m_layout.roads.push_back(std::move(road));
+                    }
+                }
+            }
+
+            Layout& m_layout;
+            const Settings& m_settings;
+            std::int32_t m_attempt;
+            Grid m_grid;
+        };
+
+        Intent drawIntent(const Settings& settings, const Numbers& numbers) {
+            core::RandomStream stream = random(settings.seed, Draw::Intent);
+            const std::int32_t roll = stream.below(100);
+            Intent intent;
+            intent.task = roll < 45   ? Task::Part
+                          : roll < 68 ? Task::Flanks
+                          : roll < 86 ? Task::Lead
+                                      : Task::None;
+            intent.material = stream.below(2) == 0 ? Material::Water : Material::Rock;
+            intent.share = stream.between(numbers.shareLow, numbers.shareHigh);
+            // Long mountains are thick, short ones slight.
+            const std::int32_t grandeur = stream.below(1001);
+            intent.rangeLength = 24 + grandeur * 46 / 1000;
+            intent.rangeHalf = 6 + grandeur * 5 / 1000 + stream.below(2);
+            intent.rangeHeading = stream.below(32);
+            return intent;
         }
 
     }
 
     Layout composeLayout(const Settings& settings, const Numbers& numbers) {
-        Layout layout{.settings = settings};
+        Layout best{.settings = settings};
         const auto edge = [](std::int32_t tiles) { return tiles >= 96 && tiles <= 256; };
         if (!edge(settings.width) || !edge(settings.height) || settings.players < 2 ||
             settings.players > 12 || settings.teams == 1 || settings.teams < 0 ||
             settings.teams > settings.players) {
-            layout.failures.emplace_back("settings out of range");
-            return layout;
+            best.failures.emplace_back("settings out of range");
+            return best;
         }
-        layout.intent = drawIntent(settings, numbers);
-        layout.masses = drawBody(settings, numbers, layout.intent);
-        Grid grid(settings);
-        for (const Mass& mass : layout.masses) {
-            grid.close(mass);
+        best.failures.emplace_back("the towns do not fit");
+        std::int32_t spread = kFar;
+        for (std::int32_t attempt = 0; attempt < numbers.attempts; ++attempt) {
+            Towns towns = chooseTowns(settings, numbers, attempt);
+            if (towns.nodes.empty()) {
+                continue;
+            }
+            Layout layout{.settings = settings, .intent = drawIntent(settings, numbers)};
+            const Grid empty(settings);
+            for (const std::int32_t node : towns.nodes) {
+                layout.homes.push_back(empty.point(node));
+            }
+            Composer composer(layout, attempt);
+            composer.run();
+            std::erase_if(towns.failures,
+                          [](const std::string& failure) { return failure != "towns stand too close"; });
+            judgeTowns(layout, numbers, composer.grid(), towns);
+            layout.failures.insert(layout.failures.end(), towns.failures.begin(), towns.failures.end());
+            if (best.homes.empty() || layout.failures.size() < best.failures.size() ||
+                (layout.failures.size() == best.failures.size() && towns.spread < spread)) {
+                best = std::move(layout);
+                spread = towns.spread;
+            }
+            if (best.failures.empty()) {
+                break;
+            }
         }
-        const Land land = survey(settings, numbers, grid, layout.masses);
-        Towns towns = chooseTowns(settings, numbers, grid, land);
-        layout.failures = std::move(towns.failures);
-        if (towns.nodes.empty()) {
-            layout.failures.emplace_back("the towns do not fit");
-            return layout;
-        }
-        for (const std::int32_t node : towns.nodes) {
-            layout.homes.push_back(grid.point(node));
-        }
-        addMountains(layout);
-        return layout;
+        return best;
     }
 
 }

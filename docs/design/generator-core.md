@@ -42,34 +42,34 @@ embedding without crossing edges is the hardest code.
 
 ### How A works
 
-1. **Intent.** Material, crossing manner, climate, and the form's **weight** (0 to 140 per mille of the map), **anchor**
-   (edge to centre, no preference for the middle) and **heading**, all continuous and independent.
-2. **Form.** A spine grows from the anchor by heading, steady curl, bend noise and zero to two forks: diagonal range,
-   arc, horseshoe, ring, fork or short mass come out of the values. Its width is at least 5 tiles, so as the weight
-   falls the body shortens until there is none.
-3. **Sides and towns.** Flood the rest; a way round an end is legal, and so is one side. Towns are chosen by spread of
-   walk to the nearest enemy and by home room, allies together, not by sides: with more teams than sides, the smaller
-   side holds fewer teams.
-4. **Mountains.** Where rock runs roughly east-west north of a town, the spine bends gently to carry its mine feet;
-   otherwise the town gets its own mountain at its back, shared by neighbouring allies with separate feet. Sides are
-   flooded again; a bend that moves a town to another side is refused.
-5. **Routes, chosen explicitly.** For each pair of neighbouring enemy teams (their shortest walk passes no third team's
-   town): a **front**, the shortest route by a cut, round an end or over open ground, meant to be wide and direct; and a
-   **flank**, narrower and hidden, 1.3 to 2 times as long and at least 30 tiles from the front's narrows. Between allies
-   parted by the form, or whose way round is over 1.5 times a cut's, a **link**. A cut serving none is not made.
-6. **Stations.** Every way carries ordered stations: it **narrows**, **opens**, shows a **sight** or offers a
-   **choice**. A front and a flank have at least one narrows and one opens; no stretch exceeds 45 tiles without a
-   station; a station shared by ways is one place. A way with no cut gets its narrows from a pair of echoes or a wood.
-7. **Echoes.** Small masses of the form's material along its grain: first to make narrows and to part front from flank,
-   then as answering groups on both banks. The rest stays calm.
+1. **Intent.** The main form's task and material, the share of rock and water (160 to 240 per mille; hand-made maps have
+   about 14 % rock and 7 % water), and one **manner** for all mountains: length, breadth and direction, from long thick
+   ranges to short slight ridges.
+2. **Towns** first, on empty ground: sides far apart, allies together, each with room north of it for its mines.
+3. **Main form**, placed by its task towards the towns. It **parts** the sides along the line halfway between them,
+   **guards the flanks** of an open middle, or **leads** the ways round an open space it bends about. Without a task there
+   is none and the shared ground carries the map. The middle never holds deposits: towns grow only locally.
+4. **Mines.** Each town takes the nearest south slope of rock already there; only without one is a range raised for it,
+   in the map's manner. Neighbours thus share a range.
+5. **Edges.** Massifs and seas grow in from the map's edge until the share is met. A sea has a direction, one headland
+   with a smaller bay behind it and a long calm shore.
+6. **Open country.** Every stretch over about 21 tiles without anything gets a wood, a knoll or a pond; town ground
+   stays calm.
+7. **Ways through.** A body is cut only where it shuts a town off, and a parting form once more far from the first. Cuts
+   are at least 44 tiles apart.
+8. **Routes and stations** (later slice): for each pair of neighbouring enemy teams a wide, direct **front** and a
+   narrower, hidden **flank**, 1.3 to 2 times as long; every way carries ordered stations: it **narrows**, **opens**, shows
+   a **sight** or offers a **choice**, with no stretch over 45 tiles without one.
 
-**What reads at first sight.** With a heavy form, the form: the next largest mass may be at most as large as the body
-at weight 40 and under, falling evenly to 35 % of it at 140. With a light form or none, the **meeting ground**: the
-largest opening, where the main ways converge, with one sight in it and wood framing it. Its radius is
-`12 + (140 - weight) * 21 / 140` tiles, so it grows as the form shrinks. It is one continuous rule, not a map type.
+**Apart or together.** Rock and water have at least 6 tiles of land between them, so have rocks of two metals; rocks of
+one metal join well or stay clear. A river runs from the map's edge or a lake to another, never up against rock. Noise
+only roughens the last few tiles of an edge.
 
-**Many players.** The body does not multiply with players, and no player gets a border: team towns are parted by open
-ground. Length scales with the diagonal, and width and height are separate inputs throughout.
+**Earth** is the main ground of a region, the floor of coal, or a road: a clear band of one kind along the ways between
+towns, crossings and passes. Never a ring round rock, never patches in a meadow.
+
+**Many players.** The form does not multiply with players, and no player gets a border. Width and height are separate
+inputs throughout.
 
 ### Measures, redraw and bounds
 
@@ -86,12 +86,8 @@ Also rejected: towns under 50 tiles apart, or an enemy pair without a front. Dro
 ringed; warning and stations cover it), **watch** (flank distance from the front) and **manoeuvre** (the flank's length
 range).
 
-**Redraw:** at most 8 layouts, the first 5 keeping the intent, as `generate.cpp:20-25` keeps the character, so easy
-shapes do not win by rejection; up to 12 town placements in each. When none passes, the one with the fewest failures is
-returned, marked, with reasons.
-
-**Mass bound:** town mountains (about 300 tiles each, 500 shared) and echoes (at most 250 each) together take at most
-10 % of the map, all rock and water masses at most 18 %. Echoes go first, then the form's weight is cut.
+**Redraw:** at most 20 layouts with the same intent, so easy shapes do not win by rejection; up to 12 town placements in
+each. When none passes, the one with the fewest failures is returned, marked, with reasons.
 
 ## 3. Recommendation
 
@@ -131,69 +127,35 @@ them against the new core before T6; they are not deleted with the old one.
 
 ## 5. The prototype (A alone)
 
-A sample tool that composes and draws layouts. No terrain, ore search, acceptance or editor; the present generator is
-not changed.
+A sample tool that composes layouts and builds them with the kept terrain stages. The present generator is not changed.
 
-**Files**, with lines. `src/mapgen/include/kr/mapgen/compose.hpp` (110): types, settings, numbers, `composeLayout`.
-`src/mapgen/src/compose_form.cpp` (330): intent, stroke, grid, flood, sides, towns, mountains.
-`src/mapgen/src/compose_ways.cpp` (390): routes, cuts, stations, echoes, meeting ground, measures, redraw.
-`tools/mapgen/layout_picture.cpp`, `main.cpp`, CMake (280): pictures, strips, sheets, `mapgen --layout`.
-`tests/mapgen/compose_test.cpp` (90): the pins below. About **1200 lines**, read about 900, in two slices: P1a form,
-towns, pictures (600); P1b ways, stations, measures, strips (600).
+**Files.** Under `src/mapgen/`: `include/kr/mapgen/compose.hpp` (types and the three calls), `src/compose_work.hpp`
+(walking grid and shared steps), `compose_towns.cpp`, `compose_form.cpp` (form, mines, areas, cuts, roads),
+`compose_covers.cpp` (the masks), `compose_terrain.cpp` (masks to a map). `tools/mapgen/layout_picture.cpp`: the sheets of
+`mapgen --layout`. `tests/mapgen/compose_test.cpp`: the pins.
 
-**Types**, in `kr::mapgen::compose`, apart from the old `Place`. Points are `mapgen::Point`; lengths in tiles unless
-a point.
+**Calls**, in `kr::mapgen::compose`: `composeLayout(Settings, Numbers)` gives the `Layout`: intent, homes, masses (strokes
+with a radius per spine point), cuts, mine feet, woods, roads and unmet conditions. `paintCovers(Layout)` gives one
+`Cover` per vertex: meadow, earth, wood, water, ford, rock and ore of either metal, coal, stone.
+`buildMap(Layout, Covers, GeneratorRules)` gives a map through the kept crossings, relief, water, tile and grove stages;
+`buildGround` is left out, because its aprons and patches are what earth must not be.
 
-```cpp
-enum class Task : std::uint8_t { Front, Flank, Link };
-enum class StationKind : std::uint8_t { Narrows, Opens, Sight, Choice };
-enum class Role : std::uint8_t { Body, Echo, TownMountain, Pond };
-struct Settings { std::uint64_t seed; std::int32_t width, height, players, teams; };  // edges 96..256
-struct Intent { Material material; bool bridges; std::int32_t climate, weight, anchorX, anchorY, heading; };
-struct Mass { Role role; Material material; std::vector<Point> spine; std::vector<std::int32_t> radius;  // sub-units
-              std::int32_t player, joins; Source source; Mouth mouth; };   // -1 none; joins: river it flows into
-struct Cut { std::int32_t mass, point, width; Task task; };
-struct Station { StationKind kind; Point centre; std::int32_t radius, cut; };
-struct Way { Task task; std::int32_t from, to, walk; std::vector<Point> points; std::vector<std::int32_t> width,
-             stations; };                                  // players; stations in walking order
-struct Wood { Point centre; std::int32_t radius; };
-struct MineFoot { std::int32_t player, mass; Point west, east; };
-struct PairWalk { std::int32_t a, b, open; std::vector<std::int32_t> plugged; };     // plugged: per cut
-struct Layout { Settings settings; Intent intent; std::vector<Point> homes; std::vector<std::uint8_t> homeOf;
-                std::vector<Mass> masses; std::vector<Cut> cuts; std::vector<Station> stations;
-                std::vector<Way> ways; std::vector<Wood> woods; std::vector<MineFoot> feet;
-                std::vector<PairWalk> walks; std::vector<std::string> failures; };    // empty: passed
-[[nodiscard]] Layout composeLayout(const Settings&, const Numbers&);
-```
+**Choices.**
 
-`Numbers` holds every value of section 2 with these defaults in code; it moves to the data file at T1.
+- **Grid:** one node per 4 tiles, 8 neighbours. A step is blocked when its segment comes within a mass's radius of its
+  spine, so thin bodies do not leak through diagonals; a blocked step costs six times its length in a walk.
+- **Crossings:** a cut draws a river in to what a bridge spans; `layCrossings` seeks the bridge within 13 tiles of it.
+- **Non-square maps** are built in the north west corner of a square one and cropped in the picture.
+- **Random keys:** `Pass::Compose`; the subject is the step, the nonce the attempt.
 
-**Steps** follow "How A works", with these choices.
+**Picture.** The menu's own minimap of the finished map (`content::renderMapPreview`), a numbered disc in the side's
+colour on every start. The maps are saved beside the sheets and open in the editor.
 
-- **Grid:** one node per 4 tiles, 8 neighbours (at most 64x64). A *step* is blocked when its segment comes within a
-  mass's radius of its spine, so thin bodies do not leak through diagonals.
-- **Stroke:** headings from an integer table of 64 directions; steps of 4 tiles; curl and noise per step; a spine ends
-  at the map edge, at its length (area / width) or before crossing itself, except to close a ring.
-- **Routes:** one flood per town per round with all cuts shut. A cut candidate every 4 tiles of spine costs
-  `walk(a, near bank) + span + walk(far bank, b)`; a way round is the plain flood; a detour with no barrier goes by a
-  waypoint off the direct line. Front is the minimum, flank the cheapest candidate meeting step 5's range and distance.
-  Teams facing along a long line get a further cut per 80 tiles. Every town gets a way to its team's front.
-- **Cut widths:** passes 8 tiles for front and link, 5 for flank; bridges 5-6, a flank differing by its surroundings.
-- **Random keys:** one new `Pass` value at the end of the enum; subject is the step, nonce the attempt and candidate.
+**Cases:** 4 players in 2 teams, 192x192, seeds 1-12; two seeds each of 2 players 128x128 and 192x112, 3 free for all
+144x144, 5 free for all 160x160, 8 (4v4) 160x256, 12 free for all 256x256; and the present generator beside the new one.
 
-**Picture**, without edge noise: map rectangle; water and rock masses at true width; town mountains as blobs with the
-mine foot line at real size; woods green, meeting ground and fields pale; ways at width, front, flank and link told
-apart; cuts marked; town discs of home size in team colour; station symbols. Caption: seed, players, teams, size,
-weight, failures, measured time. **Under it**, one strip per front and flank of each enemy pair: stations in order with
-walking distances.
-
-**Cases**, seeds 1-6 each: 2 players 128x128 and 192x112 (narrow); 3 free for all 144x144; 4 (2v2) 192x144; 5 free for
-all 160x160; 8 (4v4) 160x256; 12 free for all 256x256. **One more sheet:** 4 players, 192x192, seeds 1-24 as 96 px
-thumbnails without ways or symbols, to judge repetition and reading at once.
-
-**Test pins:** same settings give equal layouts in every field, also after a run with another seed or player count;
-every enemy team pair that neighbours has a front; every cut has a task and is walkable; each way's stations are in
-walking order; 192x112 and 112x192 keep everything inside the map. No test of looks or shares.
+**Test pins:** equal settings give an equal layout and covers, also after a run with others; every town has iron, gold,
+coal and stone within 45 tiles and a walkable way to every other. No test of looks or shares.
 
 ## 6. Slices and the visible seams
 
