@@ -15,6 +15,11 @@ design in [map-generator.md](map-generator.md).
   wanted, the river is drawn to run straight and narrow through that spot; a mountain is given the slope its mines need, a
   wood closes the view where the road turns. Nothing is grown first and searched afterwards for a place that happens to
   fit.
+- **Everything has an intent.** The plan says why a thing is there, not only where: its role (what it guards, hides, parts
+  or leads to), its cause (what it comes from and what follows from it) and the character of its place. Rock is mere
+  impassable ground to the rules of the game, yet it is planned as a guard, a landmark or a shelter. Things are linked by
+  what they need and what they give, so chains arise by themselves: a marsh feeds a waterfall, the fall makes a pool, the
+  pool drains under a bridge. An intent that changes nothing visible on the map is left out.
 - **The land explains itself.** Each thing follows from its neighbour: relief leads the rivers, water and rock leave the
   ways through, the ground decides the plants. The result looks like a landscape someone could have made by hand, with
   calm ground for towns, visible rises and valleys in between and usually a dominant feature, which may be small or
