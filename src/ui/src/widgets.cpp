@@ -684,6 +684,16 @@ namespace kr::ui {
         }
     }
 
+    namespace {
+
+        platform::Modifiers heldModifiers(const platform::Input& input) {
+            return {.shift = input.isDown(platform::Key::Shift),
+                    .ctrl = input.isDown(platform::Key::Ctrl),
+                    .alt = input.isDown(platform::Key::Alt)};
+        }
+
+    }
+
     UiUpdate UiTree::update(const platform::Input& input) {
         return update(input, m_clock.nowNs() / 1'000'000);
     }
@@ -696,6 +706,10 @@ namespace kr::ui {
             m_pressed = kNoControl; // Focus loss cancels a held press.
         }
         const bool pressBefore = m_pressed != kNoControl;
+        if (!pressBefore) {
+            m_repeated = false;
+            m_holdCancelled = false;
+        }
 
         // Whole logical pixels: the framebuffer pixel is floored first, so the scale divides an integer.
         const platform::PointerPosition pointer = input.pointer();
@@ -736,6 +750,20 @@ namespace kr::ui {
             } else if (m_pressed == kNoControl && isTrackBar(m_hovered) && input.scroll().y != 0.0F) {
                 setTrackValue(m_hovered, m_controls[m_hovered].value + (input.scroll().y > 0.0F ? 1 : -1),
                               result);
+            }
+        }
+
+        if (m_hovered != m_wheelControl) {
+            m_wheelControl = m_hovered;
+            m_wheelCarry = 0.0F;
+        }
+        if (!input.focusLost() && m_pressed == kNoControl && m_hovered != kNoControl &&
+            m_controls[m_hovered].wheels) {
+            m_wheelCarry += input.scroll().y;
+            const float notches = std::trunc(m_wheelCarry);
+            if (notches != 0.0F) {
+                m_wheelCarry -= notches;
+                result.wheels.push_back({m_hovered, static_cast<int>(notches), heldModifiers(input)});
             }
         }
 
@@ -785,9 +813,20 @@ namespace kr::ui {
                 clickable(m_hovered)) {
                 m_pressed = m_hovered;
                 m_pressedButton = button;
+                m_repeatAtMs = nowMs + kHoldDelayMs;
             }
             if (m_pressed == kNoControl || button != m_pressedButton) {
                 continue;
+            }
+            if (m_controls[m_pressed].repeats) {
+                // Not resumed when the button comes back: it may then stand for something else.
+                m_holdCancelled = m_holdCancelled || !clickable(m_pressed);
+                if (!m_holdCancelled && !input.wasReleased(button) && input.isDown(button) &&
+                    m_hovered == m_pressed && nowMs >= m_repeatAtMs) {
+                    result.clicks.push_back({m_pressed, button, heldModifiers(input), pointerX, pointerY});
+                    m_repeatAtMs = nowMs + kHoldRepeatMs; // one per update, however late it comes
+                    m_repeated = true;
+                }
             }
             if (input.wasReleased(button)) {
                 if (m_hovered == m_pressed && clickable(m_pressed) &&
@@ -824,9 +863,13 @@ namespace kr::ui {
                         chart.hidden[static_cast<std::size_t>(row)] =
                             !chart.hidden[static_cast<std::size_t>(row)];
                     }
-                } else if (m_hovered == m_pressed && clickable(m_pressed)) {
-                    result.clicks.push_back(
-                        {m_pressed, button, input.modifiersAtRelease(button), pointerX, pointerY});
+                } else if (m_hovered == m_pressed && clickable(m_pressed) &&
+                           (m_repeated || !m_holdCancelled)) {
+                    // A hold that has repeated has done its work: the release only sounds.
+                    if (!m_repeated) {
+                        result.clicks.push_back(
+                            {m_pressed, button, input.modifiersAtRelease(button), pointerX, pointerY});
+                    }
                     if (const Control& clicked = m_controls[m_pressed]; clicked.kind == ControlKind::Button) {
                         result.clickSound = clicked.flat || result.clickSound == ClickSound::Flat
                                                 ? ClickSound::Flat

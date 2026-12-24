@@ -245,6 +245,10 @@ namespace kr::ui {
         // The action of a completed click on the repair, Destroy, Cancel or an order button.
         [[nodiscard]] std::optional<HousePanelAction> actionOf(const UiClick& click) const;
 
+        // The action of wheel notches over an order row: OrderPlus of its slot, the sign of the notches
+        // saying which way the order goes.
+        [[nodiscard]] std::optional<HousePanelAction> wheelActionOf(const UiWheel& wheel) const;
+
         // The action of a radio selection the mouse made: the woodcutter's mode (slot: the mode).
         [[nodiscard]] std::optional<HousePanelAction> radioActionOf(const UiRadioChange& change) const;
 

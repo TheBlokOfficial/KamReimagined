@@ -280,6 +280,85 @@ TEST_CASE("a track bar maps the pointer to its value on press and drag, and repo
     CHECK(tree.update(input).changes.empty());
 }
 
+TEST_CASE("a held button that repeats clicks on in time, and ends when released, left, hidden or cancelled",
+          "[ui][widgets]") {
+    UiTree tree{UiAssets{}};
+    const ControlId button = tree.addButton({10, 10, 20, 20}, kr::render::kNoUiSprite);
+    tree.control(button).repeats = true;
+    Input input;
+    std::int64_t now = 1000;
+    const auto clicksAt = [&](std::int64_t after, float x = 15) {
+        frame(input, x, 15);
+        return tree.update(input, now + after).clicks.size();
+    };
+    const auto press = [&] {
+        now += 1000;
+        frame(input, 15, 15);
+        input.onMouseButton(MouseButton::Left, true);
+        CHECK(tree.update(input, now).clicks.empty());
+    };
+    const auto release = [&](std::int64_t after) {
+        frame(input, 15, 15);
+        input.onMouseButton(MouseButton::Left, false);
+        return tree.update(input, now + after).clicks.size();
+    };
+
+    press();
+    CHECK(clicksAt(150) == 0);
+    CHECK(clicksAt(200) == 1);
+    CHECK(clicksAt(250) == 0);
+    CHECK(clicksAt(300) == 1);
+    CHECK(clicksAt(900) == 1); // a late update catches nothing up
+    CHECK(clicksAt(1200, 50) == 0);
+    CHECK(clicksAt(1300) == 1);
+    CHECK(release(1500) == 0);
+    CHECK(clicksAt(1900) == 0);
+
+    press();
+    CHECK(release(100) == 1);
+
+    press();
+    tree.control(button).visible = false;
+    CHECK(clicksAt(300) == 0);
+    tree.control(button).visible = true;
+    CHECK(clicksAt(400) == 0);
+    CHECK(release(500) == 0);
+
+    press();
+    tree.control(button).enabled = false;
+    CHECK(clicksAt(300) == 0);
+    tree.control(button).enabled = true;
+    CHECK(release(400) == 0);
+
+    press();
+    tree.cancelHeldRepeat();
+    CHECK(clicksAt(300) == 0);
+    CHECK(release(400) == 0);
+
+    press(); // a new press is free of the cancelled one
+    CHECK(clicksAt(200) == 1);
+}
+
+TEST_CASE("wheel notches are collected over a control that reports them", "[ui][widgets]") {
+    UiTree tree{UiAssets{}};
+    const ControlId button = tree.addButton({10, 10, 20, 20}, kr::render::kNoUiSprite);
+    static_cast<void>(tree.addButton({50, 10, 20, 20}, kr::render::kNoUiSprite));
+    tree.control(button).wheels = true;
+    Input input;
+    const auto turn = [&](float x, float notches) {
+        frame(input, x, 15);
+        input.onScroll({0.0F, notches});
+        return tree.update(input, 0).wheels;
+    };
+
+    CHECK(turn(15, 0.5F).empty());
+    const auto wheels = turn(15, 0.5F);
+    REQUIRE(wheels.size() == 1);
+    CHECK(wheels[0].control == button);
+    CHECK(wheels[0].steps == 1);
+    CHECK(turn(55, -1.0F).empty());
+}
+
 TEST_CASE("Selectable memo copies displayed wrapped UTF-8 text and drops inactive focus", "[ui][memo]") {
     const char* dir = std::getenv("KR_KAM_REMAKE_DIR");
     if (dir == nullptr) {

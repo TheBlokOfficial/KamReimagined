@@ -110,6 +110,11 @@ namespace kr::ui {
         bool bottom = false;
     };
 
+    // How long a button that repeats is held before its first further click, and the time between the
+    // following ones, in milliseconds.
+    inline constexpr std::int64_t kHoldDelayMs = 200;
+    inline constexpr std::int64_t kHoldRepeatMs = 100;
+
     // One control; the fields a kind does not use are ignored. `box` is relative to the parent's origin. A
     // control draws and reacts only while it and all its ancestors are visible. References from
     // UiTree::control stay valid until the next control is added.
@@ -120,6 +125,10 @@ namespace kr::ui {
         bool visible = true;
         bool enabled = true;
         bool down = false; // Button: drawn pressed, as a selected mode button stays
+        // Button: while held with the pointer over it, it reports further clicks (kHoldDelayMs,
+        // kHoldRepeatMs), and the release after one reports none. A hidden or disabled button ends the hold.
+        bool repeats = false;
+        bool wheels = false; // reports wheel notches under the pointer; needs to take the pointer
         // Flat button: a colour painted one pixel inside the box, under the icon or caption, the hover veil
         // and the outline; ABGR as `textColor`.
         std::optional<std::uint32_t> fill;
@@ -199,13 +208,21 @@ namespace kr::ui {
         int thumbWidth = 0;
     };
 
-    // A completed click: the button was pressed and released over the same control.
+    // A completed click: the button was pressed and released over the same control; or a repeat of a held
+    // button that repeats.
     struct UiClick {
         ControlId control = kNoControl;
         platform::MouseButton button = platform::MouseButton::Left;
-        platform::Modifiers modifiers; // as held at the release
-        int x = 0;                     // the pointer at the release, in UI pixels from the window's top left
+        platform::Modifiers modifiers; // as held at the release or the repeat
+        int x = 0; // the pointer at the release or repeat, in UI pixels from the window's top left
         int y = 0;
+    };
+
+    // Whole wheel notches over a control that reports them, while no press is held.
+    struct UiWheel {
+        ControlId control = kNoControl;
+        int steps = 0;                 // up (away from the user) is positive, never 0
+        platform::Modifiers modifiers; // as held now
     };
 
     // A track bar whose value the mouse changed this frame; reported only when the value really differs.
@@ -296,6 +313,7 @@ namespace kr::ui {
         // Filled only while a modal is shown, so pages ask it before their own Esc.
         ModalKey modalKey = ModalKey::None;
         std::vector<UiClick> clicks;
+        std::vector<UiWheel> wheels;
         std::vector<UiChange> changes;
         std::vector<UiListSelect> selections;
         std::vector<UiHeaderClick> headerClicks;
@@ -648,6 +666,10 @@ namespace kr::ui {
         [[nodiscard]] UiUpdate update(const platform::Input& input);
         [[nodiscard]] UiUpdate update(const platform::Input& input, std::int64_t nowMs);
 
+        // Ends the hold of a button that repeats: no further clicks, and none at the release. For an owner
+        // whose held button now acts on something else than at the press.
+        void cancelHeldRepeat() noexcept { m_holdCancelled = m_pressed != kNoControl; }
+
         // The clock of the last update() in milliseconds; 0 before the first.
         [[nodiscard]] std::int64_t nowMs() const noexcept { return m_nowMs; }
 
@@ -784,6 +806,11 @@ namespace kr::ui {
         int m_pointerX = 0;              // the pointer in the tree's pixels at the last update
         int m_pointerY = 0;
         ControlId m_pressed = kNoControl;
+        std::int64_t m_repeatAtMs = 0;         // when the held button that repeats clicks next
+        bool m_repeated = false;               // the held press has already clicked by repeating
+        bool m_holdCancelled = false;          // the held press of a button that repeats is to click no more
+        ControlId m_wheelControl = kNoControl; // the control m_wheelCarry was collected over
+        float m_wheelCarry = 0.0F;             // wheel movement short of a whole notch
         ControlId m_keyList = kNoControl;
         ControlId m_modal = kNoControl;
         platform::Clock m_clock;

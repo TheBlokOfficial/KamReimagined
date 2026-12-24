@@ -4,10 +4,6 @@ namespace kr::ui {
 
     namespace {
 
-        // The delay and the pace of a held button in the original.
-        constexpr std::int64_t kRepeatDelayMs = 200;
-        constexpr std::int64_t kRepeatMs = 100;
-
         int stepOf(platform::MouseButton button, bool shift) {
             const bool right = button == platform::MouseButton::Right;
             if (shift) {
@@ -55,13 +51,13 @@ namespace kr::ui {
         int result = 0;
         if (mine && pressed != m_held) {
             m_held = pressed;
-            m_nextMs = tree.nowMs() + kRepeatDelayMs;
+            m_nextMs = tree.nowMs() + kHoldDelayMs;
             m_repeated = false;
         } else if (mine && tree.hovered() == pressed && tree.nowMs() >= m_nextMs) {
             const auto button = input.isDown(platform::MouseButton::Right) ? platform::MouseButton::Right
                                                                            : platform::MouseButton::Left;
             result += signOf(pressed) * stepOf(button, input.isDown(platform::Key::Shift));
-            m_nextMs = tree.nowMs() + kRepeatMs;
+            m_nextMs = tree.nowMs() + kHoldRepeatMs;
             m_repeated = true;
         }
         for (const UiClick& click : update.clicks) {
