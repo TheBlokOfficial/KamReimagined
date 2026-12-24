@@ -711,7 +711,10 @@ TEST_CASE("Bridges of both directions are walked from bank to bank and survive s
     const content::MissionTerrainRules missionRules =
         content::makeMissionRules(gameData().sim, gameData().import);
     std::array<std::int32_t, 2> bridges{}; // west to east, north to south
-    for (std::uint64_t seed = 1; seed <= 8 && (seed <= 3 || bridges[0] == 0 || bridges[1] == 0); ++seed) {
+    std::int32_t longBridges = 0;
+    constexpr std::int32_t kLong = 14; // deck tiles from which a bridge is a long one
+    for (std::uint64_t seed = 1;
+         seed <= 40 && (seed <= 3 || bridges[0] == 0 || bridges[1] == 0 || longBridges == 0); ++seed) {
         CAPTURE(seed);
         const GenerateResult result = generate({.seed = seed, .players = 4, .teams = 2}, gameData().rules());
         REQUIRE(result.map);
@@ -725,6 +728,7 @@ TEST_CASE("Bridges of both directions are walked from bank to bank and survive s
                     continue;
                 }
                 ++bridges[crossing.northSouth ? 1 : 0];
+                longBridges += crossing.to - crossing.from >= kLong ? 1 : 0;
                 CAPTURE(crossing.northSouth, crossing.firstLine, crossing.from, crossing.to);
                 const auto tile = [&](std::int32_t line, std::int32_t along) {
                     return crossing.northSouth ? sim::TilePos{line, along} : sim::TilePos{along, line};
@@ -794,6 +798,10 @@ TEST_CASE("Bridges of both directions are walked from bank to bank and survive s
                 for (const auto [end, inward] : {std::pair{crossing.from, 1}, std::pair{crossing.to, -1}}) {
                     for (const auto [top, foot] : {std::pair{crossing.firstLine, crossing.firstLine - 1},
                                                    std::pair{crossing.lastLine, crossing.lastLine + 1}}) {
+                        // Behind a bridge seen from the front the water lies up to the deck.
+                        if (!crossing.northSouth && foot < crossing.firstLine) {
+                            continue;
+                        }
                         const std::int32_t atEnd = heightOf(top, end) - heightOf(foot, end);
                         const std::int32_t next = heightOf(top, end + inward) - heightOf(foot, end + inward);
                         CAPTURE(end, top, atEnd, next);
@@ -821,24 +829,23 @@ TEST_CASE("Bridges of both directions are walked from bank to bank and survive s
                 if (crossing.northSouth) {
                     continue;
                 }
-                // Behind the far parapet the deck drops in a face, and the river past it lies level:
-                // no water tile reaches up to the deck.
+                // Behind the far parapet the water lies just under the deck's edge, following its arch,
+                // and comes down to the river row by row, never in one fall.
                 const auto level = [&](std::int32_t along, std::int32_t line) {
                     return static_cast<std::int32_t>(sim::remakeHeightOf(terrain.heightAt(along, line)));
                 };
-                for (std::int32_t along = crossing.from + 1; along < crossing.to; ++along) {
-                    const std::int32_t foot = level(along, crossing.firstLine - 1);
-                    if (terrain.kindAt(along, crossing.firstLine - 2) == sim::TerrainKind::Water) {
-                        CHECK(std::abs(level(along, crossing.firstLine - 2) - foot) <= 3);
+                for (std::int32_t along = crossing.from + 2; along <= crossing.to - 2; ++along) {
+                    CAPTURE(along);
+                    CHECK(level(along, crossing.firstLine) - level(along, crossing.firstLine - 1) <= 10);
+                    for (std::int32_t line = crossing.firstLine - 1;
+                         line > std::max(crossing.firstLine - 6, 0); --line) {
+                        if (terrain.kindAt(along, line - 1) == sim::TerrainKind::Water) {
+                            CHECK(std::abs(level(along, line) - level(along, line - 1)) <= 12);
+                        }
                     }
-                    CHECK(level(along, crossing.firstLine) - foot >= 15);
-                    const auto face =
-                        static_cast<std::size_t>((crossing.firstLine - 1) * terrain.width() + along);
-                    CHECK(result.map->map.look.looks[face].baseTile == 206);
                 }
             }
         }
-
         const std::filesystem::path folder = std::filesystem::temp_directory_path() / "kr_mapgen_bridges";
         std::filesystem::remove_all(folder);
         const std::array dirs{folder};
@@ -858,6 +865,7 @@ TEST_CASE("Bridges of both directions are walked from bank to bank and survive s
     }
     CHECK(bridges[0] > 0);
     CHECK(bridges[1] > 0);
+    CHECK(longBridges > 0);
 }
 
 // A ford is the only dry way between the banks of its stream, and the narrowest bridge leaves the least
