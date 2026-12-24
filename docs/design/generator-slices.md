@@ -90,7 +90,8 @@ usable parts: massifs with ore in their slopes, composed coasts, masks fed to th
   same arch, so that the water does not seem to climb to the deck.
 - Bridges, still open: worn grass beside cobbles shows a straight edge, as the two have no transition, so it belongs only
   where no neighbouring vertex is cobbled; dents are fainter than on hand-made bridges.
-- The ground of a bridge breaks off in a straight seam at both its ends (`owner-bridge-end-seam.webp`). Cure it where the deck
+- The ground of a bridge breaks off in a straight seam at both its ends (`owner-bridge-end-seam.webp`),
+  and on small bridges also along the far parapet, whose painted cobbles meet grass (`owner-bridge-parapet-seam.webp`). Cure it where the deck
   is laid: a deck tile and its neighbour on the bank take their picture from the same ground at their shared corners. No pass
   that repairs seams afterwards; a test over many seeds looks for tiles whose shared edge differs, bridges included.
 - Small things left: fords wide and cut off square, a hard shadow beside north-south bridges, one-tile tails and square
