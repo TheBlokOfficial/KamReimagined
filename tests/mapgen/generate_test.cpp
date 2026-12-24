@@ -1054,3 +1054,33 @@ TEST_CASE("Homes stand off the main feature, which keeps them reachable and enem
     CHECK(met[0]);
     CHECK(met[1]);
 }
+
+// Water that tops the ground beside it stands over its bank like a dike, with a ditch behind it.
+TEST_CASE("Water never stands above the land beside it", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    for (const GeneratorSettings& settings : kMixedSettings) {
+        CAPTURE(settings.players);
+        const GenerateResult result = generate(settings, gameData().rules());
+        REQUIRE(result.map);
+        const sim::Terrain& terrain = result.map->map.terrain;
+        std::int32_t over = 0;
+        for (std::int32_t y = 0; y <= terrain.height(); ++y) {
+            for (std::int32_t x = 0; x <= terrain.width(); ++x) {
+                if (terrain.kindAt(x, y) != sim::TerrainKind::Water) {
+                    continue;
+                }
+                for (std::int32_t ny = std::max(y - 1, 0); ny <= std::min(y + 1, terrain.height()); ++ny) {
+                    for (std::int32_t nx = std::max(x - 1, 0); nx <= std::min(x + 1, terrain.width()); ++nx) {
+                        over += terrain.kindAt(nx, ny) != sim::TerrainKind::Water &&
+                                        terrain.heightAt(nx, ny) < terrain.heightAt(x, y)
+                                    ? 1
+                                    : 0;
+                    }
+                }
+            }
+        }
+        CHECK(over == 0);
+    }
+}
