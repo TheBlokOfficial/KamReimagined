@@ -117,4 +117,4 @@ To be cut anew once the core stands, because it changes what these rest on.
 
 - A similar amount of ore and number of mine sites for every player, by the balance setting; no ore nearer to a neighbour
   than to its owner (3 players on 36 maps).
-- The [player's settings](editor-generator.md#players-settings): start, balance, climate, size and shape.
+- The [player's settings](editor-generator.md#players-settings): start, balance, climate and size; the shape comes earlier, with T4 of the new core.

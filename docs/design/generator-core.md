@@ -312,7 +312,7 @@ All on one branch. A slice that draws a thing uses the pattern book ([how](gener
 | T1 | One simple map: plan to masks, lines with crossings, deposit search, walk comparison (no enemy walk over 10 % shorter than planned, open and with each crossing shut); old plan code deleted | same settings, same map | 750 |
 | T2 | Outlines by rank, each cell one owner; mountains with mine slopes, coal and stone | a test catches an overwrite; a legal mine at each foot | 600 |
 | T3 | Tiles, heights, ground along one lie of the land; woods and bodies dressed; marshes, brooks and the five characters | the finished map matches the plan | 1100 |
-| T4 | All sizes and counts, result tests carried over | the owner, comparing with pictures from `main` at the same sizes and player counts, accepts; the branch merges | 350 |
+| T4 | All sizes and counts, result tests carried over; choice of width and height on the generator's page | the owner, comparing with pictures from `main` at the same sizes and player counts, accepts; the branch merges | 350 |
 
 Scenes that need terrain means the generator lacks come as later slices, each adding its kind and relation to stage 11:
 scarps, then waterfalls with their pools (`fallsOver`), then craters.

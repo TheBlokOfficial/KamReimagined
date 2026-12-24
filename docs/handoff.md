@@ -20,9 +20,9 @@ generator-slices.md, "Plan into terrain".
 
 **Open decisions.**
 
-- Choice of a map's shape on the generator's page: move it from 11.6e to T4, so that it comes with the new core?
-  Recommended; asked, not answered.
-- May a small map have one crossing that shuts everything between two enemies? Recommended: yes, reported.
+- May a small map have one crossing that shuts everything between two enemies? Recommended: no. Where a second one does not
+  fit, the line ends inside the map or the only crossing is wide, a marsh or a broad pass. This turns round the
+  recommendation in generator-core.md, section 9, and its measure.
 
 **Traps.**
 
