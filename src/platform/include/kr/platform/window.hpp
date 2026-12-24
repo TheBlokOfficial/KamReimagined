@@ -103,6 +103,9 @@ namespace kr::platform {
         void setVSync(bool enabled) noexcept;
         // The window is created hidden; shows it once placed (applyPlacement, setBorderless) and focuses it.
         void show() noexcept;
+        // A cloaked window counts as shown to the system and can be drawn and presented to, but nothing of it
+        // appears on screen until uncloaked. No effect outside Windows.
+        void setCloaked(bool cloaked) noexcept;
         // Flashes the window's task bar entry (dock bounce elsewhere) until the user focuses the window. No
         // effect while the window is focused, so a caller may call it for every event worth attention.
         void requestAttention() noexcept;

@@ -226,10 +226,11 @@ namespace kr::game {
             window.swapBuffers();
         }
 
-        // Loads the files on a worker thread while the shown window pumps its events and draws the loading
-        // page, so the window stays responsive; the GL work stays here, on the window's thread. Returns the
-        // exit code when the start ends here (the window was closed: 0), none when `files` are loaded and
-        // `ui` is built.
+        // Loads the files on a worker thread while the window pumps its events and draws the loading page, so
+        // the window stays responsive; the GL work stays here, on the window's thread. Takes the window
+        // hidden and shows it with the first page drawn (without the UI files, once loading ends). Returns
+        // the exit code when the start ends here (the window was closed: 0), none when `files` are loaded
+        // and `ui` is built.
         std::optional<int> runLoadingScreen(platform::Window& window, const RunPaths& paths,
                                             const UiRequest& request, const data::Settings& settings,
                                             LoadedFiles& files, std::optional<GameUi>& ui,
@@ -254,6 +255,24 @@ namespace kr::game {
                                  lane = clock.lane("loader")](const std::stop_token& stop) {
                 loadStartupFiles(paths, request, files, progress, stop, lane, log);
             });
+            // The window stays hidden until there is a page to draw, or the player would watch a black frame
+            // while the UI files are read. Cloaking covers the refresh between showing it and presenting.
+            bool shown = false;
+            const auto present = [&] {
+                const bool first = !shown && ui && screen;
+                if (first) {
+                    window.setCloaked(true);
+                    window.show();
+                    shown = true;
+                }
+                if (shown) {
+                    drawLoadingFrame(window, ui, screen);
+                }
+                if (first) {
+                    window.setCloaked(false);
+                    clock.mark("window shown");
+                }
+            };
             const auto frame = [&] {
                 window.pollEvents();
                 std::string caption;
@@ -272,7 +291,7 @@ namespace kr::game {
                     screen->setStatus(std::move(caption), static_cast<float>(std::max(step - 1, 0)) /
                                                               static_cast<float>(kLoadSteps));
                 }
-                drawLoadingFrame(window, ui, screen);
+                present();
             };
             // Dragging the window runs Windows' modal loop, which would otherwise freeze the page.
             window.setModalFrameHandler(frame);
@@ -290,6 +309,10 @@ namespace kr::game {
                     loader.join(); // the step under way finishes first
                     return 0;
                 }
+                if (!shown) {
+                    // No presents yet, so no vsync to pace the loop.
+                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                }
             }
             loader.join();
             window.setModalFrameHandler({});
@@ -303,7 +326,11 @@ namespace kr::game {
                 screen->setStatus("Preparing graphics ...",
                                   static_cast<float>(kLoadSteps - 1) / static_cast<float>(kLoadSteps));
             }
-            drawLoadingFrame(window, ui, screen);
+            present();
+            if (!shown) {
+                window.show(); // no UI files, so there is no page to wait for
+                drawLoadingFrame(window, ui, screen);
+            }
             return std::nullopt;
         }
 
@@ -350,8 +377,6 @@ namespace kr::game {
         std::optional<GameUi> ui;
         LoadedFiles files;
         if (shouldPersistSettings(options)) {
-            window.show();
-            clock.mark("window shown");
             std::optional<int> exitCode =
                 runLoadingScreen(window, paths, uiRequest, settings, files, ui, clock, logger);
             if (exitCode) {
