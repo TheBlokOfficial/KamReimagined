@@ -53,15 +53,16 @@ namespace kr::mapgen {
         std::int32_t walkable = 0;
         std::int32_t buildable = 0;
         std::int32_t water = 0;
-        std::int32_t trees = 0;
+        std::int32_t trees = 0;              // before the single trees past the woods are added
+        std::int32_t smallObjects = 0;       // per mille of the land tiles
         std::int32_t coalReach = 0;          // walking tiles from a mine within which this map's fields begin
         std::vector<CoalHolding> coal{};     // by player
         std::vector<std::string> failures{}; // the conditions of play the returned map does not meet
     };
 
     struct GenerateResult {
-        // Players with starts and teams, terrain, deposits and trees; no houses or units. Empty only when
-        // the settings are out of range.
+        // Players with starts and teams, terrain, deposits, trees and small objects; no houses or units.
+        // Empty only when the settings are out of range.
         std::optional<content::MapDocument> map;
         bool accepted = false; // the map meets every condition of play
         Report report;

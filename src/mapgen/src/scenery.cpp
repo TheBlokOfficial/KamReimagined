@@ -1,0 +1,225 @@
+#include "work.hpp"
+
+#include <kr/sim/passability.hpp>
+
+#include <algorithm>
+#include <cstdlib>
+
+namespace kr::mapgen::detail {
+
+    namespace {
+
+        using sim::TerrainKind;
+
+        bool waterKind(TerrainKind kind) {
+            return kind == TerrainKind::Water;
+        }
+
+        // Ground that carries fresh plants; on snow, sand and bare earth they would look dropped there.
+        bool greenKind(TerrainKind kind) {
+            return kind == TerrainKind::Grass || kind == TerrainKind::GrassDirt ||
+                   kind == TerrainKind::Moss || kind == TerrainKind::PaleGrass;
+        }
+
+    }
+
+    std::int32_t placeScenery(const Context& context, const Plan& plan, const Masks& masks,
+                              Content& content) {
+        const std::int32_t size = context.size;
+        const SceneryNumbers& numbers = context.numbers.scenery;
+        const sim::Terrain terrain = toTerrain(context, content);
+        const sim::PassabilityRules rules(context.rules.sim.terrainKinds, context.rules.sim.mapElements,
+                                          context.rules.sim.deposits);
+        sim::PassabilityCache cache;
+        cache.rebuild(terrain, rules);
+        const sim::TreeRules& trees = context.rules.sim.treeRules;
+
+        std::vector<std::uint8_t> boulder(content.object.size(), 0);
+        const auto walk = [&](std::int32_t x, std::int32_t y) {
+            return terrain.containsTile(x, y) && boulder[cell(size, x, y)] == 0 &&
+                   cache.passable(x, y, sim::Passability::Walk);
+        };
+        const auto treeAt = [&](std::int32_t x, std::int32_t y) {
+            return terrain.containsTile(x, y) &&
+                   content.object[cell(size, x, y)] != sim::Terrain::kNoObject &&
+                   trees.startAge(content.object[cell(size, x, y)]) != 0;
+        };
+        // Whether any vertex up to `reach` from (x, y) is of a kind `wanted` accepts.
+        const auto kindWithin = [&](std::int32_t x, std::int32_t y, std::int32_t reach, const auto& wanted) {
+            for (std::int32_t vy = std::max(y - reach, 0); vy <= std::min(y + reach, size); ++vy) {
+                for (std::int32_t vx = std::max(x - reach, 0); vx <= std::min(x + reach, size); ++vx) {
+                    if (wanted(terrain.kindAt(vx, vy))) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+        const auto mount = [](TerrainKind kind) { return isMount(static_cast<std::uint8_t>(kind)); };
+        const auto townAway = [&](std::int32_t x, std::int32_t y) {
+            std::int32_t away = size * 2;
+            for (const Point& home : plan.homes) {
+                away = std::min(away, length(x - home.x / kSub, y - home.y / kSub));
+            }
+            return away;
+        };
+        // A bridge, a causeway or cobbles: nothing is strewn over a crossing.
+        const auto paved = [&](std::int32_t x, std::int32_t y) {
+            const std::size_t i = cell(size, x, y);
+            return (!content.looks.empty() && content.looks[i].baseTile != data::kNoSavedLook) ||
+                   kindWithin(x, y, 1, [](TerrainKind kind) { return kind == TerrainKind::CobbleStone; });
+        };
+        // Whether something that stops steps may stand on (x, y) without closing a way, a mine front or a
+        // deposit, and without being the only way between two tiles cut.
+        const auto mayBlock = [&](std::int32_t x, std::int32_t y) {
+            if (masks.stamped.at(x, y) != 0 || masks.keepOpen.at(x, y) != 0 || !walk(x, y)) {
+                return false;
+            }
+            const bool a = walk(x - 1, y - 1);
+            const bool b = walk(x, y - 1);
+            const bool c = walk(x - 1, y);
+            return !((a && !b && !c) || (b && c && !a));
+        };
+
+        // Single trees beyond the edge of a wood, fewer the farther out, so that no wood ends at a line.
+        const std::vector<std::uint8_t> woods = content.object;
+        core::RandomStream fringe = context.random(Pass::Scenery, 0);
+        for (std::int32_t y = 1; y < size - 1; ++y) {
+            for (std::int32_t x = 1; x < size - 1; ++x) {
+                std::int32_t nearest = numbers.fringeReach + 1;
+                std::uint8_t species = sim::Terrain::kNoObject;
+                for (std::int32_t dy = -numbers.fringeReach; dy <= numbers.fringeReach; ++dy) {
+                    for (std::int32_t dx = -numbers.fringeReach; dx <= numbers.fringeReach; ++dx) {
+                        const std::int32_t away = length(dx, dy);
+                        if (away < nearest && treeAt(x + dx, y + dy) &&
+                            woods[cell(size, x + dx, y + dy)] != sim::Terrain::kNoObject) {
+                            nearest = away;
+                            species = woods[cell(size, x + dx, y + dy)];
+                        }
+                    }
+                }
+                // Trees take building ground, so none is added round a town or an ore mountain.
+                if (nearest < 2 || nearest > numbers.fringeReach ||
+                    !fringe.chance(numbers.fringePercent * (numbers.fringeReach + 1 - nearest),
+                                   100 * numbers.fringeReach) ||
+                    townAway(x, y) < numbers.townRadius + 4 || !mayBlock(x, y) || paved(x, y) ||
+                    content.deposit[cell(size, x, y)] != sim::kDepositNone ||
+                    kindWithin(x, y, 5, [](TerrainKind kind) {
+                        return kind == TerrainKind::Iron || kind == TerrainKind::Gold ||
+                               kind == TerrainKind::IronMount || kind == TerrainKind::GoldMount;
+                    })) {
+                    continue;
+                }
+                const auto typeAt = [&](std::int32_t tx, std::int32_t ty) {
+                    const auto kind = [&](std::int32_t vx, std::int32_t vy) {
+                        return static_cast<std::uint8_t>(terrain.kindAt(vx, vy));
+                    };
+                    return trees.treeTypeOf(
+                        {kind(tx, ty), kind(tx + 1, ty), kind(tx + 1, ty + 1), kind(tx, ty + 1)});
+                };
+                const sim::TreeType type = typeAt(x, y);
+                bool fits =
+                    type != sim::kNoTreeType &&
+                    sim::tileIsSoil(sim::tileSurroundings(terrain, x, y, sim::HeightScale::Terrain), rules) &&
+                    !kindWithin(x, y, 1, [&](TerrainKind kind) {
+                        return waterKind(kind) || kind == TerrainKind::CoastSand || mount(kind);
+                    });
+                // Trees up to 3 tiles apart read as one wood, which keeps to one family of ground.
+                for (std::int32_t ny = std::max(y - 3, 0); ny <= std::min(y + 3, size - 1); ++ny) {
+                    for (std::int32_t nx = std::max(x - 3, 0); nx <= std::min(x + 3, size - 1); ++nx) {
+                        if (treeAt(nx, ny)) {
+                            const bool touching = std::abs(nx - x) <= 1 && std::abs(ny - y) <= 1;
+                            fits = fits && !touching && typeAt(nx, ny) == type;
+                        }
+                    }
+                }
+                if (fits) {
+                    content.object[cell(size, x, y)] = species;
+                }
+            }
+        }
+
+        const core::ValueNoise patches = context.noise(Pass::Scenery, 0, 9);
+        core::RandomStream random = context.random(Pass::Scenery, 1);
+        std::int64_t land = 0;
+        std::int64_t placed = 0;
+        for (std::int32_t y = 0; y < size; ++y) {
+            for (std::int32_t x = 0; x < size; ++x) {
+                const std::size_t i = cell(size, x, y);
+                const bool shore = waterKind(terrain.kindAt(x, y));
+                land += cache.passable(x, y, sim::Passability::Fish) ? 0 : 1;
+                if (x < 1 || y < 1 || x >= size - 1 || y >= size - 1 ||
+                    content.object[i] != sim::Terrain::kNoObject || content.deposit[i] != sim::kDepositNone ||
+                    paved(x, y) || kindWithin(x, y, 1, mount)) {
+                    continue;
+                }
+                const auto treeWithin = [&](std::int32_t reach) {
+                    for (std::int32_t dy = -reach; dy <= reach; ++dy) {
+                        for (std::int32_t dx = -reach; dx <= reach; ++dx) {
+                            if (treeAt(x + dx, y + dy)) {
+                                return true;
+                            }
+                        }
+                    }
+                    return false;
+                };
+                const SceneryPlace* place = &numbers.meadow;
+                if (shore) {
+                    // Reeds stand in the water only where the bank is beside them.
+                    if (!kindWithin(x, y, 1, [](TerrainKind kind) { return !waterKind(kind); })) {
+                        continue;
+                    }
+                    place = &numbers.shore;
+                } else if (kindWithin(x, y, 1, waterKind)) {
+                    continue; // the sprite would stand in the water
+                } else if (kindWithin(x, y, 4, mount)) {
+                    place = &numbers.rock;
+                } else if (treeWithin(1)) {
+                    place = &numbers.wood;
+                } else if (kindWithin(x, y, 3, waterKind)) {
+                    place = &numbers.bank;
+                } else if (treeWithin(4)) {
+                    place = &numbers.woodEdge;
+                } else if (terrain.kindAt(x, y) == TerrainKind::Dirt) {
+                    place = &numbers.earth;
+                }
+                const std::int32_t town = townAway(x, y);
+                // From a third to nearly twice the place's chance, so that things gather and leave gaps.
+                std::int32_t chance = place->perMille * std::max(patches.sample(x, y).toInt() - 60, 24) / 72;
+                if (town < numbers.townRadius) {
+                    chance /= 3;
+                }
+                if (!random.chance(std::min(chance, 900), 1000)) {
+                    continue;
+                }
+                const std::uint8_t object = place->objects[static_cast<std::size_t>(
+                    random.below(static_cast<std::int32_t>(place->objects.size())))];
+                const bool fresh = std::ranges::find(numbers.fresh, object) != numbers.fresh.end();
+                if (fresh && !shore && !greenKind(terrain.kindAt(x, y))) {
+                    continue;
+                }
+                const bool wall = rules.allBlocked(object) || !rules.canBeRemoved(object);
+                if (wall) {
+                    // It takes building ground and its tile: only out of town, with free ground all round.
+                    bool open = town >= numbers.townRadius + 4 && mayBlock(x, y);
+                    for (std::int32_t dy = -1; open && dy <= 1; ++dy) {
+                        for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                            open = open && walk(x + dx, y + dy) &&
+                                   content.object[cell(size, x + dx, y + dy)] == sim::Terrain::kNoObject;
+                        }
+                    }
+                    if (!open) {
+                        continue;
+                    }
+                    boulder[i] = 1;
+                } else if (rules.diagonalBlocked(object) && (town < numbers.townRadius || !mayBlock(x, y))) {
+                    continue;
+                }
+                content.object[i] = object;
+                ++placed;
+            }
+        }
+        return static_cast<std::int32_t>(placed * 1000 / std::max<std::int64_t>(land, 1));
+    }
+
+}

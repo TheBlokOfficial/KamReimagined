@@ -166,6 +166,40 @@ namespace kr::mapgen {
         n.strayPerMille = read.member(trees, "strayPerMille");
         n.timberTrees = read.member(trees, "timber");
 
+        const data::JsonValue scenery = root.find("scenery");
+        const auto objects = [&](const data::JsonValue& object, std::string_view key) {
+            std::vector<std::uint8_t> values;
+            for (const data::JsonValue& element : object.find(key).elements()) {
+                const std::int32_t value = read.number(element, key);
+                if (value >= 255) {
+                    read.fail(key);
+                }
+                values.push_back(static_cast<std::uint8_t>(value));
+            }
+            if (values.empty()) {
+                read.fail(key);
+            }
+            return values;
+        };
+        const auto place = [&](std::string_view key) {
+            const data::JsonValue value = scenery.find(key);
+            return SceneryPlace{read.member(value, "perMille"), objects(value, "objects")};
+        };
+        n.scenery = {.townRadius = read.member(scenery, "townRadius"),
+                     .fringeReach = read.member(scenery, "fringeReach"),
+                     .fringePercent = read.member(scenery, "fringePercent"),
+                     .fresh = objects(scenery, "fresh"),
+                     .shore = place("shore"),
+                     .bank = place("bank"),
+                     .rock = place("rock"),
+                     .wood = place("wood"),
+                     .woodEdge = place("woodEdge"),
+                     .earth = place("earth"),
+                     .meadow = place("meadow")};
+        if (n.scenery.fringeReach < 1) {
+            read.fail("fringeReach");
+        }
+
         const data::JsonValue attempts = root.find("attempts");
         n.candidates = read.member(attempts, "candidates");
         n.maps = read.member(attempts, "maps");

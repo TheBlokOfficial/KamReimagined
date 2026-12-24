@@ -122,6 +122,7 @@ namespace kr::mapgen {
                         .players = settings.players,
                         .teams = settings.teams == 0 ? settings.players : settings.teams};
         detail::Content best;
+        detail::Masks bestMasks;
         for (std::int32_t attempt = 0; attempt < numbers.maps; ++attempt) {
             context.attempt = attempt;
             Plan plan = drawPlan(context);
@@ -142,12 +143,18 @@ namespace kr::mapgen {
                 result.report = std::move(report);
                 result.plan = std::move(plan);
                 best = std::move(content);
+                bestMasks = std::move(masks);
             }
             result.report.mapsBuilt = attempt + 1;
             if (result.report.failures.empty()) {
                 break;
             }
         }
+        // Only on the chosen map, after it is judged, so that scenery never decides which map is taken. Its
+        // draws hang on the seed alone.
+        context.attempt = 0;
+        context.candidate = 0;
+        result.report.smallObjects = detail::placeScenery(context, result.plan, bestMasks, best);
         result.map = detail::toDocument(context, result.plan, best);
         checkDocument(*result.map, rules, result.report.failures);
         result.accepted = result.report.failures.empty();
