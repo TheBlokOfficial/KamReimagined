@@ -30,7 +30,7 @@
   "chains": {"mainRiverWidth": [9, 13], "mainRidgeWidth": [13, 17], "waterPerMille": [35, 95]},
   "openings": {"width": [4, 8], "minSpacing": 25},
   "deposits": {
-    "stone": {"walk": 10, "tiles": 86},
+    "stone": {"walk": 10, "tiles": 86, "stageShares": [5, 12, 15, 18, 50], "bankGap": 5},
     "coal": {"tiles": 370, "floor": 340, "minField": 40, "spreadPercent": 5, "reach": 12, "maxWalk": 18,
              "nearPercent": 65, "fieldWeights": [45, 40, 15]},
     "gold": {"walk": 15, "tiles": 82},

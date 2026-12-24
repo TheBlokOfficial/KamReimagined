@@ -45,6 +45,7 @@ namespace kr::mapgen::detail {
                 raiseCliffs();
                 keepEarth();
                 unifyRims();
+                turfStone();
                 closeGreenThreads();
                 // After the shores have their kinds, so that the earth round the cobbles is not spread
                 // along a whole river bank.
@@ -402,8 +403,13 @@ namespace kr::mapgen::detail {
                             m_bare[i] = 0;
                             continue;
                         }
+                        // Stone lies in the grass, so the earth is not run up to it.
+                        const auto walls = [&](std::size_t n) {
+                            return isHard(m_content.kind[n]) &&
+                                   m_content.kind[n] != kindByte(TerrainKind::Stone);
+                        };
                         if (bare[i] == 0 && near(x, y, [&](std::size_t n) { return bare[n] != 0; }) &&
-                            near(x, y, [&](std::size_t n) { return isHard(m_content.kind[n]); })) {
+                            near(x, y, walls)) {
                             m_bare[i] = 1;
                         }
                         if (m_bare[i] != 0 && m_content.kind[i] != kindByte(TerrainKind::Coal)) {
@@ -464,6 +470,38 @@ namespace kr::mapgen::detail {
                 }
             }
 
+            // Stone stands in the grass: earth shows its edge tiles almost bare, so that the outcrop's
+            // square tiles stand out. Its rim is grass already; this greens one vertex more, so that the
+            // passage to the earth does not begin against the rock.
+            void turfStone() {
+                m_turf.assign(m_content.kind.size(), 0);
+                for (std::int32_t y = 0; y < m_side; ++y) {
+                    for (std::int32_t x = 0; x < m_side; ++x) {
+                        const std::size_t i = cell(m_side, x, y);
+                        const std::uint8_t kind = m_content.kind[i];
+                        if (isHard(kind) || m_bare[i] != 0 || kind == kindByte(TerrainKind::CobbleStone)) {
+                            continue;
+                        }
+                        bool stony = false;
+                        for (std::int32_t ny = std::max(y - 2, 0); ny <= std::min(y + 2, m_side - 1); ++ny) {
+                            for (std::int32_t nx = std::max(x - 2, 0); nx <= std::min(x + 2, m_side - 1);
+                                 ++nx) {
+                                stony = stony ||
+                                        m_content.kind[cell(m_side, nx, ny)] == kindByte(TerrainKind::Stone);
+                            }
+                        }
+                        if (!stony) {
+                            continue;
+                        }
+                        m_turf[i] = 1;
+                        // A rim keeps the one kind chosen for its whole outline.
+                        if (m_rim[i] == 0) {
+                            m_content.kind[i] = m_content.ground[i] = kindByte(TerrainKind::Grass);
+                        }
+                    }
+                }
+            }
+
             // Turns to earth the grass left in a thread, at most three vertices across, between a
             // mountain's rim or the coal's floor and more earth: that thin a line reads as drawn.
             void closeGreenThreads() {
@@ -475,7 +513,7 @@ namespace kr::mapgen::detail {
                 for (std::int32_t y = 0; y < m_side; ++y) {
                     for (std::int32_t x = 0; x < m_side; ++x) {
                         const std::size_t i = cell(m_side, x, y);
-                        if (before[i] != grass) {
+                        if (before[i] != grass || m_turf[i] != 0) {
                             continue;
                         }
                         // How far along (dx, dy) the grass ends, and where; 0 when it goes on.
@@ -513,8 +551,9 @@ namespace kr::mapgen::detail {
                 }
             }
 
-            // Sand where a fair share of a shore was beach, else the commonest ground of the outline that
-            // every hard kind along it has a transition to. Grass has one to all of them.
+            // Grass round stone alone, sand where a fair share of a shore was beach, else the commonest
+            // ground of the outline that every hard kind along it has a transition to. Grass has one to
+            // all of them.
             [[nodiscard]] TerrainKind rimKind(const std::vector<std::size_t>& outline) const {
                 std::vector<std::uint8_t> touched;
                 std::array<std::int32_t, 3> votes{};
@@ -539,6 +578,11 @@ namespace kr::mapgen::detail {
                     for (std::size_t k = 0; k < kGreen.size(); ++k) {
                         votes[k] += m_content.kind[i] == kindByte(kGreen[k]) ? 1 : 0;
                     }
+                }
+                if (!touched.empty() && std::ranges::all_of(touched, [](std::uint8_t hard) {
+                        return hard == kindByte(TerrainKind::Stone);
+                    })) {
+                    return TerrainKind::Grass;
                 }
                 const auto fits = [&](TerrainKind kind) {
                     return std::ranges::all_of(
@@ -691,6 +735,7 @@ namespace kr::mapgen::detail {
             std::vector<std::uint8_t> m_bank; // rock opened into ground beside water
             std::vector<std::uint8_t> m_rim;  // soft ground touching hard ground
             std::vector<std::uint8_t> m_bare; // the earth under and round coal and cobbles
+            std::vector<std::uint8_t> m_turf; // soft ground within two vertices of stone
         };
 
     }
