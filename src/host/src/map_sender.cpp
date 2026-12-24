@@ -20,19 +20,37 @@ namespace kr::host {
 
     }
 
+    const content::MapEntry* MapSender::find(std::string_view key, std::uint32_t hash) const {
+        const content::MapEntry* map = m_source ? m_source(key) : nullptr;
+        // A file name without a UTF-8 form throws from the path conversions.
+        try {
+            return map != nullptr && content::mapContentHash(*map) == hash ? map : nullptr;
+        } catch (const std::exception&) {
+            return nullptr;
+        }
+    }
+
+    bool MapSender::holds(const net::LobbyState& room) {
+        if (room.mapKey.empty()) {
+            return true;
+        }
+        if (!m_held || m_held->key != room.mapKey || m_held->hash != room.mapHash) {
+            m_held = Held{
+                .key = room.mapKey, .hash = room.mapHash, .held = find(room.mapKey, room.mapHash) != nullptr};
+        }
+        return m_held->held;
+    }
+
     std::shared_ptr<const MapSender::Packed> MapSender::pack(const std::string& key, std::uint32_t hash) {
         if (m_packed && m_packed->key == key && m_packed->hash == hash) {
             return m_packed;
         }
-        const content::MapEntry* map = m_source ? m_source(key) : nullptr;
+        const content::MapEntry* map = find(key, hash);
         if (map == nullptr) {
             return nullptr;
         }
         // A file name without a UTF-8 form throws from the path conversions.
         try {
-            if (content::mapContentHash(*map) != hash) {
-                return nullptr;
-            }
             const std::optional<std::vector<std::byte>> raw = content::packMapBundle(*map);
             if (!raw || raw->empty()) {
                 return nullptr;

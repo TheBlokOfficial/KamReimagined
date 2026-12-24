@@ -45,18 +45,18 @@ namespace kr::server {
     // Holds one LobbyRoom behind a PeerRouter with no local player, fed by an ENet listener. The room starts
     // without an owner: the first human to join owns it, the owner may promote another human, and when the
     // owner leaves the room passes to the human who joined earliest of those left (none left: ownerless
-    // until the next join). On Start the server builds the match (ServerMatch) and sends its snapshot to
-    // every human; once all loaded it runs the match headless, paced by the slowest guest. A start it cannot
-    // build is aborted (StartFailed with the reason), as is one a guest fails or leaves. The match ends once
-    // every human has left it; the room then reopens in the same process for the next match. A passed
-    // return vote instead saves the match as "paused" in savesMpDir and returns its players to the room,
-    // which keeps them seated and selects that save; "paused" is the only save the room offers, and a Start
-    // with it continues the match at its tick. Every event is logged as one "event=<name> key=value ..."
-    // line: connect, disconnect, join, leave, map, map_refused (the owner's copy of a map differs from the
-    // server's), ready, chat, owner (from= and to= peer ids, 0 for none),
-    // start, start_aborted, match_end, match_saved (name= and tick=), save_failed and lobby_reopened, and
-    // the match's "tick=N event=hash hash=<16 hex>" every ServerMatch::kHashEveryTicks ticks. Not simulation
-    // state.
+    // until the next join). A guest lacking the room's map can fetch it from the server. On Start the server
+    // builds the match (ServerMatch) and sends its snapshot to every human; once all loaded it runs the match
+    // headless, paced by the slowest guest. A start it cannot build is aborted (StartFailed with the reason),
+    // as is one a guest fails or leaves. The match ends once every human has left it; the room then reopens
+    // in the same process for the next match. A passed return vote instead saves the match as "paused" in
+    // savesMpDir and returns its players to the room, which keeps them seated and selects that save; "paused"
+    // is the only save the room offers, and a Start with it continues the match at its tick. Every event is
+    // logged as one "event=<name> key=value ..." line: connect, disconnect, join, leave, map, map_refused
+    // (the owner's copy of a map differs from the server's), ready, chat, owner (from= and to= peer ids, 0
+    // for none), start, start_aborted, match_end, match_saved (name= and tick=), save_failed and
+    // lobby_reopened, and the match's "tick=N event=hash hash=<16 hex>" every ServerMatch::kHashEveryTicks
+    // ticks. Not simulation state.
     class LobbyServer {
     public:
         // The id of the first peer to connect; later peers count up from it, ids are never reused.

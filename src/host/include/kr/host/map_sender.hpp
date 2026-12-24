@@ -32,6 +32,10 @@ namespace kr::host {
 
         explicit MapSender(Source source) : m_source(std::move(source)) {}
 
+        // Whether fetch() can serve the map of `room`: this machine holds it with that hash. True for a room
+        // without a map. Reads the files only when the room's map or hash differs from the last call's.
+        [[nodiscard]] bool holds(const net::LobbyState& room);
+
         // `peer` asks for the map with content hash `mapHash`. Drops its running transfer, then offers the
         // map when it is the one of `room` and this machine's files still have that hash; otherwise answers
         // MapAbort{0, Unavailable}. `transport` must stay valid until the transfer ends or is dropped. The
@@ -79,10 +83,20 @@ namespace kr::host {
             std::optional<std::uint64_t> progressMs{};
         };
 
+        // The answer holds() keeps.
+        struct Held {
+            std::string key;
+            std::uint32_t hash = 0;
+            bool held = false;
+        };
+
+        // This machine's map of `key` whose files have the content hash `hash`; null when it has none.
+        [[nodiscard]] const content::MapEntry* find(std::string_view key, std::uint32_t hash) const;
         [[nodiscard]] std::shared_ptr<const Packed> pack(const std::string& key, std::uint32_t hash);
 
         Source m_source;
         std::shared_ptr<const Packed> m_packed;
+        std::optional<Held> m_held;
         std::vector<Transfer> m_transfers; // at most one per peer, in the order they started
         std::uint32_t m_nextId = 1;
     };

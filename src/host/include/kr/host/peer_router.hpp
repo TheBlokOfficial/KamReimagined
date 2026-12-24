@@ -85,10 +85,11 @@ namespace kr::host {
         PeerRouter(const PeerRouter&) = delete;
         PeerRouter& operator=(const PeerRouter&) = delete;
 
-        // Lets the peers fetch the room's map from `source` while in Lobby (MapSender) and sets
-        // LobbyState::mapsOffered. Without it, as on a dedicated server, every MapFetch is refused. A
-        // transfer ends with its peer's link, with a change of the room's map, at the room's Start and after
-        // net::kMapStallMs without an acknowledgement.
+        // Lets the peers fetch the room's map from `source` while in Lobby (MapSender).
+        // LobbyState::mapsOffered is set, and cleared while the room's map is one `source` lacks or holds
+        // with other content. Without this call every MapFetch is refused. A transfer ends with its peer's
+        // link, with a change of the room's map, at the room's Start and after net::kMapStallMs without an
+        // acknowledgement.
         void offerMapDownloads(MapSender::Source source);
 
         // Registers an endpoint the router now reads alone; `transport` must outlive the router and the room.

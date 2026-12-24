@@ -121,6 +121,7 @@ namespace kr::server {
         // The listener holds more links than this, for peers that hold no slot yet.
         m_room.setPlayerLimit(setup.maxPlayers);
         m_room.keepRelayedPosts();
+        m_router.offerMapDownloads([this](std::string_view key) { return host::findLobbyMap(m_maps, key); });
         m_router.addEndpoint(m_tap);
         refreshOfferedSaves();
     }

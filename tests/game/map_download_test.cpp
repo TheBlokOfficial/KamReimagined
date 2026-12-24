@@ -83,6 +83,7 @@ namespace {
         host::PeerRouter router;
         std::vector<std::unique_ptr<game::RemoteLobby>> guests;
         std::uint64_t now = 0;
+        bool sendsMaps = true; // false: the host's source has none of the maps
 
         HostedRoom(const content::MapCatalog& maps, fs::path directory)
             : catalog(maps), root(std::move(directory)),
@@ -91,8 +92,9 @@ namespace {
             session.room().acceptAnyBuild();
             router.addLocal(session.roomEnd(), game::LobbySession::kOwnerPeer);
             session.setRouted();
-            router.offerMapDownloads(
-                [this](std::string_view key) { return host::findLobbyMap(catalog.maps(), key); });
+            router.offerMapDownloads([this](std::string_view key) {
+                return sendsMaps ? host::findLobbyMap(catalog.maps(), key) : nullptr;
+            });
         }
 
         game::RemoteLobby& join(net::PeerId peer, const std::string& name) {
@@ -339,5 +341,23 @@ TEST_CASE("Guests download at once, and one that leaves does not hold up the oth
     CHECK(second.mapDownload().status == game::MapDownloadStatus::Aborted);
     CHECK_FALSE(fs::exists(root / "Second"));
     CHECK_FALSE(fs::exists(root / "First" / ".incoming"));
+    fs::remove_all(root);
+}
+TEST_CASE("A room offers no download of a map its machine cannot send", "[game][lobby]") {
+    const fs::path root = fs::temp_directory_path() / "kr_map_download_unheld_test";
+    fs::remove_all(root);
+    writeMap(root / "host", u8"Meadow", 1'000);
+    const content::MapCatalog catalog =
+        content::MapCatalog::scan(root / "host", std::vector<std::string>{"eng"});
+
+    HostedRoom hosted(catalog, root);
+    game::RemoteLobby& guest = hosted.join(kGuest, "Guest");
+    hosted.sendsMaps = false;
+    hosted.session.send(pageRequest(menu::LobbyRequest::Kind::SetMap, "Meadow"));
+    hosted.frame();
+    hosted.frame();
+    CHECK_FALSE(hosted.session.room().state().mapsOffered);
+    CHECK_FALSE(guest.canDownloadMap());
+    CHECK(guest.players().mapDownload == menu::MapDownloadView::None);
     fs::remove_all(root);
 }

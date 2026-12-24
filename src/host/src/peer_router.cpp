@@ -159,6 +159,7 @@ namespace kr::host {
         }
         // After the routing, so this poll's acknowledgements and map change count.
         if (m_maps && m_phase == RouterPhase::Lobby) {
+            m_room.setMapsOffered(m_maps->holds(m_room.state()));
             m_maps->pump(m_room.state(), nowMs);
         }
     }

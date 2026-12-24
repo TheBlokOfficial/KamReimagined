@@ -27,6 +27,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <optional>
@@ -421,6 +422,48 @@ TEST_CASE("the lobby server seats a matching client and refuses another build's 
         CHECK(owner.find<net::JoinRefused>()->reason == net::JoinRefusedReason::DataFiles);
         CHECK(lobby->state().slots[0].kind == net::LobbySlotKind::Open);
     }
+}
+
+TEST_CASE("the lobby server sends a guest the map it holds", "[server]") {
+    namespace fs = std::filesystem;
+    const fs::path mapsDir = fs::temp_directory_path() / "kr_server_download_test_maps";
+    fs::remove_all(mapsDir);
+    fs::create_directories(mapsDir / "Meadow");
+    // A Remake map of 2 x 2 tiles.
+    std::string tiles(8 + 4 * 23 + 22, '\0');
+    tiles[0] = 2;
+    tiles[4] = 2;
+    std::ofstream(mapsDir / "Meadow" / "Meadow.map", std::ios::binary) << tiles;
+    std::ofstream(mapsDir / "Meadow" / "Meadow.dat", std::ios::binary) << "!SET_MAX_PLAYER 2\n";
+    const content::MapCatalog catalog = content::MapCatalog::scan(mapsDir, std::vector<std::string>{"eng"});
+    REQUIRE(catalog.maps().size() == 1);
+
+    net::EnetLibrary library;
+    REQUIRE(library.ok());
+    core::Logger log(core::LogLevel::Info, {});
+    server::LobbyServerSetup setup;
+    setup.loopbackOnly = true;
+    setup.policy = {.label = "label", .rulesFingerprint = 7, .playerBuild = false};
+    setup.maps = catalog.maps();
+    auto lobby = server::LobbyServer::listen(library, std::move(setup), log);
+    REQUIRE(lobby != nullptr);
+
+    Client owner = connectClient(library, lobby->port(), "Owner", 7);
+    REQUIRE(pump(*lobby, {&owner}, [&] { return owner.find<net::LobbyStateMsg>() != nullptr; }));
+    Client guest = connectClient(library, lobby->port(), "Guest", 7);
+    REQUIRE(pump(*lobby, {&owner, &guest}, [&] { return guest.find<net::LobbyStateMsg>() != nullptr; }));
+    REQUIRE(owner.link->send(kServerAtClient, net::encodeMessage(net::LobbyRequest{
+                                                  .kind = net::LobbyRequestKind::SetMap,
+                                                  .row = 0,
+                                                  .value = *content::mapContentHash(catalog.maps()[0]),
+                                                  .text = "Meadow"})));
+    REQUIRE(pump(*lobby, {&owner, &guest}, [&] { return lobby->state().mapKey == "Meadow"; }));
+    CHECK(lobby->state().mapsOffered);
+    REQUIRE(guest.link->send(kServerAtClient,
+                             net::encodeMessage(net::MapFetch{.mapHash = lobby->state().mapHash})));
+    REQUIRE(pump(*lobby, {&owner, &guest}, [&] { return guest.find<net::MapChunk>() != nullptr; }));
+    CHECK(guest.find<net::MapOffer>() != nullptr);
+    fs::remove_all(mapsDir);
 }
 
 TEST_CASE("the lobby server refuses a join over its player limit and admits one after a leave", "[server]") {
