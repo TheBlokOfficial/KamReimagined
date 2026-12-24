@@ -29,6 +29,9 @@ namespace kr::mapgen::detail {
         constexpr std::int32_t kNearShore = 40;
         constexpr std::int32_t kOpenWater = 100;
         constexpr std::int32_t kOpenPercent = 75;
+        // Map units the ground beside water may climb, and drop, from one vertex to the next.
+        constexpr std::int32_t kBankRise = 6;
+        constexpr std::int32_t kBankFall = 6;
 
         // The direction the streaks of a map's water run.
         enum class Streak { None, WestEast, NorthSouth, Falling };
@@ -68,6 +71,40 @@ namespace kr::mapgen::detail {
                 height = next;
             }
             return height;
+        }
+
+        // Holds the ground beside water near its level. Raised to its least level over a deep valley, water
+        // stands over its bank like a dike, and a tall bank drops into it as a wall; both are lit as a hard
+        // dark line.
+        void easeBanks(std::int32_t side, Content& content) {
+            std::vector<std::int32_t> away(content.kind.size(), kUnreached);
+            std::vector<std::int32_t> level(content.height.begin(), content.height.end());
+            for (std::size_t i = 0; i < away.size(); ++i) {
+                if (content.kind[i] == kSurface) {
+                    away[i] = 0;
+                }
+            }
+            flood(
+                side, away,
+                [](std::int32_t, std::int32_t, std::int32_t dx, std::int32_t dy) {
+                    return dx == 0 || dy == 0 ? 10 : 14;
+                },
+                [&](std::int32_t from, std::int32_t to) { level[at(to)] = level[at(from)]; });
+            for (std::size_t i = 0; i < away.size(); ++i) {
+                // Mountains keep their shape, and level mine fronts their level.
+                if (away[i] == 0 || away[i] == kUnreached || isMount(content.kind[i]) ||
+                    content.pinned[i] != 0) {
+                    continue;
+                }
+                const std::int32_t out = std::max(away[i] - 10, 0);
+                const std::int32_t low = level[i] - 1 - out * kBankFall / 10;
+                const std::int32_t high = level[i] + kBankRise + out * kBankRise / 10;
+                const std::int32_t height = std::clamp(std::int32_t{content.under[i]}, low, high);
+                const std::int32_t change = height - content.under[i];
+                content.under[i] = static_cast<std::uint8_t>(std::clamp(height, 0, kTop));
+                content.height[i] =
+                    static_cast<std::uint8_t>(std::clamp(content.height[i] + change, 0, kTop));
+            }
         }
 
     }
@@ -135,6 +172,7 @@ namespace kr::mapgen::detail {
                 content.height[i] = content.under[i] = static_cast<std::uint8_t>(std::clamp(level, 0, kTop));
             }
         }
+        easeBanks(side, content);
     }
 
 }

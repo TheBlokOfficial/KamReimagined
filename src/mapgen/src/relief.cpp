@@ -57,8 +57,9 @@ namespace kr::mapgen::detail {
         // The direction a map's folds run, as an index of kAngles, and their length against their breadth.
         struct Folds {
             std::int32_t angle = 0;
-            std::int32_t stretch = 100; // percent
-            std::int32_t clarity = 0;   // the map's share of folds in the small unevenness, per mille
+            std::int32_t stretch = 100;  // percent
+            std::int32_t clarity = 0;    // the map's share of folds in the small unevenness, per mille
+            std::int32_t strength = 100; // of swells and folds outside towns, percent
         };
 
         Folds drawFolds(const Context& context) {
@@ -76,7 +77,8 @@ namespace kr::mapgen::detail {
             }
             return {(direction * 2 + random.between(-1, 1) + 16) % 16,
                     random.between(numbers.foldStretch.low, numbers.foldStretch.high),
-                    random.between(450, 850)};
+                    random.between(450, 850),
+                    random.between(numbers.foldStrength.low, numbers.foldStrength.high)};
         }
 
         // Noise drawn out along the folds' direction, over the vertex grid.
@@ -279,9 +281,11 @@ namespace kr::mapgen::detail {
                 const std::int32_t small =
                     (furrows.sample(x, y, bend) * clear + signedSample(bumps, x, y) * (1000 - clear)) / 1000;
                 const std::int32_t force = 100 + signedSample(calms, x, y) * 55 / 128;
+                // Towns keep their own measure, or a map of high folds would leave them little to build on.
+                const std::int32_t height = 100 + (folds.strength - 100) * (1000 - townCalm(x, y)) / 1000;
                 const std::int32_t local =
                     (swells.sample(x, y, bend) * numbers.hills / 128 + small * numbers.bumps / 128) * force /
-                    100;
+                    100 * height / 100;
                 // The roughness of single vertices, weaker on calm ground: spread evenly and as strong as
                 // in rolling country it reads as noise.
                 const std::int32_t rough = (grain.below(2 * numbers.grain + 1) - numbers.grain) *
