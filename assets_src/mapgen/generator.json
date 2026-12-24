@@ -21,6 +21,7 @@
     "homeBlend": 14,
     "maxStep": 16,
     "foldStretch": [120, 260],
+    "foldStrength": [110, 175],
     "foldDirections": [32, 39, 60, 4, 6, 7, 15, 21],
     "stoneLift": [24, 34, 40],
     "stoneNoise": 7

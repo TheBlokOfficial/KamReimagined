@@ -263,6 +263,50 @@ TEST_CASE("Water has one surface of soft swells", "[mapgen]") {
     }
 }
 
+// Deposits that touch draw their rims round each other, and the tile pass between two rocks would
+// spoil the picture of one.
+TEST_CASE("Different deposits never touch", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    for (const GeneratorSettings& settings : kMixedSettings) {
+        CAPTURE(settings.players);
+        const GenerateResult result = generate(settings, gameData().rules());
+        REQUIRE(result.map);
+        const sim::Terrain& terrain = result.map->map.terrain;
+        std::int32_t touching = 0;
+        std::int32_t oreInStone = 0; // corners of stone tiles that are iron or gold rock
+        for (std::int32_t y = 0; y < terrain.height(); ++y) {
+            for (std::int32_t x = 0; x < terrain.width(); ++x) {
+                const auto here = sim::decodeDeposit(terrain.depositAt(x, y));
+                if (!here) {
+                    continue;
+                }
+                for (std::int32_t ny = std::max(y - 1, 0); ny <= std::min(y + 1, terrain.height() - 1);
+                     ++ny) {
+                    for (std::int32_t nx = std::max(x - 1, 0); nx <= std::min(x + 1, terrain.width() - 1);
+                         ++nx) {
+                        const auto there = sim::decodeDeposit(terrain.depositAt(nx, ny));
+                        touching += there && there->resource != here->resource ? 1 : 0;
+                    }
+                }
+                if (here->resource != data::DepositResource::Stone) {
+                    continue;
+                }
+                for (std::int32_t vy = y; vy <= y + 1; ++vy) {
+                    for (std::int32_t vx = x; vx <= x + 1; ++vx) {
+                        using enum sim::TerrainKind;
+                        const sim::TerrainKind kind = terrain.kindAt(vx, vy);
+                        oreInStone += kind == Iron || kind == Gold || kind == IronMount || kind == GoldMount;
+                    }
+                }
+            }
+        }
+        CHECK(touching == 0);
+        CHECK(oreInStone == 0);
+    }
+}
+
 // Later passes repaint the ground, so one of them could put grass or a mountain's edge back beside coal.
 TEST_CASE("Coal lies on earth with earth all round it", "[mapgen]") {
     if (content::testing::gamePackDir().empty()) {

@@ -12,6 +12,7 @@ namespace kr::mapgen::detail {
         // climbs.
         constexpr std::int32_t kCliff = 28;
         constexpr std::int32_t kBankStep = 6;
+        constexpr std::int32_t kDeposited = 3 * 256; // rank of a mountain vertex under a deposit
 
         std::uint8_t kindByte(TerrainKind kind) {
             return static_cast<std::uint8_t>(kind);
@@ -44,6 +45,7 @@ namespace kr::mapgen::detail {
                 raiseCliffs();
                 keepEarth();
                 unifyRims();
+                closeGreenThreads();
                 // After the shores have their kinds, so that the earth round the cobbles is not spread
                 // along a whole river bank.
                 layPaving();
@@ -81,7 +83,7 @@ namespace kr::mapgen::detail {
                             continue;
                         }
                         for (const std::size_t i : corners(x, y)) {
-                            rank[i] = 3 * 256 + m_content.kind[i];
+                            rank[i] = kDeposited + m_content.kind[i];
                         }
                     }
                 }
@@ -151,13 +153,55 @@ namespace kr::mapgen::detail {
                 if (count < 2 || (!soft && !wet && count == 2 && paired(mounts[0], mounts[1]))) {
                     return false;
                 }
+                // Ore stays on a player's own mine mountain: passed on over other rock it would run along
+                // a whole foot that holds none, as specks no miner finds. A vertex under a deposit keeps
+                // its kind. Beside soft ground the rock next to it must be the same ore, or the tile would
+                // hold three kinds: on the mine mountain it takes the ore, which keeps the mine sites,
+                // elsewhere it opens to earth. So does another rock's deposit where it meets the winner.
+                const std::uint8_t target = barrenKind(m_content.kind[best]);
+                std::uint8_t ore = target; // of a deposit on this tile; `target` when it has none
                 for (const std::size_t i : at) {
-                    if (isMount(m_content.kind[i]) && m_content.kind[i] != m_content.kind[best]) {
-                        m_content.kind[i] = m_content.kind[best];
-                        rank[i] = rank[best];
+                    if (rank[i] >= kDeposited && barrenKind(m_content.kind[i]) == target &&
+                        m_content.kind[i] != target) {
+                        ore = m_content.kind[i];
                     }
                 }
-                return true;
+                bool changed = false;
+                for (const std::size_t i : at) {
+                    const std::uint8_t kind = m_content.kind[i];
+                    if (!isMount(kind)) {
+                        continue;
+                    }
+                    const bool deposited = rank[i] >= kDeposited;
+                    if (deposited && barrenKind(kind) != target) {
+                        setSoft(i, TerrainKind::Dirt);
+                        changed = true;
+                    } else if (!deposited && soft && ore != target && barrenKind(kind) == target) {
+                        if (m_content.pinned[i] != 0) {
+                            m_content.kind[i] = ore;
+                            rank[i] = kDeposited + ore;
+                        } else {
+                            setSoft(i, TerrainKind::Dirt);
+                        }
+                        changed = true;
+                    } else if (!deposited && kind != target) {
+                        m_content.kind[i] = target;
+                        rank[i] = std::max(rank[i], rank[best]);
+                        changed = true;
+                    }
+                }
+                return changed;
+            }
+
+            // The barren rock of an ore's metal; any other kind is its own.
+            [[nodiscard]] static std::uint8_t barrenKind(std::uint8_t kind) {
+                if (kind == kindByte(TerrainKind::Iron)) {
+                    return kindByte(TerrainKind::IronMount);
+                }
+                if (kind == kindByte(TerrainKind::Gold)) {
+                    return kindByte(TerrainKind::GoldMount);
+                }
+                return kind;
             }
 
             // On a tile of rock alone, turns the other metal's barren rock beside ore into the ore's own,
@@ -300,6 +344,55 @@ namespace kr::mapgen::detail {
                     });
                     if (!beach) {
                         m_content.kind[i] = m_content.ground[i] = kindByte(TerrainKind::Grass);
+                    }
+                }
+            }
+
+            // Turns to earth the grass left in a thread, at most three vertices across, between a
+            // mountain's rim or the coal's floor and more earth: that thin a line reads as drawn.
+            void closeGreenThreads() {
+                const std::uint8_t grass = kindByte(TerrainKind::Grass);
+                const std::uint8_t dirt = kindByte(TerrainKind::Dirt);
+                const std::uint8_t worn = kindByte(TerrainKind::GrassDirt);
+                const std::vector<std::uint8_t> before = m_content.kind;
+                constexpr std::array<std::array<std::int32_t, 2>, 4> kAxes{{{1, 0}, {0, 1}, {1, 1}, {1, -1}}};
+                for (std::int32_t y = 0; y < m_side; ++y) {
+                    for (std::int32_t x = 0; x < m_side; ++x) {
+                        const std::size_t i = cell(m_side, x, y);
+                        if (before[i] != grass) {
+                            continue;
+                        }
+                        // How far along (dx, dy) the grass ends, and where; 0 when it goes on.
+                        const auto end = [&](std::int32_t dx, std::int32_t dy) {
+                            for (std::int32_t k = 1; k <= 3; ++k) {
+                                const std::int32_t nx = x + k * dx;
+                                const std::int32_t ny = y + k * dy;
+                                if (nx < 0 || ny < 0 || nx >= m_side || ny >= m_side) {
+                                    break;
+                                }
+                                const std::size_t n = cell(m_side, nx, ny);
+                                if (before[n] != grass) {
+                                    return std::pair{k, n};
+                                }
+                            }
+                            return std::pair{0, i};
+                        };
+                        const bool thread = std::ranges::any_of(kAxes, [&](const auto& axis) {
+                            const auto [a, one] = end(axis[0], axis[1]);
+                            const auto [b, two] = end(-axis[0], -axis[1]);
+                            const auto earth = [&](std::size_t n) {
+                                return before[n] == dirt || before[n] == worn;
+                            };
+                            const auto edge = [&](std::size_t n) {
+                                return before[n] == dirt && (m_rim[n] != 0 || m_bare[n] != 0);
+                            };
+                            return a != 0 && b != 0 && a + b <= 4 && earth(one) && earth(two) &&
+                                   (edge(one) || edge(two));
+                        });
+                        if (thread) {
+                            m_content.kind[i] = m_content.ground[i] = dirt;
+                            m_bare[i] = 1;
+                        }
                     }
                 }
             }
