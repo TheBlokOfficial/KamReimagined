@@ -1,0 +1,167 @@
+#include "lobby_session.hpp"
+#include "rejoin_key_source.hpp"
+#include "remote_lobby.hpp"
+
+#include <kr/content/map_catalog.hpp>
+#include <kr/data/map_file.hpp>
+#include <kr/data/mission_script.hpp>
+#include <kr/host/peer_router.hpp>
+#include <kr/net/loopback.hpp>
+#include <kr/net/message.hpp>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <string>
+#include <vector>
+
+using namespace kr;
+
+namespace {
+
+    namespace fs = std::filesystem;
+
+    constexpr net::PeerId kGuest = 7;
+
+    // A Remake map of 2 x 2 tiles under `root`, with `textBytes` of incompressible text so that it travels
+    // in several chunks. `name` is UTF-8.
+    void writeMap(const fs::path& root, const std::u8string& name, std::size_t textBytes) {
+        const fs::path folder = root / name;
+        fs::create_directories(folder);
+        std::string map(8 + 4 * 23 + 22, '\0');
+        map[0] = 2;
+        map[4] = 2;
+        std::ofstream(folder / (name + u8".map"), std::ios::binary) << map;
+        std::ofstream(folder / (name + u8".dat"), std::ios::binary) << "!SET_MAX_PLAYER 2\n";
+        std::string text(textBytes, '\0');
+        std::uint32_t state = 1;
+        for (char& c : text) {
+            state = state * 1664525U + 1013904223U;
+            c = static_cast<char>(state >> 24U);
+        }
+        std::ofstream(folder / (name + u8".eng.libx"), std::ios::binary) << text;
+    }
+
+    menu::LobbyRequest pageRequest(menu::LobbyRequest::Kind kind, std::string text = {}, int value = 0) {
+        return {.kind = kind,
+                .players = {},
+                .text = std::move(text),
+                .value = value,
+                .chatMode = menu::ChatMode::All};
+    }
+
+    struct Tables {
+        data::HouseTypeTable houses{};
+        data::UnitTypeTable units{};
+        data::WareTable wares{};
+        data::FieldStages fields{};
+    };
+
+}
+
+TEST_CASE("A guest downloads the host's map, again after a change of map, and can ready", "[game][lobby]") {
+    const fs::path root = fs::temp_directory_path() / "kr_map_download_test";
+    fs::remove_all(root);
+    // A name outside ASCII, which the folder, the hash and the installed copy all have to agree on.
+    writeMap(root / "host", u8"\u0141\u0105ka", 200'000);
+    writeMap(root / "host", u8"Other", 150'000);
+    const content::MapCatalog catalog =
+        content::MapCatalog::scan(root / "host", std::vector<std::string>{"eng"});
+    REQUIRE(catalog.maps().size() == 2);
+    const std::string other = "Other";
+    const auto& named =
+        *std::ranges::find_if(catalog.maps(), [&](const auto& map) { return map.name != other; });
+    const std::string meadow = named.name;
+    CHECK(meadow == "\xC5\x81\xC4\x85ka");
+
+    game::LobbySession session(catalog.maps(), "Location %d", 42, "Owner", 0, kr::testing::testRejoinKeys());
+    host::LobbyRoom& room = session.room();
+    room.acceptAnyBuild();
+    net::LoopbackPair link = net::makeLoopbackPair(game::LobbySession::kRoomPeer, kGuest);
+    host::PeerRouter router(room, game::LobbySession::kOwnerPeer);
+    router.addLocal(session.roomEnd(), game::LobbySession::kOwnerPeer);
+    session.setRouted();
+    router.offerMapDownloads([&](std::string_view key) { return host::findLobbyMap(catalog.maps(), key); });
+    REQUIRE(room.addPeer(*link.first, kGuest));
+    router.addLocal(*link.first, kGuest);
+    static_cast<void>(link.second->send(
+        game::LobbySession::kRoomPeer,
+        net::encodeMessage(net::LobbyJoin{.name = "Guest", .flag = 0, .label = {}, .password = {}})));
+    router.poll(0);
+    game::JoinedLink joined{.host = game::LobbySession::kRoomPeer, .self = kGuest};
+    for (const net::Received& received : link.second->poll()) {
+        const auto message = net::decodeMessage(received.bytes);
+        if (const auto* state = message ? std::get_if<net::LobbyStateMsg>(&*message) : nullptr) {
+            joined.state = state->state;
+        }
+    }
+    REQUIRE(joined.state.mapsOffered);
+    joined.transport = std::move(link.second);
+
+    const Tables tables;
+    game::RemoteLobby guest(std::move(joined), {}, "Location %d",
+                            [](const content::MapEntry& map) { return content::mapContentHash(map); });
+    guest.enableMapDownloads({.directory = root / "downloads",
+                              .rules = {.tiles = {},
+                                        .houses = tables.houses,
+                                        .units = tables.units,
+                                        .wares = tables.wares,
+                                        .fieldStages = tables.fields,
+                                        .playerColors = {}},
+                              .languageChain = {"eng"}});
+
+    std::uint64_t now = 0;
+    const auto frame = [&] {
+        router.poll(++now);
+        static_cast<void>(session.poll());
+        static_cast<void>(guest.poll());
+    };
+    const auto download = [&] {
+        guest.send(pageRequest(menu::LobbyRequest::Kind::DownloadMap));
+        for (int i = 0; i < 100 && guest.mapDownload().status != game::MapDownloadStatus::Done; ++i) {
+            frame();
+        }
+    };
+
+    session.send(pageRequest(menu::LobbyRequest::Kind::SetMap, meadow));
+    frame();
+    REQUIRE(guest.canDownloadMap());
+    guest.send(pageRequest(menu::LobbyRequest::Kind::DownloadMap));
+    frame();
+    frame();
+    REQUIRE(guest.mapDownload().status == game::MapDownloadStatus::Receiving);
+    REQUIRE(guest.mapDownload().received < guest.mapDownload().total);
+
+    session.send(pageRequest(menu::LobbyRequest::Kind::SetMap, other));
+    for (int i = 0; i < 3; ++i) {
+        frame();
+    }
+    CHECK(guest.mapDownload().status == game::MapDownloadStatus::Aborted);
+    CHECK(room.state().slots[1].mapBytesDone == 0);
+    CHECK_FALSE(fs::exists(root / "downloads"));
+
+    REQUIRE(guest.canDownloadMap());
+    download();
+    REQUIRE(guest.mapDownload().status == game::MapDownloadStatus::Done);
+    frame();
+    CHECK(room.state().slots[1].mapBytesTotal == 0);
+
+    // Back on the first map, under its non-ASCII name.
+    session.send(pageRequest(menu::LobbyRequest::Kind::SetMap, meadow));
+    frame();
+    download();
+    REQUIRE(guest.mapDownload().status == game::MapDownloadStatus::Done);
+    const content::MapEntry* held = host::findLobbyMap(guest.maps(), meadow, room.state().mapHash);
+    REQUIRE(held != nullptr);
+    CHECK(held->name == content::downloadedMapName(meadow, room.state().mapHash));
+    CHECK(content::mapContentHash(*held) == room.state().mapHash);
+    CHECK(data::readMap(held->mapPath).ok());
+    CHECK_FALSE(guest.canDownloadMap());
+    guest.send(pageRequest(menu::LobbyRequest::Kind::SetReady, {}, 1));
+    frame();
+    CHECK(room.state().slots[1].ready);
+    fs::remove_all(root);
+}

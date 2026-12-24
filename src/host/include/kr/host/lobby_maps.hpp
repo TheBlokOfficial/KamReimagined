@@ -21,6 +21,12 @@ namespace kr::host {
     [[nodiscard]] const content::MapEntry* findLobbyMap(std::span<const content::MapEntry> maps,
                                                         std::string_view key) noexcept;
 
+    // The map of `maps` a player holds for the room's map `key` with content hash `hash`: a downloaded copy,
+    // named content::downloadedMapName(key, hash), if there is one, else the one named `key`; null if
+    // neither. The hash of the latter is not checked.
+    [[nodiscard]] const content::MapEntry* findLobbyMap(std::span<const content::MapEntry> maps,
+                                                        std::string_view key, std::uint32_t hash);
+
     // The map's human locations, 0-based, in location order.
     [[nodiscard]] std::vector<std::uint8_t> humanLocations(const content::MapEntry& map);
 

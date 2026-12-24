@@ -6,6 +6,8 @@ kr_add_module(host
         src/input_delay.cpp
         src/lobby_maps.cpp
         src/lobby_room.cpp
+        src/map_receiver.cpp
+        src/map_sender.cpp
         src/match_starter.cpp
         src/peer_router.cpp
         src/return_vote.cpp

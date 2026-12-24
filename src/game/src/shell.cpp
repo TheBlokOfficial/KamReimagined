@@ -989,6 +989,8 @@ namespace kr::game {
             m_devGuest.emplace(m_lobby->room(), LobbySession::kRoomPeer);
             m_router->addStandIn(m_devGuest->roomEnd(), DevGuest::kGuestPeer);
         }
+        m_router->offerMapDownloads(
+            [this](std::string_view key) { return findLobbyMap(m_mpMaps.maps(), key); });
         m_router->addEndpoint(*m_listener);
         m_hostBeacon.emplace(net::openBeaconSender());
         if (!m_hostBeacon->instanceId()) {
@@ -1258,7 +1260,7 @@ namespace kr::game {
 
     void Shell::startGuestMatch(const net::MatchSnapshot& snapshot) {
         GuestLoad load = loadGuestStart(
-            *m_remote->start(), snapshot, m_remote->self(), m_mpMaps.maps(),
+            *m_remote->start(), snapshot, m_remote->self(), m_remote->maps(),
             [](const content::MapEntry& map) { return content::mapContentHash(map); }, m_assets.sim,
             m_assets.importData, m_rulesFingerprint, m_log);
         if (!load.match) {

@@ -86,6 +86,11 @@ namespace kr::host {
         m_room.setPromoteAllowed(true);
     }
 
+    void PeerRouter::offerMapDownloads(MapSender::Source source) {
+        m_maps.emplace(std::move(source));
+        m_room.setMapsOffered(true);
+    }
+
     void PeerRouter::addEndpoint(net::Transport& transport) {
         m_endpoints.push_back(&transport);
     }
@@ -118,6 +123,9 @@ namespace kr::host {
         }
         for (const DroppedPeer& dropped : m_room.takeDropped()) {
             dropped.transport->disconnect(dropped.peer, disconnectData(dropped.reason));
+            if (m_maps) {
+                m_maps->drop(dropped.peer);
+            }
             for (Member& member : m_members) {
                 member.closing =
                     member.closing || (member.transport == dropped.transport && member.id == dropped.peer);
@@ -148,6 +156,10 @@ namespace kr::host {
         }
         if (m_phase == RouterPhase::Match && m_host != nullptr) {
             flushVoteStates();
+        }
+        // After the routing, so this poll's acknowledgements and map change count.
+        if (m_maps && m_phase == RouterPhase::Lobby) {
+            m_maps->pump(m_room.state());
         }
     }
 
@@ -283,6 +295,9 @@ namespace kr::host {
         }
         m_starter.emplace(start.startId, std::move(peers));
         m_phase = RouterPhase::Start;
+        if (m_maps) {
+            m_maps->clear();
+        }
     }
 
     void PeerRouter::enterMatch() {
@@ -351,6 +366,9 @@ namespace kr::host {
     }
 
     bool PeerRouter::lose(net::PeerId peer, net::DisconnectReason reason) {
+        if (m_maps) {
+            m_maps->drop(peer);
+        }
         if (m_phase == RouterPhase::Start && m_starter->peerLost(peer)) {
             return finishAbort(peer);
         }
@@ -557,6 +575,31 @@ namespace kr::host {
         }
     }
 
+    bool PeerRouter::routeMapMessage(net::PeerId from, const net::Message& message) {
+        if (const auto* fetch = std::get_if<net::MapFetch>(&message)) {
+            if (const Member* member = findMember(from)) {
+                // Only a seated peer has given the room's password.
+                if (m_maps && from != m_local && m_room.seated(from)) {
+                    m_maps->fetch(*member->transport, from, fetch->mapHash, m_room.state());
+                } else {
+                    static_cast<void>(member->transport->send(
+                        from,
+                        net::encodeMessage(
+                            net::MapAbort{.transferId = 0, .reason = net::MapAbortReason::Unavailable}),
+                        net::Lane::Bulk));
+                }
+            }
+            return true;
+        }
+        if (const auto* abort = std::get_if<net::MapAbort>(&message)) {
+            if (m_maps) {
+                m_maps->cancel(from, abort->transferId);
+            }
+            return true;
+        }
+        return false;
+    }
+
     void PeerRouter::routeData(net::PeerId from, const net::Message& message) {
         switch (m_phase) {
         case RouterPhase::Lobby:
@@ -564,9 +607,16 @@ namespace kr::host {
                 static_cast<void>(m_room.relayInLobby(from, *post, m_nowMs));
                 break;
             }
+            if (routeMapMessage(from, message)) {
+                break;
+            }
             if (std::holds_alternative<net::LobbyJoin>(message) ||
                 std::holds_alternative<net::LobbyRequest>(message)) {
                 m_room.receive(from, message);
+                if (const auto* request = std::get_if<net::LobbyRequest>(&message);
+                    m_maps && request != nullptr && request->kind == net::LobbyRequestKind::MapProgress) {
+                    m_maps->acknowledge(from, request->value);
+                }
                 if (m_room.started()) {
                     enterStart();
                 }

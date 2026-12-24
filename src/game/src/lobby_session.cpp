@@ -248,7 +248,7 @@ namespace kr::game {
                 .kind = net::LobbyRequestKind::SetPassword, .row = 0, .value = 0, .text = request.text});
             break;
         case menu::LobbyRequest::Kind::DownloadMap:
-            break; // the file transfer has no wire message yet
+            break; // only a guest downloads, and it sends its own message (RemoteLobby)
         }
         return out;
     }
