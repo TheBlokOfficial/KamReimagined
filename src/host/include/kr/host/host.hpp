@@ -21,8 +21,9 @@ namespace kr::host {
     class TurnInbox;
 
     // Why the match is paused; any set source pauses it. Key: the player's pause key. Hold: the stop after
-    // the local hand's mission result. Results: the results page opened from the match.
-    enum class PauseSource : std::uint8_t { Key, Hold, Results, Count };
+    // the local hand's mission result. Results: the results page opened from the match. Question: the
+    // player is being asked whether to close the program.
+    enum class PauseSource : std::uint8_t { Key, Hold, Results, Question, Count };
 
     // A match slot with a live link, held for a returning player, or permanently vacated.
     enum class SlotState : std::uint8_t { Connected, Away, Left };
@@ -148,7 +149,7 @@ namespace kr::host {
         // refused unless `peer` is the owner and the gate holds on `world`: Key has none, so the owner's
         // pause stops the match for every peer (a guest has no Host and cannot pause); Results needs no
         // undefeated human peer in the match besides `peer`, so reading statistics never freezes a player
-        // still playing, whether or not `peer` itself still plays;
+        // still playing, whether or not `peer` itself still plays; Question has the same gate;
         // Hold, the stop after the local result, needs exactly one human peer still in the match. A lost peer
         // never counts. True when the source is now as asked.
         bool requestPause(net::PeerId peer, PauseSource source, bool on, const sim::World& world);
