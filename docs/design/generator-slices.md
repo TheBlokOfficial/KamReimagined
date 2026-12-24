@@ -18,8 +18,8 @@ to judge as ideas (`pencil-plan-example.png` shows the kind), at several sizes a
 **Things.** Settlements, roads, crossings, rivers and lakes, ranges, starting deposits, woods, open places. Each knows
 its task and relations: what it bounds, carries, hides, leads to, which settlement it serves.
 
-**Skeleton.** Two or three long unbroken lines (a river, a range, a road) that meet, cross or run side by side on
-purpose; the rest hangs on them. Such a line gives a whole even by accident, as the present generator's rivers do
+**Skeleton.** One to three long lines (rivers, ranges), each with a task of its own; the rest hangs on them. A line may
+cut the whole map or end inside it, and not every map is cut. Such a line gives a whole even by accident, as the present generator's rivers do
 (`owner-river-composition-minimap.png`), while separate spots never add up to one. A river is not required.
 
 **Order of rank**, to be tried on sketches: settlements, roads, crossings, rivers and lakes, ranges with their mines, coal
@@ -69,6 +69,17 @@ usable parts: massifs with ore in their slopes, composed coasts, masks fed to th
 - Ground and relief share one lie of the land: long ridges and hollows with a direction through a whole region, and grass,
   earth and roads that follow it. A hint, not a rule: gentler round a start, though never flat, rougher where nobody
   builds.
+- Roads in the kinds the guiding idea names. The pattern book has no tag for roads: before they are drawn, collect good
+  ones from hand-made maps into it, with width, edges and tiles of each kind.
+- Water changes along its course. Where a river widens it holds islets, of sand or of grass and reeds, off its middle and
+  unlike each other. It may run out into a shallow marsh of several winding arms that troops walk through: a wide natural
+  crossing without a bridge, planned as such next to bridges and fords.
+- A beach has pointed spits and stands close under a cliff, with the rock running down to the sand and a stray rock on a
+  spit; the shore across the water is of another kind.
+- A river that begins or ends at a range stops at its foot and never cuts into it. It comes out of a dark cave mouth in a
+  face looking down the screen (pattern book 0199), down a waterfall beside the rock, or it simply meets the foot of
+  the rock with no strip of ground between, level to the last row of water, with reeds and boulders over the contact. The
+  last is the plain case and fits a face in any direction; the cave is rare.
 - A river may dry out before it reaches the water it was heading for: it splits into thin tongues in the sand, and its dry
   bed goes on as hollows along the same course down to the lake.
 - Bridges look used and grown over: the deck is dented unevenly and never one smooth slab, cobbles are broken by earth and
@@ -90,6 +101,11 @@ To be cut anew once the core stands, because it changes what these rest on.
 - By [rock-edges.md](../recon/generator-recon/rock-edges.md): grass at part of an ore mountain's rim, three level mine
   sites, a smaller main massif.
 - [Scarps](../recon/generator-recon/scarps.md) as a border between regions.
+- Coal that seems to lie on a shelf. A one-sided rock closes the field: its crest is level with the coal and its face drops
+  away from it, so the eye reads the coal's side as higher although the ground is hardly raised. Measures of height
+  therefore miss such places. The rock may stand on one or two sides, mostly the lower ones on the screen. Coal lying
+  flat, open or at the foot of an ore mountain, is as valid; a map may hold both. Read the heights across a few hand-made
+  examples first.
 - An abyss as a barrier on the few maps built round it, with one kind of bridge per map; abyss deep inside big mountains;
   lava streams as a rare ornament.
 

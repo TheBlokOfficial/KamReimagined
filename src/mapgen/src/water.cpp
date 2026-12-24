@@ -234,7 +234,7 @@ namespace kr::mapgen::detail {
                             continue;
                         }
                         lowest = std::min(lowest, std::int32_t{content.height[j]});
-                        if (deck[j] == 0 && !isMount(content.kind[j])) {
+                        if (deck[j] == 0 && content.pinned[j] != kPinnedCrest && !isMount(content.kind[j])) {
                             highest = std::max(highest, std::int32_t{content.height[j]});
                         }
                     }

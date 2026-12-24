@@ -861,7 +861,8 @@ TEST_CASE("Bridges of both directions are walked from bank to bank and survive s
 }
 
 // A ford is the only dry way between the banks of its stream, and the narrowest bridge leaves the least
-// room for its road; a tile shut or open in the wrong place shows only when units are sent across.
+// room for its road; a tile shut or open in the wrong place shows only when units are sent across. The
+// banks along a ford are steep ground next to water, which the passes over the shore must not flatten.
 TEST_CASE("Fords and the narrowest bridges are walked from bank to bank, a ford to nowhere else",
           "[mapgen]") {
     if (content::testing::gamePackDir().empty()) {
@@ -933,6 +934,36 @@ TEST_CASE("Fords and the narrowest bridges are walked from bank to bank, a ford 
                 CHECK(holds(walked(near, true), far));
                 if (!ford) {
                     continue;
+                }
+                const auto height = [&](std::int32_t line, std::int32_t along) {
+                    const sim::TilePos at = tile(line, along);
+                    return std::int32_t{terrain.heightAt(at.x, at.y)};
+                };
+                const std::int32_t track = (crossing.firstLine + crossing.lastLine) / 2;
+                for (std::int32_t along = crossing.from; along <= crossing.to; ++along) {
+                    CAPTURE(along);
+                    CHECK(height(crossing.firstLine, along) - height(track, along) >= 13);
+                    CHECK(height(crossing.lastLine, along) - height(track, along) >= 13);
+                }
+                for (std::int32_t along = crossing.from; along < crossing.to; ++along) {
+                    for (std::int32_t line = crossing.firstLine; line < crossing.lastLine; ++line) {
+                        const sim::TilePos on = tile(line, along);
+                        CHECK(cache.passable(on.x, on.y, sim::Passability::Walk));
+                    }
+                }
+                // The water at the foot of a bank is not drawn up towards it.
+                for (std::int32_t along = crossing.from + 1; along < crossing.to; ++along) {
+                    for (const auto [beside, beyond] :
+                         {std::pair{crossing.firstLine - 1, crossing.firstLine - 2},
+                          std::pair{crossing.lastLine + 1, crossing.lastLine + 2}}) {
+                        const sim::TilePos inner = tile(beside, along);
+                        const sim::TilePos outer = tile(beyond, along);
+                        if (terrain.kindAt(inner.x, inner.y) == sim::TerrainKind::Water &&
+                            terrain.kindAt(outer.x, outer.y) == sim::TerrainKind::Water) {
+                            CAPTURE(along, beside);
+                            CHECK(height(beside, along) - height(beyond, along) <= 5);
+                        }
+                    }
                 }
                 const std::vector<sim::TilePos> ofNear = walked(near, false);
                 const std::vector<sim::TilePos> ofFar = walked(far, false);
