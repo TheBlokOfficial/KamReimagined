@@ -136,6 +136,7 @@ namespace kr::mapgen {
             detail::shapeWater(context, content);
             detail::paveCrossings(context, plan, content);
             detail::separateKinds(context, masks, content);
+            detail::settleShores(context, content);
             detail::buildGroves(context, plan, masks, content);
             Report report{.size = size, .teams = context.teams, .attempt = attempt};
             report.failures = detail::accept(context, plan, content, report);
