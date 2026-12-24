@@ -1207,6 +1207,7 @@ namespace kr::game {
         }
         const auto rosterVersion = m_remote->rosterVersion();
         std::vector<LobbyEvent> events = m_remote->poll();
+        m_remote->expireDownload(nowMs());
         const std::optional<RemoteLobby::GuestAbort> abort = m_remote->takeAbort();
         // Listed before the pages below, one of which may choose it.
         if (std::optional<content::MapEntry> installed = m_remote->takeInstalled()) {

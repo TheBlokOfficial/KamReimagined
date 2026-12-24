@@ -454,6 +454,22 @@ namespace kr::game {
         }
     }
 
+    void RemoteLobby::expireDownload(std::uint64_t nowMs) {
+        if (!downloading()) {
+            return;
+        }
+        if (m_progress.attempt != m_download.attempt || m_progress.status != m_download.status ||
+            m_progress.received != m_download.received) {
+            m_progress = {.attempt = m_download.attempt,
+                          .status = m_download.status,
+                          .received = m_download.received,
+                          .sinceMs = nowMs};
+        } else if (nowMs - m_progress.sinceMs >= net::kMapStallMs) {
+            endDownload(MapDownloadStatus::Failed, net::MapAbortReason::Failed);
+            reportAbsent();
+        }
+    }
+
     void RemoteLobby::endDownload(MapDownloadStatus status, net::MapAbortReason reason) {
         if (!downloading()) {
             return;

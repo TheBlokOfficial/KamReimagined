@@ -72,6 +72,10 @@ namespace kr::game {
         // The download of the room's map; poll() moves it on. A map change sets a finished one back to Idle.
         [[nodiscard]] const MapDownload& mapDownload() const noexcept { return m_download; }
 
+        // Fails a running download the host has not moved on for net::kMapStallMs, which brings the button
+        // back with a later poll(). Call it every frame, after poll(); `nowMs` is pollMatch()'s clock.
+        void expireDownload(std::uint64_t nowMs);
+
         // The maps this guest holds: the constructor's and those downloaded since, which a match of the lobby
         // is loaded from (findLobbyMap with the room's hash). A download invalidates references into it.
         [[nodiscard]] const std::vector<content::MapEntry>& maps() const noexcept { return m_maps; }
@@ -217,8 +221,16 @@ namespace kr::game {
         std::optional<MapDownloadTarget> m_downloads;
         MapDownload m_download;
         host::MapReceiver m_receiver;
-        std::uint32_t m_unansweredFetches = 0;        // MapFetches of this link with no offer or refusal yet
-        std::optional<content::MapEntry> m_installed; // until taken
+        std::uint32_t m_unansweredFetches = 0; // MapFetches of this link with no offer or refusal yet
+        // How far the running download was when it last moved, and the clock reading then.
+        struct Progress {
+            std::uint32_t attempt = 0;
+            MapDownloadStatus status = MapDownloadStatus::Idle;
+            std::uint32_t received = 0;
+            std::uint64_t sinceMs = 0;
+        };
+        Progress m_progress;
+        std::optional<content::MapEntry> m_installed;         // until taken
         std::optional<menu::MapDownloadView> m_shownDownload; // that of the last page given
         std::string m_locationFormat;
         MapHashLookup m_mapHash;

@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -51,9 +52,10 @@ namespace kr::host {
         // Ends every transfer, telling each peer.
         void clear();
 
-        // Ends the transfers of a map `room` no longer holds, telling their peers, and sends what the windows
-        // allow of the others.
-        void pump(const net::LobbyState& room);
+        // Ends the transfers of a map `room` no longer holds, and those whose peer acknowledged nothing new
+        // for net::kMapStallMs, telling their peers, and sends what the windows allow of the others. `nowMs`
+        // is a never-decreasing clock reading in milliseconds; a transfer's time starts at its first pump.
+        void pump(const net::LobbyState& room, std::uint64_t nowMs);
 
         [[nodiscard]] std::size_t transfers() const noexcept { return m_transfers.size(); }
 
@@ -73,6 +75,8 @@ namespace kr::host {
             std::shared_ptr<const Packed> map;
             std::size_t sent = 0;
             std::size_t acknowledged = 0;
+            // The clock reading of the last progress; empty until the next pump() takes one.
+            std::optional<std::uint64_t> progressMs{};
         };
 
         [[nodiscard]] std::shared_ptr<const Packed> pack(const std::string& key, std::uint32_t hash);

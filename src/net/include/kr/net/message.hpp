@@ -68,6 +68,8 @@ namespace kr::net {
     inline constexpr std::size_t kMaxMapChunkBytes = 16 * 1024;
     inline constexpr std::size_t kMaxMapPackedBytes = 32 * 1024 * 1024;
     inline constexpr std::size_t kMaxMapRawBytes = 96 * 1024 * 1024;
+    // Either end of a map transfer gives it up after this long without progress, in milliseconds.
+    inline constexpr std::uint64_t kMapStallMs = 30'000;
 
     enum class LobbySlotKind : std::uint8_t { Open, Closed, Human };
 

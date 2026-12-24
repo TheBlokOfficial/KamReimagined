@@ -77,6 +77,7 @@ namespace kr::host {
                 return false;
             }
             transfer.acknowledged = received;
+            transfer.progressMs.reset();
             return transfer.acknowledged == transfer.map->bytes.size();
         });
     }
@@ -99,13 +100,19 @@ namespace kr::host {
         m_transfers.clear();
     }
 
-    void MapSender::pump(const net::LobbyState& room) {
-        std::erase_if(m_transfers, [&](const Transfer& transfer) {
-            if (transfer.map->hash == room.mapHash && transfer.map->key == room.mapKey) {
+    void MapSender::pump(const net::LobbyState& room, std::uint64_t nowMs) {
+        std::erase_if(m_transfers, [&](Transfer& transfer) {
+            const bool changed = transfer.map->hash != room.mapHash || transfer.map->key != room.mapKey;
+            if (!transfer.progressMs) {
+                transfer.progressMs = nowMs;
+            }
+            if (!changed && nowMs - *transfer.progressMs < net::kMapStallMs) {
                 return false;
             }
             send(*transfer.transport, transfer.peer,
-                 net::MapAbort{.transferId = transfer.id, .reason = net::MapAbortReason::MapChanged});
+                 net::MapAbort{.transferId = transfer.id,
+                               .reason =
+                                   changed ? net::MapAbortReason::MapChanged : net::MapAbortReason::Failed});
             return true;
         });
         if (m_transfers.empty()) {

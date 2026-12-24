@@ -180,6 +180,17 @@ TEST_CASE("A guest downloads the host's map, again after a change of map, and ca
     CHECK(guest.players().mapDownload == menu::MapDownloadView::Bar);
     REQUIRE(guest.mapDownload().received < guest.mapDownload().total);
 
+    // A guest that stops acknowledging loses its transfer at the sender.
+    router.poll(++now);
+    now += net::kMapStallMs;
+    router.poll(now);
+    static_cast<void>(guest.poll());
+    REQUIRE(guest.mapDownload().status == game::MapDownloadStatus::Aborted);
+    guest.send(pageRequest(menu::LobbyRequest::Kind::DownloadMap));
+    frame();
+    frame();
+    REQUIRE(guest.mapDownload().status == game::MapDownloadStatus::Receiving);
+
     session.send(pageRequest(menu::LobbyRequest::Kind::SetMap, other));
     for (int i = 0; i < 3; ++i) {
         frame();
@@ -254,4 +265,19 @@ TEST_CASE("A late answer to an earlier map request leaves the running one", "[ga
     CHECK(host.guest->mapDownload().status == game::MapDownloadStatus::Requested);
     host.tell(net::MapOffer{.transferId = 2, .mapHash = 1, .packedBytes = 20, .rawBytes = 20});
     CHECK(host.guest->mapDownload().total == 20);
+}
+
+TEST_CASE("A guest whose host goes silent gets the download button back", "[game][lobby]") {
+    ScriptedHost host;
+    host.click();
+    host.guest->expireDownload(1'000);
+    host.tell(net::MapOffer{.transferId = 1, .mapHash = 1, .packedBytes = 10, .rawBytes = 10});
+    host.guest->expireDownload(20'000);
+    host.tell(net::MapChunk{.transferId = 1, .offset = 0, .bytes = {std::byte{0}}});
+    host.guest->expireDownload(40'000);
+    host.guest->expireDownload(40'000 + net::kMapStallMs - 1);
+    REQUIRE(host.guest->mapDownload().status == game::MapDownloadStatus::Receiving);
+    host.guest->expireDownload(40'000 + net::kMapStallMs);
+    CHECK(host.guest->mapDownload().status == game::MapDownloadStatus::Failed);
+    CHECK(host.guest->players().mapDownload == menu::MapDownloadView::Button);
 }
