@@ -72,7 +72,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 
 - **B-131** (2026-12-23) Release candidate: a network compatibility version (protocol, simulation, data hash) instead of the exact build label.
 - **B-136** (2026-12-23) Map download works from a hosting game; slices T2 to T4 of the design remain. [map-transfer.md](design/map-transfer.md)
-  - T2 (branch `feat/net-map-transfer-t2`, pushed if started) also takes a stall timeout, tests of a disconnect mid-transfer and of two guests at once, and a late refusal that can fail a newer request.
+  - T2 is on `feat/net-map-transfer-t2`, T3 is started on `feat/net-map-transfer-t3` on top of it; T3 also lets a host offer a map it holds only as a downloaded copy.
   - T4 waits for the owner: may a dedicated server keep a map sent by the room's owner (recommended: yes, with a quota and an off switch).
 ## Autonomous AI
 
