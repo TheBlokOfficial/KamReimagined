@@ -200,6 +200,7 @@ namespace kr::game {
         }
         if (received.kind == net::ReceivedKind::Disconnected) {
             m_disconnectReason = received.reason;
+            m_unansweredFetches = 0;
             switch (received.reason) {
             case net::DisconnectReason::Kicked:
                 m_left = JoinFailure::Kicked;
@@ -427,6 +428,14 @@ namespace kr::game {
         }
         m_download = {.status = MapDownloadStatus::Requested, .attempt = m_download.attempt + 1};
         sendToHost(net::MapFetch{.mapHash = m_state.mapHash});
+        ++m_unansweredFetches;
+    }
+
+    bool RemoteLobby::takeAnswer() noexcept {
+        if (m_unansweredFetches > 0) {
+            --m_unansweredFetches;
+        }
+        return m_unansweredFetches == 0;
     }
 
     void RemoteLobby::takeState(const net::LobbyState& state) {
@@ -458,7 +467,8 @@ namespace kr::game {
 
     bool RemoteLobby::handleMap(const net::Message& message, std::vector<LobbyEvent>& events) {
         if (const auto* offer = std::get_if<net::MapOffer>(&message)) {
-            if (!downloading() || offer->mapHash != m_state.mapHash) {
+            // An earlier request's offer is turned down even for the same map: the host has dropped it.
+            if (!takeAnswer() || !downloading() || offer->mapHash != m_state.mapHash) {
                 sendToHost(
                     net::MapAbort{.transferId = offer->transferId, .reason = net::MapAbortReason::Failed});
                 return true;
@@ -485,7 +495,8 @@ namespace kr::game {
         }
         if (const auto* abort = std::get_if<net::MapAbort>(&message)) {
             // 0 refuses the request; any other id counts only for the transfer that runs.
-            const bool refused = abort->transferId == 0 && m_download.status == MapDownloadStatus::Requested;
+            const bool refused =
+                abort->transferId == 0 && takeAnswer() && m_download.status == MapDownloadStatus::Requested;
             const bool ended = abort->transferId != 0 && abort->transferId == m_receiver.transferId();
             if (refused || ended) {
                 m_receiver.reset();

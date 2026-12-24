@@ -395,7 +395,9 @@ namespace kr::net {
     };
 
     // A guest asks for the files of the room's map, named by the content hash of the room's state. The
-    // answer is a MapOffer, or a MapAbort with transferId 0. Asking again restarts the transfer.
+    // answer is a MapOffer, or a MapAbort with transferId 0. Every MapFetch gets exactly one of the two, in
+    // the order sent, so an asker with several unanswered takes only the last answer. Asking again restarts
+    // the transfer.
     struct MapFetch {
         std::uint32_t mapHash = 0;
     };

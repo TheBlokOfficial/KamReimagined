@@ -579,7 +579,7 @@ namespace kr::host {
         if (const auto* fetch = std::get_if<net::MapFetch>(&message)) {
             if (const Member* member = findMember(from)) {
                 // Only a seated peer has given the room's password.
-                if (m_maps && from != m_local && m_room.seated(from)) {
+                if (m_maps && m_phase == RouterPhase::Lobby && from != m_local && m_room.seated(from)) {
                     m_maps->fetch(*member->transport, from, fetch->mapHash, m_room.state());
                 } else {
                     static_cast<void>(member->transport->send(
@@ -601,13 +601,14 @@ namespace kr::host {
     }
 
     void PeerRouter::routeData(net::PeerId from, const net::Message& message) {
+        // In every phase: a guest counts the answers to its fetches, so none may go unanswered.
+        if (routeMapMessage(from, message)) {
+            return;
+        }
         switch (m_phase) {
         case RouterPhase::Lobby:
             if (const auto* post = std::get_if<net::LobbyChatPost>(&message)) {
                 static_cast<void>(m_room.relayInLobby(from, *post, m_nowMs));
-                break;
-            }
-            if (routeMapMessage(from, message)) {
                 break;
             }
             if (std::holds_alternative<net::LobbyJoin>(message) ||

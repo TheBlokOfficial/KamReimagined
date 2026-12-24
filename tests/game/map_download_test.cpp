@@ -60,6 +60,54 @@ namespace {
         data::FieldStages fields{};
     };
 
+    game::MapDownloadTarget downloadTarget(const Tables& tables, fs::path directory) {
+        return {.directory = std::move(directory),
+                .rules = {.tiles = {},
+                          .houses = tables.houses,
+                          .units = tables.units,
+                          .wares = tables.wares,
+                          .fieldStages = tables.fields,
+                          .playerColors = {}},
+                .languageChain = {"eng"}};
+    }
+
+    // A guest without maps whose host is the test itself, which says exactly what arrives and when.
+    struct ScriptedHost {
+        net::LoopbackPair link = net::makeLoopbackPair(game::LobbySession::kRoomPeer, kGuest);
+        net::LobbyState state;
+        Tables tables;
+        std::unique_ptr<game::RemoteLobby> guest;
+
+        ScriptedHost() {
+            state.version = 1;
+            state.mapKey = "A";
+            state.mapHash = 1;
+            state.mapsOffered = true;
+            game::JoinedLink joined;
+            joined.host = game::LobbySession::kRoomPeer;
+            joined.self = kGuest;
+            joined.state = state;
+            joined.transport = std::move(link.second);
+            guest = std::make_unique<game::RemoteLobby>(
+                std::move(joined), std::span<const content::MapEntry>{}, "Location %d",
+                [](const content::MapEntry& map) { return content::mapContentHash(map); });
+            guest->enableMapDownloads(downloadTarget(tables, fs::temp_directory_path() / "kr_never_written"));
+        }
+
+        void tell(const net::Message& message) {
+            REQUIRE(link.first->send(kGuest, net::encodeMessage(message)));
+            static_cast<void>(guest->poll());
+        }
+
+        void chooseMap(const std::string& key) {
+            ++state.version;
+            state.mapKey = key;
+            tell(net::LobbyStateMsg{state});
+        }
+
+        void click() { guest->send(pageRequest(menu::LobbyRequest::Kind::DownloadMap)); }
+    };
+
 }
 
 TEST_CASE("A guest downloads the host's map, again after a change of map, and can ready", "[game][lobby]") {
@@ -106,14 +154,7 @@ TEST_CASE("A guest downloads the host's map, again after a change of map, and ca
     const Tables tables;
     game::RemoteLobby guest(std::move(joined), {}, "Location %d",
                             [](const content::MapEntry& map) { return content::mapContentHash(map); });
-    guest.enableMapDownloads({.directory = root / "downloads",
-                              .rules = {.tiles = {},
-                                        .houses = tables.houses,
-                                        .units = tables.units,
-                                        .wares = tables.wares,
-                                        .fieldStages = tables.fields,
-                                        .playerColors = {}},
-                              .languageChain = {"eng"}});
+    guest.enableMapDownloads(downloadTarget(tables, root / "downloads"));
 
     std::uint64_t now = 0;
     const auto frame = [&] {
@@ -187,14 +228,30 @@ TEST_CASE("A guest downloads the host's map, again after a change of map, and ca
     unoffered.transport = std::move(silent.second);
     game::RemoteLobby lacking(std::move(unoffered), {}, "Location %d",
                               [](const content::MapEntry& map) { return content::mapContentHash(map); });
-    lacking.enableMapDownloads({.directory = root / "other",
-                                .rules = {.tiles = {},
-                                          .houses = tables.houses,
-                                          .units = tables.units,
-                                          .wares = tables.wares,
-                                          .fieldStages = tables.fields,
-                                          .playerColors = {}},
-                                .languageChain = {"eng"}});
+    lacking.enableMapDownloads(downloadTarget(tables, root / "other"));
     CHECK(lacking.players().mapDownload == menu::MapDownloadView::None);
     fs::remove_all(root);
+}
+
+TEST_CASE("A late answer to an earlier map request leaves the running one", "[game][lobby]") {
+    ScriptedHost host;
+    host.click();
+    host.chooseMap("B");
+    host.click();
+    REQUIRE(host.guest->mapDownload().status == game::MapDownloadStatus::Requested);
+
+    const net::MapAbort refusal{.transferId = 0, .reason = net::MapAbortReason::Unavailable};
+    host.tell(refusal);
+    CHECK(host.guest->mapDownload().status == game::MapDownloadStatus::Requested);
+    host.tell(refusal);
+    CHECK(host.guest->mapDownload().status == game::MapDownloadStatus::Failed);
+
+    // The same for an offer of the same map, which would feed the newer request with a dropped transfer.
+    host.click();
+    host.chooseMap("C");
+    host.click();
+    host.tell(net::MapOffer{.transferId = 1, .mapHash = 1, .packedBytes = 10, .rawBytes = 10});
+    CHECK(host.guest->mapDownload().status == game::MapDownloadStatus::Requested);
+    host.tell(net::MapOffer{.transferId = 2, .mapHash = 1, .packedBytes = 20, .rawBytes = 20});
+    CHECK(host.guest->mapDownload().total == 20);
 }

@@ -197,6 +197,8 @@ namespace kr::game {
         void takeState(const net::LobbyState& state);
         // What the page offers about a missing map.
         [[nodiscard]] menu::MapDownloadView downloadView() const noexcept;
+        // Counts the host's answer to a MapFetch. True when it answers the last one sent.
+        [[nodiscard]] bool takeAnswer() noexcept;
         // Handles a map download message. True when `message` was one.
         [[nodiscard]] bool handleMap(const net::Message& message, std::vector<LobbyEvent>& events);
         void takeChunk(const net::MapChunk& chunk, std::vector<LobbyEvent>& events);
@@ -215,7 +217,8 @@ namespace kr::game {
         std::optional<MapDownloadTarget> m_downloads;
         MapDownload m_download;
         host::MapReceiver m_receiver;
-        std::optional<content::MapEntry> m_installed;         // until taken
+        std::uint32_t m_unansweredFetches = 0;        // MapFetches of this link with no offer or refusal yet
+        std::optional<content::MapEntry> m_installed; // until taken
         std::optional<menu::MapDownloadView> m_shownDownload; // that of the last page given
         std::string m_locationFormat;
         MapHashLookup m_mapHash;
