@@ -635,7 +635,7 @@ namespace kr::game {
                 model->ownerName = handOwnerName(unit->owner, viewHand(), panel.texts());
             }
         }
-        panel.showGroup(model, seconds);
+        panel.showGroup(model, session.paused() ? 0.0F : seconds);
         std::optional<ui::HousePanelModel> houseModel;
         if (const sim::House* house = session.world().houses().get(m_house)) {
             houseModel = housePanelModel(session.world(), session.pendingQueue(), m_house, viewHand(),

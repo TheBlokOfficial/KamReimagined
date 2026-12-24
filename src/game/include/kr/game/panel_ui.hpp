@@ -98,7 +98,8 @@ namespace kr::game {
     inline constexpr std::int32_t kBuildTab = 0;
     inline constexpr std::int32_t kRatiosTab = 1;
     inline constexpr std::int32_t kStatsTab = 2;
-    // The flag on the page changes its frame this often, in real time (ADR-0010 point 8).
+    // The flag on the page changes its frame this often, in real time, whatever the game speed, and not while
+    // the game is paused.
     inline constexpr float kFlagFrameSeconds = 0.1F;
     // The pause overlay's lines: "PAUSE" and `Press "P" to resume the game`.
     inline constexpr std::uint32_t kPauseTitleText = 181;
