@@ -176,6 +176,7 @@ namespace kr::mapgen::detail {
 
         // The dry ground comes to the water: never far below it, or a ditch runs along the shore and the
         // water stands over it, and never far above it, or the bank drops in as a wall that is lit black.
+        std::vector<std::int32_t> moved(vertices, 0);
         for (std::size_t i = 0; i < vertices; ++i) {
             if (away[i] == 0 || away[i] == kUnreached || deck[i] != 0) {
                 continue;
@@ -192,6 +193,26 @@ namespace kr::mapgen::detail {
             const std::int32_t change = std::clamp(height, 0, kTop) - under;
             content.under[i] = static_cast<std::uint8_t>(under + change);
             content.height[i] = static_cast<std::uint8_t>(std::clamp(content.height[i] + change, 0, kTop));
+            moved[i] = change;
+        }
+
+        // A mountain rises with the ground beside it. A tile of mountain and soft ground is shut only by
+        // the step between them, and filling a ditch at its foot would open a way through the barrier.
+        for (std::int32_t y = 0; y < side; ++y) {
+            for (std::int32_t x = 0; x < side; ++x) {
+                const std::size_t i = cell(side, x, y);
+                if (!isMount(content.kind[i]) || deck[i] != 0) {
+                    continue;
+                }
+                std::int32_t rise = 0;
+                for (std::int32_t ny = std::max(y - 1, 0); ny <= std::min(y + 1, side - 1); ++ny) {
+                    for (std::int32_t nx = std::max(x - 1, 0); nx <= std::min(x + 1, side - 1); ++nx) {
+                        rise = std::max(rise, moved[cell(side, nx, ny)]);
+                    }
+                }
+                content.height[i] = static_cast<std::uint8_t>(
+                    std::min(content.height[i] + rise - moved[i], std::int32_t{kTop}));
+            }
         }
 
         // The swell at the shore gives way to the ground: a crest never tops the bank beside it.

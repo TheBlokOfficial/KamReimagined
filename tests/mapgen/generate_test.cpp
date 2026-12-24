@@ -813,6 +813,107 @@ TEST_CASE("Bridges of both directions are walked from bank to bank and survive s
     CHECK(bridges[1] > 0);
 }
 
+// A ford is the only dry way between the banks of its stream, and the narrowest bridge leaves the least
+// room for its road; a tile shut or open in the wrong place shows only when units are sent across.
+TEST_CASE("Fords and the narrowest bridges are walked from bank to bank, a ford to nowhere else",
+          "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    constexpr std::int32_t kMargin = 3;    // tiles round a crossing that the walk may use
+    constexpr std::int32_t kNarrowest = 3; // lines of the narrowest bridge
+    const sim::PassabilityRules rules(gameData().sim.terrainKinds, gameData().sim.mapElements,
+                                      gameData().sim.deposits);
+    std::int32_t fords = 0;
+    std::int32_t bridges = 0;
+    for (std::uint64_t seed = 1; seed <= 12 && (fords < 3 || bridges < 3); ++seed) {
+        CAPTURE(seed);
+        const GenerateResult result = generate({.seed = seed, .players = 4, .teams = 2}, gameData().rules());
+        REQUIRE(result.map);
+        const sim::Terrain& terrain = result.map->map.terrain;
+        sim::PassabilityCache cache;
+        cache.rebuild(terrain, rules);
+        for (const Border& border : result.plan.borders) {
+            for (const Opening& opening : border.openings) {
+                const Crossing& crossing = opening.crossing;
+                const bool ford = !crossing.bridge;
+                if (crossing.water == 0 || (!ford && crossing.lastLine - crossing.firstLine != kNarrowest)) {
+                    continue;
+                }
+                ++(ford ? fords : bridges);
+                CAPTURE(ford, crossing.northSouth, crossing.firstLine, crossing.from, crossing.to);
+                const auto tile = [&](std::int32_t line, std::int32_t along) {
+                    return crossing.northSouth ? sim::TilePos{line, along} : sim::TilePos{along, line};
+                };
+                const sim::TilePos low = tile(crossing.firstLine - kMargin, crossing.from - 1 - kMargin);
+                const sim::TilePos high = tile(crossing.lastLine - 1 + kMargin, crossing.to + kMargin);
+                // The tiles over the water, and one more to each side, where the rounded ends of the
+                // stream may leave dry ground that is walked as part of a ford.
+                const auto deck = [&](sim::TilePos at) {
+                    const std::int32_t line = crossing.northSouth ? at.x : at.y;
+                    const std::int32_t along = crossing.northSouth ? at.y : at.x;
+                    return line >= crossing.firstLine - 1 && line <= crossing.lastLine &&
+                           along >= crossing.from && along < crossing.to;
+                };
+                // The tiles walked to from `start` within the window.
+                const auto walked = [&](sim::TilePos start, bool overDeck) {
+                    std::vector<sim::TilePos> found{start};
+                    for (std::size_t next = 0; next < found.size(); ++next) {
+                        const sim::TilePos here = found[next];
+                        for (std::int32_t dy = -1; dy <= 1; ++dy) {
+                            for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                                const sim::TilePos to{here.x + dx, here.y + dy};
+                                if (to.x < low.x || to.y < low.y || to.x > high.x || to.y > high.y ||
+                                    !terrain.containsTile(to.x, to.y) || (!overDeck && deck(to)) ||
+                                    !cache.passable(to.x, to.y, sim::Passability::Walk) ||
+                                    !cache.canStepDiagonal(here, to) ||
+                                    std::ranges::find(found, to) != found.end()) {
+                                    continue;
+                                }
+                                found.push_back(to);
+                            }
+                        }
+                    }
+                    return found;
+                };
+                const auto holds = [](const std::vector<sim::TilePos>& tiles, sim::TilePos at) {
+                    return std::ranges::find(tiles, at) != tiles.end();
+                };
+                const sim::TilePos near = tile(crossing.firstLine, crossing.from - 1);
+                const sim::TilePos far = tile(crossing.firstLine, crossing.to);
+                REQUIRE(cache.passable(near.x, near.y, sim::Passability::Walk));
+                REQUIRE(cache.passable(far.x, far.y, sim::Passability::Walk));
+                CHECK(holds(walked(near, true), far));
+                if (!ford) {
+                    continue;
+                }
+                const std::vector<sim::TilePos> ofNear = walked(near, false);
+                const std::vector<sim::TilePos> ofFar = walked(far, false);
+                CHECK_FALSE(holds(ofNear, far));
+                // Whatever is stepped to off the ford belongs to one of its two banks.
+                for (const sim::TilePos on : walked(near, true)) {
+                    if (!deck(on)) {
+                        continue;
+                    }
+                    for (std::int32_t dy = -1; dy <= 1; ++dy) {
+                        for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                            const sim::TilePos off{on.x + dx, on.y + dy};
+                            if (terrain.containsTile(off.x, off.y) && !deck(off) &&
+                                cache.passable(off.x, off.y, sim::Passability::Walk) &&
+                                cache.canStepDiagonal(on, off)) {
+                                CAPTURE(off.x, off.y);
+                                CHECK((holds(ofNear, off) || holds(ofFar, off)));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    CHECK(fords > 0);
+    CHECK(bridges > 0);
+}
+
 TEST_CASE("Tiles have their transitions, woods one tree family, and trees stand clear of water and rock",
           "[mapgen]") {
     if (content::testing::gamePackDir().empty()) {
