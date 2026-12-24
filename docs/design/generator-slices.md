@@ -71,6 +71,11 @@ usable parts: massifs with ore in their slopes, composed coasts, masks fed to th
   builds.
 - Roads in the kinds the guiding idea names. The pattern book has no tag for roads: before they are drawn, collect good
   ones from hand-made maps into it, with width, edges and tiles of each kind.
+- Water changes along its course. Where a river widens it holds islets, of sand or of grass and reeds, off its middle and
+  unlike each other. It may run out into a shallow marsh of several winding arms that troops walk through: a wide natural
+  crossing without a bridge, planned as such next to bridges and fords.
+- A beach has pointed spits and stands close under a cliff, with the rock running down to the sand and a stray rock on a
+  spit; the shore across the water is of another kind.
 - A river may dry out before it reaches the water it was heading for: it splits into thin tongues in the sand, and its dry
   bed goes on as hollows along the same course down to the lake.
 - Bridges look used and grown over: the deck is dented unevenly and never one smooth slab, cobbles are broken by earth and
