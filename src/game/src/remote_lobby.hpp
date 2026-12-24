@@ -63,7 +63,7 @@ namespace kr::game {
         void send(const menu::LobbyRequest& request);
 
         // Lets this guest download maps. Without it canDownloadMap() stays false.
-        void enableMapDownloads(MapDownloadTarget target) { m_downloads = std::move(target); }
+        void enableMapDownloads(MapDownloadTarget target) { m_downloads.emplace(std::move(target)); }
 
         // True when a DownloadMap request would ask for the map: downloads are enabled, the host offers them,
         // the room's map is not held here, no download runs and the link is up.

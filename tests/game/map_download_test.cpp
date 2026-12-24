@@ -91,7 +91,9 @@ TEST_CASE("A guest downloads the host's map, again after a change of map, and ca
         game::LobbySession::kRoomPeer,
         net::encodeMessage(net::LobbyJoin{.name = "Guest", .flag = 0, .label = {}, .password = {}})));
     router.poll(0);
-    game::JoinedLink joined{.host = game::LobbySession::kRoomPeer, .self = kGuest};
+    game::JoinedLink joined;
+    joined.host = game::LobbySession::kRoomPeer;
+    joined.self = kGuest;
     for (const net::Received& received : link.second->poll()) {
         const auto message = net::decodeMessage(received.bytes);
         if (const auto* state = message ? std::get_if<net::LobbyStateMsg>(&*message) : nullptr) {
