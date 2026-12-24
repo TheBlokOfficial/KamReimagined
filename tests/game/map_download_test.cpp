@@ -71,6 +71,65 @@ namespace {
                 .languageChain = {"eng"}};
     }
 
+    // A room hosted in a game that sends the maps of `catalog`, and its guests over loopback, each without
+    // maps and installing into its own folder under `root`.
+    struct HostedRoom {
+        const content::MapCatalog& catalog;
+        fs::path root;
+        Tables tables;
+        // Before the session and the router, which refer to them.
+        std::vector<std::unique_ptr<net::Transport>> hostEnds;
+        game::LobbySession session;
+        host::PeerRouter router;
+        std::vector<std::unique_ptr<game::RemoteLobby>> guests;
+        std::uint64_t now = 0;
+
+        HostedRoom(const content::MapCatalog& maps, fs::path directory)
+            : catalog(maps), root(std::move(directory)),
+              session(catalog.maps(), "Location %d", 42, "Owner", 0, kr::testing::testRejoinKeys()),
+              router(session.room(), game::LobbySession::kOwnerPeer) {
+            session.room().acceptAnyBuild();
+            router.addLocal(session.roomEnd(), game::LobbySession::kOwnerPeer);
+            session.setRouted();
+            router.offerMapDownloads(
+                [this](std::string_view key) { return host::findLobbyMap(catalog.maps(), key); });
+        }
+
+        game::RemoteLobby& join(net::PeerId peer, const std::string& name) {
+            net::LoopbackPair link = net::makeLoopbackPair(game::LobbySession::kRoomPeer, peer);
+            REQUIRE(session.room().addPeer(*link.first, peer));
+            router.addLocal(*link.first, peer);
+            static_cast<void>(link.second->send(
+                game::LobbySession::kRoomPeer,
+                net::encodeMessage(net::LobbyJoin{.name = name, .flag = 0, .label = {}, .password = {}})));
+            router.poll(++now);
+            game::JoinedLink joined;
+            joined.host = game::LobbySession::kRoomPeer;
+            joined.self = peer;
+            for (const net::Received& received : link.second->poll()) {
+                const auto message = net::decodeMessage(received.bytes);
+                if (const auto* state = message ? std::get_if<net::LobbyStateMsg>(&*message) : nullptr) {
+                    joined.state = state->state;
+                }
+            }
+            REQUIRE(joined.state.mapsOffered);
+            joined.transport = std::move(link.second);
+            hostEnds.push_back(std::move(link.first));
+            guests.push_back(std::make_unique<game::RemoteLobby>(
+                std::move(joined), std::span<const content::MapEntry>{}, "Location %d",
+                [](const content::MapEntry& map) { return content::mapContentHash(map); }));
+            guests.back()->enableMapDownloads(downloadTarget(tables, root / name));
+            return *guests.back();
+        }
+
+        void frame() {
+            router.poll(++now);
+            static_cast<void>(session.poll());
+            for (const auto& guest : guests) {
+                static_cast<void>(guest->poll());
+            }
+        }
+    };
     // A guest without maps whose host is the test itself, which says exactly what arrives and when.
     struct ScriptedHost {
         net::LoopbackPair link = net::makeLoopbackPair(game::LobbySession::kRoomPeer, kGuest);
@@ -125,43 +184,14 @@ TEST_CASE("A guest downloads the host's map, again after a change of map, and ca
     const std::string meadow = named.name;
     CHECK(meadow == "\xC5\x81\xC4\x85ka");
 
-    game::LobbySession session(catalog.maps(), "Location %d", 42, "Owner", 0, kr::testing::testRejoinKeys());
+    HostedRoom hosted(catalog, root);
+    game::RemoteLobby& guest = hosted.join(kGuest, "Guest");
+    game::LobbySession& session = hosted.session;
     host::LobbyRoom& room = session.room();
-    room.acceptAnyBuild();
-    net::LoopbackPair link = net::makeLoopbackPair(game::LobbySession::kRoomPeer, kGuest);
-    host::PeerRouter router(room, game::LobbySession::kOwnerPeer);
-    router.addLocal(session.roomEnd(), game::LobbySession::kOwnerPeer);
-    session.setRouted();
-    router.offerMapDownloads([&](std::string_view key) { return host::findLobbyMap(catalog.maps(), key); });
-    REQUIRE(room.addPeer(*link.first, kGuest));
-    router.addLocal(*link.first, kGuest);
-    static_cast<void>(link.second->send(
-        game::LobbySession::kRoomPeer,
-        net::encodeMessage(net::LobbyJoin{.name = "Guest", .flag = 0, .label = {}, .password = {}})));
-    router.poll(0);
-    game::JoinedLink joined;
-    joined.host = game::LobbySession::kRoomPeer;
-    joined.self = kGuest;
-    for (const net::Received& received : link.second->poll()) {
-        const auto message = net::decodeMessage(received.bytes);
-        if (const auto* state = message ? std::get_if<net::LobbyStateMsg>(&*message) : nullptr) {
-            joined.state = state->state;
-        }
-    }
-    REQUIRE(joined.state.mapsOffered);
-    joined.transport = std::move(link.second);
-
-    const Tables tables;
-    game::RemoteLobby guest(std::move(joined), {}, "Location %d",
-                            [](const content::MapEntry& map) { return content::mapContentHash(map); });
-    guest.enableMapDownloads(downloadTarget(tables, root / "downloads"));
-
-    std::uint64_t now = 0;
-    const auto frame = [&] {
-        router.poll(++now);
-        static_cast<void>(session.poll());
-        static_cast<void>(guest.poll());
-    };
+    host::PeerRouter& router = hosted.router;
+    const Tables& tables = hosted.tables;
+    std::uint64_t& now = hosted.now;
+    const auto frame = [&] { hosted.frame(); };
     const auto download = [&] {
         guest.send(pageRequest(menu::LobbyRequest::Kind::DownloadMap));
         for (int i = 0; i < 100 && guest.mapDownload().status != game::MapDownloadStatus::Done; ++i) {
@@ -197,7 +227,7 @@ TEST_CASE("A guest downloads the host's map, again after a change of map, and ca
     }
     CHECK(guest.mapDownload().status == game::MapDownloadStatus::Aborted);
     CHECK(room.state().slots[1].mapBytesDone == 0);
-    CHECK_FALSE(fs::exists(root / "downloads"));
+    CHECK_FALSE(fs::exists(root / "Guest"));
     CHECK(guest.players().mapDownload == menu::MapDownloadView::Button);
     CHECK_FALSE(guest.takeInstalled());
 
@@ -280,4 +310,34 @@ TEST_CASE("A guest whose host goes silent gets the download button back", "[game
     host.guest->expireDownload(40'000 + net::kMapStallMs);
     CHECK(host.guest->mapDownload().status == game::MapDownloadStatus::Failed);
     CHECK(host.guest->players().mapDownload == menu::MapDownloadView::Button);
+}
+
+TEST_CASE("Guests download at once, and one that leaves does not hold up the other", "[game][lobby]") {
+    const fs::path root = fs::temp_directory_path() / "kr_map_download_two_test";
+    fs::remove_all(root);
+    writeMap(root / "host", u8"Meadow", 300'000);
+    const content::MapCatalog catalog =
+        content::MapCatalog::scan(root / "host", std::vector<std::string>{"eng"});
+
+    HostedRoom hosted(catalog, root);
+    game::RemoteLobby& first = hosted.join(kGuest, "First");
+    game::RemoteLobby& second = hosted.join(kGuest + 1, "Second");
+    hosted.session.send(pageRequest(menu::LobbyRequest::Kind::SetMap, "Meadow"));
+    hosted.frame();
+    first.send(pageRequest(menu::LobbyRequest::Kind::DownloadMap));
+    second.send(pageRequest(menu::LobbyRequest::Kind::DownloadMap));
+    hosted.frame();
+    hosted.frame();
+    REQUIRE(first.mapDownload().status == game::MapDownloadStatus::Receiving);
+    REQUIRE(second.mapDownload().status == game::MapDownloadStatus::Receiving);
+
+    second.leave();
+    for (int i = 0; i < 100 && first.mapDownload().status != game::MapDownloadStatus::Done; ++i) {
+        hosted.frame();
+    }
+    CHECK(first.mapDownload().status == game::MapDownloadStatus::Done);
+    CHECK(second.mapDownload().status == game::MapDownloadStatus::Aborted);
+    CHECK_FALSE(fs::exists(root / "Second"));
+    CHECK_FALSE(fs::exists(root / "First" / ".incoming"));
+    fs::remove_all(root);
 }
