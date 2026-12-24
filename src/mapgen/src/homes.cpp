@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <iterator>
 #include <queue>
+#include <set>
 
 namespace kr::mapgen::detail {
 
@@ -23,6 +24,8 @@ namespace kr::mapgen::detail {
         // stage is left out: it is solid black and reads as a square cut out of the ground.
         constexpr std::array<std::size_t, 3> kCoalShares{21, 43, 70};
         constexpr std::int32_t kStoneRagged = 14; // tenths of a vertex an outcrop's outline may stray
+        constexpr std::int32_t kLongestRun = 3;   // tiles of an outcrop's outline in one straight line
+        constexpr std::int32_t kBareGap = 2;      // vertices an outcrop keeps from the coal's earth
         constexpr std::int32_t kStrayPercent = 2; // of a field's coal, in lone tiles beside it
         constexpr std::int32_t kMaxFields = 4;    // of coal per player
         constexpr std::int32_t kSeedsTried = 8;   // per coal field, before the roomiest is taken
@@ -150,9 +153,12 @@ namespace kr::mapgen::detail {
                 const std::int32_t hx = m_plan.homes[at(player)].x / kSub;
                 const std::int32_t hy = m_plan.homes[at(player)].y / kSub;
 
-                Patch best;
+                std::vector<std::int32_t> best; // tiles
+                // Tiles short of the amount, then how far the outline is from broken up.
+                std::pair<std::int32_t, std::int32_t> flaw{tiles + 1, 0};
+                bool roomy = false; // some seed had room for the whole amount
                 // A cramped start takes a narrower gap rather than less stone, but never none.
-                for (m_apart = 3; m_apart > 0 && best.tiles.size() < at(tiles); --m_apart) {
+                for (m_apart = 3; m_apart > 0 && !roomy; --m_apart) {
                     std::vector<std::pair<std::int32_t, std::int32_t>> seeds; // penalty, vertex
                     for (std::int32_t draw = 0; draw < 4000 && seeds.size() < 40; ++draw) {
                         const std::int32_t dx = random.signedRange(reach);
@@ -177,16 +183,26 @@ namespace kr::mapgen::detail {
 
                     for (const auto& [penalty, seed] : seeds) {
                         Patch grown = growStone(player, seed, tiles, random);
-                        if (grown.tiles.size() > best.tiles.size()) {
-                            best = std::move(grown);
+                        if (grown.tiles.empty()) {
+                            continue;
                         }
-                        if (best.tiles.size() >= at(tiles)) {
+                        roomy = roomy || grown.tiles.size() >= at(tiles);
+                        grown.tiles.resize(std::min(grown.tiles.size(), at(tiles)));
+                        std::vector<std::int32_t> shaped = shapeStone(player, grown.tiles, tiles, random);
+                        const std::pair value{std::max(tiles - static_cast<std::int32_t>(shaped.size()), 0),
+                                              straightness(Tiles(shaped.begin(), shaped.end()))};
+                        if (value < flaw) {
+                            flaw = value;
+                            best = std::move(shaped);
+                        }
+                        // Ground too narrow to break the outline on is left for another seed.
+                        if (roomy && flaw == std::pair{0, 0}) {
                             break;
                         }
                     }
                 }
-                if (!best.tiles.empty()) {
-                    layStone(best, tiles, random);
+                if (!best.empty()) {
+                    layStone(best, random);
                 }
             }
 
@@ -426,12 +442,27 @@ namespace kr::mapgen::detail {
                         }
                     }
                 }
-                // An outcrop on the coal's earth would stand between the coal and its mountain.
-                if (m_masks.bare.at(x, y) != 0 ||
+                // An outcrop on the coal's earth would stand between the coal and its mountain, and stone
+                // lies in grass, which needs room between it and that earth or a bank.
+                if (maskWithin(m_masks.bare, x, y, kBareGap, 1) ||
+                    maskWithin(m_masks.barrier, x, y, m_context.numbers.stone.bankGap - 1, kWater) ||
                     clearance(x, y) < 22 + (m_shape.sample(x, y).toInt() - 128) * 28 / 128) {
                     return false;
                 }
                 return apart(x, y) && openSouth(x, y) && !inCore(x, y);
+            }
+
+            // Whether the mask holds `value` at a vertex up to `reach` rows and columns from (x, y).
+            [[nodiscard]] static bool maskWithin(const VertexMask& mask, std::int32_t x, std::int32_t y,
+                                                 std::int32_t reach, std::uint8_t value) {
+                for (std::int32_t dy = -reach; dy <= reach; ++dy) {
+                    for (std::int32_t dx = -reach; dx <= reach; ++dx) {
+                        if (mask.contains(x + dx, y + dy) && mask.at(x + dx, y + dy) == value) {
+                            return true;
+                        }
+                    }
+                }
+                return false;
             }
 
             // Whether no coal and no rock but stone lies within m_apart vertices, so that an outcrop
@@ -755,12 +786,14 @@ namespace kr::mapgen::detail {
                            std::max(0, 90 - clearance(x, y)) / 2;
                 };
                 return grow(
-                    seed, tiles,
-                    [&](std::int32_t x, std::int32_t y) {
-                        return free(x, y) && distance(x - m_plan.homes[at(player)].x / kSub,
-                                                      y - m_plan.homes[at(player)].y / kSub) < kNearby - 1;
-                    },
+                    seed, tiles, [&](std::int32_t x, std::int32_t y) { return stoneFree(player, x, y); },
                     price);
+            }
+
+            // Whether the player's outcrop may take the vertex.
+            [[nodiscard]] bool stoneFree(std::int32_t player, std::int32_t x, std::int32_t y) const {
+                const Point home = m_plan.homes[at(player)];
+                return free(x, y) && distance(x - home.x / kSub, y - home.y / kSub) < kNearby - 1;
             }
 
             // Takes the vertices `admits` allows from `seed` outwards, the lowest `price` first, until they
@@ -802,26 +835,234 @@ namespace kr::mapgen::detail {
                 return patch;
             }
 
+            using Tiles = std::set<std::int32_t>; // ordered, so that draws over them repeat
+
+            // Tiles of an outline in one straight line, all with the ground on the same side.
+            struct Run {
+                std::int32_t x = 0; // the first tile
+                std::int32_t y = 0;
+                std::int32_t dx = 0; // towards the ground
+                std::int32_t dy = 0;
+                std::int32_t length = 0;
+            };
+
+            [[nodiscard]] bool holds(const Tiles& tiles, std::int32_t x, std::int32_t y) const {
+                return x >= 0 && y >= 0 && x < m_context.size && y < m_context.size &&
+                       tiles.contains(y * m_context.size + x);
+            }
+
+            [[nodiscard]] std::set<std::int32_t> cornersOf(const Tiles& tiles) const {
+                std::set<std::int32_t> vertices;
+                for (const std::int32_t tile : tiles) {
+                    const std::int32_t x = tile % m_context.size;
+                    const std::int32_t y = tile / m_context.size;
+                    for (std::int32_t vy = y; vy <= y + 1; ++vy) {
+                        for (std::int32_t vx = x; vx <= x + 1; ++vx) {
+                            vertices.insert(static_cast<std::int32_t>(cell(m_side, vx, vy)));
+                        }
+                    }
+                }
+                return vertices;
+            }
+
+            // Every tile that is rock all over once the corners of `tiles` are: each of them needs stone.
+            [[nodiscard]] Tiles closed(const Tiles& tiles) const {
+                const std::set<std::int32_t> vertices = cornersOf(tiles);
+                Tiles all;
+                for (const std::int32_t vertex : vertices) {
+                    if (vertex % m_side < m_context.size && vertices.contains(vertex + 1) &&
+                        vertices.contains(vertex + m_side) && vertices.contains(vertex + m_side + 1)) {
+                        all.insert(vertex / m_side * m_context.size + vertex % m_side);
+                    }
+                }
+                return all;
+            }
+
+            // The runs of the outline longer than kLongestRun.
+            [[nodiscard]] std::vector<Run> longRuns(const Tiles& tiles) const {
+                std::vector<Run> runs;
+                for (const auto& [dx, dy] :
+                     {std::pair{0, -1}, std::pair{0, 1}, std::pair{-1, 0}, std::pair{1, 0}}) {
+                    const std::int32_t ax = dy != 0 ? 1 : 0;
+                    const std::int32_t ay = 1 - ax;
+                    const auto edge = [&](std::int32_t x, std::int32_t y) {
+                        return holds(tiles, x, y) && !holds(tiles, x + dx, y + dy);
+                    };
+                    for (const std::int32_t tile : tiles) {
+                        const std::int32_t x = tile % m_context.size;
+                        const std::int32_t y = tile / m_context.size;
+                        if (!edge(x, y) || edge(x - ax, y - ay)) {
+                            continue;
+                        }
+                        std::int32_t length = 1;
+                        while (edge(x + length * ax, y + length * ay)) {
+                            ++length;
+                        }
+                        if (length > kLongestRun) {
+                            runs.push_back({x, y, dx, dy, length});
+                        }
+                    }
+                }
+                return runs;
+            }
+
+            // Tiles by which the lines of the outline are too long, 0 when it is broken up.
+            [[nodiscard]] std::int32_t straightness(const Tiles& tiles) const {
+                std::int32_t over = 0;
+                for (const Run& run : longRuns(tiles)) {
+                    over += run.length - kLongestRun;
+                }
+                return over;
+            }
+
+            // The most tiles of `tiles` that join along their sides.
+            [[nodiscard]] Tiles largestPiece(const Tiles& tiles) const {
+                Tiles largest;
+                Tiles seen;
+                for (const std::int32_t first : tiles) {
+                    if (!seen.insert(first).second) {
+                        continue;
+                    }
+                    Tiles piece{first};
+                    std::vector<std::int32_t> open{first};
+                    while (!open.empty()) {
+                        const std::int32_t x = open.back() % m_context.size;
+                        const std::int32_t y = open.back() / m_context.size;
+                        open.pop_back();
+                        for (const auto& [dx, dy] :
+                             {std::pair{1, 0}, std::pair{-1, 0}, std::pair{0, 1}, std::pair{0, -1}}) {
+                            const std::int32_t next = (y + dy) * m_context.size + x + dx;
+                            if (holds(tiles, x + dx, y + dy) && seen.insert(next).second) {
+                                piece.insert(next);
+                                open.push_back(next);
+                            }
+                        }
+                    }
+                    if (piece.size() > largest.size()) {
+                        largest = std::move(piece);
+                    }
+                }
+                return largest;
+            }
+
+            // Breaks the straight lines of an outcrop's outline by pushing single tiles out of them or
+            // notching them, and holds its size at `wanted` tiles as far as the room allows. A straight
+            // edge of whole tiles of rock reads as a square cut out of the ground.
+            [[nodiscard]] std::vector<std::int32_t> shapeStone(std::int32_t player,
+                                                               const std::vector<std::int32_t>& patch,
+                                                               std::int32_t wanted,
+                                                               core::RandomStream& random) const {
+                const std::int32_t size = m_context.size;
+                Tiles stone = closed(Tiles(patch.begin(), patch.end()));
+                const auto start = static_cast<std::int32_t>(stone.size());
+                // How far the outline is from broken up, then how far the outcrop is from its size.
+                const auto score = [&](const Tiles& tiles) {
+                    return std::pair{straightness(tiles),
+                                     std::abs(static_cast<std::int32_t>(tiles.size()) - wanted)};
+                };
+                for (;;) {
+                    auto best = score(stone);
+                    Tiles next;
+                    std::int32_t ties = 0;
+                    const auto offer = [&](Tiles tiles) {
+                        const auto value = score(tiles);
+                        if (value < best) {
+                            best = value;
+                            ties = 1;
+                            next = std::move(tiles);
+                        } else if (ties > 0 && value == best && random.below(++ties) == 0) {
+                            next = std::move(tiles);
+                        }
+                    };
+                    const std::set<std::int32_t> taken = cornersOf(stone);
+                    const auto bump = [&](std::int32_t x, std::int32_t y) {
+                        if (x < 0 || y < 0 || x >= size || y >= size || holds(stone, x, y)) {
+                            return;
+                        }
+                        Tiles grown = stone;
+                        grown.insert(y * size + x);
+                        grown = closed(grown);
+                        const bool room = std::ranges::all_of(cornersOf(grown), [&](std::int32_t vertex) {
+                            return taken.contains(vertex) ||
+                                   stoneFree(player, vertex % m_side, vertex / m_side);
+                        });
+                        if (room) {
+                            offer(std::move(grown));
+                        }
+                    };
+                    const auto notch = [&](std::int32_t x, std::int32_t y) {
+                        Tiles rest = stone;
+                        for (std::int32_t ty = y - 1; ty <= y; ++ty) {
+                            for (std::int32_t tx = x - 1; tx <= x; ++tx) {
+                                if (holds(stone, tx, ty)) {
+                                    rest.erase(ty * size + tx);
+                                }
+                            }
+                        }
+                        // A neck one tile wide can only be cut off, and the rest grows back elsewhere.
+                        rest = largestPiece(closed(rest));
+                        if (static_cast<std::int32_t>(rest.size()) >= wanted * 4 / 5) {
+                            offer(std::move(rest));
+                        }
+                    };
+
+                    for (const Run& run : longRuns(stone)) {
+                        const std::int32_t ax = run.dy != 0 ? 1 : 0;
+                        for (std::int32_t k = 0; k < run.length; ++k) {
+                            const std::int32_t x = run.x + k * ax;
+                            const std::int32_t y = run.y + k * (1 - ax);
+                            bump(x + run.dx, y + run.dy);
+                            if (k > 0) {
+                                // The vertex this tile and the one before it share on the outline.
+                                notch(x + (run.dx > 0 ? 1 : 0), y + (run.dy > 0 ? 1 : 0));
+                            }
+                        }
+                    }
+                    // Where no line can be broken, only the size is left to set right.
+                    const auto count = static_cast<std::int32_t>(stone.size());
+                    if (ties == 0 && count < wanted) {
+                        for (const std::int32_t tile : stone) {
+                            bump(tile % size + 1, tile / size);
+                            bump(tile % size - 1, tile / size);
+                            bump(tile % size, tile / size + 1);
+                            bump(tile % size, tile / size - 1);
+                        }
+                    } else if (ties == 0 && count > wanted) {
+                        for (const std::int32_t vertex : taken) {
+                            notch(vertex % m_side, vertex / m_side);
+                        }
+                    }
+                    if (ties == 0) {
+                        break;
+                    }
+                    stone = std::move(next);
+                }
+                // A start is held to nearly its full stone, which comes before the shape of the outline.
+                if (static_cast<std::int32_t>(stone.size()) < std::min(wanted, start) * 19 / 20) {
+                    return patch;
+                }
+                return {stone.begin(), stone.end()};
+            }
+
             // Only the corners of tiles that hold stone turn to rock. Digging uncovers ground at the corners
             // of spent tiles alone, so a rock vertex beside them would never clear and would keep the
             // tiles round it closed to stonemasons.
-            void layStone(const Patch& patch, std::int32_t tiles, core::RandomStream& random) {
-                const std::size_t count = std::min(patch.tiles.size(), at(tiles));
-                // The fullest tiles lie towards the seed, each a few places astray, so that full and thinner
-                // rock mingle instead of meeting along a step. Every amount keeps its number of tiles.
-                std::vector<std::pair<std::int32_t, std::int32_t>> order; // place from the seed, tile
-                order.reserve(count);
-                for (std::size_t i = 0; i < count; ++i) {
-                    order.emplace_back(static_cast<std::int32_t>(i) +
-                                           random.signedRange(static_cast<std::int32_t>(count / 4)),
-                                       patch.tiles[i]);
+            void layStone(const std::vector<std::int32_t>& tiles, core::RandomStream& random) {
+                // Every outcrop holds the same share of each stage, mixed all through: the pictures of the
+                // stages differ in brightness, so tiles of one stage lying together show as square steps.
+                const std::size_t count = tiles.size();
+                std::vector<std::int32_t> stages;
+                for (std::int32_t stage = 1; stage <= 4; ++stage) {
+                    const std::size_t share = at(m_context.numbers.stone.stageShares[at(stage - 1)]);
+                    stages.insert(stages.end(), (count * share + 50) / 100, stage);
                 }
-                std::stable_sort(order.begin(), order.end(),
-                                 [](const auto& a, const auto& b) { return a.first < b.first; });
+                stages.resize(count, 5);
+                for (std::size_t i = count; i > 1; --i) {
+                    std::swap(stages[i - 1], stages[at(random.below(static_cast<std::int32_t>(i)))]);
+                }
                 for (std::size_t i = 0; i < count; ++i) {
-                    const std::int32_t tile = order[i].second;
-                    const std::int32_t stage = i * 3 < count ? 5 : (i * 3 < count * 2 ? 4 : 3);
-                    setDeposit(tile, DepositResource::Stone, stage);
+                    const std::int32_t tile = tiles[i];
+                    setDeposit(tile, DepositResource::Stone, stages[i]);
                     const std::int32_t x = tile % m_context.size;
                     const std::int32_t y = tile / m_context.size;
                     for (std::int32_t vy = y; vy <= y + 1; ++vy) {

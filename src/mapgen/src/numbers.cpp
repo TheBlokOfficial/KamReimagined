@@ -150,6 +150,17 @@ namespace kr::mapgen {
         if (n.coal.maxWalk < 11 || n.coal.fieldWeights == std::array<std::int32_t, 3>{}) {
             read.fail("coal");
         }
+        const data::JsonValue stone = deposits.find("stone");
+        n.stone.bankGap = read.member(stone, "bankGap");
+        const auto shares = stone.find("stageShares").elements();
+        std::int64_t whole = 0;
+        for (std::size_t i = 0; i < n.stone.stageShares.size() && i < shares.size(); ++i) {
+            n.stone.stageShares[i] = read.number(shares[i], "stageShares");
+            whole += n.stone.stageShares[i];
+        }
+        if (shares.size() != n.stone.stageShares.size() || whole != 100) {
+            read.fail("stageShares");
+        }
         n.relief.stoneLift = triple(relief, "stoneLift");
         n.relief.stoneNoise = read.member(relief, "stoneNoise");
         const data::JsonValue folds = root.find("folds");
