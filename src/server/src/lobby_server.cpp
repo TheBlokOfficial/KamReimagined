@@ -35,22 +35,7 @@ namespace kr::server {
             return (high << 32U) | device();
         }
 
-        // A log value in quotes, `"` and `\` escaped, control bytes as \xNN, so one line stays one line.
-        std::string logValue(std::string_view text) {
-            std::string out = "\"";
-            for (const char c : text) {
-                if (c == '"' || c == '\\') {
-                    out += '\\';
-                    out += c;
-                } else if (static_cast<unsigned char>(c) < 0x20) {
-                    out += std::format("\\x{:02x}", static_cast<unsigned>(static_cast<unsigned char>(c)));
-                } else {
-                    out += c;
-                }
-            }
-            out += '"';
-            return out;
-        }
+        using host::logValue;
 
         std::string_view reasonName(net::DisconnectReason reason) {
             switch (reason) {

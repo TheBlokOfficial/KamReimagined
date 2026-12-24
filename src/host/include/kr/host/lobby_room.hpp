@@ -87,6 +87,24 @@ namespace kr::host {
     // The match's Host then takes the remote peers over (handOver). The room is outside the sim and is
     // deterministic for the same `entropy`, lookup answers, delay answers and messages in the same order.
     //
+    // Why a join did not seat the peer. InvalidName is a name that is empty, too long or not plain text.
+    enum class JoinRefusal : std::uint8_t {
+        WrongVersion,
+        DataFiles,
+        RoomFull,
+        NameTaken,
+        PasswordRequired,
+        WrongPassword,
+        InvalidName
+    };
+
+    // A refused join, for the caller's log.
+    struct RefusedJoin {
+        net::PeerId peer = 0;
+        JoinRefusal reason = JoinRefusal::WrongVersion;
+        std::string name; // as the peer asked for it, unchecked: escape it before showing or logging
+    };
+
     // Rules: the owner's slot is always ready; a guest edits only his own row and only while not ready; a
     // guest is ready only with a map chosen and held; a location is Random or one of the map's human
     // locations that no other slot holds; a colour is 0 (random) or one that no other slot holds and the map
@@ -184,6 +202,12 @@ namespace kr::host {
 
         // The metadata of the chosen save, if in save mode.
         [[nodiscard]] const std::optional<LobbySave>& saveDescription() const noexcept { return m_save; }
+
+        // Takes the joins refused since the last call, oldest first. A peer that stays registered after a
+        // refusal (password, invalid name) is listed once per reason, however often it asks.
+        [[nodiscard]] std::vector<RefusedJoin> takeRefusedJoins() {
+            return std::exchange(m_refusedJoins, {});
+        }
 
         // Registers the peer `peer` of `transport`; it gets a slot by sending LobbyJoin. Peer ids are unique
         // across all transports. `transport` must outlive the room and the Host it is handed over to. Returns
@@ -291,6 +315,7 @@ namespace kr::host {
             std::uint64_t rejoinKey = 0;
             bool away = false;
             std::optional<std::uint64_t> lastPostMs;
+            std::uint32_t notedRefusals = 0; // one bit per JoinRefusal already listed
         };
 
         [[nodiscard]] const Peer* findPeer(net::PeerId id) const noexcept;
@@ -315,7 +340,8 @@ namespace kr::host {
         void keepPost(net::PeerId peer, const net::LobbyChatPost& post);
         void dropPeer(net::PeerId peer);
         void dropAndReport(net::PeerId peer, net::DisconnectReason reason);
-        void refuseJoin(net::PeerId peer, net::JoinRefusedReason reason);
+        void refuseJoin(net::PeerId peer, net::JoinRefusedReason reason, const std::string& name);
+        void noteRefusal(net::PeerId peer, JoinRefusal reason, const std::string& name);
         void unreadyGuests();
         // Makes `peer` the owner (none: the room has no owner); the new owner's slot is ready.
         void setOwner(std::optional<net::PeerId> peer);
@@ -338,6 +364,7 @@ namespace kr::host {
         bool m_keepPosts = false;
         std::vector<RelayedPost> m_relayedPosts;
         std::vector<DroppedPeer> m_dropped;
+        std::vector<RefusedJoin> m_refusedJoins;
         std::optional<JoinPolicy> m_policy;
         bool m_acceptAnyBuild = false;
         bool m_remoteOwner = false;

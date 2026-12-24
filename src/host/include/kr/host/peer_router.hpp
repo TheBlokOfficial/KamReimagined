@@ -10,6 +10,8 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace kr::core {
@@ -20,6 +22,10 @@ namespace kr::host {
 
     // Time in milliseconds for a new connection during a match to send Rejoin.
     inline constexpr std::uint64_t kRejoinAnswerMs = 8000;
+
+    // Text from a peer as a log value: in quotes, `"` and `\` escaped, control bytes as \xNN, so it stays
+    // on its line and cannot pass for another field.
+    [[nodiscard]] std::string logValue(std::string_view text);
 
     // Which column of the dispatch table the router follows: the lobby; a start, from the room's Start until
     // MatchBegin; the match, from MatchBegin until the room reopens.
@@ -70,7 +76,8 @@ namespace kr::host {
         // may promote another human. In Match, when the room hands its ownership on because the owner left,
         // the match's Host follows it (Host::setOwner). `entropy` gives the room its
         // entropy when an aborted start reopens it; without one, the clock reading of that poll() is used.
-        // `log` receives rejoin progress errors if supplied and must outlive the router.
+        // `log` receives refused joins (`event=join_refused`) and rejoin progress errors if supplied and
+        // must outlive the router.
         explicit PeerRouter(LobbyRoom& room, std::optional<net::PeerId> local = std::nullopt,
                             std::function<std::uint64_t()> entropy = {}, core::Logger* log = nullptr);
         ~PeerRouter();

@@ -170,8 +170,12 @@ namespace kr::host {
         if (findPeer(peer) != nullptr || std::ranges::find(m_banned, peer) != m_banned.end()) {
             return false;
         }
-        m_peers.push_back(
-            {.transport = &transport, .id = peer, .rejoinKey = 0, .away = false, .lastPostMs = {}});
+        m_peers.push_back({.transport = &transport,
+                           .id = peer,
+                           .rejoinKey = 0,
+                           .away = false,
+                           .lastPostMs = {},
+                           .notedRefusals = 0});
         return true;
     }
 
@@ -294,34 +298,41 @@ namespace kr::host {
 
     bool LobbyRoom::join(net::PeerId peer, const net::LobbyJoin& joining) {
         // A name is drawn inside a colour tag and joined into chat lines with `|`, so it must be plain text.
-        if (rowOf(peer) || joining.name.empty() || joining.name.size() > net::kMaxLobbyText ||
+        if (rowOf(peer)) {
+            return false;
+        }
+        if (joining.name.empty() || joining.name.size() > net::kMaxLobbyText ||
             joining.name.find('|') != std::string::npos || !net::validLanText(joining.name)) {
+            noteRefusal(peer, JoinRefusal::InvalidName, joining.name);
             return false;
         }
         if (peer != m_owner && !m_password.empty() && joining.password != m_password) {
+            noteRefusal(peer,
+                        joining.password.empty() ? JoinRefusal::PasswordRequired : JoinRefusal::WrongPassword,
+                        joining.name);
             send(peer, net::PasswordRequired{});
             return false;
         }
         const bool checkBuild = peer != m_owner || m_remoteOwner;
         if (!m_policy && !m_acceptAnyBuild && checkBuild) {
-            refuseJoin(peer, net::JoinRefusedReason::WrongVersion);
+            refuseJoin(peer, net::JoinRefusedReason::WrongVersion, joining.name);
             return false;
         }
         if (m_policy && checkBuild) {
             if (joining.label != m_policy->label ||
                 (m_policy->playerBuild &&
                  (labelUntrusted(m_policy->label) || labelUntrusted(joining.label)))) {
-                refuseJoin(peer, net::JoinRefusedReason::WrongVersion);
+                refuseJoin(peer, net::JoinRefusedReason::WrongVersion, joining.name);
                 return false;
             }
             if (joining.rulesFingerprint != m_policy->rulesFingerprint) {
-                refuseJoin(peer, net::JoinRefusedReason::DataFiles);
+                refuseJoin(peer, net::JoinRefusedReason::DataFiles, joining.name);
                 return false;
             }
         }
         const auto open = std::ranges::find(m_state.slots, LobbySlotKind::Open, &LobbySlotState::kind);
         if (open == m_state.slots.end() || m_joinOrder.size() >= m_playerLimit) {
-            refuseJoin(peer, net::JoinRefusedReason::RoomFull);
+            refuseJoin(peer, net::JoinRefusedReason::RoomFull, joining.name);
             return false;
         }
         const auto taken = [this](std::string_view name) {
@@ -336,7 +347,7 @@ namespace kr::host {
             name = joining.name + " " + std::to_string(number);
         }
         if (taken(name)) {
-            refuseJoin(peer, net::JoinRefusedReason::NameTaken);
+            refuseJoin(peer, net::JoinRefusedReason::NameTaken, joining.name);
             return false;
         }
         *open = LobbySlotState{.kind = LobbySlotKind::Human,
@@ -885,7 +896,30 @@ namespace kr::host {
         dropPeer(peer);
     }
 
-    void LobbyRoom::refuseJoin(net::PeerId peer, net::JoinRefusedReason reason) {
+    void LobbyRoom::noteRefusal(net::PeerId peer, JoinRefusal reason, const std::string& name) {
+        Peer& member = *std::ranges::find(m_peers, peer, &Peer::id);
+        const std::uint32_t bit = 1U << static_cast<unsigned>(reason);
+        if ((member.notedRefusals & bit) == 0) {
+            member.notedRefusals |= bit;
+            m_refusedJoins.push_back({.peer = peer, .reason = reason, .name = name});
+        }
+    }
+
+    void LobbyRoom::refuseJoin(net::PeerId peer, net::JoinRefusedReason reason, const std::string& name) {
+        constexpr auto logged = [](net::JoinRefusedReason wire) {
+            switch (wire) {
+            case net::JoinRefusedReason::DataFiles:
+                return JoinRefusal::DataFiles;
+            case net::JoinRefusedReason::RoomFull:
+                return JoinRefusal::RoomFull;
+            case net::JoinRefusedReason::NameTaken:
+                return JoinRefusal::NameTaken;
+            case net::JoinRefusedReason::WrongVersion:
+                break;
+            }
+            return JoinRefusal::WrongVersion;
+        };
+        noteRefusal(peer, logged(reason), name);
         send(peer,
              net::JoinRefused{.reason = reason, .hostLabel = m_policy ? m_policy->label : std::string{}});
         dropAndReport(peer, net::DisconnectReason::Closed);
