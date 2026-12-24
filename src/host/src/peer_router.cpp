@@ -4,13 +4,51 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <format>
 #include <span>
 #include <utility>
 #include <variant>
 
 namespace kr::host {
 
+    std::string logValue(std::string_view text) {
+        std::string out = "\"";
+        for (const char c : text) {
+            const auto byte = static_cast<unsigned char>(c);
+            if (c == '"' || c == '\\') {
+                out += '\\';
+                out += c;
+            } else if (byte < 0x20 || byte == 0x7F) {
+                out += std::format("\\x{:02x}", static_cast<unsigned>(byte));
+            } else {
+                out += c;
+            }
+        }
+        out += '"';
+        return out;
+    }
+
     namespace {
+
+        std::string_view refusalName(JoinRefusal reason) {
+            switch (reason) {
+            case JoinRefusal::WrongVersion:
+                return "wrong_version";
+            case JoinRefusal::DataFiles:
+                return "data_files";
+            case JoinRefusal::RoomFull:
+                return "room_full";
+            case JoinRefusal::NameTaken:
+                return "name_taken";
+            case JoinRefusal::PasswordRequired:
+                return "password_required";
+            case JoinRefusal::WrongPassword:
+                return "wrong_password";
+            case JoinRefusal::InvalidName:
+                return "invalid_name";
+            }
+            return "unknown";
+        }
 
         constexpr std::uint64_t kPendingLimitMs = 60000;
         constexpr std::uint64_t kMatchRttWarmupMs = 2000;
@@ -70,6 +108,12 @@ namespace kr::host {
         for (net::Transport* transport : m_endpoints) {
             for (const net::Received& received : transport->poll()) {
                 route(*transport, received);
+            }
+        }
+        for (const RefusedJoin& refused : m_room.takeRefusedJoins()) {
+            if (m_log != nullptr) {
+                m_log->log(core::LogLevel::Info, "event=join_refused peer={} reason={} name={}", refused.peer,
+                           refusalName(refused.reason), logValue(refused.name));
             }
         }
         for (const DroppedPeer& dropped : m_room.takeDropped()) {
@@ -458,9 +502,14 @@ namespace kr::host {
                 m_members.push_back({.transport = &transport, .id = received.from, .connectedMs = m_nowMs});
                 m_rtt.connected(received.from, m_nowMs);
             } else {
-                transport.disconnect(received.from, disconnectData(m_room.banned(received.from)
-                                                                       ? net::DisconnectReason::Banned
-                                                                       : net::DisconnectReason::Closed));
+                const bool banned = m_room.banned(received.from);
+                // No name yet: a banned peer is turned away before it can ask for one.
+                if (banned && m_log != nullptr) {
+                    m_log->log(core::LogLevel::Info, "event=join_refused peer={} reason=banned",
+                               received.from);
+                }
+                transport.disconnect(received.from, disconnectData(banned ? net::DisconnectReason::Banned
+                                                                          : net::DisconnectReason::Closed));
             }
             break;
         case net::ReceivedKind::Disconnected: {
@@ -489,7 +538,12 @@ namespace kr::host {
                     request != nullptr && (member->awaitingRejoin || m_phase != RouterPhase::Match)) {
                     rejoin(*member, *request);
                 } else if (member->awaitingRejoin) {
-                    if (std::holds_alternative<net::LobbyJoin>(*message)) {
+                    if (const auto* joining = std::get_if<net::LobbyJoin>(&*message)) {
+                        if (!member->closing && m_log != nullptr) {
+                            m_log->log(core::LogLevel::Info,
+                                       "event=join_refused peer={} reason=game_in_progress name={}",
+                                       received.from, logValue(joining->name));
+                        }
                         member->closing = true;
                         transport.disconnect(received.from,
                                              disconnectData(net::DisconnectReason::GameInProgress));
