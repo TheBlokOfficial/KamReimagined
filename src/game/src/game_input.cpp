@@ -70,8 +70,13 @@ namespace kr::game {
             return static_cast<std::uint8_t>(std::min(step, 100));
         }
 
-        // economy-g3-production.md O8: 1, right button or Alt 10, Shift times 100; the minus button negates.
+        // A click: 1, right button or Alt 10, Shift times 100; the minus button negates. The wheel: 1 per
+        // notch, Shift times 10.
         std::int16_t orderDelta(const HouseClick& click) {
+            if (click.wheel != 0) {
+                const std::int64_t turned = std::int64_t{click.wheel} * (click.shift ? 10 : 1);
+                return static_cast<std::int16_t>(std::clamp<std::int64_t>(turned, INT16_MIN, INT16_MAX));
+            }
             std::int16_t step = click.button == platform::MouseButton::Right || click.alt ? 10 : 1;
             if (click.shift) {
                 step = static_cast<std::int16_t>(step * 100);
@@ -635,7 +640,11 @@ namespace kr::game {
                 model->ownerName = handOwnerName(unit->owner, viewHand(), panel.texts());
             }
         }
-        panel.showGroup(model, seconds);
+        panel.showGroup(model, session.paused() ? 0.0F : seconds);
+        if (m_house != m_shownHouse) {
+            panel.cancelHeldRepeat(); // a held order button would go on ordering in the other house
+            m_shownHouse = m_house;
+        }
         std::optional<ui::HousePanelModel> houseModel;
         if (const sim::House* house = session.world().houses().get(m_house)) {
             houseModel = housePanelModel(session.world(), session.pendingQueue(), m_house, viewHand(),

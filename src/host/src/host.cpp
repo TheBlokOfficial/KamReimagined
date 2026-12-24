@@ -398,7 +398,7 @@ namespace kr::host {
             bool gate = true;
             if (source == PauseSource::Hold) {
                 gate = humanCount(nullptr) == 1;
-            } else if (source == PauseSource::Results) {
+            } else if (source == PauseSource::Results || source == PauseSource::Question) {
                 // Whether the owner still plays does not matter: a defeated owner reading statistics must
                 // not stop a player who is still fighting.
                 gate = humanCount(&world, peer) == 0;

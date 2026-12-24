@@ -34,3 +34,26 @@ exception for A / P up to 5000: bring them in line with K2b.
 
 **Models.** Kept out of git in `screenshots/generator/`: `owner-*` (`owner-baseline-present-generator.webp` is the present
 generator at its best, `owner-huge-massif-*` its fault), `pencil-*` sheets, `bridge-*`, `ford-*`.
+
+# Handover: backlog side work, map download
+
+Resume phrase: "backlog: pobieranie mapy".
+
+**Start with.** Finish slice T1 of [map-transfer.md](design/map-transfer.md) (B-136) on `feat/net-map-transfer`, one agent at a time:
+
+1. T1b: messages, sender and receiver, router, guest side, protocol 21, a "host offers maps" flag in the lobby state, the
+   end-to-end test.
+2. T1c: the lobby's button and bar, the map list noticing the new map. Then the full quick suite, merge, push.
+
+**In flight.** The branch holds only packing, unpacking and safe installing of a map; "Download" still does nothing. What is
+done and what remains: `docs/recon/map-transfer-recon/T1-handover.md` on that branch. An agent may have been cut off
+mid-task: look at `git status` and the log in `.claude/slots/slot1` before claiming the slot.
+
+**Next, mapped.** B-124 and B-125 ([diagnosis](recon/map-list-recon/diagnosis.md)), B-020
+([map](recon/panel-controls-recon/map.md)).
+
+**Open decisions.** B-139: import the 57 script-free multiplayer maps, which then ship in the package (recommended: yes).
+T4 of the map download: may a dedicated server keep a map sent by the room's owner (recommended: yes, with a quota and an off
+switch).
+
+**Not checked.** The start of the game without a black frame was not seen on screen.

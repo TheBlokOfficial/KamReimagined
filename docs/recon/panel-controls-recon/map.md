@@ -1,7 +1,7 @@
 # Panel controls slice map: B-080, B-020, B-111
 
 Made at `45a5f80d`. Read-only pass: nothing was built or run. Remake = `D:\Projekty\kam_remake_ref` (r16397),
-behaviour only. Supersedes the B-080 and B-020 sections of `../ui-pack-recon/map.md`.
+behaviour only.
 
 | Item | Read / write (lines) | Module files |
 |---|---|---|

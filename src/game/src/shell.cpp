@@ -494,10 +494,12 @@ namespace kr::game {
         bool screenshotWritten = false;
         for (;;) {
             if (m_window.shouldClose()) {
-                if (!m_stack.top().holdClose()) {
+                // A scripted run has nobody to answer a question.
+                if (!shouldPersistSettings(m_options) || !m_stack.top().holdClose()) {
                     break;
                 }
                 m_window.cancelClose();
+                m_window.requestAttention(); // a window closed from the task bar may show no question
             }
             if (!m_options.screenshotPath.empty() && m_options.maxFrames &&
                 frames + 1 == *m_options.maxFrames) {

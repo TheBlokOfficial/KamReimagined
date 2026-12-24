@@ -248,7 +248,7 @@ namespace kr::ui {
                                                     render::kNoUiSprite, m_page);
         }
         // A ware cell of the store, barracks or market page; the pages differ in the icon's place and in the
-        // triangles (none at the market). TKMButtonFlat: its bevel and 0x40 hover veil lie under the icon and
+        // triangles (none at the market). A flat button: its bevel and hover veil lie under the icon and
         // the counter.
         const auto addCell = [&tree, this](const Box& box, int iconX, int iconY, const Box& refused) {
             Cell cell;
@@ -259,7 +259,7 @@ namespace kr::ui {
             cell.label = tree.addLabel({0, box.height / 2 + 4, box.width, 14}, {}, FontId::Game, cell.panel,
                                        TextAlign::Center);
             if (refused.width > 0) {
-                // No hint, so clicks pass to the cell as through Remake's non-hitable image.
+                // No hint, so the triangle takes no pointer and clicks reach the cell under it.
                 cell.refused = tree.addImage(refused, iconOf(tree, kRefusedIcon), cell.panel);
                 cell.noTakeOut = tree.addImage(kNoTakeOutBox, iconOf(tree, kNoTakeOutIcon), cell.panel);
                 tree.control(cell.noTakeOut).visible = false; // the recruit cell never shows it
@@ -291,6 +291,11 @@ namespace kr::ui {
             tree.control(row.plus).text = "+";
             row.number = tree.addLabel(kOrderNumberBox, {}, FontId::Grey, row.panel, TextAlign::Center);
             row.ware = buildLine(tree, row.panel, kOrderWareBox);
+            for (const ControlId id : {row.minus, row.plus}) {
+                tree.control(id).repeats = true;
+                tree.control(id).wheels = true;
+            }
+            tree.control(row.ware.bevel).wheels = true;
         }
         m_costsCaption = tree.addLabel({}, {}, FontId::Grey, m_page, TextAlign::Center);
         tree.control(m_costsCaption).visible = false;
@@ -311,7 +316,7 @@ namespace kr::ui {
         for (std::size_t i = 0; i < m_cells.size(); ++i) {
             m_cells[i] = addCell(gridBox(kCellGrid, i), 0, -kCellIconLift, kRefusedBox);
         }
-        // The market page. Remake's frames are TKMShape outlines; the toolkit has no sprite for them.
+        // The market page. Its frames are drawn outlines: there is no sprite for them.
         const auto addMarketCell = [&addCell](const Box& box) { return addCell(box, 0, kMarketIconY, {}); };
         for (std::size_t i = 0; i < m_marketWares.size(); ++i) {
             const int column = static_cast<int>(i) % kMarketPerRow;
@@ -751,6 +756,16 @@ namespace kr::ui {
     std::optional<HousePanelAction> HousePanel::radioActionOf(const UiRadioChange& change) const {
         if (change.control == m_woodcutterRadio && change.index >= 0) {
             return HousePanelAction{HouseAction::WoodcutterMode, static_cast<std::uint8_t>(change.index)};
+        }
+        return std::nullopt;
+    }
+
+    std::optional<HousePanelAction> HousePanel::wheelActionOf(const UiWheel& wheel) const {
+        for (std::size_t slot = 0; slot < m_orders.size(); ++slot) {
+            const OrderRow& row = m_orders[slot];
+            if (wheel.control == row.minus || wheel.control == row.plus || wheel.control == row.ware.bevel) {
+                return HousePanelAction{HouseAction::OrderPlus, static_cast<std::uint8_t>(slot)};
+            }
         }
         return std::nullopt;
     }

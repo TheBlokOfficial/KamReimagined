@@ -6,7 +6,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 
 - **B-002** (2026-11-03) Known bug left open at phase 2 close, March stalls: troops wait behind their mates and stand still before moving off when going round a mountain.
   - Tests `march_column_pass` and `march_mountain_detour` (`knownBug`) pin the current behaviour, but their deadlines are shorter than infantry can walk even on an empty map: re-base both from a metrics run first (tests only, ~200/30). A real excess remains at the one-wide pass, cause unknown. [diagnosis](recon/group-movement-recon/b002-diagnosis.md)
-- **B-119** (2026-12-23) A fighting unit that gets a move order it ignores still plays the order-accepted sound; in Remake it keeps fighting too, but silently.
 
 - **B-084** (2026-12-10) Group movement slices deferred by the owner (work moves to phase 7 onward). Map: [mv2-map.md](recon/group-movement-recon/mv2-map.md).
   - MV2b2 (Sim, opus, 640/290): a group order starts by row from the front, one tick per row, not random ([ADR-0040](decisions/0040-group-movement-slot-claim-and-lanes.md) pt 2, owner 10.12). The row comes from the position at the order, the march direction rounded to 8 directions, one formation row is one start row (owner 10.12; add to ADR-0040 pt 2). The start peak is counted per row: the delay is saved (renamed `stormDelay`, save layout unchanged), with a save scenario at order tick +1, +2 and during the march; a unit already walking changes target at once.
@@ -16,7 +15,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Related known bug: B-002.
 - **B-088** (2026-12-10) Peacetime left out of phase 7 by the owner: Remake's version (no troop training, armies frozen) is unpleasant. Later, after our own map format and editor: a barrier from the map metadata that no unit can cross until peacetime ends, units move freely meanwhile (like "The Walls" minigames). [match-lobby.md](research/kam-remake/match-lobby.md)
 
-- **B-126** (2026-12-23) Release candidate: archers keep shooting on a retreat order. First two scenarios with a bridge, a fix only if one fails (900/160). [diagnosis](recon/archer-retreat-recon/diagnosis.md)
 - **B-127** (2026-12-23) Release candidate: recruiting in the town hall with unit locks (`World::unitLocked`, `World::townHallMilitiaLocked`); the recruiting itself does not exist yet.
 
 ## Look and UI
@@ -29,25 +27,21 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
   - Turn the current interpolation behind `--smooth-units` into a checkbox setting, off by default; direction and step from the current tick.
   - Then projectiles, leaving a house and the fog edge as HD2-HD3; split and sizes in the research (together ~850/200).
 - **B-011** (2026-11-03) UI scale. [deviation #16](design/deviations.md)
-- **B-080** (2026-12-09) Order rows (house order -/+ rows) change the amount only by click; add the mouse wheel and press-and-hold repeat (~600/110). [map](recon/ui-pack-recon/map.md)
-- **B-020** (2026-11-23) Single Map page: the win/lose goal icons are missing (~700/190). [map](recon/ui-pack-recon/map.md)
+- **B-020** (2026-11-23) Single Map page: the win/lose goal icons are missing (~800/210). Show only the goals our match honours, enemies as targets and not allies. [map](recon/panel-controls-recon/map.md)
 - **B-107** (2026-12-22) In a match on our own map a closed location leaves its fields and levelled ground, while a Remake map drops them: our format stores fields without an owner and keeps levelled ground as plain heights. Fix with the next format change.
-- **B-111** (2026-12-22) The flag of the selected group or house in the side panel waves in real time, so it ignores game speed and pause; compare with the reference.
 - **B-114** (2026-12-22) Imported Remake maps keep ground the editor's brush cannot repaint cleanly: about 11 % of vertices (335 of 414 maps) are `Custom`, and a tile with such a corner keeps its saved picture when its neighbour is painted. Four in five could take their kind from the pictures around them, but hand-placed and special tiles (waterfalls, bridges) must keep theirs, so first measure where the computed picture equals the saved one.
 - **B-120** (2026-12-23) Editor: a bucket that fills a connected area of one ground kind with the chosen kind, as a third brush shape beside the circle and the square, so the swatches keep choosing what to pour. Bounded by the kind, not by single tile pictures. Needs a new icon.
 - **B-122** (2026-12-23) Editor: cut, copy, paste, move and flip a region of the map, as Remake's editor can. It speeds work up and is not needed to make a map; the owner wants it noted, without a date. [editor.md](design/editor.md)
 - **B-123** (2026-12-23) Open points of the match's gizmo box: the Ground layer can draw purple marks that its legend does not name, a legend's last row sits close to the next checkbox, and folding by a click on a heading was not tried with a mouse. [gizmo.md](design/gizmo.md)
-- **B-124** (2026-12-23) A map's teams, colours and places edited in place reach the lobby only after the map list is rescanned.
-- **B-139** (2026-12-23) The owner sees only a few maps in our game (The River among them), while Remake's editor lists dozens from the same installation; find out whether they are not imported or not listed. Low priority.
+- **B-124** (2026-12-23) A map's teams, colours and places edited in place reach the lobby only after the map list is rescanned. [diagnosis](recon/map-list-recon/diagnosis.md)
+- **B-139** (2026-12-23) Only 6 of 216 multiplayer and 10 of 48 single-player Remake maps are imported, by name lists; the game's lists drop none. About 57 more multiplayer maps need no scripts and could be added at once (they would ship in the package; the owner decides). [diagnosis](recon/map-list-recon/diagnosis.md)
 - **B-140** (2026-12-24) Layers in the editor (was 11.5c, 2400/1350): slices 3 to 5 of the layers design (file, panel, the generator's layers), and the generator writing its map in layers. A stroke that leaves the flat map unchanged is dropped today; the panel must widen this, or painting under a covering layer does nothing. [ADR-0060](decisions/0060-editor-layers.md).
 - **B-141** (2026-12-24) Painted terrain (was 11.4): a hard edge of sand and water at rock, and a repeating grid of tiles visible at a large scale.
 - **B-142** (2026-12-24) Maps above 256 a side (was 11.9): measure today's A* on large maps, then search ways by blocks (far off only reachability and an estimate, exact only for the nearest stretch); starts with research and a design.
 - **B-125** (2026-12-23) Small gaps left by the phase 10 audit, details in git at `efcae56b` under `docs/recon/phase10-audit-recon/` (`map-format.md`, `map-import.md`).
   - Before maps above 256: about a million field entries pass the checker but exceed the 16 MB JSON limit, so such a map cannot be saved.
-  - `--map` with a non-ASCII name fails; a map file is not flushed to disk before its rename; `defaultHuman` may name a place no person can take.
+  - `--map` with a non-ASCII name fails; a map file is not flushed to disk before its rename; `defaultHuman` may name a place no person can take. [diagnosis](recon/map-list-recon/diagnosis.md)
 
-- **B-128** (2026-12-23) Release candidate: a black frame at startup before the loading page appears (250/35). [map](recon/ui-pack-recon/map.md)
-- **B-129** (2026-12-23) Release candidate: ask before the window closes during a match, a test match from the editor included, where unsaved map changes are lost.
 - **B-143** (2026-12-24) A tile with water on two facing corners has no whole picture, so the renderer builds it from a thin mask and the land nearly vanishes. The generator avoids such tiles; maps painted by hand in the editor can still show them.
 
 ## Economy
@@ -78,7 +72,6 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 
 - **B-131** (2026-12-23) Release candidate: a network compatibility version (protocol, simulation, data hash) instead of the exact build label.
 - **B-136** (2026-12-23) Map download is not implemented: a guest without the map sees "Download", the click draws a bar that stays at 0 and nothing is sent. Workaround: copy the map folder. Until the transfer exists the button should not be offered.
-- **B-138** (2026-12-23) Two fresh installs both play as "NoName", so the second is refused as a taken name, and the server log records only a disconnect, not the refusal. Ask for a name before the first network game or number the default, and log why a join was refused.
 ## Autonomous AI
 
 - **B-132** (2026-12-23) A computer player on a map from the editor: its settings, and maps for up to 24 players against 12 lobby places.
@@ -88,6 +81,7 @@ Things noticed but not yet scheduled, grouped by area. An item lives either here
 
 ## Campaigns and events
 
+- **B-144** (2026-12-24) Closing the window on the results screen of a won campaign mission does not record the win.
 - **B-065** (2026-12-07) Paused classic-AI and mission-event slices, back with the campaigns after 1.0 (ADR-0054); full rows with sizes in `status.md` at commit `524f6dc5`.
   - S4c-2 barracks equipping controller, brief in [S4c-handover.md](recon/ai-recon/S4c-handover.md).
   - E7a `randomCondition` (WIP on `feat/events-e7a-random-condition`, unbuilt), E7b importer P3. [e7-map](recon/mission-events-recon/e7-map.md)

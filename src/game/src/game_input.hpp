@@ -239,8 +239,9 @@ namespace kr::game {
         std::optional<render::TerrainPick> m_hover;
         std::optional<GroupSelection> m_selection;
         sim::EntityId<sim::House> m_house;
-        sim::EntityId<sim::Unit> m_unit; // the selected citizen, shown on the unit page
-        bool m_confirmDemolish = false;  // the house page asks before demolishing m_house (H4)
+        sim::EntityId<sim::House> m_shownHouse; // m_house when the house page was last shown
+        sim::EntityId<sim::Unit> m_unit;        // the selected citizen, shown on the unit page
+        bool m_confirmDemolish = false;         // the house page asks before demolishing m_house (H4)
         bool m_buildOpen = false;
         ui::BuildMode m_buildMode = ui::BuildMode::None;
         std::uint8_t m_buildHouse = 0;

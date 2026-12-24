@@ -47,8 +47,9 @@ namespace kr::game {
         return {kTabPadX + kTabStepX * index, 0, kTabWidth, kTabHeight};
     }
 
-    // A click on the house page, with the modifiers and the button as at the release: Shift keeps the erase
-    // mode after Destroy/Cancel; the order buttons take the step from all three. `slot` is the order row's.
+    // A click on the house page, with the modifiers and the button as at the release or a held button's
+    // repeat: Shift keeps the erase mode after Destroy/Cancel; the order buttons take the step from all
+    // three. `slot` is the order row's.
     struct HouseClick {
         ui::HouseAction action = ui::HouseAction::ToggleRepair;
         bool shift = false;
@@ -56,6 +57,7 @@ namespace kr::game {
         platform::MouseButton button = platform::MouseButton::Left;
         bool alt = false;
         bool ctrl = false;
+        int wheel = 0; // signed wheel notches over an order row, up positive; 0 for a click
     };
 
     struct PanelUpdate {
@@ -98,7 +100,8 @@ namespace kr::game {
     inline constexpr std::int32_t kBuildTab = 0;
     inline constexpr std::int32_t kRatiosTab = 1;
     inline constexpr std::int32_t kStatsTab = 2;
-    // The flag on the page changes its frame this often, in real time (ADR-0010 point 8).
+    // The flag on the page changes its frame this often, in real time, whatever the game speed, and not while
+    // the game is paused.
     inline constexpr float kFlagFrameSeconds = 0.1F;
     // The pause overlay's lines: "PAUSE" and `Press "P" to resume the game`.
     inline constexpr std::uint32_t kPauseTitleText = 181;
@@ -470,6 +473,9 @@ namespace kr::game {
         // against.
         void showGroup(const std::optional<ui::GroupPanelModel>& model, float seconds);
 
+        // Ends the hold of a button that repeats. Call when the page starts showing another house.
+        void cancelHeldRepeat() noexcept { m_tree.cancelHeldRepeat(); }
+
         // Shows the house page for `model`, or hides it for none. A model hides the group page: at most one
         // of the two is shown. Call after showGroup(), which keeps the flag's clock.
         void showHouse(const ui::HousePanelModel* model);
@@ -650,6 +656,15 @@ namespace kr::game {
         // The waiting overlay's Drop question answered with Yes since the last call, once.
         [[nodiscard]] bool takeDropRequest() noexcept { return std::exchange(m_dropRequested, false); }
 
+        // Shows or hides the Quit page's question as a popup over everything else, the pointer blocked,
+        // for a close request: the page under it is left as it was. `width` and `height` are the window's.
+        // Call every frame, after the other popups.
+        void showCloseQuestion(bool shown, std::int32_t width, std::int32_t height);
+        // The popup's answer since the last call, once: true to quit, false to go back.
+        [[nodiscard]] std::optional<bool> takeCloseAnswer() noexcept {
+            return std::exchange(m_closeAnswer, std::nullopt);
+        }
+
         // The track name on the menu page; blank shows "-" (no music), as Remake does.
         void setTrackTitle(const std::string& title);
         // The track buttons since the last call, once: +1 next, -1 previous, 0 none.
@@ -793,6 +808,8 @@ namespace kr::game {
         bool m_waitConfirming = false; // a question is up instead of the Quit and Drop buttons
         bool m_waitDropping = false;   // the question up is the Drop one, not the Quit one
         bool m_dropRequested = false;
+        std::optional<ui::HaltOverlay> m_close; // made when first asked, so it draws over everything
+        std::optional<bool> m_closeAnswer;
         ui::ControlId m_resultsRoot = ui::kNoControl; // after the popup: it draws over it
         ui::ControlId m_resultsWall = ui::kNoControl;
         ui::ControlId m_resultsBackground = ui::kNoControl;
