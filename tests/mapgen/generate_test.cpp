@@ -664,7 +664,7 @@ TEST_CASE("Bridges of both directions are walked from bank to bank and survive s
     const content::MissionTerrainRules missionRules =
         content::makeMissionRules(gameData().sim, gameData().import);
     std::array<std::int32_t, 2> bridges{}; // west to east, north to south
-    for (std::uint64_t seed = 1; seed <= 8 && (bridges[0] == 0 || bridges[1] == 0); ++seed) {
+    for (std::uint64_t seed = 1; seed <= 8 && (seed <= 3 || bridges[0] == 0 || bridges[1] == 0); ++seed) {
         CAPTURE(seed);
         const GenerateResult result = generate({.seed = seed, .players = 4, .teams = 2}, gameData().rules());
         REQUIRE(result.map);
@@ -723,6 +723,52 @@ TEST_CASE("Bridges of both directions are walked from bank to bank and survive s
                         const sim::TerrainKind kind = terrain.kindAt(at.x, at.y);
                         CHECK((!met || kind == sim::TerrainKind::CobbleStone ||
                                kind == sim::TerrainKind::Dirt));
+                    }
+                }
+                const auto vertex = [&](std::int32_t line, std::int32_t along) {
+                    return crossing.northSouth ? sim::TilePos{line, along} : sim::TilePos{along, line};
+                };
+                const auto wet = [&](std::int32_t line, std::int32_t along) {
+                    const sim::TilePos at = vertex(line, along);
+                    return terrain.kindAt(at.x, at.y) == sim::TerrainKind::Water;
+                };
+                const auto heightOf = [&](std::int32_t line, std::int32_t along) {
+                    const sim::TilePos at = vertex(line, along);
+                    return static_cast<std::int32_t>(sim::remakeHeightOf(terrain.heightAt(at.x, at.y)));
+                };
+                // The deck is as long as the water is wide: on the river beside each face the water
+                // reaches to within two vertices of either end.
+                for (const std::int32_t line : {crossing.firstLine - 2, crossing.lastLine + 2}) {
+                    CAPTURE(line);
+                    CHECK((wet(line, crossing.from + 1) || wet(line, crossing.from + 2)));
+                    CHECK((wet(line, crossing.to - 1) || wet(line, crossing.to - 2)));
+                }
+                // At each end the face is about as deep as beside it, so the wall runs straight.
+                for (const auto [end, inward] : {std::pair{crossing.from, 1}, std::pair{crossing.to, -1}}) {
+                    for (const auto [top, foot] : {std::pair{crossing.firstLine, crossing.firstLine - 1},
+                                                   std::pair{crossing.lastLine, crossing.lastLine + 1}}) {
+                        const std::int32_t atEnd = heightOf(top, end) - heightOf(foot, end);
+                        const std::int32_t next = heightOf(top, end + inward) - heightOf(foot, end + inward);
+                        CAPTURE(end, top, atEnd, next);
+                        CHECK(atEnd >= 15);
+                        CHECK(atEnd <= 30);
+                        CHECK(std::abs(next - atEnd) <= 8);
+                    }
+                }
+                // A pier stands in the water, clear of both banks.
+                for (std::int32_t along = crossing.from; along < crossing.to; ++along) {
+                    const sim::TilePos at = vertex(crossing.lastLine + 1, along);
+                    const std::uint16_t art =
+                        result.map->map.look.looks[static_cast<std::size_t>(at.y * terrain.width() + at.x)]
+                            .baseTile;
+                    if (crossing.northSouth || (art != 198 && art != 199)) {
+                        continue;
+                    }
+                    const std::int32_t west = art == 198 ? along - 1 : along - 2;
+                    for (std::int32_t a = west; a <= west + 4; ++a) {
+                        CAPTURE(along, a);
+                        CHECK(wet(crossing.lastLine + 1, a));
+                        CHECK(wet(crossing.lastLine + 2, a));
                     }
                 }
                 if (crossing.northSouth) {

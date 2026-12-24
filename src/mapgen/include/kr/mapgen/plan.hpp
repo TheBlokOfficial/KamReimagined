@@ -51,9 +51,9 @@ namespace kr::mapgen {
     };
 
     // The straight way across a river, along columns or rows of vertices: a stone bridge, or a strip of
-    // bare land where no bridge fits. "Lines" lie side by side across its width, "ends" along its length;
-    // all are vertex coordinates, inclusive. A bridge's parapets are walkable and count into its width;
-    // its faces stand one tile outside `firstLine` and `lastLine`.
+    // bare land (a ford through a narrow stream, or where no bridge fits). "Lines" lie side by side across
+    // its width, "ends" along its length; all are vertex coordinates, inclusive. A bridge's parapets are
+    // walkable and count into its width; its faces stand one tile outside `firstLine` and `lastLine`.
     struct Crossing {
         bool bridge = false;        // stone bridge; false: bare land
         bool northSouth = false;    // the strip runs north-south: lines are columns, ends are rows
