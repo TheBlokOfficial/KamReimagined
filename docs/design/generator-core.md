@@ -208,7 +208,7 @@ walking order; 192x112 and 112x192 keep everything inside the map. No test of lo
 | T5 | Large maps tuned, result tests carried over; the editor's button switches | the owner prefers it | 1000 / 300 |
 | T6 | Old pipeline removed | | 800 / 50 |
 
-**Visible seams** ([row](generator-slices.md#visible-seams), causes in
+**Visible seams** (causes in
 [rock-edges](../recon/generator-recon/rock-edges.md)):
 
 | Point | With the new core | When |

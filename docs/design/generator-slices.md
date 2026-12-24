@@ -4,21 +4,6 @@ What the generator's queued slices cover; the order and state are in [status.md]
 slice. All follow the [guiding idea](generator-idea.md). Screenshots named here lie in `screenshots/generator/`, kept out
 of git; they show faults or craft, never templates.
 
-## Visible seams
-
-Marks of the machine that do not depend on the core. Causes of the first three:
-[rock-edges.md](../recon/generator-recon/rock-edges.md), points 2, 1 and 5.
-
-- A thin line of grass between a mountain's earth and the meadow's earth, and earth with straight edges
-  (`owner-green-line.webp`).
-- A band of ore specks along the foot of a barren mountain.
-- A deposit that grows its rim round a neighbouring one (`owner-gold-stone-clash.webp`); different deposits keep a gap.
-- Coal that looks cut out by the mountain, at an even distance round it (`owner-coal-cut-by-mountain.webp`): it should
-  lie to one side, meet the rock unevenly and fray at its ends. It is also too pale: 2.2 units a tile, hand-made 2.6.
-- Hard dark banks on some rivers.
-- Folds of the ground too faint; their strength should differ between maps. `owner-remake-random-map.webp` is a model for
-  grain and detail only, not for composition.
-
 ## New core
 
 A new design of how a map comes to be, saying plainly what is thrown away.
