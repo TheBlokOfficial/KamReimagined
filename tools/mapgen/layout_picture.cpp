@@ -4,14 +4,19 @@
 
 #include <kr/content/kr_map.hpp>
 #include <kr/content/map_preview.hpp>
+#include <kr/content/mine_sites.hpp>
 #include <kr/data/pack_file.hpp>
 #include <kr/mapgen/compose.hpp>
+#include <kr/sim/build_query.hpp>
 #include <kr/sim/passability.hpp>
 
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <functional>
+#include <limits>
 #include <optional>
+#include <queue>
 
 namespace tool {
 
@@ -67,6 +72,151 @@ namespace tool {
             }
             return static_cast<int>(std::ranges::count_if(
                 homes, [&](Point home) { return seen[static_cast<std::size_t>(tile(home))] == 0; }));
+        }
+
+        // What the land of a map is for: ground a town grows into, ground on the way between two towns, or
+        // neither.
+        struct LandUse {
+            int smallestRoom = 0; // open tiles nearest to a town and within its growth, of the poorest town
+            int largestRoom = 0;
+            int deadPerMille = 0;   // of the open land
+            int mountains = 0;      // bodies of rock over 150 vertices
+            int smallMountains = 0; // the others
+        };
+
+        LandUse landUse(const compose::Layout& layout, const compose::Covers& covers) {
+            constexpr int kGrowth = 380;  // tenths of a tile walked from a town
+            constexpr int kBesideWay = 8; // tiles
+            const int side = covers.side;
+            const auto vertices = covers.values.size();
+            const auto at = [](int i) { return static_cast<std::size_t>(i); };
+            const auto vertex = [&](Point p) { return p.y / kSub * side + p.x / kSub; };
+            const auto inMap = [&](int x, int y) {
+                return x >= 0 && y >= 0 && x <= layout.settings.width && y <= layout.settings.height;
+            };
+            std::vector<char> passed(vertices, 0);
+            std::vector<int> nearest(vertices, kGrowth + 1);
+            std::vector<int> owner(vertices, -1);
+            for (std::size_t p = 0; p < layout.homes.size(); ++p) {
+                std::vector<int> cost(vertices, std::numeric_limits<int>::max());
+                std::vector<int> parent(vertices, -1);
+                std::priority_queue<std::pair<int, int>, std::vector<std::pair<int, int>>, std::greater<>>
+                    open;
+                cost[at(vertex(layout.homes[p]))] = 0;
+                open.emplace(0, vertex(layout.homes[p]));
+                while (!open.empty()) {
+                    const auto [reached, from] = open.top();
+                    open.pop();
+                    for (int step = 0; step < 9 && reached == cost[at(from)]; ++step) {
+                        const int dx = step % 3 - 1;
+                        const int dy = step / 3 - 1;
+                        const int to = from + dy * side + dx;
+                        if (!inMap(from % side + dx, from / side + dy) ||
+                            compose::isClosed(covers.values[at(to)])) {
+                            continue;
+                        }
+                        const int sum = reached + (dx == 0 || dy == 0 ? 10 : 14);
+                        if (sum < cost[at(to)]) {
+                            cost[at(to)] = sum;
+                            parent[at(to)] = from;
+                            open.emplace(sum, to);
+                        }
+                    }
+                }
+                for (std::size_t i = 0; i < vertices; ++i) {
+                    if (cost[i] < nearest[i]) {
+                        nearest[i] = cost[i];
+                        owner[i] = static_cast<int>(p);
+                    }
+                }
+                for (std::size_t q = 0; q < p; ++q) {
+                    for (int node = vertex(layout.homes[q]); node >= 0; node = parent[at(node)]) {
+                        for (int dy = -kBesideWay; dy <= kBesideWay; ++dy) {
+                            for (int dx = -kBesideWay; dx <= kBesideWay; ++dx) {
+                                if (inMap(node % side + dx, node / side + dy) &&
+                                    dx * dx + dy * dy <= kBesideWay * kBesideWay) {
+                                    passed[at(node + dy * side + dx)] = 1;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            LandUse use;
+            std::vector<int> room(layout.homes.size(), 0);
+            int wide = 0;
+            int dead = 0;
+            std::vector<char> seen(vertices, 0);
+            for (int i = 0; i < static_cast<int>(vertices); ++i) {
+                const compose::Cover here = covers.values[at(i)];
+                if (!inMap(i % side, i / side)) {
+                    continue;
+                }
+                if (!compose::isClosed(here) && here != compose::Cover::Wood) {
+                    ++wide;
+                    if (owner[at(i)] >= 0) {
+                        ++room[at(owner[at(i)])];
+                    } else {
+                        dead += passed[at(i)] == 0 ? 1 : 0;
+                    }
+                }
+                if (!compose::isRock(here) || seen[at(i)] != 0) {
+                    continue;
+                }
+                std::vector<int> body{i};
+                seen[at(i)] = 1;
+                for (std::size_t next = 0; next < body.size(); ++next) {
+                    for (const auto& [dx, dy] :
+                         {std::pair{1, 0}, std::pair{-1, 0}, std::pair{0, 1}, std::pair{0, -1}}) {
+                        const int to = body[next] + dy * side + dx;
+                        if (inMap(body[next] % side + dx, body[next] / side + dy) && seen[at(to)] == 0 &&
+                            compose::isRock(covers.values[at(to)])) {
+                            seen[at(to)] = 1;
+                            body.push_back(to);
+                        }
+                    }
+                }
+                ++(body.size() > 150 ? use.mountains : use.smallMountains);
+            }
+            use.smallestRoom = *std::ranges::min_element(room);
+            use.largestRoom = *std::ranges::max_element(room);
+            use.deadPerMille = dead * 1000 / std::max(wide, 1);
+            return use;
+        }
+
+        // The fewest separate mines, three tiles wide for iron and two for gold, that fit on the finished
+        // terrain within 45 tiles of one town.
+        std::array<int, 2> fewestMines(const kr::sim::Terrain& terrain, const std::vector<Point>& homes,
+                                       const kr::mapgen::GeneratorRules& rules) {
+            std::array<int, 2> fewest{99, 99};
+            for (const Point& home : homes) {
+                for (const std::size_t metal : {std::size_t{0}, std::size_t{1}}) {
+                    const int wanted = metal == 0 ? 3 : 2;
+                    const auto ore = metal == 0 ? kr::sim::kMineSiteIron : kr::sim::kMineSiteGold;
+                    int count = 0;
+                    for (int y = std::max(home.y / kSub - 45, 1);
+                         y <= std::min(home.y / kSub + 45, terrain.height() - 2); ++y) {
+                        int run = 0;
+                        for (int x = std::max(home.x / kSub - 45, 1);
+                             x <= std::min(home.x / kSub + 45, terrain.width() - 2); ++x) {
+                            const auto ground =
+                                kr::sim::tileSurroundings(terrain, x, y, kr::sim::HeightScale::Terrain);
+                            const bool legal =
+                                (kr::content::mineSiteOfTile(terrain, x, y, rules.sim.terrainKinds,
+                                                             rules.import.tileDefinitions) &
+                                 ore) != 0 &&
+                                kr::sim::slopeBelow(ground.cornerHeights, ground.heightScale, 25);
+                            run = legal ? run + 1 : 0;
+                            if (run == wanted) {
+                                ++count;
+                                run = 0;
+                            }
+                        }
+                    }
+                    fewest[metal] = std::min(fewest[metal], count);
+                }
+            }
+            return fewest;
         }
 
         class Studio {
@@ -135,11 +285,14 @@ namespace tool {
                         ++count[static_cast<std::size_t>(covers.at(x, y))];
                     }
                 }
+                const LandUse use = landUse(layout, covers);
+                const std::array<int, 2> mines = fewestMines(map.map.terrain, layout.homes, m_rules);
                 const int tiles = settings.width * settings.height;
                 constexpr std::array<const char*, 4> kTasks{"parts", "flanks", "leads", "none"};
                 std::printf(
                     "seed %llu p%d t%d %dx%d %s %s: per mille rock %d water %d earth %d wood %d, coal %d "
-                    "stone %d a player, cuts %d, cut off %d, %d ms",
+                    "stone %d a player, cuts %d, cut off %d, mountains %d and %d small, room %d to %d, dead "
+                    "%d, mines iron %d gold %d, %d ms",
                     static_cast<unsigned long long>(settings.seed), settings.players, settings.teams,
                     settings.width, settings.height, kTasks[static_cast<std::size_t>(layout.intent.task)],
                     layout.intent.material == kr::mapgen::Material::Water ? "water" : "rock",
@@ -147,7 +300,8 @@ namespace tool {
                     (count[3] + count[4]) * 1000 / tiles, count[1] * 1000 / tiles, count[2] * 1000 / tiles,
                     count[9] / settings.players, count[10] / settings.players,
                     static_cast<int>(layout.cuts.size()), cutOff(map.map.terrain, layout.homes, m_rules),
-                    static_cast<int>(took.count()));
+                    use.mountains, use.smallMountains, use.smallestRoom, use.largestRoom, use.deadPerMille,
+                    mines[0], mines[1], static_cast<int>(took.count()));
                 for (const std::string& failure : layout.failures) {
                     std::printf("; %s", failure.c_str());
                 }
@@ -159,12 +313,6 @@ namespace tool {
                                settings.teams);
             }
 
-            Image present(std::uint64_t seed, int size, int scale) {
-                const kr::mapgen::GenerateResult result =
-                    kr::mapgen::generate({.seed = seed, .players = 4, .teams = 2, .size = size}, m_rules);
-                return minimap(*result.map, "present-" + std::to_string(seed), size, size, scale,
-                               result.plan.homes, 2);
-            }
             [[nodiscard]] bool failed() const { return m_failed; }
 
         private:
@@ -201,7 +349,6 @@ namespace tool {
         constexpr int kCell = kEdge * 2;
 
         Image four(4 * (kCell + kGap), 3 * (kCell + kLabel + kGap));
-        Image compared(4 * (kCell + kGap), 2 * (kCell + kLabel + kGap));
         for (int i = 0; i < 12; ++i) {
             const auto seed = static_cast<std::uint64_t>(i + 1);
             const Image map =
@@ -210,13 +357,6 @@ namespace tool {
             const int top = i / 4 * (kCell + kLabel + kGap);
             four.text(left + 2, top + 4, "seed " + std::to_string(seed), 2);
             paste(four, map, left, top + kLabel);
-            if (i < 4) {
-                compared.text(left + 2, 4, "seed " + std::to_string(seed) + "  present", 2);
-                paste(compared, studio.present(seed, kEdge, 2), left, kLabel);
-                compared.text(left + 2, kCell + kLabel + kGap + 4, "seed " + std::to_string(seed) + "  new",
-                              2);
-                paste(compared, map, left, kCell + 2 * kLabel + kGap);
-            }
         }
 
         // Width, height, players, teams; two seeds each, two cases to a row.
@@ -244,9 +384,8 @@ namespace tool {
             paste(sizes, studio.composed(settings, std::max(width, height) <= 160 ? 3 : 2), left,
                   top + kLabel);
         }
-        const bool saved = four.save(out / "layout-minimaps-4p.png") &&
-                           sizes.save(out / "layout-minimaps-sizes.png") &&
-                           compared.save(out / "layout-old-new.png");
+        const bool saved =
+            four.save(out / "layout-minimaps-4p.png") && sizes.save(out / "layout-minimaps-sizes.png");
         return saved && !studio.failed();
     }
 

@@ -19,12 +19,11 @@ namespace kr::mapgen::compose::parts {
     using detail::length;
 
     constexpr std::int32_t kCellTiles = 4; // between the nodes of the walking grid
-    constexpr std::int32_t kStepTiles = 4; // between the points of a spine
     constexpr std::int32_t kTurn = 64 * 256;
     constexpr std::int32_t kFar = std::numeric_limits<std::int32_t>::max();
 
     // What a draw is for; each has its own stream, so that one does not shift another's.
-    enum class Draw : std::uint32_t { Intent, Towns, Form, Ranges, Areas, Metals, Meadows };
+    enum class Draw : std::uint32_t { Intent, Towns, Form, Ranges, Areas };
 
     inline core::RandomStream random(std::uint64_t seed, Draw draw, std::int32_t nonce = 0) {
         return core::RandomStream({.seed = seed,
@@ -89,15 +88,20 @@ namespace kr::mapgen::compose::parts {
         }
     }
 
-    // From `p` to the edge of the nearest of the masses, in sub-units; negative inside one.
+    // From `p` to the edge of the mass, or of the nearest of the masses, in sub-units; negative inside one.
+    inline std::int32_t clearance(const Mass& mass, Point p) {
+        std::int32_t nearest = kFar;
+        segments(mass, [&](Point a, Point b, std::int32_t radius) {
+            const auto distance =
+                static_cast<std::int32_t>(core::isqrt(static_cast<std::uint64_t>(squaredToSegment(p, a, b))));
+            nearest = std::min(nearest, distance - radius);
+        });
+        return nearest;
+    }
     inline std::int32_t clearance(const std::vector<Mass>& masses, Point p) {
         std::int32_t nearest = kFar;
         for (const Mass& mass : masses) {
-            segments(mass, [&](Point a, Point b, std::int32_t radius) {
-                const auto distance = static_cast<std::int32_t>(
-                    core::isqrt(static_cast<std::uint64_t>(squaredToSegment(p, a, b))));
-                nearest = std::min(nearest, distance - radius);
-            });
+            nearest = std::min(nearest, clearance(mass, p));
         }
         return nearest;
     }

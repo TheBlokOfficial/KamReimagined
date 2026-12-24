@@ -8,13 +8,11 @@ namespace kr::mapgen::compose {
 
         using namespace parts;
 
-        constexpr std::int32_t kStrip = 6 * kSub;    // of land between rock and water, and two metals' rock
-        constexpr std::int32_t kIronHalf = 6;        // vertices, half the foot of an iron mine
-        constexpr std::int32_t kGoldHalf = 5;        // the same for gold
-        constexpr std::int32_t kOreRows = 8;         // of ore north of the foot
+        constexpr std::int32_t kStrip = 6 * kSub;    // of land between rock and water
         constexpr std::int32_t kCoalPatch = 185;     // vertices before each foot
         constexpr std::int32_t kStonePatch = 108;    // vertices per player
         constexpr std::int32_t kTownRadius = 11;     // vertices round a start without deposits
+        constexpr std::int32_t kTownReach = 40;      // vertices from a start to its deposits, at most
         constexpr std::int32_t kSmallestGround = 70; // vertices; a smaller patch of wood or earth is a speck
 
         class Painter {
@@ -40,10 +38,11 @@ namespace kr::mapgen::compose {
                 for (const MineFoot& foot : m_layout.feet) {
                     const std::int32_t x = foot.centre.x / kSub;
                     const std::int32_t y = foot.centre.y / kSub;
-                    patch(Cover::Coal, kCoalPatch, {x + m_bays.sample(x, y).toInt() % 13 - 6, y + 9}, 3);
+                    patch(Cover::Coal, kCoalPatch, {x + m_bays.sample(x, y).toInt() % 13 - 6, y + 11}, 6,
+                          tileOf(m_layout.homes[at(foot.player)]));
                 }
                 for (const Point& home : m_layout.homes) {
-                    paintStone({home.x / kSub, home.y / kSub});
+                    paintStone(tileOf(home));
                 }
                 paintGround();
                 dropSpecks();
@@ -78,32 +77,34 @@ namespace kr::mapgen::compose {
             }
 
             // Noise only roughens the last few tiles of an edge; the shape of a body is its stroke's. Below
-            // 0 is inside. Where the edges bring two bodies together, rock gives way: a strip of land stays
-            // along water and along the other metal's rock.
+            // 0 is inside. Where the edges bring rock and water together, rock gives way to a strip of land.
             void paintMasses() {
-                std::array<std::vector<std::int32_t>, 3> field; // water, iron, gold
+                std::array<std::vector<std::int32_t>, 2> field; // water, rock
                 field.fill(std::vector<std::int32_t>(m_covers.values.size(), kFar));
                 for (const Mass& mass : m_layout.masses) {
-                    std::vector<std::int32_t>& own =
-                        field[mass.material == Material::Water ? 0 : (mass.metal == Metal::Iron ? 1 : 2)];
+                    std::vector<std::int32_t>& own = field[mass.material == Material::Water ? 0 : 1];
                     for (std::size_t i = 0; i + 1 < mass.spine.size(); ++i) {
                         paintSegment(own, mass.spine[i], mass.spine[i + 1], mass.radius[i],
                                      mass.radius[i + 1]);
                     }
                 }
                 forMap([&](std::int32_t x, std::int32_t y) {
-                    const std::int32_t water = field[0][index(x, y)];
-                    const std::int32_t iron = field[1][index(x, y)];
-                    const std::int32_t gold = field[2][index(x, y)];
-                    if (water < 0) {
+                    if (field[0][index(x, y)] < 0) {
                         cover(x, y) = Cover::Water;
-                    } else if (std::min(iron, gold) < 0 && water >= kStrip &&
-                               std::abs(iron - gold) >= kStrip) {
-                        cover(x, y) = iron < gold ? Cover::IronRock : Cover::GoldRock;
+                    } else if (field[1][index(x, y)] < 0 && field[0][index(x, y)] >= kStrip) {
+                        cover(x, y) = rockAt(x, y);
                     }
                 });
             }
 
+            // The rock of the metal mined nearest, along a border that wanders.
+            [[nodiscard]] Cover rockAt(std::int32_t x, std::int32_t y) const {
+                const Point p{x * kSub + swing(m_bays, x, y), y * kSub + swing(m_woods, x, y)};
+                const auto foot = std::ranges::min_element(
+                    m_layout.feet, {}, [&](const MineFoot& other) { return squared(p, other.centre); });
+                return foot == m_layout.feet.end() || foot->metal == Metal::Iron ? Cover::IronRock
+                                                                                 : Cover::GoldRock;
+            }
             void paintSegment(std::vector<std::int32_t>& field, Point a, Point b, std::int32_t ra,
                               std::int32_t rb) {
                 const std::int32_t reach = std::max(ra, rb) * 3 / 2 + kStrip + 2 * kSub;
@@ -152,37 +153,54 @@ namespace kr::mapgen::compose {
                 });
             }
 
-            // A level foot with the ore north of it and free earth before it.
+            // The row nearest to (x, y) in which the rock of its column ends towards the south; `y` when
+            // there is none near.
+            [[nodiscard]] std::int32_t footRow(std::int32_t x, std::int32_t y) const {
+                for (std::int32_t off = 0; off <= 8; ++off) {
+                    for (const std::int32_t row : {y + off, y - off}) {
+                        if (inMap(x, row) && inMap(x, row + 1) && isRock(m_covers.at(x, row)) &&
+                            !isRock(m_covers.at(x, row + 1))) {
+                            return row;
+                        }
+                    }
+                }
+                return y;
+            }
+
+            // Lays the ore along the slope as it runs, in three stretches each straight for the length of a
+            // mine, with rock round it and open ground before it.
             void paintFoot(const MineFoot& foot) {
                 const bool iron = foot.metal == Metal::Iron;
-                const std::int32_t half = iron ? kIronHalf : kGoldHalf;
+                const std::int32_t stretch = iron ? 5 : 4; // vertices
                 const std::int32_t cx = foot.centre.x / kSub;
-                const std::int32_t cy = foot.centre.y / kSub;
-                for (std::int32_t row = -6; row <= kOreRows + 2; ++row) {
-                    const std::int32_t y = cy - row;
-                    for (std::int32_t x = cx - half - 6; x <= cx + half + 6; ++x) {
+                const std::int32_t middle = footRow(cx, foot.centre.y / kSub);
+                const auto beside = [&](std::int32_t x) {
+                    return std::clamp(footRow(x, middle), middle - 2, middle + 2);
+                };
+                const std::array<std::int32_t, 3> rows{beside(cx - stretch), middle, beside(cx + stretch)};
+                for (std::int32_t k = -2; k < 3 * stretch + 2; ++k) {
+                    const std::int32_t x = cx - stretch * 3 / 2 + k;
+                    const std::int32_t row = rows[at(std::clamp(k / stretch, 0, 2))];
+                    const bool shoulder = k < 0 || k >= 3 * stretch;
+                    // One uneven top for the whole zone, so that only its foot is stepped.
+                    const std::int32_t end = std::min(k, 3 * stretch - 1 - k);
+                    const std::int32_t top = middle - 10 + std::max(2 - end, 0) +
+                                             swing(m_bays, x, middle) / 25 + swing(m_ragged, x, middle) / 25;
+                    for (std::int32_t y = std::min(top, row) - 3; y <= row + 5; ++y) {
                         if (!inMap(x, y)) {
                             continue;
                         }
-                        const std::int32_t aside = std::abs(x - cx);
                         Cover& here = cover(x, y);
-                        if (row < 0) {
-                            if (aside <= half + (row >= -4 ? 1 : -2) + swing(m_ragged, x, y) * 3 / 100 &&
-                                here != Cover::Ford) {
-                                here = Cover::Earth;
-                            }
-                        } else if (aside <= half + (row < 3 ? 0 : std::max(swing(m_bays, x, y) / 30, 0)) -
-                                                row / (kOreRows - 1) &&
-                                   row < kOreRows + std::max(swing(m_ragged, x, cy) / 40, 0)) {
+                        if (y > row) {
+                            here = isRock(here) ? Cover::Meadow : here;
+                        } else if (!shoulder && y >= top) {
                             here = iron ? Cover::IronOre : Cover::GoldOre;
-                        } else if (aside <= half + std::min(row, 3) + swing(m_ragged, x, y) * 2 / 100 &&
-                                   here != Cover::Water && !isRock(here)) {
+                        } else if (!isRock(here) && here != Cover::Water) {
                             here = iron ? Cover::IronRock : Cover::GoldRock;
                         }
                     }
                 }
             }
-
             // Opens a way between towns wherever the ragged edges have closed one the layout left open.
             void joinTowns() {
                 std::vector<std::int32_t> cost(m_covers.values.size(), mapgen::detail::kUnreached);
@@ -216,6 +234,8 @@ namespace kr::mapgen::compose {
                 }
             }
 
+            [[nodiscard]] static Point tileOf(Point p) { return {p.x / kSub, p.y / kSub}; }
+
             // Steps to the nearest vertex `is` names; 1000 when there is none.
             template <typename Is> [[nodiscard]] std::vector<std::int32_t> stepsTo(const Is& is) const {
                 std::vector<std::int32_t> steps(m_covers.values.size());
@@ -229,9 +249,9 @@ namespace kr::mapgen::compose {
                 return steps;
             }
 
-            // Measures the ground a deposit may take: `apart` steps from rock and the other deposits, a
-            // strip from water, off the towns.
-            void measureGround(std::int32_t apart) {
+            // Measures the ground a deposit of the town at `home` may take: within its reach, `apart` steps
+            // from rock and the other deposits, a strip from water, off the towns.
+            void measureGround(std::int32_t apart, Point home) {
                 m_free.assign(m_covers.values.size(), 0);
                 const std::vector<std::int32_t> wet =
                     stepsTo([](Cover here) { return here == Cover::Water || here == Cover::Ford; });
@@ -239,9 +259,10 @@ namespace kr::mapgen::compose {
                     stepsTo([](Cover here) { return here >= Cover::IronRock; });
                 forMap([&](std::int32_t x, std::int32_t y) {
                     const std::size_t i = index(x, y);
-                    m_free[i] = inMap(x, y, 4) && wet[i] > 6 && body[i] > apart &&
-                                std::ranges::all_of(m_layout.homes, [&](Point home) {
-                                    return length(x - home.x / kSub, y - home.y / kSub) >= kTownRadius;
+                    m_free[i] = inMap(x, y, 4) && length(x - home.x, y - home.y) <= kTownReach &&
+                                wet[i] > 6 && body[i] > apart &&
+                                std::ranges::all_of(m_layout.homes, [&](Point town) {
+                                    return length(x - town.x / kSub, y - town.y / kSub) >= kTownRadius;
                                 });
                 });
             }
@@ -249,14 +270,14 @@ namespace kr::mapgen::compose {
             // Grows `count` vertices of a deposit through free ground, `apart` steps from other bodies, from
             // the free vertex nearest to `seed`, uneven all round. The ground must be measured or `apart`
             // above 0.
-            void patch(Cover kind, std::int32_t count, Point seed, std::int32_t apart) {
+            void patch(Cover kind, std::int32_t count, Point seed, std::int32_t apart, Point home) {
                 if (apart > 0) {
-                    measureGround(apart);
+                    measureGround(apart, home);
                 }
                 std::int32_t left = count;
                 while (left > 0) {
                     std::int32_t root = -1;
-                    std::int32_t nearest = 26;
+                    std::int32_t nearest = kFar;
                     forMap([&](std::int32_t x, std::int32_t y) {
                         const std::int32_t away = length(x - seed.x, y - seed.y);
                         if (away < nearest && m_free[index(x, y)] != 0) {
@@ -311,7 +332,7 @@ namespace kr::mapgen::compose {
             // Stone breaks out below the slopes, as close to rock as leaves clear ground, about 19 tiles
             // from the town.
             void paintStone(Point home) {
-                measureGround(6);
+                measureGround(6, home);
                 const std::vector<std::int32_t> rock = stepsTo([](Cover here) { return isRock(here); });
                 Point best = home;
                 std::int32_t lowest = kFar;
@@ -325,7 +346,7 @@ namespace kr::mapgen::compose {
                         best = {x, y};
                     }
                 });
-                patch(Cover::Stone, kStonePatch, best, 0);
+                patch(Cover::Stone, kStonePatch, best, 0, home);
             }
 
             // Earth lies under coal and along the roads, whose bands run on into each other; woods stand

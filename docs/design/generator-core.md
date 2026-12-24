@@ -42,27 +42,30 @@ embedding without crossing edges is the hardest code.
 
 ### How A works
 
-1. **Intent.** The main form's task and material, the share of rock and water (160 to 240 per mille; hand-made maps have
-   about 14 % rock and 7 % water), and one **manner** for all mountains: length, breadth and direction, from long thick
-   ranges to short slight ridges.
+1. **Intent.** The main form's task and material, and one **manner** for all mountains: length, breadth and direction,
+   from long thick ranges to shorter slighter ones. They run within about 55 degrees of east by west, because a mountain
+   that runs north has hardly any southern slope.
 2. **Towns** first, on empty ground: sides far apart, allies together, each with room north of it for its mines.
 3. **Main form**, placed by its task towards the towns. It **parts** the sides along the line halfway between them,
-   **guards the flanks** of an open middle, or **leads** the ways round an open space it bends about. Without a task there
-   is none and the shared ground carries the map. The middle never holds deposits: towns grow only locally.
-4. **Mines.** Each town takes the nearest south slope of rock already there; only without one is a range raised for it,
-   in the map's manner. Neighbours thus share a range.
-5. **Edges.** Massifs and seas grow in from the map's edge until the share is met. A sea has a direction, one headland
-   with a smaller bay behind it and a long calm shore.
-6. **Open country.** Every stretch over about 21 tiles without anything gets a wood, a knoll or a pond; town ground
-   stays calm.
-7. **Ways through.** A body is cut only where it shuts a town off, and a parting form once more far from the first. Cuts
+   **guards the flanks** of an open middle, or **leads** the ways round a lake or massif in the middle. Without a task
+   there is none and the shared ground carries the map. The middle never holds deposits: towns grow only locally.
+4. **Mountains, then ore.** Each town has one or two mountains in the map's manner that bound its ground, along a river
+   where one is near. Ore is then sought in the southern slopes within 37 tiles: a stretch of slope long enough for the
+   mines, following its run in straight steps. One mountain may carry both metals and several towns; its rock is of the
+   metal mined nearest.
+5. **Ways through.** A body is cut only where it shuts a town off, and a parting form once more far from the first. Cuts
    are at least 44 tiles apart.
+6. **No dead ground.** Used land is the ground nearest to each town, as much for each as the poorest has (up to 38 tiles
+   walked), the ways between any two towns and the ground before mines. The rest goes to massifs and seas that come in
+   from the map's edge, and what is left inland to woods.
+7. **Outline.** Seas, lakes and edge massifs share one: broadest at one place, long and even to one side, a headland with
+   a smaller bay behind it on the other.
 8. **Routes and stations** (later slice): for each pair of neighbouring enemy teams a wide, direct **front** and a
    narrower, hidden **flank**, 1.3 to 2 times as long; every way carries ordered stations: it **narrows**, **opens**, shows
    a **sight** or offers a **choice**, with no stretch over 45 tiles without one.
 
-**Apart or together.** Rock and water have at least 6 tiles of land between them, so have rocks of two metals; rocks of
-one metal join well or stay clear. A river runs from the map's edge or a lake to another, never up against rock. Noise
+**Apart or together.** Rock and water have at least 6 tiles of land between them; two mountains join well or stay clear.
+A river runs from the map's edge or a lake to another, never up against rock. Noise
 only roughens the last few tiles of an edge.
 
 **Earth** is the main ground of a region, the floor of coal, or a road: a clear band of one kind along the ways between
@@ -130,7 +133,7 @@ them against the new core before T6; they are not deleted with the old one.
 A sample tool that composes layouts and builds them with the kept terrain stages. The present generator is not changed.
 
 **Files.** Under `src/mapgen/`: `include/kr/mapgen/compose.hpp` (types and the three calls), `src/compose_work.hpp`
-(walking grid and shared steps), `compose_towns.cpp`, `compose_form.cpp` (form, mines, areas, cuts, roads),
+(walking grid and shared steps), `compose_towns.cpp`, `compose_form.cpp` (form, mountains, cuts, roads, dead ground),
 `compose_covers.cpp` (the masks), `compose_terrain.cpp` (masks to a map). `tools/mapgen/layout_picture.cpp`: the sheets of
 `mapgen --layout`. `tests/mapgen/compose_test.cpp`: the pins.
 

@@ -73,6 +73,21 @@ namespace kr::mapgen::compose {
             return plan;
         }
 
+        // Calls `visit(x, y)` for the lowest ore vertex of every column of the foot.
+        template <typename Visit>
+        void alongFoot(const Covers& covers, const MineFoot& foot, const Visit& visit) {
+            const Cover ore = foot.metal == Metal::Iron ? Cover::IronOre : Cover::GoldOre;
+            const std::int32_t cx = foot.centre.x / kSub;
+            const std::int32_t cy = foot.centre.y / kSub;
+            for (std::int32_t y = std::max(cy - 13, 1); y <= std::min(cy + 13, covers.side - 5); ++y) {
+                for (std::int32_t x = std::max(cx - 9, 0); x <= std::min(cx + 9, covers.side - 1); ++x) {
+                    if (covers.at(x, y) == ore && !isRock(covers.at(x, y + 1))) {
+                        visit(x, y);
+                    }
+                }
+            }
+        }
+
         detail::Masks masksOf(const Layout& layout, const Covers& covers) {
             detail::Masks masks;
             masks.barrier = masks.keepOpen = masks.stamped = masks.bare = VertexMask(covers.side);
@@ -94,9 +109,11 @@ namespace kr::mapgen::compose {
                 stampSegment(masks.keepOpen, home, home, 11 * kSub, 1);
             }
             for (const MineFoot& foot : layout.feet) {
-                const Point front{foot.centre.x, foot.centre.y + 3 * kSub};
-                stampSegment(masks.keepOpen, {front.x - 5 * kSub, front.y}, {front.x + 5 * kSub, front.y},
-                             2 * kSub, 1);
+                alongFoot(covers, foot, [&](std::int32_t x, std::int32_t y) {
+                    for (std::int32_t row = y + 1; row <= y + 4; ++row) {
+                        masks.keepOpen.at(x, row) = 1;
+                    }
+                });
             }
             return masks;
         }
@@ -120,18 +137,17 @@ namespace kr::mapgen::compose {
         void layCovers(const Layout& layout, const Covers& covers, const detail::Context& context,
                        const detail::Masks& masks, detail::Content& content) {
             for (const MineFoot& foot : layout.feet) {
-                const std::int32_t x = foot.centre.x / kSub;
-                const std::int32_t y = foot.centre.y / kSub;
-                const std::uint8_t level = content.under[cell(covers.side, x, y)];
-                for (std::int32_t vy = std::max(y - 8, 0); vy <= std::min(y + 4, context.size); ++vy) {
-                    for (std::int32_t vx = std::max(x - 7, 0); vx <= std::min(x + 7, context.size); ++vx) {
-                        const std::size_t i = cell(covers.side, vx, vy);
+                const std::uint8_t level =
+                    content.under[cell(covers.side, foot.centre.x / kSub, foot.centre.y / kSub)];
+                alongFoot(covers, foot, [&](std::int32_t x, std::int32_t y) {
+                    for (std::int32_t row = y - 1; row <= y + 3; ++row) {
+                        const std::size_t i = cell(covers.side, x, row);
                         if (masks.barrier.values[i] != detail::kWater) {
                             content.under[i] = content.height[i] = level;
                             content.pinned[i] = 1;
                         }
                     }
-                }
+                });
             }
             for (std::size_t i = 0; i < covers.values.size(); ++i) {
                 const Cover here = covers.values[i];

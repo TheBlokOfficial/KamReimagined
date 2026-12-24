@@ -11,16 +11,15 @@
 namespace kr::mapgen::compose {
 
     // What the main form does for the players: parts the sides, guards the flanks of an open middle, leads
-    // the ways round an open space it bends about, or nothing, when the ground between the sides carries
-    // the map.
+    // the ways round it, or nothing, when the ground between the sides carries the map.
     enum class Task : std::uint8_t { Part, Flanks, Lead, None };
 
-    // Form: the main form. Range: rock raised to carry a town's mines. Area: a massif or lake that closes
-    // the edge of the map. Outcrop: a knoll or a pond in open country.
-    enum class Role : std::uint8_t { Form, Range, Area, Outcrop };
+    // Form: the main form. Range: a mountain that bounds a town's ground and carries mines. Area: a massif
+    // or sea over ground at the map's edge that serves nobody.
+    enum class Role : std::uint8_t { Form, Range, Area };
 
-    // The one ore whose rock a mass is made of; None for water.
-    enum class Metal : std::uint8_t { None, Iron, Gold };
+    enum class Metal : std::uint8_t { Iron, Gold };
+
     struct Settings {
         std::uint64_t seed = 0;
         std::int32_t width = 128; // tiles, 96..256, as `height` is
@@ -35,8 +34,7 @@ namespace kr::mapgen::compose {
     };
 
     struct Numbers {
-        std::int32_t shareLow = 160; // of rock and water together, per mille of the map
-        std::int32_t shareHigh = 240;
+
         std::int32_t townsApart = 50;     // tiles
         std::int32_t roomRadius = 33;     // tiles round a town that count as its room
         std::int32_t roomTiles = 1300;    // buildable tiles a town needs within that radius
@@ -50,7 +48,6 @@ namespace kr::mapgen::compose {
     struct Intent {
         Task task = Task::None;
         Material material = Material::Rock; // of the main form
-        std::int32_t share = 0;             // of rock and water aimed at, per mille of the map
         // The manner of every mountain of the map: how far one runs and half its breadth, in tiles, and
         // the way it runs, 0..31 of half a turn from east by south.
         std::int32_t rangeLength = 0;
@@ -65,7 +62,6 @@ namespace kr::mapgen::compose {
     struct Mass {
         Role role = Role::Form;
         Material material = Material::Rock;
-        Metal metal = Metal::None;
         std::vector<Point> spine{};
         std::vector<std::int32_t> radius{}; // one per spine point, in sub-units
 
@@ -82,12 +78,12 @@ namespace kr::mapgen::compose {
         friend bool operator==(const Cut&, const Cut&) = default;
     };
 
-    // The south foot of rock where a player's mines go; the ore lies north of it and coal before it.
+    // The southern slope of rock where a player's mines go: ore lies in it and coal before it, and the rock
+    // nearest to it is of its metal.
     struct MineFoot {
         std::int32_t player = -1;
-        std::int32_t mass = -1; // index into Layout::masses
         Metal metal = Metal::Gold;
-        Point centre{};
+        Point centre{}; // at the edge of the rock
 
         friend bool operator==(const MineFoot&, const MineFoot&) = default;
     };
