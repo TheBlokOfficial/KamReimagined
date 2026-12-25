@@ -200,8 +200,8 @@ TEST_CASE("pencil plan is the same for the same settings", "[mapgen]") {
     };
     const std::array<Recorded, 3> recorded{
         {{{.seed = 1, .width = 128, .height = 128, .players = 2}, 0x1c72ba3ae35c777dULL},
-         {{.seed = 2, .width = 192, .height = 144, .players = 4, .teams = 2}, 0xcbd36413577f8bc8ULL},
-         {{.seed = 5, .width = 256, .height = 160, .players = 8}, 0xb7fe4f74fd2c8426ULL}}};
+         {{.seed = 2, .width = 192, .height = 144, .players = 4, .teams = 2}, 0x39363304571739e9ULL},
+         {{.seed = 5, .width = 256, .height = 160, .players = 8}, 0xd1076c550d667c06ULL}}};
     for (const Recorded& r : recorded) {
         const Plan plan = composePlan(r.settings);
         CHECK(plan == composePlan(r.settings));

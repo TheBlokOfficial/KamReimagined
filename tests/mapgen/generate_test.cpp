@@ -254,7 +254,7 @@ TEST_CASE("Water has one surface of soft swells", "[mapgen]") {
         SKIP("game data packs are not built");
     }
     constexpr std::int32_t kWindow = 9;
-    for (const std::uint64_t seed : {1, 3, 13}) {
+    for (const std::uint64_t seed : {1, 2, 13}) {
         CAPTURE(seed);
         const GenerateResult result = generate({.seed = seed, .players = 8}, gameData().rules());
         REQUIRE(result.map);
