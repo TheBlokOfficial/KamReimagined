@@ -127,10 +127,18 @@ To be cut anew once the core stands, because it changes what these rest on.
 - An abyss as a barrier on the few maps built round it, with one kind of bridge per map; abyss deep inside big mountains;
   lava streams as a rare ornament.
 
+## Animals
+
+The generator's first units: it writes nature's units into the map document, whose format and editor already hold them.
+Placed last, on the finished terrain, each kind only on ground it can move on, and by the place: wolves in woods and wild
+land away from the starts, crabs on sand by the water, water animals in lakes and rivers.
+
+Fish differ from the rest because they are food. They are an extra that some maps have and most do without; no start
+depends on them. Where they lie within reach of a start, the balance setting decides how alike the players' shares are,
+as with ore.
+
 ## Fairness and options
 
 - A similar amount of ore and number of mine sites for every player, by the balance setting; no ore nearer to a neighbour
   than to its owner (3 players on 36 maps).
-- Fish are an extra that some maps have and most do without; no start depends on them. Where they lie within reach of a
-  start, the balance setting decides how alike the players' shares are, as with ore.
 - The [player's settings](editor-generator.md#players-settings): start, balance, climate and size; the shape comes earlier, with T4 of the new core.
