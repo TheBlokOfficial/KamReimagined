@@ -131,4 +131,6 @@ To be cut anew once the core stands, because it changes what these rest on.
 
 - A similar amount of ore and number of mine sites for every player, by the balance setting; no ore nearer to a neighbour
   than to its owner (3 players on 36 maps).
+- Fish are an extra that some maps have and most do without; no start depends on them. Where they lie within reach of a
+  start, the balance setting decides how alike the players' shares are, as with ore.
 - The [player's settings](editor-generator.md#players-settings): start, balance, climate and size; the shape comes earlier, with T4 of the new core.
