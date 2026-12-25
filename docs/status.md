@@ -37,6 +37,7 @@ tylko plasterki bieżącej fazy; drobiazgi do późniejszych faz czekają w [bac
 | 11.6p | Generator | [Morze jako brzeg mapy](design/generator-slices.md#sea) w planie, po ocenie szkiców | ? | | | |
 | 11.6o | Generator | [Zamiana planu w teren](design/generator-slices.md#plan-into-terrain) | ? | | | |
 | 11.6k | Generator | [Charakter mapy i śnieg](design/generator-slices.md#character) | 900/300 | | | |
+| 11.6q | Generator | [Zwierzęta](design/generator-slices.md#animals): wilki, kraby, zwierzęta wodne, a na części map ryby | ? | | | |
 | 11.6g | Generator | [Góry, skarpy i przepaście](design/generator-slices.md#mountains-and-barriers) | ? | | | |
 | 11.6e | Generator | [Uczciwość i opcje mapy](design/generator-slices.md#fairness-and-options) | ? | | | |
 
