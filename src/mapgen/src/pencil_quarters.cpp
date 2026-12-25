@@ -20,9 +20,11 @@ namespace kr::mapgen::pencil::detail {
         constexpr std::int32_t kApron = 5;       // tiles below a mine foot that stay free for the mines
         constexpr std::int32_t kCoalToFoot = 12; // from a foot to the coal's nearest edge, at most
         constexpr std::int32_t kOffPlaces = 4;
-        constexpr std::int32_t kCoalDraws = 400;
+        constexpr std::int32_t kCoalDraws = 240; // for one patch
+        constexpr std::int32_t kCoalPatches = 4; // at most
         constexpr std::int32_t kSideDraws = 24;
         constexpr std::int32_t kLeastRoom = 1300; // tiles a town can spread over
+        constexpr std::int32_t kAmpleRoom = 2000; // room beyond this gives a town no edge over another
         constexpr std::int32_t kRoomWalk = 38;
         constexpr std::int32_t kLayouts = 6;
 
@@ -157,16 +159,14 @@ namespace kr::mapgen::pencil::detail {
         // A bean (a bent oval) or a lens (pointed ends) of about `tiles` about `anchor`.
         std::vector<std::int32_t> oval(const Ground& ground, core::RandomStream& random, std::int32_t player,
                                        Point anchor, std::int32_t tiles, Shape shape) {
-            const std::int32_t aspect = random.between(18, 26); // length to width, tenths
+            const std::int32_t aspect = random.between(12, 34); // length to width, tenths
             // The half width of an oval of that area and aspect: pi w w aspect = tiles.
             const auto wide = static_cast<std::int32_t>(
                 core::isqrt(static_cast<std::uint64_t>(tiles * 100 / (31 * aspect / 10 * 10))));
             const std::int64_t half = std::max(wide, 2) * kSub;
             const std::int64_t length = half * aspect / 10;
-            std::int32_t heading = random.between(-12, 12);
-            heading += random.below(2) == 0 ? 0 : 32;
-            const Point axis = stepAt(heading, 4096);
-            const std::int64_t bend = shape == Shape::Bean ? half * (random.below(2) == 0 ? 1 : -1) : 0;
+            const Point axis = stepAt(random.below(64), 4096);
+            const std::int64_t bend = shape == Shape::Bean ? half * random.between(-140, 140) / 100 : 0;
             // A lens is what two equal discs share; their centres stand this far to its sides.
             const std::int64_t apart = (length * length - half * half) / (2 * half);
             const auto salt = static_cast<std::uint32_t>(random.below(1 << 30));
@@ -197,7 +197,8 @@ namespace kr::mapgen::pencil::detail {
                                         std::int32_t from, std::int32_t tiles) {
             const Plan& plan = ground.plan;
             const std::int32_t wanted = (tiles + kCellArea - 1) / kCellArea;
-            const std::int32_t columns = random.between(13, 21);
+            // Shorter for a smaller band, so that it keeps its depth.
+            const std::int32_t columns = std::clamp(random.between(13, 21) * (wanted + 40) / 133, 5, 21);
             const std::int32_t step = random.below(2) == 0 ? 1 : -1;
             const auto face = [&](std::int32_t x, std::int32_t y) {
                 if (!ground.inside(x, y) || !ground.inside(x, y - 1) ||
@@ -339,7 +340,20 @@ namespace kr::mapgen::pencil::detail {
             return cells;
         }
 
-        // Coal of its own shape within reach of a foot; right beside the storehouse if `beside` and it can.
+        // Whether any of the cells is next to a deposit, which would merge the two into one patch.
+        bool touchesDeposit(const Ground& ground, std::span<const std::int32_t> cells) {
+            return std::ranges::any_of(cells, [&](std::int32_t c) {
+                bool touches = false;
+                forNeighbours(ground.plan, c, [&](std::int32_t next, bool) {
+                    touches = touches || ground.use[static_cast<std::size_t>(next)] == Use::Deposit;
+                });
+                return touches;
+            });
+        }
+
+        // A start's coal in one to four patches, each of its own shape and within reach of a foot, claimed
+        // as they are laid; the first right beside the storehouse if `beside` and it can. Empty, with nothing
+        // claimed, when it fits nowhere whole.
         std::vector<std::int32_t> layCoal(Ground& ground, std::int32_t player, std::int32_t layout,
                                           std::span<const Foot> feet, std::int32_t tiles, bool beside) {
             const Plan& plan = ground.plan;
@@ -362,25 +376,57 @@ namespace kr::mapgen::pencil::detail {
             if (anchors.empty()) {
                 return {};
             }
-            const auto first = static_cast<std::int32_t>(random.below(3));
-            // Every shape in turn right beside the storehouse if wanted there, then close to a foot, and
-            // where the start is too tight for that, twice as far from one.
-            for (std::int32_t turn = beside ? 0 : 3; turn < 9; ++turn) {
-                const auto shape = static_cast<Shape>((first + turn) % 3);
-                const std::int32_t toFoot = turn < 6 ? kCoalToFoot : 2 * kCoalToFoot;
-                for (std::int32_t draw = 0; draw < kCoalDraws; ++draw) {
-                    const std::int32_t anchor = anchors[static_cast<std::size_t>(
-                        random.below(static_cast<std::int32_t>(anchors.size())))];
-                    std::vector<std::int32_t> cells =
-                        shape == Shape::Strip
-                            ? strip(ground, random, player, anchor, tiles)
-                            : oval(ground, random, player, cellCentre(plan, anchor), tiles, shape);
-                    if (!cells.empty() &&
-                        std::ranges::any_of(cells, [&](std::int32_t c) { return reaches(c, toFoot); }) &&
-                        near(middleOf(plan, cells), toFoot + 12) &&
-                        (turn >= 3 || anyWithin(plan, cells, ground.home(player), kBeside))) {
-                        return cells;
+            const std::int32_t character = random.below(1000);
+            const std::int32_t wished = character < 350 ? 1 : character < 800 ? 2 : 3;
+            const std::vector<Use> before = ground.use;
+            // Close to a foot, and only where the start is too tight for that twice as far from one. The
+            // wished number of patches first, then more and smaller ones, which find room between the ways.
+            for (const std::int32_t toFoot : {kCoalToFoot, 2 * kCoalToFoot}) {
+                for (std::int32_t turn = 0; turn < kCoalPatches; ++turn) {
+                    const std::int32_t patches =
+                        turn <= kCoalPatches - wished ? wished + turn : kCoalPatches - turn;
+                    std::array<std::int32_t, kCoalPatches> shares{};
+                    std::int32_t whole = 0;
+                    for (std::int32_t i = 0; i < patches; ++i) {
+                        shares[static_cast<std::size_t>(i)] = random.between(3, 7);
+                        whole += shares[static_cast<std::size_t>(i)];
                     }
+                    std::vector<std::int32_t> coal;
+                    std::int32_t left = tiles;
+                    std::int32_t laid = 0;
+                    for (; laid < patches; ++laid) {
+                        const std::int32_t size =
+                            laid + 1 == patches ? left
+                                                : tiles * shares[static_cast<std::size_t>(laid)] / whole;
+                        const std::int32_t first = random.below(3);
+                        std::vector<std::int32_t> cells;
+                        for (std::int32_t draw = 0; draw < kCoalDraws && cells.empty(); ++draw) {
+                            const auto shape = static_cast<Shape>((first + draw * 3 / kCoalDraws) % 3);
+                            const std::int32_t anchor = anchors[static_cast<std::size_t>(
+                                random.below(static_cast<std::int32_t>(anchors.size())))];
+                            cells = shape == Shape::Strip
+                                        ? strip(ground, random, player, anchor, size)
+                                        : oval(ground, random, player, cellCentre(plan, anchor), size, shape);
+                            const bool close = beside && laid == 0 && draw < kCoalDraws / 2;
+                            if (!cells.empty() &&
+                                (std::ranges::none_of(cells,
+                                                      [&](std::int32_t c) { return reaches(c, toFoot); }) ||
+                                 !near(middleOf(plan, cells), toFoot + 12) || touchesDeposit(ground, cells) ||
+                                 (close && !anyWithin(plan, cells, ground.home(player), kBeside)))) {
+                                cells.clear();
+                            }
+                        }
+                        if (cells.empty()) {
+                            break;
+                        }
+                        claim(ground, cells, Use::Deposit);
+                        coal.insert(coal.end(), cells.begin(), cells.end());
+                        left -= size;
+                    }
+                    if (laid == patches) {
+                        return coal;
+                    }
+                    ground.use = before;
                 }
             }
             return {};
@@ -544,8 +590,9 @@ namespace kr::mapgen::pencil::detail {
             std::int64_t sum = 0;
             std::int32_t least = 1'000'000;
             for (const Town& town : towns) {
-                sum += town.tiles;
-                least = std::min(least, town.tiles);
+                const std::int32_t counted = std::min(town.tiles, kAmpleRoom);
+                sum += counted;
+                least = std::min(least, counted);
             }
             return least >= kLeastRoom &&
                    std::int64_t{least} * 5 * static_cast<std::int64_t>(towns.size()) >= sum * 4;
@@ -599,7 +646,6 @@ namespace kr::mapgen::pencil::detail {
                 if (coal.empty()) {
                     return "stage 9: no ground for coal";
                 }
-                claim(ground, coal, Use::Deposit);
                 std::vector<std::int32_t> own = industry[static_cast<std::size_t>(p)];
                 own.insert(own.end(), coal.begin(), coal.end());
                 addDeposit(DepositKind::Coal, p, std::move(coal));

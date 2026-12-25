@@ -80,11 +80,14 @@ namespace kr::mapgen::pencil::detail {
         void wing(const Plan& plan, core::RandomStream& random, const Foot& foot, bool westward,
                   std::int32_t thick, Body& body) {
             const Intent& intent = plan.intent;
-            const std::int32_t length = intent.mountainReach + random.between(-10, 8);
+            // From no end at all to twice the map's reach, so that one mountain is a massif, another a long
+            // arm to one side.
+            const std::int32_t length =
+                (intent.mountainReach + random.between(-6, 10)) * random.between(0, 200) / 100;
             if (length < 5) {
                 return;
             }
-            const std::int32_t bend = intent.mountainBend + random.between(-4, 4);
+            const std::int32_t bend = intent.mountainBend + random.between(-10, 10);
             const std::int32_t ahead = westward ? 32 : 0;
             const std::int32_t turn = westward ? -bend : bend;
             const Point from = tiles(westward ? foot.west + 3 : foot.east - 3, foot.south - thick / 2);
@@ -246,7 +249,6 @@ namespace kr::mapgen::pencil::detail {
         Plan& plan = work.plan;
         const std::int32_t players = plan.settings.players;
         const std::int32_t teams = teamCount(plan.settings);
-        const std::int32_t thick = std::clamp(plan.intent.rangeWidth, 8, 11);
         std::vector<std::vector<Sample>> lines;
         for (const Line& line : plan.lines) {
             lines.push_back(samplesOf(line));
@@ -281,6 +283,8 @@ namespace kr::mapgen::pencil::detail {
                 continue;
             }
             core::RandomStream random = stream(plan, 3, 300 + p);
+            // Each start's mountain is somewhat thinner or thicker than the map's, within what its box holds.
+            const std::int32_t thick = std::clamp(plan.intent.rangeWidth + random.between(-1, 2), 8, 11);
             Body body = empty();
             if (plan.intent.mountainSplit) {
                 // Two mountains side by side, each reaching away from the other.

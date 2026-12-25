@@ -154,7 +154,9 @@ every way; its other borders keep 16 open; it touches at most one other closed t
 Iron is for all or none. Mines face down the screen, so industry lies north; the sides of the other three are drawn per
 settlement, and no two starts of a map share an arrangement while another fits.
 
-Coal has a shape of its own: a bean, a lens, or a strip hugging a rock's foot, never a round blob. **No deposit is ever
+Coal lies in 1 to 4 patches, the full amount between them, each with a shape of its own: a bean, a lens, or a strip
+hugging a rock's foot, never a round blob. A start's own mountain stands up to 34 east or west of its storehouse, far
+aside even level with it, and each draws its own thickness and the length and bend of each end. **No deposit is ever
 clipped:** the ground below that stays free is known first; coal and stone go where their whole shape lies outside it,
 rock and water, and grow to their full amount there; one that fits nowhere moves to another side of the start.
 
@@ -234,7 +236,7 @@ On the grid; walks in tiles.
 | Hold | per narrow of a `Front` or `Flank` way: growth of its enemy pair's walk with it shut | **rejects** unless each pair of neighbouring enemies has 2 such narrows on different ways, each with growth of 12..100 % (a pair with the front alone: 1 narrow, or none if that crossing is `Broad`) |
 | Way round | shutting any one narrow crossing leaves every enemy pair a way; where a small map has room for one crossing only, its line ends inside the map or that crossing is wide (marsh or broad pass) | **rejects** at every size |
 | Closing cost | on the region graph, a border's open width its capacity. *Home*: the sum over the settlement's own borders. *Outer*: the smallest cut between it and all enemies using none of them | **rejects** unless home is at least 5/4 of outer |
-| Growth land | room for a town: spread from the storehouse over ground that can be built on or walked, round rock, water and deposits, to a walk of 38, only where it is 4 or more tiles wide; counted: the buildable tiles (no wood) reached and nearer to this storehouse than to another. The fields quarter counts in it and is reported apart | **rejects** under 1300, or if the poorest has under 80 % of the mean |
+| Growth land | room for a town: spread from the storehouse over ground that can be built on or walked, round rock, water and deposits, to a walk of 38, only where it is 4 or more tiles wide; counted: the buildable tiles (no wood) reached and nearer to this storehouse than to another. The fields quarter counts in it and is reported apart | **rejects** under 1300, or if the poorest has under 80 % of the mean, no town counting above 2000 in the two (more room gives no edge) |
 | Deposits | all of stage 9 placed | **rejects** |
 | Dead ground | per mille of open cells outside all growth land and over 8 from a way | reported; over 250 with the places at their cap: note „mapa za duża na P graczy” |
 | Frontier | where walks from the two nearest teams differ by under 8: forward places per team within 15, crossings on it | reported |

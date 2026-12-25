@@ -26,15 +26,18 @@ namespace kr::mapgen::pencil::detail {
         // Whether a settlement at `centre` has ground for its mines; sets `home`.
         bool hasMineGround(const Plan& plan, core::RandomStream& random, std::span<const Home> homes,
                            const Line& line, std::span<const Sample> samples, Home& home) {
-            home.offset = random.between(-20, 20);
-            const std::int32_t further = random.between(0, 14);
+            // Far enough aside, a mountain clears the storehouse and may come down level with it, so that the
+            // starts of a map have their rock and mines on different sides.
+            home.offset = random.between(-34, 34);
+            const std::int32_t wide = kMineBoxWide + (plan.intent.mountainSplit ? kSplitGap : 0);
+            const bool aside = std::abs(home.offset) >= wide / 2 + 5;
+            const std::int32_t further = random.between(aside ? -16 : 0, 14);
             home.beside = random.below(1000) < 400 ? static_cast<Beside>(1 + random.below(3)) : Beside::None;
             if (const auto foot = servedFoot(line, samples, home.centre, home.offset)) {
                 home.served = true;
                 home.foot = *foot;
                 return true;
             }
-            const std::int32_t wide = kMineBoxWide + (plan.intent.mountainSplit ? kSplitGap : 0);
             const auto takes = [&](std::int32_t offset, std::int32_t north) {
                 const std::int32_t x = home.centre.x / kSub + offset - wide / 2;
                 const std::int32_t near = home.centre.y / kSub - north;
