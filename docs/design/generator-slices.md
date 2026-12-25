@@ -57,6 +57,16 @@ Width and height are apart from the start, and maps for 8 and more players must 
 [strongest compositions](../recon/generator-recon/map-character.md),
 [bridges](../recon/generator-recon/bridges.md), [rivers and ridges](../recon/generator-recon/rivers-ridges.md).
 
+## Sea
+
+A new thing of the plan, on the few maps whose idea has one. It is an edge of the map, one side or one corner, and is
+settled before the settlements.
+
+- At most 15 % of the map and about a quarter of its width deep. Bays and headlands within that give the coast its shape.
+  There is no larger sea, not even as a rarity: without ships it is dead ground, like a huge massif.
+- Room for the players is counted on the land alone; a map that gets tight without the sea's share has no sea.
+- `owner-sea-too-deep-present-generator.png` shows the fault: a sea in the corner that reaches almost to the middle.
+
 ## Plan into terrain
 
 First one simple map from plan to finished terrain, then the rest. The prototype on `feat/mapgen-core-prototype` has
@@ -121,4 +131,6 @@ To be cut anew once the core stands, because it changes what these rest on.
 
 - A similar amount of ore and number of mine sites for every player, by the balance setting; no ore nearer to a neighbour
   than to its owner (3 players on 36 maps).
+- Fish are an extra that some maps have and most do without; no start depends on them. Where they lie within reach of a
+  start, the balance setting decides how alike the players' shares are, as with ore.
 - The [player's settings](editor-generator.md#players-settings): start, balance, climate and size; the shape comes earlier, with T4 of the new core.

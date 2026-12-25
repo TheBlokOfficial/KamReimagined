@@ -76,9 +76,12 @@ inside at both ends; half of the ranges run about east-west. A course never meet
 take a crossing. River width 5..11, growing downstream; range thickness 7..11. Settlements stand
 s = 0.9 isqrt(A / P) apart (at least 50, relaxed on misses), 16 from the edges and 20 from the line's edge. Each needs
 ground for mines: a range foot passing 20..44 north of it, about east-west, or a box 36 x 14 (46 with split mountains),
-its near side 16..28 north and offset -20..20, 6 clear of the line and other boxes, 10 from other settlements. Teams take
-consecutive runs round the map centre; an across line gives each side a count in advance, so each team stands whole on one
-side or half on each.
+its near side 16..28 north and offset -20..20, 6 clear of the line and other boxes, 10 from other settlements. An across line gives
+each side a count in advance, so each team stands whole on one side or half on each. Within that, the seed
+draws among the seatings where every team is connected (allies joined through neighbouring settlements, two being
+neighbours when no third stands in the circle over the line between them) and the teams are spread alike: the mean
+distance between allies of the most spread team is at most 5/4 of the least spread one's. The border between teams may be
+straight or bent, such as one team along the bottom and up the left, the other along the top and down the right.
 
 **3. Later lines, mines' ground.** Later lines keep 20 from settlements and boxes; at most 1 runs across (2 with P >= 8);
 a third of the others rest squarely on an earlier one, else they keep 16 apart. No line may leave a team split unevenly. A
@@ -319,6 +322,6 @@ All on one branch. A slice that draws a thing uses the pattern book ([how](gener
 Scenes that need terrain means the generator lacks come as later slices, each adding its kind and relation to stage 11:
 scarps, then waterfalls with their pools (`fallsOver`), then craters.
 
-Not in the first version: the #90 barrier beyond the Frontier row, rises, filling woods, lakes at river ends, lines
+Not in the first version: a sea ([its slice](generator-slices.md#sea)), the #90 barrier beyond the Frontier row, rises, filling woods, lakes at river ends, lines
 crossing or running beside each other, winding of ways as a setting, and measures of depth, empty stretch and balance.
 Each is added when a sheet shows the fault it cures.
