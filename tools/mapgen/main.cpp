@@ -1,5 +1,5 @@
-// Generates maps without the game: the map, a report, a plan picture, a terrain picture and the composition
-// sketch beside the terrain per seed, or contact sheets of 20 maps. With --plan it draws one SVG sheet of
+// Generates maps without the game: the map, a report and a terrain picture per seed, or a contact sheet of
+// 20 maps. With --plan it draws one SVG sheet of
 // the pencil plans of the seeds. Built to judge the generator by eye and to tune its numbers.
 
 #include "plan_svg.hpp"
@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <map>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -182,6 +183,11 @@ namespace {
         }
     };
 
+    // The players' settlements in the plan of the map, by player.
+    std::span<const mapgen::pencil::Node> homes(const mapgen::GenerateResult& result) {
+        return std::span(result.plan.nodes).first(static_cast<std::size_t>(result.plan.settings.players));
+    }
+
     Image terrainPicture(const mapgen::GenerateResult& result) {
         const sim::Terrain& terrain = result.map->map.terrain;
         const int size = terrain.width();
@@ -226,9 +232,10 @@ namespace {
                 }
             }
         }
-        for (std::size_t p = 0; p < result.plan.homes.size(); ++p) {
-            const int x = result.plan.homes[p].x * kScale / mapgen::kSub;
-            const int y = result.plan.homes[p].y * kScale / mapgen::kSub;
+        for (std::size_t p = 0; p < homes(result).size(); ++p) {
+            const mapgen::Point home = homes(result)[p].centre;
+            const int x = home.x * kScale / mapgen::kSub;
+            const int y = home.y * kScale / mapgen::kSub;
             image.disc(x, y, 9, {0, 0, 0});
             image.disc(x, y, 8, {255, 255, 255});
             image.disc(x, y, 6, kPlayers[p % kPlayers.size()]);
@@ -236,175 +243,29 @@ namespace {
         return image;
     }
 
-    Image planPicture(const mapgen::GenerateResult& result) {
-        const mapgen::Plan& plan = result.plan;
-        const int side = plan.size + 1;
-        Image image(plan.size * kScale, plan.size * kScale);
-        const auto px = [](int sub) { return sub * kScale / mapgen::kSub; };
-        for (int y = 0; y < plan.size; ++y) {
-            for (int x = 0; x < plan.size; ++x) {
-                const auto r = plan.regionOf[static_cast<std::size_t>(y * side + x)];
-                const mapgen::Region& region = plan.regions[r];
-                Color color{150, 150, 150};
-                if (region.team >= 0) {
-                    const Color team = kPlayers[static_cast<std::size_t>(region.team) % kPlayers.size()];
-                    const int mix = region.kind == mapgen::RegionKind::Home ? 45 : 22;
-                    color = {170 + (team.r - 170) * mix / 100, 170 + (team.g - 170) * mix / 100,
-                             170 + (team.b - 170) * mix / 100};
-                }
-                if (region.kind == mapgen::RegionKind::Element) {
-                    color = plan.sketch.element.material == mapgen::Material::Water ? Color{30, 70, 190}
-                                                                                    : Color{100, 62, 30};
-                }
-                image.fill(x * kScale, y * kScale, kScale, kScale, color);
-            }
-        }
-        const auto line = [&](mapgen::Point a, mapgen::Point b, int radius, Color color) {
-            const int steps = std::max(std::abs(px(b.x) - px(a.x)), std::abs(px(b.y) - px(a.y))) + 1;
-            for (int i = 0; i <= steps; ++i) {
-                image.disc(px(a.x) + (px(b.x) - px(a.x)) * i / steps,
-                           px(a.y) + (px(b.y) - px(a.y)) * i / steps, radius, color);
-            }
-        };
-        for (const mapgen::Way& way : plan.ways) {
-            for (std::size_t i = 1; i < way.points.size(); ++i) {
-                line(way.points[i - 1], way.points[i], 0, {90, 90, 90});
-            }
-        }
-        for (const mapgen::Border& border : plan.borders) {
-            for (std::size_t i = 1; i < border.path.size(); ++i) {
-                line(border.path[i - 1], border.path[i], 0, {60, 60, 60});
-            }
-            for (const mapgen::ClosedStretch& stretch : border.closed) {
-                const Color color =
-                    stretch.material == mapgen::Material::Water ? Color{30, 70, 190} : Color{100, 62, 30};
-                for (std::size_t i = stretch.first + 1; i <= stretch.last; ++i) {
-                    line(border.path[i - 1], border.path[i], px(stretch.radius), color);
-                }
-            }
-            for (const mapgen::Opening& opening : border.openings) {
-                image.disc(px(opening.centre.x), px(opening.centre.y), 5, {255, 240, 0});
-            }
-        }
-        for (std::size_t p = 0; p < plan.homes.size(); ++p) {
-            image.disc(px(plan.homes[p].x), px(plan.homes[p].y), 9, {0, 0, 0});
-            image.disc(px(plan.homes[p].x), px(plan.homes[p].y), 7, kPlayers[p % kPlayers.size()]);
-        }
-        return image;
-    }
-
-    void stroke(Image& image, mapgen::Point a, mapgen::Point b, Color color) {
-        const int ax = a.x * kScale / mapgen::kSub;
-        const int ay = a.y * kScale / mapgen::kSub;
-        const int bx = b.x * kScale / mapgen::kSub;
-        const int by = b.y * kScale / mapgen::kSub;
-        const int steps = std::max(std::abs(bx - ax), std::abs(by - ay)) + 1;
-        for (int i = 0; i <= steps; ++i) {
-            image.set(ax + (bx - ax) * i / steps, ay + (by - ay) * i / steps, color);
-        }
-    }
-
-    // The composition sketch at the scale of the terrain picture: green calm, brown rough, grey stone, the
-    // places as dots joined to their neighbours, towns in the colours of their players.
-    Image sketchPicture(const mapgen::GenerateResult& result) {
-        const mapgen::Sketch& sketch = result.plan.sketch;
-        Image image(sketch.width * kScale, sketch.height * kScale);
-        const auto mix = [](Color from, Color to, int share) {
-            return Color{from.r + (to.r - from.r) * share / 255, from.g + (to.g - from.g) * share / 255,
-                         from.b + (to.b - from.b) * share / 255};
-        };
-        for (int y = 0; y < sketch.height; ++y) {
-            for (int x = 0; x < sketch.width; ++x) {
-                const auto i = static_cast<std::size_t>(y * (sketch.width + 1) + x);
-                const Color rough = mix({104, 160, 70}, {160, 100, 40}, sketch.rough[i]);
-                Color color = mix(rough, {150, 150, 160}, sketch.stone[i]);
-                if (!sketch.element.area.empty() && sketch.element.area[i] != 0) {
-                    color = sketch.element.material == mapgen::Material::Water ? Color{52, 96, 156}
-                                                                               : Color{90, 70, 60};
-                }
-                image.fill(x * kScale, y * kScale, kScale, kScale, color);
-            }
-        }
-        for (const mapgen::Link& link : sketch.links) {
-            stroke(image, sketch.places[static_cast<std::size_t>(link.a)].centre,
-                   sketch.places[static_cast<std::size_t>(link.b)].centre, {40, 40, 40});
-        }
-        for (const mapgen::Place& place : sketch.places) {
-            const int x = place.centre.x * kScale / mapgen::kSub;
-            const int y = place.centre.y * kScale / mapgen::kSub;
-            image.disc(x, y, 4, {0, 0, 0});
-            if (place.player >= 0) {
-                image.disc(x, y, 3, kPlayers[static_cast<std::size_t>(place.player) % kPlayers.size()]);
-            }
-        }
-        for (std::size_t p = 0; p < result.plan.homes.size(); ++p) {
-            const int x = result.plan.homes[p].x * kScale / mapgen::kSub;
-            const int y = result.plan.homes[p].y * kScale / mapgen::kSub;
-            image.disc(x, y, 9, {255, 255, 255});
-            image.disc(x, y, 7, kPlayers[p % kPlayers.size()]);
-        }
-        return image;
-    }
-
-    // `left` and `right`, of equal size, next to each other.
-    Image beside(const Image& left, const Image& right) {
-        constexpr int kGap = 8;
-        Image image(left.width + kGap + right.width, left.height);
-        for (const auto& [source, offset] : {std::pair{&left, 0}, std::pair{&right, left.width + kGap}}) {
-            for (int y = 0; y < source->height; ++y) {
-                std::copy_n(source->pixels.begin() + y * source->width * 3, source->width * 3,
-                            image.pixels.begin() + (y * image.width + offset) * 3);
-            }
-        }
-        return image;
-    }
-
     std::string reportText(const mapgen::GeneratorSettings& settings, const mapgen::GenerateResult& result,
                            long long milliseconds) {
         const mapgen::Report& report = result.report;
-        const mapgen::Character& character = result.plan.character;
         const auto number = [](auto value) { return std::to_string(value); };
-        std::string text =
-            "seed " + number(settings.seed) + ", players " + number(settings.players) + ", teams " +
-            number(settings.teams) + ", size " + number(report.size) + "\naccepted " +
-            (result.accepted ? "yes" : "no") + ", attempt " + number(report.attempt) + ", maps built " +
-            number(report.mapsBuilt) + ", " + number(milliseconds) + " ms\ncharacter (per mille): openness " +
-            number(character.openness) + ", wetness " + number(character.wetness) + ", ruggedness " +
-            number(character.ruggedness) + ", unevenness " + number(character.unevenness) + ", middle " +
-            number(character.middle) + "\nshares (per mille): walkable " + number(report.walkable) +
-            ", buildable " + number(report.buildable) + ", water " + number(report.water) + ", trees " +
-            number(report.trees) + ", small objects (of land) " + number(report.smallObjects) +
-            "\nopening widths:";
-        for (const mapgen::Border& border : result.plan.borders) {
-            for (const mapgen::Opening& opening : border.openings) {
-                text += " " + number(opening.width);
-            }
-        }
+        std::string text = "seed " + number(settings.seed) + ", players " + number(settings.players) +
+                           ", teams " + number(settings.teams) + ", size " + number(report.size) +
+                           "\naccepted " + (result.accepted ? "yes" : "no") + ", attempt " +
+                           number(report.attempt) + ", maps built " + number(report.mapsBuilt) + ", " +
+                           number(milliseconds) + " ms\nshares (per mille): walkable " +
+                           number(report.walkable) + ", buildable " + number(report.buildable) + ", water " +
+                           number(report.water) + ", trees " + number(report.trees) +
+                           ", small objects (of land) " + number(report.smallObjects) + "\ncrossings:";
         // Per river crossing: the strip's direction, its first line and first end as vertices, its
         // length, the water it crosses and how skewed its banks are.
-        text += "\ncrossings:";
-        for (const mapgen::Border& border : result.plan.borders) {
-            for (const mapgen::Opening& opening : border.openings) {
-                const mapgen::Crossing& crossing = opening.crossing;
-                if (crossing.water > 0) {
-                    text += std::string(crossing.bridge ? " bridge " : " causeway ") +
-                            (crossing.northSouth ? "ns " : "we ") + number(crossing.firstLine) + "," +
-                            number(crossing.from) + " length " + number(crossing.to - crossing.from) +
-                            " water " + number(crossing.water) + " skew " + number(crossing.skew) + ";";
-                }
-            }
-        }
-        const mapgen::Element& element = result.plan.sketch.element;
-        text += "\nelement: ";
-        if (element.area.empty()) {
-            text += "none";
-        } else {
-            text += element.material == mapgen::Material::Water ? "water, " : "rock, ";
-            text += number(std::ranges::count(element.area, std::uint8_t{1})) + " vertices";
+        for (const mapgen::Crossing& crossing : result.strips) {
+            text += std::string(crossing.bridge ? " bridge " : " causeway ") +
+                    (crossing.northSouth ? "ns " : "we ") + number(crossing.firstLine) + "," +
+                    number(crossing.from) + " length " + number(crossing.to - crossing.from) + " water " +
+                    number(crossing.water) + " skew " + number(crossing.skew) + ";";
         }
         text += "\nhomes:";
-        for (const mapgen::Point& home : result.plan.homes) {
-            text += " " + number(home.x / mapgen::kSub) + "," + number(home.y / mapgen::kSub);
+        for (const mapgen::pencil::Node& home : homes(result)) {
+            text += " " + number(home.centre.x / mapgen::kSub) + "," + number(home.centre.y / mapgen::kSub);
         }
         // Per player: the tiles, then each field's tiles with its walk to an iron and a gold mine.
         text += "\ncoal (reach " + number(report.coalReach) + "):";
@@ -419,6 +280,9 @@ namespace {
         text += "\n";
         for (const std::string& failure : report.failures) {
             text += "failed: " + failure + "\n";
+        }
+        for (const std::string& failure : report.planFailures) {
+            text += "plan: " + failure + "\n";
         }
         return text;
     }
@@ -601,11 +465,6 @@ namespace {
         constexpr int kCell = 400;
         constexpr int kRows = 4;
         Image terrains(kColumns * (kCell + 6), kRows * (kCell + 24));
-        Image plans(terrains.width, terrains.height);
-        // Sketch and terrain side by side, two pairs to a row.
-        constexpr int kPairs = 2;
-        constexpr int kPair = 2 * kCell + 6;
-        Image pairs(kPairs * (kPair + 24), (20 / kPairs) * (kCell + 24));
         int accepted = 0;
         int firstTry = 0;
         int built = 0;
@@ -622,8 +481,12 @@ namespace {
                                            std::chrono::steady_clock::now() - started)
                                            .count());
             if (!result.map) {
-                std::fprintf(stderr, "settings out of range\n");
-                return 1;
+                std::printf("seed %llu, players %d: no map\n", static_cast<unsigned long long>(wanted.seed),
+                            wanted.players);
+                for (const std::string& failure : result.report.failures) {
+                    std::printf("failed: %s\n", failure.c_str());
+                }
+                continue;
             }
             accepted += result.accepted ? 1 : 0;
             firstTry += result.accepted && result.report.attempt == 0 ? 1 : 0;
@@ -649,33 +512,20 @@ namespace {
                 std::fprintf(stderr, "%s: %s\n", issue.where.c_str(), issue.message.c_str());
             }
             const Image terrain = terrainPicture(result);
-            const Image plan = planPicture(result);
             terrain.save(out / (name + "-terrain.png"));
-            plan.save(out / (name + "-plan.png"));
-            const Image sketch = sketchPicture(result);
-            beside(sketch, terrain).save(out / (name + "-sketch.png"));
             if (sheet) {
-                const int left = static_cast<int>(i) % kPairs * (kPair + 24);
-                const int top = static_cast<int>(i) / kPairs * (kCell + 24);
-                pairs.text(left + 4, top + 4, std::to_string(wanted.seed), 3);
-                paste(pairs, sketch, left, top + 22, kCell);
-                paste(pairs, terrain, left + kCell + 6, top + 22, kCell);
                 const int x = static_cast<int>(i) % kColumns * (kCell + 6);
                 const int y = static_cast<int>(i) / kColumns * (kCell + 24);
                 const std::string label = std::to_string(wanted.seed) + "  " +
                                           std::to_string(wanted.players) + "/" +
                                           std::to_string(wanted.teams) + "  " +
                                           std::to_string(result.report.size) + (result.accepted ? "" : "  x");
-                for (Image* target : {&terrains, &plans}) {
-                    target->text(x + 4, y + 4, label, 3);
-                    paste(*target, target == &terrains ? terrain : plan, x, y + 22, kCell);
-                }
+                terrains.text(x + 4, y + 4, label, 3);
+                paste(terrains, terrain, x, y + 22, kCell);
             }
         }
         if (sheet) {
             terrains.save(out / "sheet-terrain.png");
-            plans.save(out / "sheet-plan.png");
-            pairs.save(out / "sheet-sketch.png");
         }
         std::printf("accepted %d of %d, %d at the first attempt, %d maps built\n", accepted,
                     static_cast<int>(runs.size()), firstTry, built);

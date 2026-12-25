@@ -1,3 +1,4 @@
+#include "town_layout.hpp"
 #include "work.hpp"
 
 #include <kr/core/isqrt.hpp>
@@ -18,6 +19,8 @@ namespace kr::mapgen::detail {
         constexpr std::int32_t kCoreDepth = 40;
         constexpr std::int32_t kEdgePercent = 8;
         constexpr std::int32_t kTouchPercent = 12; // trees in a core that may stand right by another
+        constexpr std::int32_t kPlannedWood = 80;  // added to the 0..255 density where the plan wants trees
+        constexpr std::int32_t kStrayShare = 110;  // percent of the numbers' lone trees
         constexpr std::int32_t kClearing = 150;    // noise above this leaves a gap in a wood
         constexpr std::int32_t kLeadPercent = 40;  // trees of a wood that take its leading species
 
@@ -56,7 +59,7 @@ namespace kr::mapgen::detail {
 
     }
 
-    void buildGround(const Context& context, const Plan& plan, const Masks& masks, Content& content) {
+    void buildGround(const Context& context, const Layout& layout, const Masks& masks, Content& content) {
         const std::int32_t side = context.side();
         const core::ValueNoise broad = context.noise(Pass::Ground, 0, 22);
         const core::ValueNoise fine = context.noise(Pass::Ground, 1, 5);
@@ -64,10 +67,11 @@ namespace kr::mapgen::detail {
         const core::ValueNoise foot = context.noise(Pass::Ground, 3, 11);
         const std::vector<std::int32_t> ore = fromOreRock(side, content);
         VertexMask worn(side);
-        for (const Border& border : plan.borders) {
-            for (const Opening& opening : border.openings) {
-                stampSegment(worn, opening.centre, opening.centre, 4 * kSub, 1);
-            }
+        for (const Crossing& strip : layout.strips) {
+            const std::int32_t line = (strip.firstLine + strip.lastLine) * kSub / 2;
+            const std::int32_t along = (strip.from + strip.to) * kSub / 2;
+            const Point centre = strip.northSouth ? Point{line, along} : Point{along, line};
+            stampSegment(worn, centre, centre, 4 * kSub, 1);
         }
         const std::uint8_t grass = kindByte(TerrainKind::Grass);
         for (std::int32_t y = 0; y < side; ++y) {
@@ -76,8 +80,7 @@ namespace kr::mapgen::detail {
                 if (content.kind[i] != grass) {
                     continue;
                 }
-                const std::int32_t patch = broad.sample(x, y).toInt() +
-                                           (fine.sample(x, y).toInt() - 128) / 3 + dirtBias(plan.sketch, i);
+                const std::int32_t patch = broad.sample(x, y).toInt() + (fine.sample(x, y).toInt() - 128) / 3;
                 const std::int32_t speck = fine.sample(x, y).toInt();
                 TerrainKind kind = TerrainKind::Grass;
                 if (patch > 196) {
@@ -85,7 +88,7 @@ namespace kr::mapgen::detail {
                 } else if (patch > 164 || (worn.at(x, y) != 0 && speck > 110)) {
                     kind = TerrainKind::GrassDirt;
                 }
-                const bool home = plan.regions[plan.regionOf[i]].kind == RegionKind::Home;
+                const bool home = layout.regionOf[i] != kNoTown;
                 if (!home && beach.sample(x, y).toInt() > 140 && near(masks.barrier, x, y, 2, kWater)) {
                     kind = TerrainKind::CoastSand;
                 } else if (near(masks.barrier, x, y, 1, kRock) && speck > 120) {
@@ -96,7 +99,7 @@ namespace kr::mapgen::detail {
                 std::int32_t width =
                     std::clamp((foot.sample(x, y).toInt() - 92) * kWidestFoot / 68, 0, kWidestFoot);
                 // Round a town the meadow stays green: the apron only widens out past its fields.
-                for (const Point& start : plan.homes) {
+                for (const Point& start : layout.homes) {
                     width = std::min(width, std::max(length(x - start.x / kSub, y - start.y / kSub) - 12, 0));
                 }
                 const std::int32_t reach = width * 10 + (speck - 128) / 10;
@@ -113,7 +116,7 @@ namespace kr::mapgen::detail {
         }
     }
 
-    void buildGroves(const Context& context, const Plan& plan, const Masks& masks, Content& content) {
+    void buildGroves(const Context& context, const Layout& layout, const Masks& masks, Content& content) {
         const std::int32_t size = context.size;
         const GeneratorNumbers& numbers = context.numbers;
         const sim::Terrain terrain = toTerrain(context, content);
@@ -203,19 +206,17 @@ namespace kr::mapgen::detail {
         for (std::int32_t y = 1; y < size - 1; ++y) {
             for (std::int32_t x = 1; x < size - 1; ++x) {
                 // Larger woods gather against ridges.
-                const std::size_t vertex = cell(context.side(), x, y);
                 // The fine noise is strong enough to fray the edge the broad one draws.
                 std::int32_t density = woods.sample(x, y).toInt() + (mix.sample(x, y).toInt() - 128) / 2 +
-                                       woodBias(plan.sketch, vertex);
+                                       (layout.wood.at(x, y) != 0 ? kPlannedWood : 0);
                 if (near(masks.barrier, x, y, 3, kRock)) {
                     density += 22;
                 }
                 const std::int32_t depth = std::min(density - numbers.woodThreshold, kCoreDepth);
                 const bool wood = depth > 0 && clearings.sample(x, y).toInt() <= kClearing;
-                if (wood
-                        ? random.chance(
-                              kEdgePercent + (numbers.woodPercent - kEdgePercent) * depth / kCoreDepth, 100)
-                        : random.chance(numbers.strayPerMille * strayPercent(plan.sketch, vertex), 100'000)) {
+                if (wood ? random.chance(
+                               kEdgePercent + (numbers.woodPercent - kEdgePercent) * depth / kCoreDepth, 100)
+                         : random.chance(numbers.strayPerMille * kStrayShare, 100'000)) {
                     const bool touching = wood && depth > kCoreDepth / 2 && random.chance(kTouchPercent, 100);
                     (void)plant(x, y, random, sim::kNoTreeType, touching);
                 }
@@ -259,8 +260,8 @@ namespace kr::mapgen::detail {
         // First timber: a grove near every start.
         for (std::int32_t p = 0; p < context.players; ++p) {
             core::RandomStream grove = context.random(Pass::Groves, p + 1);
-            const std::int32_t hx = plan.homes[at(p)].x / kSub;
-            const std::int32_t hy = plan.homes[at(p)].y / kSub;
+            const std::int32_t hx = layout.homes[at(p)].x / kSub;
+            const std::int32_t hy = layout.homes[at(p)].y / kSub;
             std::int32_t timber = 0;
             for (std::int32_t centre = 0; centre < 60 && timber < numbers.timberTrees; ++centre) {
                 const std::int32_t dx = grove.signedRange(16);

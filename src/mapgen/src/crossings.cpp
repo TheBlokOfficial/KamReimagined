@@ -13,7 +13,6 @@ namespace kr::mapgen::detail {
 
     namespace {
 
-        constexpr std::int32_t kEndRoom = 4; // tiles it keeps off the ends of its border
         constexpr std::int32_t kSeek = 6;    // vertices a line's water may lie off the line beside it
         constexpr std::int32_t kWidest = 30; // water vertices past which a line runs along the river
         constexpr std::int32_t kSpan = 11;   // the longest water run a short straight deck can take
@@ -38,7 +37,6 @@ namespace kr::mapgen::detail {
         // What a place costs for offering only the lesser crossing its river could have.
         constexpr std::int32_t kThinFordCost = 100;
         constexpr std::int32_t kNarrowedCost = 200;
-        constexpr std::int32_t kSight = 24; // tiles within which two crossings are seen together
         // Height units: how far the banks along an earth ford stand above its track, and how much a vertex
         // of them strays from that, so that they do not look ruled.
         constexpr std::int32_t kCrestRise = 11;
@@ -604,28 +602,19 @@ namespace kr::mapgen::detail {
             return cost;
         }
 
-        // Which regions can already be walked between.
-        class Joined {
-        public:
-            std::int32_t of(std::int32_t region) {
-                while (static_cast<std::size_t>(region) >= m_up.size()) {
-                    m_up.push_back(static_cast<std::int32_t>(m_up.size()));
+        // The line's points about a tile apart.
+        std::vector<Point> tileSteps(const std::vector<Point>& line) {
+            std::vector<Point> points{line.front()};
+            for (std::size_t i = 1; i < line.size(); ++i) {
+                const Point a = line[i - 1];
+                const Point b = line[i];
+                const std::int32_t steps = std::max(length(b.x - a.x, b.y - a.y) / kSub, 1);
+                for (std::int32_t s = 1; s <= steps; ++s) {
+                    points.push_back({a.x + (b.x - a.x) * s / steps, a.y + (b.y - a.y) * s / steps});
                 }
-                while (m_up[static_cast<std::size_t>(region)] != region) {
-                    region = m_up[static_cast<std::size_t>(region)];
-                }
-                return region;
             }
-
-            void join(std::int32_t a, std::int32_t b) {
-                const std::int32_t root = of(a);
-                const std::int32_t other = of(b);
-                m_up[static_cast<std::size_t>(root)] = other;
-            }
-
-        private:
-            std::vector<std::int32_t> m_up;
-        };
+            return points;
+        }
 
         // Quarter turns at which open water drifts along (dx, dy): up and right, then clockwise.
         std::uint8_t turnOf(std::int32_t dx, std::int32_t dy) {
@@ -635,159 +624,6 @@ namespace kr::mapgen::detail {
             return dy > 0 ? 2 : 3;
         }
 
-    }
-
-    void layCrossings(const Context& context, Plan& plan, Masks& masks) {
-        // The river openings, taken off their borders while each looks for its place.
-        struct Planned {
-            std::size_t border = 0;
-            Opening opening;
-        };
-        std::vector<Planned> planned;
-        for (std::size_t b = 0; b < plan.borders.size(); ++b) {
-            std::vector<Opening>& openings = plan.borders[b].openings;
-            for (const Opening& opening : openings) {
-                if (opening.river) {
-                    planned.push_back({b, opening});
-                }
-            }
-            std::erase_if(openings, [](const Opening& opening) { return opening.river; });
-        }
-        // Crossings between enemies are placed first, so that where two are seen together it is one of the
-        // others that goes.
-        std::ranges::stable_sort(planned, {}, [&](const Planned& p) {
-            return plan.borders[p.border].relation != Relation::Enemy;
-        });
-        const std::int32_t spacing = context.numbers.openingSpacing * kSub;
-        const core::ValueNoise ragged = context.noise(Pass::Barriers, 3, 2);
-        Joined joined;
-        for (const Border& border : plan.borders) {
-            if (border.closed.empty() || !border.openings.empty()) {
-                joined.join(border.regionA, border.regionB);
-            }
-        }
-        std::vector<Point> placed;
-        struct Place {
-            std::size_t border = 0;
-            std::size_t index = 0;
-            std::int32_t width = 0;
-            Candidate candidate;
-            std::int32_t cost = 0;
-        };
-        for (std::size_t n = 0; n < planned.size(); ++n) {
-            const auto& [home, wanted] = planned[n];
-            const Point origin = plan.borders[home].path[wanted.index];
-            // Its own border, then those of the same river that part the same kind of neighbours.
-            std::vector<std::size_t> reach{home};
-            for (const Chain& chain : plan.chains) {
-                if (chain.material != Material::Water ||
-                    std::ranges::find(chain.borders, static_cast<std::int32_t>(home)) ==
-                        chain.borders.end()) {
-                    continue;
-                }
-                for (const std::int32_t b : chain.borders) {
-                    if (at(b) != home && plan.borders[at(b)].relation == plan.borders[home].relation) {
-                        reach.push_back(at(b));
-                    }
-                }
-            }
-            // What a place costs for where it is, whatever stands there.
-            const auto away = [&](std::size_t b, Point p) {
-                std::int32_t cost = length(p.x - origin.x, p.y - origin.y) * 2 / kSub;
-                cost += b != home ? 500 : 0;
-                // Two crossings close together leave a pond between them.
-                bool crowded = false;
-                for (std::size_t other = 0; other < planned.size(); ++other) {
-                    const Point centre = planned[other].opening.centre;
-                    crowded = crowded || (other != n && length(centre.x - p.x, centre.y - p.y) < spacing);
-                }
-                return cost + (crowded ? 2000 : 0);
-            };
-            const auto forEachPoint = [&](const auto& visit) {
-                for (const std::size_t b : reach) {
-                    const std::vector<Point>& path = plan.borders[b].path;
-                    const std::vector<std::int32_t> arc = arcs(path);
-                    for (std::size_t k = 1; k + 1 < path.size(); ++k) {
-                        if (std::min(arc[k], arc.back() - arc[k]) >= kEndRoom * kSub ||
-                            (b == home && k == wanted.index)) {
-                            const Point p = path[k];
-                            visit(b, k, p, (p.x + kSub / 2) / kSub, (p.y + kSub / 2) / kSub);
-                        }
-                    }
-                }
-            };
-
-            std::optional<Place> best;
-            std::optional<VertexMask> aligned;
-            forEachPoint([&](std::size_t b, std::size_t k, Point p, std::int32_t x, std::int32_t y) {
-                for (const bool northSouth : {false, true}) {
-                    std::optional<Aligned> found = alignedCrossing(masks, x, y, northSouth, ragged);
-                    if (!found) {
-                        continue;
-                    }
-                    const std::int32_t cost = found->cost + away(b, p);
-                    if (!best || cost < best->cost) {
-                        best = Place{b, k, found->width, found->candidate, cost};
-                        aligned = std::move(found->barrier);
-                    }
-                }
-            });
-            if (!best) {
-                forEachPoint([&](std::size_t b, std::size_t k, Point p, std::int32_t x, std::int32_t y) {
-                    for (const bool northSouth : {false, true}) {
-                        const std::optional<Candidate> candidate =
-                            measure(masks.barrier, x, y, wanted.width, northSouth);
-                        if (!candidate) {
-                            continue;
-                        }
-                        const std::int32_t cost = bareCost(*candidate) + away(b, p);
-                        if (!best || cost < best->cost) {
-                            best = Place{b, k, wanted.width, *candidate, cost};
-                        }
-                    }
-                });
-            }
-
-            // A second crossing in sight of one that already joins its two sides serves nobody.
-            if (best) {
-                const Border& taken = plan.borders[best->border];
-                const Point here = taken.path[best->index];
-                const bool seen = std::ranges::any_of(placed, [&](Point other) {
-                    return length(other.x - here.x, other.y - here.y) < kSight * kSub;
-                });
-                if (seen && joined.of(taken.regionA) == joined.of(taken.regionB)) {
-                    continue;
-                }
-                joined.join(taken.regionA, taken.regionB);
-                placed.push_back(here);
-                if (aligned) {
-                    masks.barrier = std::move(*aligned);
-                }
-            }
-            Opening opening = wanted;
-            std::size_t border = home;
-            if (best) {
-                border = best->border;
-                const Crossing& crossing = best->candidate.crossing;
-                const Point p = plan.borders[border].path[best->index];
-                const auto [x, y] = vertexOf(crossing.northSouth,
-                                             (crossing.northSouth ? p.x + kSub / 2 : p.y + kSub / 2) / kSub,
-                                             best->candidate.middle);
-                opening.crossing = crossing;
-                opening.index = best->index;
-                opening.width = best->width;
-                opening.centre = {x * kSub, y * kSub};
-                const std::int32_t water = std::min(crossing.water, crossing.bridge ? kLongAcross : kSpan);
-                opening.gap = (water + std::max(opening.width, 6) + 2) * kSub / 2;
-                if (crossing.bridge) {
-                    layBridge(crossing, masks);
-                } else {
-                    layStrip(crossing, ragged, masks);
-                }
-            }
-            planned[n].opening = opening;
-            plan.borders[border].openings.push_back(opening);
-        }
     }
 
     void layCrossings(const Context& context, const pencil::Plan& plan, Layout& layout, Masks& masks) {
@@ -870,197 +706,187 @@ namespace kr::mapgen::detail {
         }
     }
 
-    void paveCrossings(const Context& context, const Plan& plan, Content& content) {
+    void paveCrossings(const Context& context, const Layout& layout, Content& content) {
         const std::int32_t side = context.side();
         const core::ValueNoise rough = context.noise(Pass::Ground, 3, 3);
         const std::uint8_t worn = kindByte(sim::TerrainKind::GrassDirt);
         const std::uint8_t dirt = kindByte(sim::TerrainKind::Dirt);
         content.looks.assign(content.object.size(), {.baseTile = data::kNoSavedLook});
         std::int32_t subject = 0x30000;
-        for (const Border& border : plan.borders) {
-            for (const Opening& opening : border.openings) {
-                const Crossing& crossing = opening.crossing;
-                if (crossing.water == 0) {
-                    continue;
-                }
-                const auto set = [&](std::size_t i, std::uint8_t kind) {
-                    content.kind[i] = content.ground[i] = kind;
-                };
-                const auto lift = [&](std::size_t i, std::int32_t height) {
-                    content.height[i] = content.under[i] =
-                        static_cast<std::uint8_t>(std::clamp(height, 0, 100));
-                };
-                // Calls `visit(x, y, line, along)` for the vertices up to `aside` lines beside the strip
-                // and `beyond` vertices past its ends.
-                const auto around = [&](std::int32_t aside, std::int32_t beyond, const auto& visit) {
-                    for (std::int32_t line = crossing.firstLine - aside; line <= crossing.lastLine + aside;
-                         ++line) {
-                        for (std::int32_t along = crossing.from - beyond; along <= crossing.to + beyond;
-                             ++along) {
-                            const auto [x, y] = vertexOf(crossing.northSouth, line, along);
-                            if (x >= 0 && y >= 0 && x < side && y < side) {
-                                visit(x, y, line, along);
-                            }
+        for (const Crossing& crossing : layout.strips) {
+            const auto set = [&](std::size_t i, std::uint8_t kind) {
+                content.kind[i] = content.ground[i] = kind;
+            };
+            const auto lift = [&](std::size_t i, std::int32_t height) {
+                content.height[i] = content.under[i] = static_cast<std::uint8_t>(std::clamp(height, 0, 100));
+            };
+            // Calls `visit(x, y, line, along)` for the vertices up to `aside` lines beside the strip
+            // and `beyond` vertices past its ends.
+            const auto around = [&](std::int32_t aside, std::int32_t beyond, const auto& visit) {
+                for (std::int32_t line = crossing.firstLine - aside; line <= crossing.lastLine + aside;
+                     ++line) {
+                    for (std::int32_t along = crossing.from - beyond; along <= crossing.to + beyond;
+                         ++along) {
+                        const auto [x, y] = vertexOf(crossing.northSouth, line, along);
+                        if (x >= 0 && y >= 0 && x < side && y < side) {
+                            visit(x, y, line, along);
                         }
                     }
-                };
-                const auto pastEnd = [&](std::int32_t along) {
-                    return std::max({crossing.from - along, along - crossing.to, 0});
-                };
-
-                // The deck or track lies level, between the heights of its two banks.
-                const std::int32_t middle = (crossing.firstLine + crossing.lastLine) / 2;
-                std::int32_t level = 0;
-                for (const std::int32_t end : {crossing.from, crossing.to}) {
-                    const auto [x, y] = vertexOf(crossing.northSouth, middle, end);
-                    level += content.under[cell(side, x, y)];
                 }
-                level /= 2;
-                std::int32_t drop = kShoreStep;
-                if (crossing.bridge) {
-                    level = std::clamp(level, kLowestDeck, kHighestDeck);
-                    drop = crossing.northSouth ? kDrop : kFrontDrop;
+            };
+            const auto pastEnd = [&](std::int32_t along) {
+                return std::max({crossing.from - along, along - crossing.to, 0});
+            };
+
+            // The deck or track lies level, between the heights of its two banks.
+            const std::int32_t middle = (crossing.firstLine + crossing.lastLine) / 2;
+            std::int32_t level = 0;
+            for (const std::int32_t end : {crossing.from, crossing.to}) {
+                const auto [x, y] = vertexOf(crossing.northSouth, middle, end);
+                level += content.under[cell(side, x, y)];
+            }
+            level /= 2;
+            std::int32_t drop = kShoreStep;
+            if (crossing.bridge) {
+                level = std::clamp(level, kLowestDeck, kHighestDeck);
+                drop = crossing.northSouth ? kDrop : kFrontDrop;
+            }
+
+            // The deck humps over the river.
+            const std::int32_t span = crossing.to - crossing.from;
+            const bool longDeck = crossing.bridge && span >= kLongSpan;
+            const std::int32_t rise = !longDeck ? std::min(span, kMostRise)
+                                                : (crossing.northSouth ? kLongRiseNorthSouth : kLongRise);
+            const auto arch = [&](std::int32_t along) {
+                const std::int32_t t = std::clamp(along - crossing.from, 0, span);
+                return 4 * rise * t * (span - t) / (span * span);
+            };
+            // How far above its river a water vertex lies beside a bridge running east-west.
+            const auto swell = [&](std::int32_t line, std::int32_t along) {
+                if (!crossing.bridge || crossing.northSouth) {
+                    return 0;
                 }
+                const std::int32_t behind = crossing.firstLine - 1 - line;
+                const std::int32_t before = line - crossing.lastLine - 1;
+                std::int32_t up = 0;
+                if (behind >= 0 && behind < std::ssize(kBehind)) {
+                    up = (drop + arch(along)) * kBehind[at(behind)] / 100;
+                } else if (longDeck && before >= 0 && before < std::ssize(kBefore)) {
+                    // The face of a long bridge keeps its depth, so that its foot arches too.
+                    up = arch(along) * kBefore[at(before)] / 100;
+                }
+                const std::int32_t past = std::max({crossing.from - along, along - crossing.to, 0});
+                return up * std::max(kEaseWater - past, 0) / kEaseWater;
+            };
 
-                // The deck humps over the river.
-                const std::int32_t span = crossing.to - crossing.from;
-                const bool longDeck = crossing.bridge && span >= kLongSpan;
-                const std::int32_t rise = !longDeck ? std::min(span, kMostRise)
-                                                    : (crossing.northSouth ? kLongRiseNorthSouth : kLongRise);
-                const auto arch = [&](std::int32_t along) {
-                    const std::int32_t t = std::clamp(along - crossing.from, 0, span);
-                    return 4 * rise * t * (span - t) / (span * span);
-                };
-                // How far above its river a water vertex lies beside a bridge running east-west.
-                const auto swell = [&](std::int32_t line, std::int32_t along) {
-                    if (!crossing.bridge || crossing.northSouth) {
-                        return 0;
-                    }
-                    const std::int32_t behind = crossing.firstLine - 1 - line;
-                    const std::int32_t before = line - crossing.lastLine - 1;
-                    std::int32_t up = 0;
-                    if (behind >= 0 && behind < std::ssize(kBehind)) {
-                        up = (drop + arch(along)) * kBehind[at(behind)] / 100;
-                    } else if (longDeck && before >= 0 && before < std::ssize(kBefore)) {
-                        // The face of a long bridge keeps its depth, so that its foot arches too.
-                        up = arch(along) * kBefore[at(before)] / 100;
-                    }
-                    const std::int32_t past = std::max({crossing.from - along, along - crossing.to, 0});
-                    return up * std::max(kEaseWater - past, 0) / kEaseWater;
-                };
-
-                // Lines and vertices out from the crossing over which the ground keeps its own shape less.
-                const std::int32_t shoulder = crossing.bridge ? 1 : 0;
-                around(kEaseWater + shoulder, kEaseWater,
-                       [&](std::int32_t x, std::int32_t y, std::int32_t line, std::int32_t along) {
-                           const std::size_t i = cell(side, x, y);
-                           const std::int32_t aside =
-                               std::max({crossing.firstLine - line, line - crossing.lastLine, 0});
-                           const std::int32_t own = content.height[i];
-                           if (isDry(content.kind[i])) {
-                               if (aside <= shoulder && pastEnd(along) < kEaseBank) {
-                                   // A face is as deep at its ends as along its middle, so that its wall runs
-                                   // straight into the bank instead of folding up within the last tile.
-                                   // Behind a bridge running east-west the water meets the deck instead.
-                                   const bool foot = crossing.bridge && aside == 1 && pastEnd(along) == 0 &&
-                                                     (crossing.northSouth || line > crossing.lastLine);
-                                   const std::int32_t meets = foot ? level - drop : level;
-                                   const std::int32_t weight = kEaseBank - pastEnd(along);
-                                   std::int32_t height = own + (meets - own) * weight / kEaseBank;
-                                   // The outermost lines of a wide earth ford stand up beside the water, to
-                                   // show that the river was filled in there, and are back down at its edge
-                                   // on each side. The step to the track stays well below one that stops
-                                   // walking. A narrow ford has no room for two such banks and lies plain.
-                                   const bool thin = crossing.lastLine - crossing.firstLine == kThinFord;
-                                   const auto stray = [&](std::int32_t play) {
-                                       return rough.sample(x, y).toInt() * (2 * play + 1) / 256 - play;
+            // Lines and vertices out from the crossing over which the ground keeps its own shape less.
+            const std::int32_t shoulder = crossing.bridge ? 1 : 0;
+            around(kEaseWater + shoulder, kEaseWater,
+                   [&](std::int32_t x, std::int32_t y, std::int32_t line, std::int32_t along) {
+                       const std::size_t i = cell(side, x, y);
+                       const std::int32_t aside =
+                           std::max({crossing.firstLine - line, line - crossing.lastLine, 0});
+                       const std::int32_t own = content.height[i];
+                       if (isDry(content.kind[i])) {
+                           if (aside <= shoulder && pastEnd(along) < kEaseBank) {
+                               // A face is as deep at its ends as along its middle, so that its wall runs
+                               // straight into the bank instead of folding up within the last tile.
+                               // Behind a bridge running east-west the water meets the deck instead.
+                               const bool foot = crossing.bridge && aside == 1 && pastEnd(along) == 0 &&
+                                                 (crossing.northSouth || line > crossing.lastLine);
+                               const std::int32_t meets = foot ? level - drop : level;
+                               const std::int32_t weight = kEaseBank - pastEnd(along);
+                               std::int32_t height = own + (meets - own) * weight / kEaseBank;
+                               // The outermost lines of a wide earth ford stand up beside the water, to
+                               // show that the river was filled in there, and are back down at its edge
+                               // on each side. The step to the track stays well below one that stops
+                               // walking. A narrow ford has no room for two such banks and lies plain.
+                               const bool thin = crossing.lastLine - crossing.firstLine == kThinFord;
+                               const auto stray = [&](std::int32_t play) {
+                                   return rough.sample(x, y).toInt() * (2 * play + 1) / 256 - play;
+                               };
+                               if (!crossing.bridge && thin) {
+                                   height += stray(kThinPlay) * weight / kEaseBank;
+                               } else if (!crossing.bridge &&
+                                          (line == crossing.firstLine || line == crossing.lastLine)) {
+                                   const std::int32_t outside =
+                                       line == crossing.firstLine ? line - 1 : line + 1;
+                                   const auto wet = [&](std::int32_t a) {
+                                       const auto [wx, wy] = vertexOf(crossing.northSouth, outside, a);
+                                       return wx >= 0 && wy >= 0 && wx < side && wy < side &&
+                                              content.kind[cell(side, wx, wy)] ==
+                                                  kindByte(sim::TerrainKind::Water);
                                    };
-                                   if (!crossing.bridge && thin) {
-                                       height += stray(kThinPlay) * weight / kEaseBank;
-                                   } else if (!crossing.bridge &&
-                                              (line == crossing.firstLine || line == crossing.lastLine)) {
-                                       const std::int32_t outside =
-                                           line == crossing.firstLine ? line - 1 : line + 1;
-                                       const auto wet = [&](std::int32_t a) {
-                                           const auto [wx, wy] = vertexOf(crossing.northSouth, outside, a);
-                                           return wx >= 0 && wy >= 0 && wx < side && wy < side &&
-                                                  content.kind[cell(side, wx, wy)] ==
-                                                      kindByte(sim::TerrainKind::Water);
-                                       };
-                                       if (wet(along)) {
-                                           const std::int32_t crest = kCrestRise + stray(kCrestPlay);
-                                           height += wet(along - 1) && wet(along + 1) ? crest : crest / 2;
-                                           content.pinned[i] = kPinnedCrest;
-                                       }
-                                   }
-                                   lift(i, height);
-                                   // The ground comes to the deck, and is not let down to the water again.
-                                   if (crossing.bridge && aside == 0) {
-                                       content.pinned[i] = 1;
+                                   if (wet(along)) {
+                                       const std::int32_t crest = kCrestRise + stray(kCrestPlay);
+                                       height += wet(along - 1) && wet(along + 1) ? crest : crest / 2;
+                                       content.pinned[i] = kPinnedCrest;
                                    }
                                }
-                           } else if (content.kind[i] == kindByte(sim::TerrainKind::Water)) {
-                               // A step in the water's surface shows as a dark or a bright line, so the
-                               // river lies level for a line past each face's foot.
-                               const std::int32_t weight =
-                                   std::max(kEaseWater - std::max(aside - shoulder - 1, pastEnd(along)), 0);
-                               lift(i, own + (level - drop - own) * weight / kEaseWater + swell(line, along));
+                               lift(i, height);
+                               // The ground comes to the deck, and is not let down to the water again.
+                               if (crossing.bridge && aside == 0) {
+                                   content.pinned[i] = 1;
+                               }
                            }
-                       });
+                       } else if (content.kind[i] == kindByte(sim::TerrainKind::Water)) {
+                           // A step in the water's surface shows as a dark or a bright line, so the
+                           // river lies level for a line past each face's foot.
+                           const std::int32_t weight =
+                               std::max(kEaseWater - std::max(aside - shoulder - 1, pastEnd(along)), 0);
+                           lift(i, own + (level - drop - own) * weight / kEaseWater + swell(line, along));
+                       }
+                   });
 
-                // A worn track straight over the strip and on into the country, fading out unevenly. Its
-                // edges stay a vertex clear of the water.
-                around(0, kTrack, [&](std::int32_t x, std::int32_t y, std::int32_t line, std::int32_t along) {
-                    const std::size_t i = cell(side, x, y);
-                    if (!isDry(content.kind[i])) {
-                        return;
-                    }
-                    const std::int32_t speck = rough.sample(x, y).toInt();
-                    const std::int32_t reach = kTrack - 4 + speck * 5 / 256;
-                    if (pastEnd(along) > reach) {
-                        return;
-                    }
-                    const bool fading = pastEnd(along) > reach - 3;
-                    // A ford is bare earth right to the water on both sides.
-                    const bool ford = !crossing.bridge && pastEnd(along) == 0;
-                    if (ford || (line > crossing.firstLine && line < crossing.lastLine)) {
-                        // Plain earth at the very end of the strip, which paving meets without a third
-                        // kind between them.
-                        set(i, (fading || speck > 190) && pastEnd(along) > 0 ? worn : dirt);
-                    } else if (pastEnd(along) > 1 && speck > 140) {
-                        set(i, worn);
-                    }
-                });
-
-                if (!crossing.bridge) {
-                    continue;
+            // A worn track straight over the strip and on into the country, fading out unevenly. Its
+            // edges stay a vertex clear of the water.
+            around(0, kTrack, [&](std::int32_t x, std::int32_t y, std::int32_t line, std::int32_t along) {
+                const std::size_t i = cell(side, x, y);
+                if (!isDry(content.kind[i])) {
+                    return;
                 }
-                // Seen from the front the near side stands a little higher. Between the parapets the deck
-                // is dented by use; a pit stays far from a step that would stop a walker.
-                core::RandomStream random = context.random(Pass::Barriers, subject++);
-                around(0, 0, [&](std::int32_t x, std::int32_t y, std::int32_t line, std::int32_t along) {
-                    const bool inside = along > crossing.from && along < crossing.to;
-                    const bool south = !crossing.northSouth && line >= crossing.lastLine - 1 && inside;
-                    std::int32_t dent = 0;
-                    if (inside && line > crossing.firstLine && line < crossing.lastLine) {
-                        dent = random.chance(kPitted, 100) ? -random.between(5, 7) : random.between(-3, 2);
-                    }
-                    lift(cell(side, x, y), level + arch(along) + (south ? kSouthLift : 0) + dent);
-                });
-                buildBridge(context, crossing, random, content);
+                const std::int32_t speck = rough.sample(x, y).toInt();
+                const std::int32_t reach = kTrack - 4 + speck * 5 / 256;
+                if (pastEnd(along) > reach) {
+                    return;
+                }
+                const bool fading = pastEnd(along) > reach - 3;
+                // A ford is bare earth right to the water on both sides.
+                const bool ford = !crossing.bridge && pastEnd(along) == 0;
+                if (ford || (line > crossing.firstLine && line < crossing.lastLine)) {
+                    // Plain earth at the very end of the strip, which paving meets without a third
+                    // kind between them.
+                    set(i, (fading || speck > 190) && pastEnd(along) > 0 ? worn : dirt);
+                } else if (pastEnd(along) > 1 && speck > 140) {
+                    set(i, worn);
+                }
+            });
+
+            if (!crossing.bridge) {
+                continue;
             }
+            // Seen from the front the near side stands a little higher. Between the parapets the deck
+            // is dented by use; a pit stays far from a step that would stop a walker.
+            core::RandomStream random = context.random(Pass::Barriers, subject++);
+            around(0, 0, [&](std::int32_t x, std::int32_t y, std::int32_t line, std::int32_t along) {
+                const bool inside = along > crossing.from && along < crossing.to;
+                const bool south = !crossing.northSouth && line >= crossing.lastLine - 1 && inside;
+                std::int32_t dent = 0;
+                if (inside && line > crossing.firstLine && line < crossing.lastLine) {
+                    dent = random.chance(kPitted, 100) ? -random.between(5, 7) : random.between(-3, 2);
+                }
+                lift(cell(side, x, y), level + arch(along) + (south ? kSouthLift : 0) + dent);
+            });
+            buildBridge(context, crossing, random, content);
         }
     }
 
-    VertexMask flowTurns(const Context& context, const Plan& plan) {
+    VertexMask flowTurns(const Context& context, const Layout& layout) {
         VertexMask turns(context.side());
-        // Backwards, so that where two rivers meet the one chosen first, the main one, is written last.
-        for (auto chain = plan.chains.rbegin(); chain != plan.chains.rend(); ++chain) {
-            if (chain->material != Material::Water) {
-                continue;
-            }
-            const std::vector<Point> points = course(plan, *chain);
-            const std::int32_t reach = chain->radius * 3 / 2 + 4 * kSub;
+        // Backwards, so that where two rivers meet the one planned first, the main one, is written last.
+        for (auto river = layout.rivers.rbegin(); river != layout.rivers.rend(); ++river) {
+            const std::vector<Point> points = tileSteps(river->points);
+            const std::int32_t reach = river->radius * 3 / 2 + 4 * kSub;
             std::int32_t turn = -1;
             for (std::size_t i = 0; i + 1 < points.size(); ++i) {
                 const Point a = points[i >= kChord ? i - kChord : 0];

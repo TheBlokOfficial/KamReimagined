@@ -3,6 +3,7 @@
 #include <kr/content/map_document.hpp>
 #include <kr/content/world_assembly.hpp>
 #include <kr/mapgen/numbers.hpp>
+#include <kr/mapgen/pencil_plan.hpp>
 #include <kr/mapgen/plan.hpp>
 
 #include <cstdint>
@@ -58,15 +59,19 @@ namespace kr::mapgen {
         std::int32_t coalReach = 0;          // walking tiles from a mine within which this map's fields begin
         std::vector<CoalHolding> coal{};     // by player
         std::vector<std::string> failures{}; // the conditions of play the returned map does not meet
+        // What the map's plan was measured to lack; a map can be accepted with some.
+        std::vector<std::string> planFailures{};
     };
 
     struct GenerateResult {
         // Players with starts and teams, terrain, deposits, trees and small objects; no houses or units.
-        // Empty only when the settings are out of range.
+        // Empty when the settings are out of range, the size is refused for that many players, or no plan
+        // found ground for every player's deposits; `report.failures` then says why.
         std::optional<content::MapDocument> map;
         bool accepted = false; // the map meets every condition of play
         Report report;
-        Plan plan; // of the returned map
+        pencil::Plan plan;            // of the returned map
+        std::vector<Crossing> strips; // the river crossings laid on it
     };
 
     // The edge recommended for `players`, within the numbers' range.

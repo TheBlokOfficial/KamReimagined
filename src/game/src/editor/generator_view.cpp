@@ -44,8 +44,7 @@ namespace kr::game {
         // does not know is shown as written.
         std::string describe(std::string_view failure, const data::LocalizedTexts& texts) {
             using Pair = std::pair<std::string_view, std::uint32_t>;
-            constexpr std::array<Pair, 11> kKinds{{{"leak", data::kTextEditorGenLeak},
-                                                   {"cannot walk", data::kTextEditorGenCutOff},
+            constexpr std::array<Pair, 10> kKinds{{{"cannot walk", data::kTextEditorGenCutOff},
                                                    {"no place for", data::kTextEditorGenNoRoom},
                                                    {"buildable", data::kTextEditorGenNoRoom},
                                                    {"soil", data::kTextEditorGenSoil},
@@ -211,6 +210,9 @@ namespace kr::game {
         m_run.reset();
         for (const std::string& failure : result.report.failures) {
             m_log.log(core::LogLevel::Warning, "map generator, seed {}: {}", m_settings.seed, failure);
+        }
+        for (const std::string& failure : result.report.planFailures) {
+            m_log.log(core::LogLevel::Info, "map generator, seed {}: plan: {}", m_settings.seed, failure);
         }
         m_status = outcome(result);
         if (!result.map) {

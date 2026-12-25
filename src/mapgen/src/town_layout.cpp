@@ -83,8 +83,11 @@ namespace kr::mapgen::detail {
                 {.points = line.points,
                  .radius = static_cast<std::int32_t>(width * kSub / (2 * std::ssize(line.widths)))});
         }
+        layout.coal = layout.stone = layout.homes;
         for (const pencil::Deposit& deposit : plan.deposits) {
-            if (deposit.kind != pencil::DepositKind::Iron && deposit.kind != pencil::DepositKind::Gold) {
+            if (deposit.kind == pencil::DepositKind::Coal || deposit.kind == pencil::DepositKind::Stone) {
+                (deposit.kind == pencil::DepositKind::Coal ? layout.coal : layout.stone)[at(deposit.player)] =
+                    deposit.at;
                 continue;
             }
             layout.feet.push_back({.player = deposit.player,

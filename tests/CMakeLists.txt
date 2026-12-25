@@ -481,7 +481,6 @@ kr_add_tests(mapgen
     SOURCES
         mapgen/generate_test.cpp
         mapgen/pencil_plan_test.cpp
-        mapgen/sketch_test.cpp
         mapgen/town_layout_test.cpp)
 target_compile_definitions(kr_mapgen_tests PRIVATE KR_GAME_DATA_DIR="${kr_game_data}")
 target_include_directories(kr_mapgen_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/content)

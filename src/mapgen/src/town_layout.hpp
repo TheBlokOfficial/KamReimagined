@@ -29,6 +29,8 @@ namespace kr::mapgen::detail {
 
     struct Layout {
         std::vector<Point> homes;           // by player, on vertices
+        std::vector<Point> coal;            // by player, where theirs is wanted; the start where unplanned
+        std::vector<Point> stone;           // the same
         std::vector<std::uint8_t> regionOf; // per vertex: the player whose town it is, or kNoTown
         std::vector<River> rivers;
         std::vector<MineFoot> feet;   // in the order of the plan's iron and gold deposits
