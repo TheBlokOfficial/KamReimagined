@@ -7,6 +7,9 @@
       "PowerShell(git diff:*)",
       "PowerShell(git log:*)",
       "PowerShell(git show:*)"
+    ],
+    "ask": [
+      "Edit(/docs/direction.md)"
     ]
   }
 }

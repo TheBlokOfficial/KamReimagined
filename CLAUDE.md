@@ -15,7 +15,10 @@ and their dependency graph are in [overview.md](docs/architecture/overview.md). 
 
 **Game.** [game.md](docs/design/game.md) describes the gameplay loop.
 
-**Map generator.** Any work on it starts from its short [guiding idea](docs/design/generator-idea.md).
+**Direction.** What is decided, what is only assumed and the current bet are in [direction.md](docs/direction.md); any other
+design document is a claim that may be wrong.
+
+**Map generator.** Its [guiding idea](docs/design/generator-idea.md) holds working hypotheses, not decisions.
 
 **Assets.** Imported at build time from the frozen Remake installation
 ([ADR-0003](docs/decisions/0003-asset-pipeline.md)).
@@ -29,7 +32,7 @@ reference only when the owner adopts them.
 
 ## Language
 
-Documents, code, comments, identifiers and commits are in English, except [docs/status.md](docs/status.md),
+Documents, code, comments, identifiers and commits are in English, except [docs/direction.md](docs/direction.md), [docs/status.md](docs/status.md),
 [docs/design/deviations.md](docs/design/deviations.md) and `docs/design/strategy.md` (the owner's knowledge of how to
 play), which are in Polish because the owner reads and decides them.
 Older Polish documents stay Polish until rewritten, and a small edit keeps a document's language. Identifiers, paths and

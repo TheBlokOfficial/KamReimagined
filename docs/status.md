@@ -27,23 +27,14 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 
 ## Plasterki
 
-Kolejka: sesja bierze pierwszy niezrobiony. Zrobiony plasterek od razu wychodzi z tabeli (historia w gicie,
-zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie`; `?` to plasterek niezmapowany. W kolejce są
-tylko plasterki bieżącej fazy; drobiazgi do późniejszych faz czekają w [backlogu](backlog.md).
+Kolejka: najwyżej trzy plasterki, każdy służy obecnemu zakładowi z [direction.md](direction.md). Zrobiony od razu wychodzi z
+tabeli (historia w gicie, zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie`; `?` to plasterek niezmapowany.
+
+**Kolejka jest zamrożona.** Dziesięć plasterków generatora (11.6e, g, k, m, o, p, q, r, s, t) czeka na decyzję właściciela o jego
+kierunku; ich zakres jest w [generator-slices.md](design/generator-slices.md).
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 11.6s | Generator | [Czas generowania](design/generator-slices.md#generation-time): przy 12 graczach do 42 s | ? | | | |
-| 11.6r | Generator | [Elementy jako moduły](design/generator-slices.md#elements-as-modules): warianty, warsztat jednego elementu, przełączniki | ? | | | |
-| 11.6m | Generator | [Reszta planu ołówkiem](design/generator-slices.md#pencil-plan): K2b-2 ([mapa](recon/generator-recon/pencil-k2b-map.md)) i K3b, miara „Closing cost” | 3000/1300 | | | |
-| 11.6o | Generator | [Reszta zamiany planu w teren](design/generator-slices.md#plan-into-terrain) | ? | | | |
-| 11.6p | Generator | [Morze jako brzeg mapy](design/generator-slices.md#sea) w planie, po ocenie szkiców | ? | | | |
-| 11.6k | Generator | [Charakter mapy i śnieg](design/generator-slices.md#character) | 900/300 | | | |
-| 11.6q | Generator | [Zwierzęta](design/generator-slices.md#animals): wilki, kraby, zwierzęta wodne, a na części map ryby | ? | | | |
-| 11.6g | Generator | [Góry, skarpy i przepaście](design/generator-slices.md#mountains-and-barriers) | ? | | | |
-| 11.6e | Generator | [Uczciwość i opcje mapy](design/generator-slices.md#fairness-and-options) | ? | | | |
-| 11.6t | Generator | [Generowanie krok po kroku w edytorze](design/generator-slices.md#generation-step-by-step-in-the-editor) | ? | | | |
-
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
 [ADR-0054](decisions/0054-scope-of-1-0.md).
 

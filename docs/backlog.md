@@ -2,6 +2,10 @@
 
 Things noticed but not yet scheduled, grouped by area. An item lives either here or in [status.md](status.md), never both: it moves to status.md when it is planned and is deleted when it becomes obsolete. The list is reviewed at every phase close.
 
+## Ideas
+
+The owner's ideas nobody has evaluated or decided on yet. They bind nobody.
+
 ## Military
 
 - **B-002** (2026-11-03) Known bug left open at phase 2 close, March stalls: troops wait behind their mates and stand still before moving off when going round a mountain.

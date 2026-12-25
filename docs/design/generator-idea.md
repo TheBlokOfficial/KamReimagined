@@ -1,6 +1,7 @@
 # Map generator: guiding idea
 
-Every piece of work on the generator follows this; other documents link here instead of repeating it. Details, only when
+**These are working hypotheses, not decisions.** Most were written down from conversation without being tested against
+alternatives; what is decided is in [direction.md](../direction.md). Other documents link here instead of repeating it. Details, only when
 the task needs them, by section: the wanted look and play in [editor-generator.md](editor-generator.md#generator), the
 design in [map-generator.md](map-generator.md).
 

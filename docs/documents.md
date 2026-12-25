@@ -2,7 +2,7 @@
 
 Every document type in `docs/` has a place, a purpose, a template and rules for when it is added and removed. A
 document that fits no type here is not written until this map gets the type. Git keeps history, so a superseded
-document is deleted, not archived. Language follows CLAUDE.md: everything is English except `status.md`,
+document is deleted, not archived. Language follows CLAUDE.md: everything is English except `direction.md`, `status.md`,
 `design/deviations.md` and `design/strategy.md`, which are Polish because the owner reads and decides them.
 
 **Style.** Documents are concise prose with bold run-in titles, like this one. Tables only for data that really is
@@ -13,7 +13,7 @@ tabular, bullets only for real lists.
 [research/kam-remake/README.md](research/kam-remake/README.md) for Remake research, and use a content search with a
 result limit for the rest. `CHANGELOG.md` is for players: it is not a source, and nobody reads it outside a release.
 
-**Session start.** Read `status.md`, take the first queue item, read its sources and `handoff.md` if it exists. No
+**Session start.** Read `direction.md` and `status.md`, take the first queue item, read its sources and `handoff.md` if it exists. No
 `handoff.md` means nothing carries over: start from the queue.
 
 **Session end.** Update `status.md` (done rows, queue, audit marker); delete `handoff.md`, so a stale note is never
@@ -37,6 +37,7 @@ Places are relative to `docs/` unless marked otherwise.
 
 | Type | Place | Purpose | Add | Remove | Limit |
 |---|---|---|---|---|---|
+| Direction | `direction.md` | The only document that binds the direction: the goal, the current bet with its evidence, the owner's decisions, open hypotheses | exists once; changed only when the owner confirms it | a hypothesis when decided or refuted, a decision when a later one replaces it | one page |
 | Status | `status.md` | The only place for phase, stage and slice status, the work queue and the audit marker | exists once | never | tables only, ~150 lines |
 | Backlog | `backlog.md` | Noticed but unscheduled items | when something is noticed and not planned | see Backlog item below | ~40 items, one line each, sub-bullets for detail |
 | Deviations | `design/deviations.md` | Player-visible deviations from Remake and product directions, proposed and decided | before any player-visible change | never; a rejected entry stays marked | one entry per deviation |
@@ -57,7 +58,7 @@ Places are relative to `docs/` unless marked otherwise.
 
 **Status.** Three tables and an audit line. `## Fazy` (Faza, Zakres, Status). `## Faza N: etapy` for the current
 phase (Etap, ADR, Plasterki done/total, Status). `## Plasterki`: one table of the queue (#, Etap, Cel, Rozmiar, Status,
-Sesja, Audyt) in order, so the first row not done is the next work; a done row leaves the table at once (git keeps
+Sesja, Audyt) in order, so the first row not done is the next work; at most three rows, each serving the current bet in `direction.md`, changed only when that bet is decided or a row is done; a done row leaves the table at once (git keeps
 it). `## Audyt`: the last review marker and the unaudited scope (everything from the marker to `main`, only
 module names, at most four lines; git shows the rest). Status is empty
 (not started), `w toku` or `✓`, centred (`:---:`). No prose beyond a line or two. When a stage closes, its rows leave

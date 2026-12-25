@@ -5,6 +5,7 @@
 - Goal, layout, conventions, language of documents, code and commits, prohibitions: [CLAUDE.md](../../CLAUDE.md)
 - Modules and their dependencies: [overview.md](../../docs/architecture/overview.md)
 - Building and running: [README.md](../../README.md); tools and manual check steps: [tools/README.md](../../tools/README.md)
+- Direction, the only document that binds it: [direction.md](../../docs/direction.md)
 - State of work: [status.md](../../docs/status.md); handover note: [docs/handoff.md](../../docs/handoff.md) (absent
   means nothing carries over)
 - Behaviour reference: `D:\Projekty\kam_remake_ref`; game install with the frozen assets: `D:\Gry\KaM Remake Beta r16397`
@@ -12,12 +13,14 @@
 ## Language
 
 Conversation in Polish. The owner answers in text, so ask in the message, not with question widgets or answer buttons.
-Messenger style: short messages, no report on every turn; the long report only at the end (owner, 21.12).
+Messenger style: short messages, no report on every turn; the long report only at the end (owner, 21.12). An evaluation of
+an idea may be longer: shortness never hides a cost, a doubt or an alternative.
 
 ## Workflow
 
 **Pipeline of a new mechanism** (gameplay, UI or infrastructure): research (`researcher`), design note comparing 2–3
-variants with mature engines' practice, not only Remake, design review (`reviewer`), ADR, slices in
+variants with mature engines' practice, not only Remake, design review (`reviewer`, in direction mode first: should this
+be built at all), the owner's choice from the half-page outcome, ADR, slices in
 [status.md](../../docs/status.md), implementation (`implementer`), `doc-writer` when an API or a decision changed.
 
 **Mapping.** A slice in `sim` or save, one that adds a module, or one whose size the spec does not show is mapped
@@ -83,31 +86,32 @@ them and no merge does, and a failure becomes a fix of its own. A change meant t
 in its return, and the recording is renewed in that run. A brief states the checks it wants, and an agent that has only
 a test run left returns at once.
 
-**No idle time.** While slots build, agents that do not compile (research, slice maps, reviews, design notes) work
-ahead on the next slices. A timing measurement that needs an idle machine is left for the end of the session.
+**Timing.** A timing measurement that needs an idle machine is left for the end of the session.
 
 ## Documents
 
 Types, places, templates and rules, including session start and end, are in
 [docs/documents.md](../../docs/documents.md). No agent lists the directories of `docs/` or touches or reads
 `CHANGELOG.md` outside a release; how to find a document is in documents.md, "Finding a document". Owner in-game checks go in no document: the end report says what to
-check, and silence means acceptance. Only a brief changes an ADR's status.
+check, and what the owner has not commented on is unaccepted, not approved. Only a brief changes an ADR's status.
 
-**Intent, not wording.** Conversation explains what is meant; it is not text for the record. This holds for documents,
-briefs, code comments and commits alike: write the rule or fact that follows, in terms that stand without the
-conversation, and leave out its phrasing, analogies and examples unless the example is itself the requirement. Exact
-values, names and explicit decisions are kept as given.
+**Ideas.** An idea nobody decided on goes to [backlog.md](../../docs/backlog.md) under `## Ideas`, one line with its date,
+so that it is not lost and binds nobody.
 
 ## User decisions
 
-The owner decides the direction, the look, how mechanics work and the high-level architecture, and gets a
-recommendation for each; where a look has real alternatives, as a picture composed from the game's sprites. The orchestrator decides alone only low-risk and cosmetic matters and lists them in the end
-report. Where an open question has an answer consistent with Remake, that answer is the default without asking.
+The owner decides the goal, priorities, the look and how the game feels and plays, and chooses between directions. The
+orchestrator decides algorithms, architecture, names and tools, and explains a choice that is costly to undo before making
+it. Where a look has real alternatives, they are shown as a picture composed from the game's sprites. Low-risk and
+cosmetic matters the orchestrator decides alone and lists in the end report. Where an open question has an answer
+consistent with Remake, that answer is the default without asking. A version the owner has seen and used stays selectable
+until they choose its successor.
 Commits and pushes to `origin` (branches, `main` and tags) need no asking; never force-push `main`.
 
 ## Overrides
 
 agent-model: default sonnet
+direction-document: docs/direction.md
 
 ## Notes
 
