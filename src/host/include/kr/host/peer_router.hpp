@@ -3,6 +3,7 @@
 #include <kr/host/host.hpp>
 #include <kr/host/input_delay.hpp>
 #include <kr/host/lobby_room.hpp>
+#include <kr/host/map_sender.hpp>
 #include <kr/host/match_starter.hpp>
 #include <kr/net/message.hpp>
 #include <kr/net/transport.hpp>
@@ -10,6 +11,8 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace kr::core {
@@ -20,6 +23,10 @@ namespace kr::host {
 
     // Time in milliseconds for a new connection during a match to send Rejoin.
     inline constexpr std::uint64_t kRejoinAnswerMs = 8000;
+
+    // Text from a peer as a log value: in quotes, `"` and `\` escaped, control bytes as \xNN, so it stays
+    // on its line and cannot pass for another field.
+    [[nodiscard]] std::string logValue(std::string_view text);
 
     // Which column of the dispatch table the router follows: the lobby; a start, from the room's Start until
     // MatchBegin; the match, from MatchBegin until the room reopens.
@@ -70,12 +77,18 @@ namespace kr::host {
         // may promote another human. In Match, when the room hands its ownership on because the owner left,
         // the match's Host follows it (Host::setOwner). `entropy` gives the room its
         // entropy when an aborted start reopens it; without one, the clock reading of that poll() is used.
-        // `log` receives rejoin progress errors if supplied and must outlive the router.
+        // `log` receives refused joins (`event=join_refused`) and rejoin progress errors if supplied and
+        // must outlive the router.
         explicit PeerRouter(LobbyRoom& room, std::optional<net::PeerId> local = std::nullopt,
                             std::function<std::uint64_t()> entropy = {}, core::Logger* log = nullptr);
         ~PeerRouter();
         PeerRouter(const PeerRouter&) = delete;
         PeerRouter& operator=(const PeerRouter&) = delete;
+
+        // Lets the peers fetch the room's map from `source` while in Lobby (MapSender) and sets
+        // LobbyState::mapsOffered. Without it, as on a dedicated server, every MapFetch is refused. A
+        // transfer ends with its peer's link, with a change of the room's map and at the room's Start.
+        void offerMapDownloads(MapSender::Source source);
 
         // Registers an endpoint the router now reads alone; `transport` must outlive the router and the room.
         void addEndpoint(net::Transport& transport);
@@ -184,6 +197,8 @@ namespace kr::host {
 
         void route(net::Transport& transport, const net::Received& received);
         void routeData(net::PeerId from, const net::Message& message);
+        // Handles the map download messages of the lobby. True when `message` was one.
+        [[nodiscard]] bool routeMapMessage(net::PeerId from, const net::Message& message);
         void rejoin(Member& member, const net::Rejoin& request);
         void announceStatus(std::uint8_t hand, net::PeerPresence presence, bool dropped = false);
         void syncOwner();
@@ -218,6 +233,7 @@ namespace kr::host {
         std::vector<net::VoteState> m_votes;
         std::vector<OwnerDrop> m_dropRequests;
         RttHistory m_rtt;
+        std::optional<MapSender> m_maps;       // with offerMapDownloads() only
         std::optional<MatchStarter> m_starter; // in Start only
         Host* m_host = nullptr;                // from startMatch() until the router returns to Lobby
         std::vector<MatchSlot> m_matchSlots;   // handed-over slots, including Left until endMatch()

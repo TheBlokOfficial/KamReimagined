@@ -167,6 +167,15 @@ namespace kr::content {
         return static_cast<std::uint32_t>(value) ^ static_cast<std::uint32_t>(value >> 32U);
     }
 
+    void putMapEntry(std::vector<MapEntry>& maps, MapEntry map) {
+        const auto found = std::ranges::find(maps, map.name, &MapEntry::name);
+        if (found != maps.end()) {
+            *found = std::move(map);
+        } else {
+            maps.push_back(std::move(map));
+        }
+    }
+
     MapCatalog MapCatalog::scan(const std::filesystem::path& mapsDir,
                                 std::span<const std::string> languageChain,
                                 std::optional<std::span<const data::Rgb8>> ownMapColors) {

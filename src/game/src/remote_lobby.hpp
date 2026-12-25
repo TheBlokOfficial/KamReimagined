@@ -3,13 +3,16 @@
 #include "join_flow.hpp"
 #include "lobby_session.hpp"
 
+#include <kr/content/map_bundle.hpp>
 #include <kr/content/map_catalog.hpp>
 #include <kr/game/panel_ui.hpp>
+#include <kr/host/map_receiver.hpp>
 #include <kr/menu/lobby_players.hpp>
 #include <kr/menu/lobby_request.hpp>
 #include <kr/net/message.hpp>
 
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <span>
@@ -22,21 +25,65 @@ namespace kr::game {
     // Terminal link failures that take a guest back to the menu.
     enum class GuestMatchError : std::uint8_t { HostQuit, MatchUnavailable };
 
+    // Where a guest installs a downloaded map and what it is checked and listed with. The tables behind
+    // `rules` are not owned and must outlive the lobby.
+    struct MapDownloadTarget {
+        std::filesystem::path directory; // one folder per downloaded map
+        content::KrMapRules rules;
+        std::vector<std::string> languageChain; // as for content::MapCatalog::scan
+    };
+
+    // Idle: none was asked for the room's map. Requested: the host has not answered yet. Receiving: bytes are
+    // arriving. Done: the map is installed. Failed: the host refused it, or the bytes did not make the map.
+    // Aborted: the room's map changed, the host ended the transfer or the link was lost.
+    enum class MapDownloadStatus : std::uint8_t { Idle, Requested, Receiving, Done, Failed, Aborted };
+
+    struct MapDownload {
+        MapDownloadStatus status = MapDownloadStatus::Idle;
+        std::uint32_t received = 0; // bytes of the transfer
+        std::uint32_t total = 0;    // 0 until the host's offer
+        // Why the installation of a whole transfer failed; None for every other outcome.
+        content::MapInstallError error = content::MapInstallError::None;
+        std::uint32_t attempt = 0; // grows with every request, so a new outcome differs from the last
+    };
+
     // The lobby of a guest: the room lives on another machine and this peer talks to it over the link its
     // JoinFlow opened, with the same requests and events as LobbySession. Not sim state.
     class RemoteLobby {
     public:
-        // `maps` and `mapHash` give the guest's own maps and their content hashes; `maps` must outlive the
-        // lobby. `link` is a JoinFlow's JoinedLink; its first state is shown by the first poll().
-        // `importData` resolves the flag colours of a map's computer places for the panel; it must outlive
-        // the lobby, and without it no colour shows as taken.
+        // `maps` and `mapHash` give the guest's own maps and their content hashes, maps downloaded earlier
+        // among them; the lobby copies the list. `link` is a JoinFlow's JoinedLink; its first state is shown
+        // by the first poll(). `importData` resolves the flag colours of a map's computer places for the
+        // panel; it must outlive the lobby, and without it no colour shows as taken.
         RemoteLobby(JoinedLink link, std::span<const content::MapEntry> maps, std::string locationFormat,
                     MapHashLookup mapHash, const content::ImportData* importData = nullptr);
 
-        // Sends `request` of the lobby page to the host; the answer comes with a later poll().
+        // Sends `request` of the lobby page to the host; the answer comes with a later poll(). DownloadMap
+        // asks for the room's map when canDownloadMap() and does nothing otherwise.
         void send(const menu::LobbyRequest& request);
 
-        // Takes what the host sent: a new state for the page, chat lines. A state older than the one shown
+        // Lets this guest download maps. Without it canDownloadMap() stays false.
+        void enableMapDownloads(MapDownloadTarget target) { m_downloads.emplace(std::move(target)); }
+
+        // True when a DownloadMap request would ask for the map: downloads are enabled, the host offers them,
+        // the room's map is not held here, no download runs and the link is up.
+        [[nodiscard]] bool canDownloadMap() const;
+
+        // The download of the room's map; poll() moves it on. A map change sets a finished one back to Idle.
+        [[nodiscard]] const MapDownload& mapDownload() const noexcept { return m_download; }
+
+        // The maps this guest holds: the constructor's and those downloaded since, which a match of the lobby
+        // is loaded from (findLobbyMap with the room's hash). A download invalidates references into it.
+        [[nodiscard]] const std::vector<content::MapEntry>& maps() const noexcept { return m_maps; }
+
+        // The map installed by a download since the last call, once; maps() holds it too.
+        [[nodiscard]] std::optional<content::MapEntry> takeInstalled() noexcept {
+            return std::exchange(m_installed, std::nullopt);
+        }
+
+        // Takes what the host sent: a new state for the page, chat lines. A page is also given when what it
+        // offers about a missing map changed without a state, as after a refused download or a send() of
+        // DownloadMap. A state older than the one shown
         // is dropped. When the chosen map is missing here or its content hash differs from the host's and the
         // state does not yet show this peer as lacking it, the host is told (MapMissing), so this peer cannot
         // ready. The messages of a match start are kept for the start's accessors below rather than turned
@@ -141,11 +188,35 @@ namespace kr::game {
         // Moves the chat lines of `events` to the ones takeChat() hands out.
         void keepChat(std::vector<LobbyEvent>& events);
         void reportMissingMap();
+        // True when this peer holds the room's map with the room's content.
+        [[nodiscard]] bool holdsMap() const;
+        // Tells the host this peer lacks the room's map, its size unknown.
+        void reportAbsent();
+        void sendToHost(const net::Message& message);
+        void requestMap();
+        void takeState(const net::LobbyState& state);
+        // What the page offers about a missing map.
+        [[nodiscard]] menu::MapDownloadView downloadView() const noexcept;
+        // Handles a map download message. True when `message` was one.
+        [[nodiscard]] bool handleMap(const net::Message& message, std::vector<LobbyEvent>& events);
+        void takeChunk(const net::MapChunk& chunk, std::vector<LobbyEvent>& events);
+        void finishDownload(std::vector<LobbyEvent>& events);
+        // Ends a running download as `status`, dropping its bytes, and tells the host.
+        void endDownload(MapDownloadStatus status, net::MapAbortReason reason);
+        [[nodiscard]] bool downloading() const noexcept {
+            return m_download.status == MapDownloadStatus::Requested ||
+                   m_download.status == MapDownloadStatus::Receiving;
+        }
         void retryAfter(std::uint64_t nowMs);
         [[nodiscard]] MatchLinkUpdate pollRejoin(std::uint64_t nowMs, std::uint64_t nextKey,
                                                  const OpenRejoinLink& connect);
 
-        std::span<const content::MapEntry> m_maps;
+        std::vector<content::MapEntry> m_maps;
+        std::optional<MapDownloadTarget> m_downloads;
+        MapDownload m_download;
+        host::MapReceiver m_receiver;
+        std::optional<content::MapEntry> m_installed;         // until taken
+        std::optional<menu::MapDownloadView> m_shownDownload; // that of the last page given
         std::string m_locationFormat;
         MapHashLookup m_mapHash;
         const content::ImportData* m_importData;

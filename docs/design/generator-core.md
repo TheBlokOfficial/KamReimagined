@@ -104,8 +104,8 @@ only where its course can take a crossing, at an added cost of 40 (`Tight`) or 1
 gets a `Front` and a `Flank` sharing no crossing, the flank never using one within 56 of the front's bridge (32 of its
 pass) and paying 50 % more for the front's places. Neighbouring allies get a `Link`; each settlement without one gets a
 `Rear` way, on no shortest route. A crossing sits at the point of the border nearest the straight join of the two nodes;
-two closer than 56 (bridges) or 32 are merged unless they are a front and its flank. With A / P up to 5000 a pair may have
-the front alone. Then every place is put on at least 2 ways.
+two closer than 56 (bridges) or 32 are merged unless they are a front and its flank. Where a small map has room for one
+crossing only, a pair has the front alone, and its line ends inside the map or that crossing is `Broad`. Then every place is put on at least 2 ways.
 
 | Kind | The plan chooses it | Width | In the measures |
 |---|---|---|---|
@@ -231,8 +231,8 @@ On the grid; walks in tiles.
 | Measure | Definition | Verdict |
 |---|---|---|
 | Reach | every settlement walks to every other | **rejects** |
-| Hold | per narrow of a `Front` or `Flank` way: growth of its enemy pair's walk with it shut | **rejects** unless each pair of neighbouring enemies has 2 such narrows on different ways, each with growth of 12..100 % (A / P up to 5000: 1 narrow) |
-| Way round | shutting any one crossing leaves every enemy pair a way | **rejects** with A / P over 5000, else reported |
+| Hold | per narrow of a `Front` or `Flank` way: growth of its enemy pair's walk with it shut | **rejects** unless each pair of neighbouring enemies has 2 such narrows on different ways, each with growth of 12..100 % (a pair with the front alone: 1 narrow, or none if that crossing is `Broad`) |
+| Way round | shutting any one narrow crossing leaves every enemy pair a way; where a small map has room for one crossing only, its line ends inside the map or that crossing is wide (marsh or broad pass) | **rejects** at every size |
 | Closing cost | on the region graph, a border's open width its capacity. *Home*: the sum over the settlement's own borders. *Outer*: the smallest cut between it and all enemies using none of them | **rejects** unless home is at least 5/4 of outer |
 | Growth land | room for a town: spread from the storehouse over ground that can be built on or walked, round rock, water and deposits, to a walk of 38, only where it is 4 or more tiles wide; counted: the buildable tiles (no wood) reached and nearer to this storehouse than to another. The fields quarter counts in it and is reported apart | **rejects** under 1300, or if the poorest has under 80 % of the mean |
 | Deposits | all of stage 9 placed | **rejects** |
@@ -275,7 +275,7 @@ size stands beside the square of the nearest area.
 
 **Tests** (`tests/mapgen/pencil_plan_test.cpp`): a recorded digest of all plan fields for 3 settings, and equal plans from
 equal settings; about 40 seeds at 2, 8 and 12 players pass within the limit and have their first line; a plain flood on
-the cell grid, not through the graph, reaches every settlement, also with any one crossing filled in (A / P over 5000); no
+the cell grid, not through the graph, reaches every settlement, also with any one narrow crossing filled in; no
 cell has two closed owners and no way passes a closed cell; every start has all its deposits in their full amount, iron
 for all or none, and none touches the free tiles round the storehouse; 256x96 and 96x256 stay inside the map; a setting
 that fails returns `failures` filled and ends; stage 11 keeps measures and failures unchanged.
@@ -312,7 +312,7 @@ All on one branch. A slice that draws a thing uses the pattern book ([how](gener
 | T1 | One simple map: plan to masks, lines with crossings, deposit search, walk comparison (no enemy walk over 10 % shorter than planned, open and with each crossing shut); old plan code deleted | same settings, same map | 750 |
 | T2 | Outlines by rank, each cell one owner; mountains with mine slopes, coal and stone | a test catches an overwrite; a legal mine at each foot | 600 |
 | T3 | Tiles, heights, ground along one lie of the land; woods and bodies dressed; marshes, brooks and the five characters | the finished map matches the plan | 1100 |
-| T4 | All sizes and counts, result tests carried over | the owner, comparing with pictures from `main` at the same sizes and player counts, accepts; the branch merges | 350 |
+| T4 | All sizes and counts, result tests carried over; choice of width and height on the generator's page | the owner, comparing with pictures from `main` at the same sizes and player counts, accepts; the branch merges | 350 |
 
 Scenes that need terrain means the generator lacks come as later slices, each adding its kind and relation to stage 11:
 scarps, then waterfalls with their pools (`fallsOver`), then craters.
@@ -320,8 +320,3 @@ scarps, then waterfalls with their pools (`fallsOver`), then craters.
 Not in the first version: the #90 barrier beyond the Frontier row, rises, filling woods, lakes at river ends, lines
 crossing or running beside each other, winding of ways as a setting, and measures of depth, empty stretch and balance.
 Each is added when a sheet shows the fault it cures.
-
-## 9. Question for the owner
-
-May a small map (A / P up to 5000) have one crossing that shuts everything between two enemies? Recommended: yes,
-reported; larger maps never.

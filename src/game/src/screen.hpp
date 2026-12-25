@@ -37,7 +37,9 @@ namespace kr::game {
         // The launch announced by showLoading() failed: shows `text` as its error.
         virtual void showLaunchError(const std::string& /*text*/) {}
         // The player asked to close the program's window while this is the top screen. True when the screen
-        // keeps it open to ask them something first; it then ends the program itself with a quit transition.
+        // keeps it open to ask them something or to leave first; it then ends the program itself with a
+        // quit transition, or requests the close again for the screen uncovered. Asked again while the
+        // question is up, it keeps the one question.
         [[nodiscard]] virtual bool holdClose() { return false; }
     };
 

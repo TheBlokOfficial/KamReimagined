@@ -631,6 +631,13 @@ namespace kr::platform {
         glfwFocusWindow(m_impl->handle);
     }
 
+    void Window::setCloaked([[maybe_unused]] bool cloaked) noexcept {
+#ifdef _WIN32
+        const BOOL value = cloaked ? TRUE : FALSE;
+        DwmSetWindowAttribute(glfwGetWin32Window(m_impl->handle), DWMWA_CLOAK, &value, sizeof(value));
+#endif
+    }
+
     WindowPlacement Window::placement() const noexcept {
         const Impl& impl = *m_impl;
         if (impl.borderless) {

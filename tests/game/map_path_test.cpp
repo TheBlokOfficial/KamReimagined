@@ -12,7 +12,10 @@ namespace {
     const fs::path kBase = fs::absolute(fs::temp_directory_path() / "kr_map_path_test");
 
     kr::game::MapRoots roots() {
-        return {.maps = kBase / "Maps", .mapsMp = kBase / "MapsMP", .campaigns = kBase / "Campaigns"};
+        return {.maps = kBase / "Maps",
+                .mapsMp = kBase / "MapsMP",
+                .campaigns = kBase / "Campaigns",
+                .mapsDl = kBase / "MapsDL"};
     }
 
     std::string under(const char* folder, const char* rest) {
@@ -28,7 +31,8 @@ TEST_CASE("map paths round trip through every prefix", "[game][save]") {
     CHECK(storeMapPath(under("Maps", "a/a.map"), roots()) == "maps:a/a.map");
     CHECK(storeMapPath(under("MapsMP", "b/b.map"), roots()) == "mapsmp:b/b.map");
     CHECK(storeMapPath(under("Campaigns", "c/c1.map"), roots()) == "campaigns:c/c1.map");
-    for (const char* stored : {"maps:a/a.map", "mapsmp:b/b.map", "campaigns:c/c1.map"}) {
+    CHECK(storeMapPath(under("MapsDL", "d/d.map"), roots()) == "mapsdl:d/d.map");
+    for (const char* stored : {"maps:a/a.map", "mapsmp:b/b.map", "campaigns:c/c1.map", "mapsdl:d/d.map"}) {
         const auto resolved = resolveMapPath(stored, roots());
         REQUIRE(resolved.has_value());
         CHECK(storeMapPath(*resolved, roots()) == stored);
@@ -42,7 +46,7 @@ TEST_CASE("map paths: a root is not a prefix of a longer sibling name, outside p
     using kr::game::storeMapPath;
 
     const kr::game::MapRoots same{
-        .maps = kBase / "Maps", .mapsMp = kBase / "Maps2", .campaigns = kBase / "C"};
+        .maps = kBase / "Maps", .mapsMp = kBase / "Maps2", .campaigns = kBase / "C", .mapsDl = kBase / "D"};
     CHECK(storeMapPath((kBase / "Maps2" / "x.map").string(), same) == "mapsmp:x.map");
 
     const std::string outside = (kBase / "Other" / "x.map").string();
@@ -55,7 +59,7 @@ TEST_CASE("map paths: a root is not a prefix of a longer sibling name, outside p
 #ifdef _WIN32
 TEST_CASE("map paths: a root written in another case still matches on Windows", "[game][save]") {
     const kr::game::MapRoots lower{
-        .maps = kBase / "maps", .mapsMp = kBase / "mapsmp", .campaigns = kBase / "c"};
+        .maps = kBase / "maps", .mapsMp = kBase / "mapsmp", .campaigns = kBase / "c", .mapsDl = kBase / "d"};
     CHECK(kr::game::storeMapPath(under("MAPS", "a/a.map"), lower) == "maps:a/a.map");
 }
 #endif

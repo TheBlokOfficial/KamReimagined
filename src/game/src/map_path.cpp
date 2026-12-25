@@ -13,12 +13,14 @@ namespace kr::game {
         constexpr std::string_view kMapsPrefix = "maps:";
         constexpr std::string_view kMapsMpPrefix = "mapsmp:";
         constexpr std::string_view kCampaignsPrefix = "campaigns:";
+        constexpr std::string_view kMapsDlPrefix = "mapsdl:";
 
-        std::array<std::pair<std::string_view, const std::filesystem::path*>, 3>
+        std::array<std::pair<std::string_view, const std::filesystem::path*>, 4>
         prefixed(const MapRoots& roots) {
             return {{{kMapsPrefix, &roots.maps},
                      {kMapsMpPrefix, &roots.mapsMp},
-                     {kCampaignsPrefix, &roots.campaigns}}};
+                     {kCampaignsPrefix, &roots.campaigns},
+                     {kMapsDlPrefix, &roots.mapsDl}}};
         }
 
         bool sameComponent(const std::filesystem::path& a, const std::filesystem::path& b) {

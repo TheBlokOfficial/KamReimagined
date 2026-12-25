@@ -43,7 +43,7 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 <a id="d86"></a>
 - **#86 Powrót do lobby po wynikach:** zachowuje sloty do rewanżu z nowym ziarnem (Remake: głosowanie nad zapisem albo wyjście). Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
 <a id="d87"></a>
-- **#87 Brak migracji hosta i pobierania map:** gdy host wyjdzie z gry, każdy klient dostaje automatyczny zapis meczu w uzgodnionym punkcie, z którego mecz można wznowić wczytaniem pod nowym hostem (Remake przekazuje hosta pierwszemu klientowi; nowy host za NAT bywa nieosiągalny z internetu). Mapy muszą być te same u wszystkich; pobieranie mapy od hosta (jest w Remake'u) później, poza fazami 7–8. Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
+- **#87 Brak migracji hosta, mapy od serwera dedykowanego niepobierane:** gdy host wyjdzie z gry, każdy klient dostaje automatyczny zapis meczu w uzgodnionym punkcie, z którego mecz można wznowić wczytaniem pod nowym hostem (Remake przekazuje hosta pierwszemu klientowi; nowy host za NAT bywa nieosiągalny z internetu). Mapę hosta można pobrać tylko w grze hostowanej przez gracza; przy serwerze dedykowanym mapy muszą być te same u wszystkich. Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
 <a id="d88"></a>
 - **#88 Powrót rozłączonego gracza:** odzyskuje sterowanie swoim graczem, dopóki host nie potwierdził odpadnięcia (Remake: porażka po rozłączeniu, powrót najwyżej jako obserwator). Ponieważ rozłączony gracz nie przegrywa (#98), jego gracz czeka bez rozkazów i powrót nie ma czego odwracać. Decyzja właściciela (10.12), [ADR-0041](../decisions/0041-match-loop-and-multiplayer.md).
 <a id="d89"></a>
@@ -148,6 +148,12 @@ Przyjęte, celowe różnice względem KaM Remake r16397. Nie są błędami do na
 
 <a id="d122"></a>
 - **#122 Mapa ustawia mgłę wojny:** autor wybiera w edytorze ("Ustawienia mapy"), czy mgła dynamiczna jest domyślnie włączona i czy jest zablokowana. Wybór mapy zawsze ustawia checkbox na wartość mapy (także przy powrocie do niej), klik gracza obowiązuje do wyboru innej mapy, blokada wyłącza checkbox i serwer odrzuca zmianę. Mapa bez ustawienia zachowuje się jak dotąd. Remake nie ma takiego ustawienia mapy. Faza 10. Decyzja właściciela.
+
+<a id="d124"></a>
+- **#124 Powtórzona nazwa domyślna dostaje numer:** drugi gracz z domyślną nazwą „NoName” wchodzi do lobby jako „NoName 2”; w Remake'u odmowa. Zajęta nazwa wybrana przez gracza dalej jest odrzucana.
+
+<a id="d125"></a>
+- **#125 Zamknięcie okna w trakcie meczu pyta o potwierdzenie:** X i Alt+F4 pokazują na środku ekranu pytanie z tekstami strony wyjścia. Pytanie wstrzymuje grę tylko wtedy, gdy nie gra nikt inny.
 
 ## Gospodarka
 

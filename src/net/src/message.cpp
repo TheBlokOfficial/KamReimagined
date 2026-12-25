@@ -209,6 +209,7 @@ namespace kr::net {
             state.hostDoesSetup = reader.readBool();
             state.randomizeTeamLocations = reader.readBool();
             state.locked = reader.readBool();
+            state.mapsOffered = reader.readBool();
             const std::uint8_t count = readSlotCount(reader);
             for (std::uint8_t i = 0; i < count && reader.ok(); ++i) {
                 state.slots.push_back(readSlot(reader));
@@ -393,6 +394,32 @@ namespace kr::net {
             return finish(reader, failed);
         }
 
+        std::optional<Message> decodeMapOffer(core::BinaryReader& reader) {
+            const MapOffer offer{.transferId = reader.readU32(),
+                                 .mapHash = reader.readU32(),
+                                 .packedBytes = reader.readU32(),
+                                 .rawBytes = reader.readU32()};
+            if (offer.transferId == 0 || offer.packedBytes == 0 || offer.packedBytes > kMaxMapPackedBytes ||
+                offer.rawBytes == 0 || offer.rawBytes > kMaxMapRawBytes) {
+                return std::nullopt;
+            }
+            return finish(reader, offer);
+        }
+
+        std::optional<Message> decodeMapChunk(core::BinaryReader& reader) {
+            MapChunk chunk;
+            chunk.transferId = reader.readU32();
+            chunk.offset = reader.readU32();
+            const std::span<const std::byte> bytes = reader.readBytes();
+            // The offset is compared with what the size leaves, so their sum cannot wrap.
+            if (!reader.ok() || chunk.transferId == 0 || bytes.empty() || bytes.size() > kMaxMapChunkBytes ||
+                chunk.offset > kMaxMapPackedBytes - bytes.size()) {
+                return std::nullopt;
+            }
+            chunk.bytes.assign(bytes.begin(), bytes.end());
+            return finish(reader, std::move(chunk));
+        }
+
         std::optional<Message> decodeStartAborted(core::BinaryReader& reader) {
             StartAborted aborted;
             aborted.row = reader.readU8();
@@ -449,6 +476,7 @@ namespace kr::net {
             writer.writeBool(state.hostDoesSetup);
             writer.writeBool(state.randomizeTeamLocations);
             writer.writeBool(state.locked);
+            writer.writeBool(state.mapsOffered);
             writer.writeU8(static_cast<std::uint8_t>(state.slots.size()));
             for (const LobbySlotState& slot : state.slots) {
                 writeSlot(writer, slot);
@@ -566,6 +594,20 @@ namespace kr::net {
         } else if (const auto* back = std::get_if<ReturnToLobby>(&message)) {
             writer.writeString(back->saveName);
             writer.writeU64(back->tick);
+        } else if (const auto* fetch = std::get_if<MapFetch>(&message)) {
+            writer.writeU32(fetch->mapHash);
+        } else if (const auto* offer = std::get_if<MapOffer>(&message)) {
+            writer.writeU32(offer->transferId);
+            writer.writeU32(offer->mapHash);
+            writer.writeU32(offer->packedBytes);
+            writer.writeU32(offer->rawBytes);
+        } else if (const auto* chunk = std::get_if<MapChunk>(&message)) {
+            writer.writeU32(chunk->transferId);
+            writer.writeU32(chunk->offset);
+            writer.writeBytes(chunk->bytes);
+        } else if (const auto* abort = std::get_if<MapAbort>(&message)) {
+            writer.writeU32(abort->transferId);
+            writer.writeU8(static_cast<std::uint8_t>(abort->reason));
         }
         return writer.takeBuffer();
     }
@@ -697,6 +739,17 @@ namespace kr::net {
             back.saveName = readText(reader);
             back.tick = reader.readU64();
             return finish(reader, back);
+        }
+        case 29:
+            return finish(reader, MapFetch{.mapHash = reader.readU32()});
+        case 30:
+            return decodeMapOffer(reader);
+        case 31:
+            return decodeMapChunk(reader);
+        case 32: {
+            const MapAbort abort{.transferId = reader.readU32(),
+                                 .reason = readEnum(reader, MapAbortReason::Failed)};
+            return finish(reader, abort);
         }
         default:
             return std::nullopt;

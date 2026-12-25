@@ -9,8 +9,8 @@ namespace kr::game {
 
     namespace {
 
-        // MapMissing wants the size of the missing map; the guest cannot know it and no download exists yet,
-        // so any positive value marks the map as lacking.
+        // MapMissing wants the size of the missing map, which the guest learns only from a download's offer;
+        // until then any positive value marks the map as lacking.
         constexpr std::uint32_t kUnknownMapSize = 1;
         constexpr std::uint64_t kRejoinPauseMs = 3000;
         constexpr std::uint64_t kRejoinAnswerMs = 8000;
@@ -21,12 +21,19 @@ namespace kr::game {
     RemoteLobby::RemoteLobby(JoinedLink link, std::span<const content::MapEntry> maps,
                              std::string locationFormat, MapHashLookup mapHash,
                              const content::ImportData* importData)
-        : m_maps(maps), m_locationFormat(std::move(locationFormat)), m_mapHash(std::move(mapHash)),
-          m_importData(importData), m_link(std::move(link)), m_state(m_link.state) {
+        : m_maps(maps.begin(), maps.end()), m_locationFormat(std::move(locationFormat)),
+          m_mapHash(std::move(mapHash)), m_importData(importData), m_link(std::move(link)),
+          m_state(m_link.state) {
     }
 
     void RemoteLobby::send(const menu::LobbyRequest& request) {
         if (m_left) {
+            return;
+        }
+        if (request.kind == menu::LobbyRequest::Kind::DownloadMap) {
+            requestMap();
+            // The page shows the bar from the click on, so it is told even when nothing was asked for.
+            m_shownDownload.reset();
             return;
         }
         for (const net::Message& message : wireRequests(request, m_state, m_maps, m_mapHash)) {
@@ -37,6 +44,7 @@ namespace kr::game {
     void RemoteLobby::leave() {
         m_attempt.reset();
         if (!m_left) {
+            endDownload(MapDownloadStatus::Aborted, net::MapAbortReason::Failed);
             m_left = JoinFailure::ServerStopped;
             m_link.transport->disconnect(
                 m_link.host, net::packDisconnectData(net::DisconnectReason::Closed, net::kProtocolVersion));
@@ -44,8 +52,20 @@ namespace kr::game {
     }
 
     menu::LobbyPlayers RemoteLobby::players() const {
-        return lobbyPlayers(m_state, m_link.self, findLobbyMap(m_maps, m_state.mapKey), m_locationFormat,
-                            m_importData);
+        menu::LobbyPlayers players =
+            lobbyPlayers(m_state, m_link.self, findLobbyMap(m_maps, m_state.mapKey, m_state.mapHash),
+                         m_locationFormat, m_importData);
+        players.mapDownload = downloadView();
+        return players;
+    }
+
+    menu::MapDownloadView RemoteLobby::downloadView() const noexcept {
+        // An installed map keeps the bar until the room's state says this peer holds it.
+        if (downloading() || m_download.status == MapDownloadStatus::Done) {
+            return menu::MapDownloadView::Bar;
+        }
+        return m_downloads && m_state.mapsOffered ? menu::MapDownloadView::Button
+                                                  : menu::MapDownloadView::None;
     }
 
     std::vector<LobbyEvent> RemoteLobby::poll() {
@@ -55,6 +75,7 @@ namespace kr::game {
         }
         if (m_showFirst) {
             m_showFirst = false;
+            m_shownDownload = downloadView();
             events.emplace_back(players());
             reportMissingMap();
         }
@@ -63,6 +84,10 @@ namespace kr::game {
         }
         for (const net::Received& received : m_link.transport->poll()) {
             handle(received, events);
+        }
+        if (const menu::MapDownloadView view = downloadView(); m_shownDownload != view) {
+            m_shownDownload = view;
+            events.emplace_back(players());
         }
         return events;
     }
@@ -186,6 +211,10 @@ namespace kr::game {
                 m_left = JoinFailure::ServerStopped;
                 break;
             }
+            if (downloading()) {
+                m_receiver.reset();
+                m_download.status = MapDownloadStatus::Aborted;
+            }
             return;
         }
         if (received.kind != net::ReceivedKind::Data) {
@@ -204,9 +233,11 @@ namespace kr::game {
             if (state->state.version < m_state.version) {
                 return;
             }
-            m_state = state->state;
+            takeState(state->state);
             events.emplace_back(players());
             reportMissingMap();
+        } else if (handleMap(*message, events)) {
+            return;
         } else if (const auto* line = std::get_if<net::LobbyChatLine>(&*message)) {
             events.emplace_back(LobbyChat{.senderRow = line->senderRow,
                                           .mode = static_cast<menu::ChatMode>(line->mode),
@@ -346,6 +377,23 @@ namespace kr::game {
         return owner != m_state.slots.end() ? owner->name : std::string{};
     }
 
+    bool RemoteLobby::holdsMap() const {
+        const content::MapEntry* map = findLobbyMap(m_maps, m_state.mapKey, m_state.mapHash);
+        const std::optional<std::uint32_t> hash = map != nullptr ? m_mapHash(*map) : std::nullopt;
+        return hash && *hash == m_state.mapHash;
+    }
+
+    void RemoteLobby::sendToHost(const net::Message& message) {
+        static_cast<void>(m_link.transport->send(m_link.host, net::encodeMessage(message)));
+    }
+
+    void RemoteLobby::reportAbsent() {
+        if (!m_state.mapKey.empty() && !holdsMap()) {
+            sendToHost(net::LobbyRequest{
+                .kind = net::LobbyRequestKind::MapMissing, .row = 0, .value = kUnknownMapSize, .text = {}});
+        }
+    }
+
     void RemoteLobby::reportMissingMap() {
         if (m_state.mapKey.empty()) {
             return;
@@ -353,18 +401,155 @@ namespace kr::game {
         const auto own = std::ranges::find_if(m_state.slots, [&](const net::LobbySlotState& slot) {
             return slot.kind == net::LobbySlotKind::Human && slot.peer == m_link.self;
         });
-        if (own == m_state.slots.end() || own->mapBytesTotal != 0) {
+        if (own == m_state.slots.end()) {
             return;
         }
-        const content::MapEntry* map = findLobbyMap(m_maps, m_state.mapKey);
-        const std::optional<std::uint32_t> hash = map != nullptr ? m_mapHash(*map) : std::nullopt;
-        if (hash && *hash == m_state.mapHash) {
-            return;
+        if (own->mapBytesTotal == 0) {
+            reportAbsent();
+        } else if (holdsMap()) {
+            // A report about an earlier map can reach the host after it changed the map, and would keep a
+            // guest that holds the new one from ever readying.
+            sendToHost(net::LobbyRequest{.kind = net::LobbyRequestKind::MapProgress,
+                                         .row = 0,
+                                         .value = own->mapBytesTotal,
+                                         .text = {}});
         }
-        static_cast<void>(m_link.transport->send(
-            m_link.host,
-            net::encodeMessage(net::LobbyRequest{
-                .kind = net::LobbyRequestKind::MapMissing, .row = 0, .value = kUnknownMapSize, .text = {}})));
     }
 
+    bool RemoteLobby::canDownloadMap() const {
+        return m_downloads && !m_left && m_state.mapsOffered && !m_state.mapKey.empty() && !downloading() &&
+               !holdsMap();
+    }
+
+    void RemoteLobby::requestMap() {
+        if (!canDownloadMap()) {
+            return;
+        }
+        m_download = {.status = MapDownloadStatus::Requested, .attempt = m_download.attempt + 1};
+        sendToHost(net::MapFetch{.mapHash = m_state.mapHash});
+    }
+
+    void RemoteLobby::takeState(const net::LobbyState& state) {
+        const bool changed = state.mapKey != m_state.mapKey || state.mapHash != m_state.mapHash;
+        const bool running = changed && downloading();
+        if (running) {
+            endDownload(MapDownloadStatus::Aborted, net::MapAbortReason::MapChanged);
+        } else if (changed) {
+            m_download = {.attempt = m_download.attempt};
+        }
+        m_state = state;
+        if (running) {
+            // Behind this peer's reports about the old map, so that one of them landing after the change
+            // cannot leave its progress on the new one.
+            reportAbsent();
+        }
+    }
+
+    void RemoteLobby::endDownload(MapDownloadStatus status, net::MapAbortReason reason) {
+        if (!downloading()) {
+            return;
+        }
+        if (m_receiver.transferId() != 0) {
+            sendToHost(net::MapAbort{.transferId = m_receiver.transferId(), .reason = reason});
+        }
+        m_receiver.reset();
+        m_download.status = status;
+    }
+
+    bool RemoteLobby::handleMap(const net::Message& message, std::vector<LobbyEvent>& events) {
+        if (const auto* offer = std::get_if<net::MapOffer>(&message)) {
+            if (!downloading() || offer->mapHash != m_state.mapHash) {
+                sendToHost(
+                    net::MapAbort{.transferId = offer->transferId, .reason = net::MapAbortReason::Failed});
+                return true;
+            }
+            if (!m_receiver.start(*offer)) {
+                sendToHost(
+                    net::MapAbort{.transferId = offer->transferId, .reason = net::MapAbortReason::Failed});
+                m_download.status = MapDownloadStatus::Failed;
+                reportAbsent();
+                return true;
+            }
+            m_download.status = MapDownloadStatus::Receiving;
+            m_download.received = 0;
+            m_download.total = m_receiver.total();
+            sendToHost(net::LobbyRequest{.kind = net::LobbyRequestKind::MapMissing,
+                                         .row = 0,
+                                         .value = m_receiver.total(),
+                                         .text = {}});
+            return true;
+        }
+        if (const auto* chunk = std::get_if<net::MapChunk>(&message)) {
+            takeChunk(*chunk, events);
+            return true;
+        }
+        if (const auto* abort = std::get_if<net::MapAbort>(&message)) {
+            // 0 refuses the request; any other id counts only for the transfer that runs.
+            const bool refused = abort->transferId == 0 && m_download.status == MapDownloadStatus::Requested;
+            const bool ended = abort->transferId != 0 && abort->transferId == m_receiver.transferId();
+            if (refused || ended) {
+                m_receiver.reset();
+                m_download.status = abort->reason == net::MapAbortReason::Unavailable
+                                        ? MapDownloadStatus::Failed
+                                        : MapDownloadStatus::Aborted;
+                reportAbsent();
+            }
+            return true;
+        }
+        return false;
+    }
+
+    void RemoteLobby::takeChunk(const net::MapChunk& chunk, std::vector<LobbyEvent>& events) {
+        const std::uint32_t id = m_receiver.transferId();
+        switch (m_receiver.take(chunk)) {
+        case host::MapReceiver::Chunk::Ignored:
+            break;
+        case host::MapReceiver::Chunk::Accepted:
+            m_download.received = m_receiver.received();
+            sendToHost(net::LobbyRequest{.kind = net::LobbyRequestKind::MapProgress,
+                                         .row = 0,
+                                         .value = m_download.received,
+                                         .text = {}});
+            break;
+        case host::MapReceiver::Chunk::Complete:
+            m_download.received = m_receiver.received();
+            finishDownload(events);
+            break;
+        case host::MapReceiver::Chunk::Refused:
+            sendToHost(net::MapAbort{.transferId = id, .reason = net::MapAbortReason::Failed});
+            m_download.status = MapDownloadStatus::Failed;
+            reportAbsent();
+            break;
+        }
+    }
+
+    void RemoteLobby::finishDownload(std::vector<LobbyEvent>& events) {
+        const std::uint32_t id = m_receiver.transferId();
+        const content::MapInstallResult installed =
+            m_receiver.install(m_downloads->directory, m_state.mapKey, m_downloads->rules);
+        bool listed = false;
+        if (installed.error == content::MapInstallError::None) {
+            const content::MapCatalog downloads = content::MapCatalog::scan(
+                m_downloads->directory, m_downloads->languageChain, m_downloads->rules.playerColors);
+            if (const content::MapEntry* map = findLobbyMap(downloads.maps(), installed.folder)) {
+                content::putMapEntry(m_maps, *map);
+                m_installed = *map;
+                listed = holdsMap();
+            }
+        }
+        if (!listed) {
+            sendToHost(net::MapAbort{.transferId = id, .reason = net::MapAbortReason::Failed});
+            m_download.status = MapDownloadStatus::Failed;
+            m_download.error = installed.error == content::MapInstallError::None
+                                   ? content::MapInstallError::BadMap
+                                   : installed.error;
+            reportAbsent();
+            return;
+        }
+        // The whole size says this peer holds the map, so it goes out only now.
+        sendToHost(net::LobbyRequest{
+            .kind = net::LobbyRequestKind::MapProgress, .row = 0, .value = m_download.total, .text = {}});
+        m_download.status = MapDownloadStatus::Done;
+        events.emplace_back(players());
+    }
 }

@@ -13,6 +13,8 @@ namespace kr::game {
         // The shipped maps and multiplayer maps, one folder per map.
         std::filesystem::path mapsDir = "Maps";
         std::filesystem::path mapsMpDir = "MapsMP";
+        // The maps downloaded from hosts in the lobby, one folder per map; created by the first download.
+        std::filesystem::path mapsDlDir = "MapsDL";
         // The campaigns, one folder per campaign.
         std::filesystem::path campaignsDir = "Campaigns";
         // The settings file and the single-player and multiplayer save directories.

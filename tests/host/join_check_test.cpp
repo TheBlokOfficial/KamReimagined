@@ -161,6 +161,24 @@ TEST_CASE("join check refuses in Remake's order and hands the refused peer to ta
         CHECK(fixture.refusal() == JoinRefusedReason::NameTaken);
         CHECK(fixture.room.takeDropped().size() == 1);
     }
+    SECTION("a clash of the default name seats the joiner numbered, the same for every peer") {
+        Fixture fixture;
+        fixture.guestJoins(joinOf("NoName"));
+        fixture.guestJoins(joinOf("NoName"), 9);
+        REQUIRE(fixture.room.seated(9));
+        for (const PeerId peer : {kGuest, PeerId{9}}) {
+            const Message* last = fixture.transport.lastTo(peer);
+            REQUIRE(last != nullptr);
+            REQUIRE(std::holds_alternative<LobbyStateMsg>(*last));
+            std::vector<std::string> names;
+            for (const auto& slot : std::get<LobbyStateMsg>(*last).state.slots) {
+                if (slot.kind == LobbySlotKind::Human) {
+                    names.push_back(slot.name);
+                }
+            }
+            CHECK(names == std::vector<std::string>{"Owner", "NoName", "NoName 2"});
+        }
+    }
     SECTION("equal dirty labels join in a development build and are refused in a player build") {
         Fixture development(false, "v0.1.0 (abc1234-dirty)");
         development.guestJoins(joinOf("Guest", "v0.1.0 (abc1234-dirty)"));

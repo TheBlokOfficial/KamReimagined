@@ -9,6 +9,7 @@
 #include <kr/net/message.hpp>
 #include <kr/platform/gl.hpp>
 #include <kr/render/sprite_renderer.hpp>
+#include <kr/sim/group_order_gate.hpp>
 #include <kr/sim/world_save.hpp>
 
 #include <algorithm>
@@ -32,6 +33,20 @@ namespace kr::game {
         // host's end the player under kPlayerPeer.
         constexpr net::PeerId kHostPeer = 0;
         constexpr net::PeerId kPlayerPeer = 1;
+
+        // False for a player's order to a group that will not take it: melee already in a fight fights on.
+        bool groupTakesOrder(const sim::World& world, const sim::Command& command) {
+            return std::visit(
+                [&](const auto& order) {
+                    if constexpr (requires { order.group; }) {
+                        return sim::acceptsGroupOrder(world.groupOrderContext(order.group),
+                                                      sim::OrderSource::Player);
+                    } else {
+                        return true;
+                    }
+                },
+                command);
+        }
 
     }
 
@@ -239,7 +254,11 @@ namespace kr::game {
         if (host::isHostOnly(command)) {
             return;
         }
-        m_issued.push_back(command);
+        // No voice answers an order the group ignores. Judged as the player gives it, on the world they see,
+        // since a turn run later in the frame may start a fight.
+        if (groupTakesOrder(m_world, command)) {
+            m_issued.push_back(command);
+        }
         if (m_guest) {
             m_intents.send(*m_guest->toHost, m_guest->hostPeer, hand, command);
         } else {

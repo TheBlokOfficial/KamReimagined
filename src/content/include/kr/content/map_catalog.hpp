@@ -87,4 +87,8 @@ namespace kr::content {
         std::vector<MapEntry> m_maps;
     };
 
+    // Adds `map` to a list of maps: the entry of the same name is replaced where it stands, else `map` is
+    // appended, so indices into `maps` stay valid.
+    void putMapEntry(std::vector<MapEntry>& maps, MapEntry map);
+
 }

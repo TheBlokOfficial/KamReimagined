@@ -4,6 +4,7 @@ kr_add_module(content
         src/campaign_catalog.cpp
         src/command_loop.cpp
         src/kr_map.cpp src/kr_map_json.cpp
+        src/map_bundle.cpp
         src/map_catalog.cpp
         src/map_files.cpp
         src/map_locations.cpp

@@ -116,6 +116,8 @@ namespace kr::game {
         void updateLobbyPlayers(menu::LobbyPlayers players, bool announceRoster = true);
         void addLobbyChatLine(const LobbyChat& line);
         void addLobbySystemLine(std::string line);
+        // Where a guest's downloads go and what they are checked with; borrows m_assets and needs m_ui.
+        [[nodiscard]] MapDownloadTarget mapDownloadTarget() const;
         // During a guest's running match: reads the link to the host and gives the turns to the match. The
         // transition that ends the match when the host returned it to the lobby (after writing the guest's
         // paused save) or is gone (with its text), else empty.
@@ -211,8 +213,11 @@ namespace kr::game {
         data::WindowMode m_appliedMode = data::WindowMode::Windowed;
         std::string m_pendingLanguage; // the loading page is up; the next menu frame switches to this code
         std::optional<Transition> m_liveTransition; // a transition a live frame produced, for runLoop
-        // The multiplayer maps the menu's lobby lists; the lobby room looks its map keys up here.
+        // The shipped multiplayer maps the menu is built with.
         content::MapCatalog m_mpMaps;
+        // What the lobby lists and the room looks its map keys up in: m_mpMaps and the downloaded maps. A
+        // hosted room keeps a view of it, so it grows only while this peer is a guest.
+        std::vector<content::MapEntry> m_lobbyMaps;
         // The library is created on first network use and must outlive every transport and beacon socket.
         std::optional<net::EnetLibrary> m_enet;
         std::optional<net::BeaconListener> m_discovery;
@@ -252,6 +257,7 @@ namespace kr::game {
         // The first roster after a match or aborted start sets the baseline for lobby arrivals and
         // departures.
         bool m_syncingRemoteRoster = false;
+        std::uint32_t m_failedDownload = 0; // the MapDownload::attempt whose failure the chat already names
         // The only reader of the hosted lobby's endpoints (the owner's, the guest's, the listener's);
         // destroyed before all of them.
         std::optional<host::PeerRouter> m_router;

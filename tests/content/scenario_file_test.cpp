@@ -128,7 +128,7 @@ namespace {
     { "at": 60, "unit": "serf1", "alive": false, "inside": [1, 1, 3, 3] },
     { "by": 70, "house": "barracks", "destroyed": true, "damageAtLeast": 40, "damageAtMost": 90 },
     { "at": 1, "group": "west", "alive": 0, "distance": { "tile": [3, 4], "max100": 250 } },
-    { "by": 30, "group": "west", "movedSince": 10, "projectilesMin": 2 },
+    { "by": 30, "group": "west", "movedSince": 10, "projectilesMin": 2, "noShotsSince": 5 },
     { "at": 80, "house": "barracks", "outputMin": { "sword": 1, "axe": 0 }, "inputMax": { "leather": 3 } },
     { "at": 90, "area": [1, 1, 5, 5], "treesMin": 1, "treesMax": 4, "saplingsMax": 2 },
     { "at": 95, "unit": "serf1", "insideHouse": true },
@@ -217,6 +217,7 @@ TEST_CASE("scenario file: expectations, checks and flags parse into the structs"
 
     CHECK(s.expect[6].group.movedSince == 10);
     CHECK(s.expect[6].group.projectilesMin == 2);
+    CHECK(s.expect[6].group.noShotsSince == 5);
     CHECK_FALSE(s.expect[0].group.movedSince);
 
     const auto& tile = s.expect[5].group.distance;

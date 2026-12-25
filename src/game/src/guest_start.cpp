@@ -49,7 +49,7 @@ namespace kr::game {
             }
             seated[slot.hand] = true;
         }
-        const content::MapEntry* map = findLobbyMap(maps, start.mapKey);
+        const content::MapEntry* map = findLobbyMap(maps, start.mapKey, start.mapHash);
         // Read once: the lobby request below checks the same hash against the start's.
         const std::optional<std::uint32_t> hash = map != nullptr ? mapHash(*map) : std::nullopt;
         content::LoadStartSnapshotResult loaded =

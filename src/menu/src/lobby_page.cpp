@@ -193,9 +193,11 @@ namespace kr::menu {
     void LobbyPage::refreshDownload(ui::UiTree& tree) {
         std::uint32_t done = 0;
         std::uint32_t total = 0;
+        MapDownloadView view = m_playersModel.mapDownload;
         if (m_simActive) {
             done = m_simDone;
             total = kSimMapBytes;
+            view = m_simRequested ? MapDownloadView::Bar : MapDownloadView::Button;
         } else {
             const LobbySlot& mine =
                 m_playersModel
@@ -210,7 +212,7 @@ namespace kr::menu {
                                    !m_playersModel.mapName.empty() ? m_playersModel.mapName
                                    : map != nullptr                ? map->name
                                                                    : std::string{},
-                                   done, total);
+                                   done, total, view);
     }
 
     PlayersEvent LobbyPage::markerEvent(ui::UiTree& tree, const ui::UiUpdate& update) {
@@ -290,6 +292,8 @@ namespace kr::menu {
             m_simActive = false; // a map change ends any transfer
         } else if (setupEvent == SetupEvent::DownloadRequested) {
             m_simRequested = m_simActive;
+            // The bar takes the button's place at the click; the room's next word on it overrides this.
+            m_playersModel.mapDownload = MapDownloadView::Bar;
             if (m_external && !m_simActive) {
                 m_requests.push_back({.kind = LobbyRequest::Kind::DownloadMap,
                                       .players = {},

@@ -87,6 +87,10 @@ TEST_CASE("a mutated message either is refused or decodes to the same bytes it w
         JoinAccepted{.peer = 3, .rejoinKey = 1},
         Waiting{},
         GameSpeed{.tenths = 20},
+        MapFetch{.mapHash = 9},
+        MapOffer{.transferId = 1, .mapHash = 9, .packedBytes = 100, .rawBytes = 300},
+        MapChunk{.transferId = 1, .offset = 16, .bytes = std::vector<std::byte>(32, std::byte{7})},
+        MapAbort{.transferId = 1, .reason = MapAbortReason::MapChanged},
     };
     std::vector<std::vector<std::byte>> samples;
     for (const Message& message : messages) {

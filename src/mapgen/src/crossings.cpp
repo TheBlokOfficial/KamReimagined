@@ -1,6 +1,7 @@
 #include "work.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <optional>
 
@@ -11,10 +12,16 @@ namespace kr::mapgen::detail {
 
     namespace {
 
-        constexpr std::int32_t kEndRoom = 4;   // tiles it keeps off the ends of its border
-        constexpr std::int32_t kSeek = 6;      // vertices a line's water may lie off the line beside it
-        constexpr std::int32_t kWidest = 30;   // water vertices past which a line runs along the river
-        constexpr std::int32_t kSpan = 11;     // the longest water run a short straight deck can take
+        constexpr std::int32_t kEndRoom = 4; // tiles it keeps off the ends of its border
+        constexpr std::int32_t kSeek = 6;    // vertices a line's water may lie off the line beside it
+        constexpr std::int32_t kWidest = 30; // water vertices past which a line runs along the river
+        constexpr std::int32_t kSpan = 11;   // the longest water run a short straight deck can take
+        // Water vertices: a wider river than a short deck takes is given this width under a long bridge,
+        // which holds four piers, four tiles apart, clear of both banks. Past the widest such river it
+        // is narrowed to a short bridge instead, as widening or narrowing further would show.
+        constexpr std::int32_t kLongAcross = 17;
+        constexpr std::int32_t kLongestWiden = 21;
+        constexpr std::int32_t kLongSpan = 14; // deck tiles from which a bridge is a long one
         constexpr std::int32_t kSquare = 3;    // the most its banks may be skewed
         constexpr std::int32_t kDryEnd = 4;    // vertices beyond each end that should hold no water
         constexpr std::int32_t kApproach = 6;  // tiles beyond each end kept free of rock and growth
@@ -25,12 +32,18 @@ namespace kr::mapgen::detail {
         constexpr std::int32_t kNarrow = 7;    // water vertices across a river too wide to span as it is
         constexpr std::int32_t kFunnel = 6;    // lines beside it over which the river takes its course back
         constexpr std::int32_t kFord = 4;      // the most water vertices an earth ford is laid through
-        constexpr std::int32_t kFordWidth = 2; // tiles of earth a ford is walked over
-        constexpr std::int32_t kSight = 24;    // tiles within which two crossings are seen together
+        constexpr std::int32_t kFordWidth = 3; // tiles of earth a ford is walked over, banks included
+        constexpr std::int32_t kThinFord = 2;  // the same where three do not fit
+        // What a place costs for offering only the lesser crossing its river could have.
+        constexpr std::int32_t kThinFordCost = 100;
+        constexpr std::int32_t kNarrowedCost = 200;
+        constexpr std::int32_t kSight = 24; // tiles within which two crossings are seen together
         // Height units: how far the banks along an earth ford stand above its track, and how much a vertex
         // of them strays from that, so that they do not look ruled.
         constexpr std::int32_t kCrestRise = 11;
         constexpr std::int32_t kCrestPlay = 2;
+        // Height units the narrowest ford, which has no banks, strays from level, like the ground round it.
+        constexpr std::int32_t kThinPlay = 1;
         // Height units: how much of a face's drop the ground takes away at each end of a bridge, so that
         // the wall runs almost level into the bank rather than folding up within one tile.
         constexpr std::int32_t kEndTaper =
@@ -42,6 +55,30 @@ namespace kr::mapgen::detail {
         constexpr std::int32_t kHighestDeck = 70;
         constexpr std::int32_t kMostRise = 10;
         constexpr std::int32_t kSouthLift = 3;
+        // The arch of a long deck, lower where it runs north-south: seen from above the face only grows.
+        constexpr std::int32_t kLongRise = 24;
+        constexpr std::int32_t kLongRiseNorthSouth = 14;
+        // Per cent of the deck's lift over the river that the water takes, row by row away from a bridge
+        // running east-west: behind it from its far edge, before it from the foot of the face. A first
+        // row left low would seem to climb to the deck, and a fall in one row would show as a line.
+        constexpr std::array<std::int32_t, 6> kBehind{85, 68, 50, 34, 20, 8};
+        constexpr std::array<std::int32_t, 6> kBefore{100, 80, 60, 40, 22, 8};
+        // Vertices across the patches a deck's paving wears into, and the values of their noise (0..255)
+        // below which a vertex is earth and, deeper into a patch, worn grass.
+        constexpr std::int32_t kWearCell = 3;
+        constexpr std::int32_t kWearEarth = 112;
+        constexpr std::int32_t kWearGrass = 80;
+        constexpr std::int32_t kPitted = 18; // per cent of a deck's inner vertices sunk into a pit
+
+        // Tiles drawn by their corners, the art turned `rotation` quarter turns.
+        constexpr std::uint16_t kEarth = 35; // to 37
+        constexpr std::uint16_t kWorn = 34;
+        constexpr std::uint16_t kOneCobble = 38;    // north-east corner, the rest earth
+        constexpr std::uint16_t kTwoCobble = 39;    // north corners
+        constexpr std::uint16_t kOneWornEarth = 87; // north-east corner earth, the rest worn grass
+        constexpr std::uint16_t kTwoWornEarth = 88; // north corners earth
+        constexpr std::uint16_t kOneWorn = 89;      // north-west corner earth but for the south-west one
+        constexpr std::uint16_t kOpenWater = 192;
 
         // Tile ids of the stone bridge pieces.
         constexpr std::uint16_t kPierWest = 198;
@@ -141,11 +178,12 @@ namespace kr::mapgen::detail {
             return result;
         }
 
-        // Whether a bridge can stand where `candidate` was measured.
-        bool bridgeFits(const VertexMask& barrier, const Candidate& candidate) {
+        // Whether a bridge can stand where `candidate` was measured over water meant to be `across` wide.
+        bool bridgeFits(const VertexMask& barrier, const Candidate& candidate, std::int32_t across) {
             const Crossing& crossing = candidate.crossing;
-            if (candidate.wet || crossing.water < 3 || crossing.water > kSpan || crossing.skew > kSquare ||
-                crossing.to - crossing.from > kSpan + 1) {
+            const std::int32_t longest = std::max(kSpan, across);
+            if (candidate.wet || crossing.water < 3 || crossing.water > longest || crossing.skew > kSquare ||
+                crossing.to - crossing.from > longest + 1) {
                 return false;
             }
             for (std::int32_t line = crossing.firstLine - kEdgeRoom; line <= crossing.lastLine + kEdgeRoom;
@@ -271,7 +309,7 @@ namespace kr::mapgen::detail {
                     std::uint8_t& barrier = masks.barrier.at(x, y);
                     const bool deck = line >= crossing.firstLine && line <= crossing.lastLine &&
                                       along >= crossing.from && along <= crossing.to;
-                    // Under each face lies water along the whole span.
+                    // Water lies along the whole span beside both sides of the deck.
                     const bool under = (line == crossing.firstLine - 1 || line == crossing.lastLine + 1) &&
                                        along > crossing.from && along < crossing.to;
                     if (deck || barrier == kRock) {
@@ -288,7 +326,51 @@ namespace kr::mapgen::detail {
             }
         }
 
-        // The tiles of a bridge, and the vertices its paving runs on to from each end.
+        // The tile drawn for corners of earth, worn grass and cobbles, listed north-west, north-east,
+        // south-east, south-west. Cobbles have no art beside worn grass, which counts as earth there.
+        data::TileLook surfaceTile(const std::array<std::uint8_t, 4>& corners, core::RandomStream& random) {
+            const auto look = [](std::uint16_t tile, std::int32_t rotation) {
+                return data::TileLook{.baseTile = tile, .rotation = static_cast<std::uint8_t>(rotation & 3)};
+            };
+            const std::uint8_t cobble = kindByte(sim::TerrainKind::CobbleStone);
+            const std::uint8_t worn = kindByte(sim::TerrainKind::GrassDirt);
+            const bool paved = std::ranges::find(corners, cobble) != corners.end();
+            const std::uint8_t mark = paved ? cobble : worn;
+            std::int32_t count = 0;
+            std::int32_t first = 0; // of a run of marked corners, clockwise
+            for (std::int32_t k = 0; k < 4; ++k) {
+                const bool here = corners[at(k)] == mark;
+                count += here ? 1 : 0;
+                first = here && corners[at((k + 3) % 4)] != mark ? k : first;
+            }
+            const bool opposite = count == 2 && (corners[0] == mark) == (corners[2] == mark);
+            const std::int32_t turn = random.below(4);
+            if (paved) {
+                if (count >= 3) {
+                    return look(kPaving, turn);
+                }
+                return count == 2 && !opposite ? look(kTwoCobble, first) : look(kOneCobble, first + 3);
+            }
+            switch (count) {
+            case 4:
+                return look(kWorn, turn);
+            case 3:
+                return look(kOneWornEarth, first + 2);
+            case 2:
+                if (!opposite) {
+                    return look(kTwoWornEarth, first + 2);
+                }
+                break;
+            case 1:
+                return look(kOneWorn, first + 1);
+            default:
+                break;
+            }
+            return look(static_cast<std::uint16_t>(kEarth + random.below(3)), turn);
+        }
+
+        // The tiles of a bridge, the ground its deck shows, and the vertices its paving runs on to from
+        // each end.
         void buildBridge(const Context& context, const Crossing& crossing, core::RandomStream& random,
                          Content& content) {
             const std::int32_t size = context.size;
@@ -317,34 +399,73 @@ namespace kr::mapgen::detail {
                 return true;
             };
 
-            // A parapet piece stands on one edge of its tile; the two ids differ in their stones, one
-            // of them along each side.
-            const bool near = random.chance(1, 2);
-            const bool far = random.chance(1, 2);
+            // A wall seen from the side is its face alone, and the ground runs right up to it: a parapet
+            // tile has paving painted on it, which would leave an unworn strip along the wall. Only the
+            // far wall of a bridge running east-west, whose face is out of sight, is a parapet.
+            const std::int32_t firstRow = northSouth ? crossing.firstLine : crossing.firstLine + 1;
+
+            // Cobbles worn through to earth in ragged patches, grassed over in their middles, that reach
+            // the walls and here and there run off an end. A vertex at an end is never grass, which the
+            // tiles beyond could not join to the paving.
+            const core::ValueNoise wear = context.noise(Pass::Barriers, 4, kWearCell);
+            const std::size_t wornBefore = content.wornEnds.size();
+            for (std::int32_t line = firstRow; line <= crossing.lastLine; ++line) {
+                for (std::int32_t along = crossing.from; along <= crossing.to; ++along) {
+                    const auto [x, y] = vertexOf(northSouth, line, along);
+                    const std::int32_t sound = wear.sample(x, y).toInt();
+                    const bool end = along == crossing.from || along == crossing.to;
+                    const std::size_t i = cell(side, x, y);
+                    if (end && sound >= kWearEarth) {
+                        continue;
+                    }
+                    const sim::TerrainKind kind = sound >= kWearEarth          ? sim::TerrainKind::CobbleStone
+                                                  : sound >= kWearGrass || end ? sim::TerrainKind::Dirt
+                                                                               : sim::TerrainKind::GrassDirt;
+                    content.kind[i] = content.ground[i] = kindByte(kind);
+                    if (end) {
+                        content.wornEnds.push_back(i);
+                    }
+                }
+            }
+
+            // A parapet piece stands on one edge of its tile; the two ids differ in their stones.
+            const bool other = random.chance(1, 2);
             for (std::int32_t along = crossing.from; along < crossing.to; ++along) {
                 if (northSouth) {
                     put(crossing.firstLine - 1, along, kFace, 1);
-                    put(crossing.firstLine, along, near ? kParapet : kParapetOther, near ? 3 : 1);
-                    put(crossing.lastLine - 1, along, far ? kParapet : kParapetOther, far ? 1 : 3);
                     put(crossing.lastLine, along, kFace, 3);
                 } else {
-                    put(crossing.firstLine, along, near ? kParapet : kParapetOther, near ? 0 : 2);
-                    put(crossing.lastLine - 1, along, far ? kParapet : kParapetOther, far ? 2 : 0);
+                    put(crossing.firstLine, along, other ? kParapetOther : kParapet, other ? 2 : 0);
                     put(crossing.lastLine, along, kFace, 0);
-                    // The far side drops to the river in a face of its own: a water tile there would
-                    // share its near corners with the raised deck and climb up to the parapet.
-                    put(crossing.firstLine - 1, along, kFace, 2);
+                    // The water behind lies as high as the far edge, on plain water tiles up to it.
+                    const auto wet = [&](std::int32_t a) {
+                        const auto [x, y] = vertexOf(northSouth, crossing.firstLine - 1, a);
+                        return content.kind[cell(side, x, y)] == kindByte(sim::TerrainKind::Water);
+                    };
+                    if (wet(along) && wet(along + 1)) {
+                        put(crossing.firstLine - 1, along, kOpenWater, 1);
+                    }
                 }
-                for (std::int32_t line = crossing.firstLine + 1; line < crossing.lastLine - 1; ++line) {
-                    put(line, along, kPaving, random.below(4));
+                for (std::int32_t line = firstRow; line < crossing.lastLine; ++line) {
+                    const auto [x, y] = vertexOf(northSouth, line, along);
+                    const std::array corners{
+                        content.kind[cell(side, x, y)], content.kind[cell(side, x + 1, y)],
+                        content.kind[cell(side, x + 1, y + 1)], content.kind[cell(side, x, y + 1)]};
+                    const data::TileLook look = surfaceTile(corners, random);
+                    put(line, along, look.baseTile, look.rotation);
                 }
             }
 
             // Only the face turned to the viewer stands on piers.
-            const std::int32_t piers = northSouth || length <= 5 ? 0 : (length <= 9 ? 1 : 2);
+            const std::int32_t piers = northSouth || length <= 5 ? 0
+                                       : length <= 9             ? 1
+                                       : length < kLongSpan + 2  ? 2
+                                                                 : 4;
             const auto isWater = [](std::uint8_t kind) { return kind == kindByte(sim::TerrainKind::Water); };
             for (std::int32_t p = 1; p <= piers; ++p) {
-                const std::int32_t along = crossing.from + length * p / (piers + 1) - 1;
+                // Four piers stand four tiles apart, the outer two as far from their ends.
+                const std::int32_t along = piers == 4 ? crossing.from + (length - 14) / 2 + 4 * (p - 1)
+                                                      : crossing.from + length * p / (piers + 1) - 1;
                 // Clear water to either side as well: a pier never stands at a bank.
                 bool clear = true;
                 for (std::int32_t t = along - 1; t <= along + 2; ++t) {
@@ -366,9 +487,15 @@ namespace kr::mapgen::detail {
                     for (std::int32_t out = 0; out <= depth; ++out) {
                         const std::int32_t along = start ? crossing.from - out : crossing.to + out;
                         const auto [x, y] = vertexOf(northSouth, line, along);
-                        if (x >= 0 && y >= 0 && x < side && y < side) {
-                            run.push_back(cell(side, x, y));
+                        if (x < 0 || y < 0 || x >= side || y >= side) {
+                            continue;
                         }
+                        // A patch of earth that reaches the end of the deck runs on in place of paving.
+                        if (std::find(content.wornEnds.begin() + static_cast<std::ptrdiff_t>(wornBefore),
+                                      content.wornEnds.end(), cell(side, x, y)) != content.wornEnds.end()) {
+                            break;
+                        }
+                        run.push_back(cell(side, x, y));
                     }
                 }
             }
@@ -530,27 +657,49 @@ namespace kr::mapgen::detail {
                         continue;
                     }
                     const std::int32_t found = run->second - run->first + 1;
-                    const std::int32_t across = found > kSpan ? kNarrow : std::max(found, 3);
-                    const bool ford = across <= kFord;
-                    const std::int32_t width = ford ? kFordWidth : across <= 6 ? 3 : across <= 8 ? 4 : 5;
-                    VertexMask trial = masks.barrier;
-                    const std::optional<std::int32_t> changed = alignRiver(
-                        trial, masks.keepOpen, x, y, width, across, ford ? 1 : 2, northSouth, ragged);
-                    if (!changed) {
-                        continue;
+                    // The crossings this water could take, the best one first; the first that fits counts.
+                    struct Shape {
+                        std::int32_t across = 0; // water vertices
+                        std::int32_t width = 0;  // walkable tiles
+                        std::int32_t cost = 0;
+                    };
+                    std::array<Shape, 2> shapes{};
+                    const std::int32_t across = std::max(found, 3);
+                    if (found > kSpan) {
+                        const bool wide = found <= kLongestWiden;
+                        shapes = {Shape{wide ? kLongAcross : 0, 5, 0},
+                                  Shape{kNarrow, 4, wide ? kNarrowedCost : 0}};
+                    } else if (across <= kFord) {
+                        shapes = {Shape{across, kFordWidth, 0}, Shape{across, kThinFord, kThinFordCost}};
+                    } else {
+                        shapes[0] = Shape{across, across <= 6 ? 3 : across <= 8 ? 4 : 5, 0};
                     }
-                    std::optional<Candidate> candidate = measure(trial, x, y, width, northSouth);
-                    // The crossing stays on the line the river was drawn along: whether the river still
-                    // closes the land is judged by stopping up the water there.
-                    if (!candidate || !bridgeFits(trial, *candidate) ||
-                        std::abs(candidate->middle - (northSouth ? y : x)) > 2) {
-                        continue;
-                    }
-                    candidate->crossing.bridge = !ford;
-                    const std::int32_t cost = *changed * 2 + across * 10 + away(b, p);
-                    if (!best || cost < best->cost) {
-                        best = Place{b, k, width, *candidate, cost};
-                        aligned = std::move(trial);
+                    for (const Shape& shape : shapes) {
+                        if (shape.across == 0) {
+                            continue;
+                        }
+                        const bool ford = shape.across <= kFord;
+                        VertexMask trial = masks.barrier;
+                        const std::optional<std::int32_t> changed =
+                            alignRiver(trial, masks.keepOpen, x, y, shape.width, shape.across, ford ? 1 : 2,
+                                       northSouth, ragged);
+                        if (!changed) {
+                            continue;
+                        }
+                        std::optional<Candidate> candidate = measure(trial, x, y, shape.width, northSouth);
+                        // The crossing stays on the line the river was drawn along: whether the river
+                        // still closes the land is judged by stopping up the water there.
+                        if (!candidate || !bridgeFits(trial, *candidate, shape.across) ||
+                            std::abs(candidate->middle - (northSouth ? y : x)) > 2) {
+                            continue;
+                        }
+                        candidate->crossing.bridge = !ford;
+                        const std::int32_t cost = *changed * 2 + shape.across * 10 + shape.cost + away(b, p);
+                        if (!best || cost < best->cost) {
+                            best = Place{b, k, shape.width, *candidate, cost};
+                            aligned = std::move(trial);
+                        }
+                        break;
                     }
                 }
             });
@@ -604,7 +753,8 @@ namespace kr::mapgen::detail {
                 opening.index = best->index;
                 opening.width = best->width;
                 opening.centre = {x * kSub, y * kSub};
-                opening.gap = (std::min(crossing.water, kSpan) + std::max(opening.width, 6) + 2) * kSub / 2;
+                const std::int32_t water = std::min(crossing.water, crossing.bridge ? kLongAcross : kSpan);
+                opening.gap = (water + std::max(opening.width, 6) + 2) * kSub / 2;
                 if (crossing.bridge) {
                     layBridge(crossing, masks);
                 } else {
@@ -668,6 +818,33 @@ namespace kr::mapgen::detail {
                     drop = crossing.northSouth ? kDrop : kFrontDrop;
                 }
 
+                // The deck humps over the river.
+                const std::int32_t span = crossing.to - crossing.from;
+                const bool longDeck = crossing.bridge && span >= kLongSpan;
+                const std::int32_t rise = !longDeck ? std::min(span, kMostRise)
+                                                    : (crossing.northSouth ? kLongRiseNorthSouth : kLongRise);
+                const auto arch = [&](std::int32_t along) {
+                    const std::int32_t t = std::clamp(along - crossing.from, 0, span);
+                    return 4 * rise * t * (span - t) / (span * span);
+                };
+                // How far above its river a water vertex lies beside a bridge running east-west.
+                const auto swell = [&](std::int32_t line, std::int32_t along) {
+                    if (!crossing.bridge || crossing.northSouth) {
+                        return 0;
+                    }
+                    const std::int32_t behind = crossing.firstLine - 1 - line;
+                    const std::int32_t before = line - crossing.lastLine - 1;
+                    std::int32_t up = 0;
+                    if (behind >= 0 && behind < std::ssize(kBehind)) {
+                        up = (drop + arch(along)) * kBehind[at(behind)] / 100;
+                    } else if (longDeck && before >= 0 && before < std::ssize(kBefore)) {
+                        // The face of a long bridge keeps its depth, so that its foot arches too.
+                        up = arch(along) * kBefore[at(before)] / 100;
+                    }
+                    const std::int32_t past = std::max({crossing.from - along, along - crossing.to, 0});
+                    return up * std::max(kEaseWater - past, 0) / kEaseWater;
+                };
+
                 // Lines and vertices out from the crossing over which the ground keeps its own shape less.
                 const std::int32_t shoulder = crossing.bridge ? 1 : 0;
                 around(kEaseWater + shoulder, kEaseWater,
@@ -680,20 +857,37 @@ namespace kr::mapgen::detail {
                                if (aside <= shoulder && pastEnd(along) < kEaseBank) {
                                    // A face is as deep at its ends as along its middle, so that its wall runs
                                    // straight into the bank instead of folding up within the last tile.
-                                   const bool foot = crossing.bridge && aside == 1 && pastEnd(along) == 0;
+                                   // Behind a bridge running east-west the water meets the deck instead.
+                                   const bool foot = crossing.bridge && aside == 1 && pastEnd(along) == 0 &&
+                                                     (crossing.northSouth || line > crossing.lastLine);
                                    const std::int32_t meets = foot ? level - drop : level;
                                    const std::int32_t weight = kEaseBank - pastEnd(along);
                                    std::int32_t height = own + (meets - own) * weight / kEaseBank;
-                                   // The outermost dry lines of an earth ford rise from the water to a low
-                                   // bank, which leaves the track between them and sinks into the land past
-                                   // the ends. The step to the track stays well below one that stops walking.
-                                   if (!crossing.bridge &&
-                                       (line == crossing.firstLine || line == crossing.lastLine)) {
-                                       const std::int32_t stray =
-                                           rough.sample(x, y).toInt() * (2 * kCrestPlay + 1) / 256 -
-                                           kCrestPlay;
-                                       height += (kCrestRise + stray) * weight / kEaseBank;
-                                       content.pinned[i] = kPinnedCrest;
+                                   // The outermost lines of a wide earth ford stand up beside the water, to
+                                   // show that the river was filled in there, and are back down at its edge
+                                   // on each side. The step to the track stays well below one that stops
+                                   // walking. A narrow ford has no room for two such banks and lies plain.
+                                   const bool thin = crossing.lastLine - crossing.firstLine == kThinFord;
+                                   const auto stray = [&](std::int32_t play) {
+                                       return rough.sample(x, y).toInt() * (2 * play + 1) / 256 - play;
+                                   };
+                                   if (!crossing.bridge && thin) {
+                                       height += stray(kThinPlay) * weight / kEaseBank;
+                                   } else if (!crossing.bridge &&
+                                              (line == crossing.firstLine || line == crossing.lastLine)) {
+                                       const std::int32_t outside =
+                                           line == crossing.firstLine ? line - 1 : line + 1;
+                                       const auto wet = [&](std::int32_t a) {
+                                           const auto [wx, wy] = vertexOf(crossing.northSouth, outside, a);
+                                           return wx >= 0 && wy >= 0 && wx < side && wy < side &&
+                                                  content.kind[cell(side, wx, wy)] ==
+                                                      kindByte(sim::TerrainKind::Water);
+                                       };
+                                       if (wet(along)) {
+                                           const std::int32_t crest = kCrestRise + stray(kCrestPlay);
+                                           height += wet(along - 1) && wet(along + 1) ? crest : crest / 2;
+                                           content.pinned[i] = kPinnedCrest;
+                                       }
                                    }
                                    lift(i, height);
                                    // The ground comes to the deck, and is not let down to the water again.
@@ -706,7 +900,7 @@ namespace kr::mapgen::detail {
                                // river lies level for a line past each face's foot.
                                const std::int32_t weight =
                                    std::max(kEaseWater - std::max(aside - shoulder - 1, pastEnd(along)), 0);
-                               lift(i, own + (level - drop - own) * weight / kEaseWater);
+                               lift(i, own + (level - drop - own) * weight / kEaseWater + swell(line, along));
                            }
                        });
 
@@ -737,17 +931,18 @@ namespace kr::mapgen::detail {
                 if (!crossing.bridge) {
                     continue;
                 }
-                // The deck humps over the river; seen from the front, its near side stands a little higher.
-                const std::int32_t span = crossing.to - crossing.from;
-                const std::int32_t rise = std::min(span, kMostRise);
-                around(0, 0, [&](std::int32_t x, std::int32_t y, std::int32_t line, std::int32_t along) {
-                    const std::int32_t t = along - crossing.from;
-                    const bool south =
-                        !crossing.northSouth && line >= crossing.lastLine - 1 && t > 0 && t < span;
-                    lift(cell(side, x, y),
-                         level + 4 * rise * t * (span - t) / (span * span) + (south ? kSouthLift : 0));
-                });
+                // Seen from the front the near side stands a little higher. Between the parapets the deck
+                // is dented by use; a pit stays far from a step that would stop a walker.
                 core::RandomStream random = context.random(Pass::Barriers, subject++);
+                around(0, 0, [&](std::int32_t x, std::int32_t y, std::int32_t line, std::int32_t along) {
+                    const bool inside = along > crossing.from && along < crossing.to;
+                    const bool south = !crossing.northSouth && line >= crossing.lastLine - 1 && inside;
+                    std::int32_t dent = 0;
+                    if (inside && line > crossing.firstLine && line < crossing.lastLine) {
+                        dent = random.chance(kPitted, 100) ? -random.between(5, 7) : random.between(-3, 2);
+                    }
+                    lift(cell(side, x, y), level + arch(along) + (south ? kSouthLift : 0) + dent);
+                });
                 buildBridge(context, crossing, random, content);
             }
         }

@@ -206,7 +206,7 @@ namespace kr::game {
         // True for a match started through a network lobby, including a host starting alone.
         [[nodiscard]] bool isNetworkMatch() const noexcept { return m_networkStart || m_guest; }
         // The commands enqueue() took since the last call, for the unit voices; they are all the local
-        // hand's.
+        // hand's. An order to a group that does not take the player's orders at that moment is left out.
         [[nodiscard]] std::vector<sim::Command> takeIssued() { return std::exchange(m_issued, {}); }
 
         // The players' colours in hand order, which decide the selected flag's colour

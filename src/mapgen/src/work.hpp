@@ -199,6 +199,8 @@ namespace kr::mapgen::detail {
         std::vector<data::TileLook> looks;
         // Runs of vertices to be cobbled, each outwards from the end of a bridge.
         std::vector<std::vector<std::size_t>> paving;
+        // Vertices at the end of a bridge where a patch of bare earth runs off it instead of paving.
+        std::vector<std::size_t> wornEnds;
     };
 
     // What the sketch asks of the passes at vertex `vertex` of its grid. The relief's scale of local rise

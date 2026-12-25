@@ -1,5 +1,7 @@
 #include "match_screen.hpp"
 
+#include "close_request.hpp"
+
 #include <kr/content/world_assembly.hpp>
 #include <kr/core/version.hpp>
 #include <kr/data/own_texts.hpp>
@@ -221,8 +223,49 @@ namespace kr::game {
             finish(Transition::loadSave(m_loadPath));
         } else if (m_ended) {
             finish(Transition::endMatch(*m_ended, m_continued));
+        } else if (m_leaveForClose) {
+            if (m_origin == MatchOrigin::Editor) {
+                // The editor under the match has its own unsaved changes to ask about.
+                m_window.requestClose();
+                finish(Transition::endMatch(m_results == ResultsKind::Won    ? MatchResult::Won
+                                            : m_results == ResultsKind::Lost ? MatchResult::Lost
+                                                                             : MatchResult::Quit));
+            } else {
+                finish(Transition::quit());
+            }
         }
         return m_latch.get().value_or(Transition::none());
+    }
+
+    bool MatchScreen::holdClose() {
+        if (finished()) {
+            return false;
+        }
+        switch (matchClose({.hasUi = m_ui != nullptr,
+                            .results = m_results,
+                            .desynced = desynced(),
+                            .dropped = m_waitMode == WaitMode::Refused,
+                            .editorMatch = m_origin == MatchOrigin::Editor})) {
+        case MatchClose::Close:
+            return false;
+        case MatchClose::Ask:
+            setPause(PauseSource::Question, true);
+            break;
+        case MatchClose::LeaveToEditor:
+            m_leaveForClose = true;
+            break;
+        }
+        return true;
+    }
+
+    void MatchScreen::surrenderAsGuest() {
+        // Every simulation then defeats the hand. The intent goes out before the link closes (the
+        // transport closes only after everything queued was delivered).
+        const std::uint8_t hand = viewHand();
+        if (m_waitMode == WaitMode::Others && m_session.isGuest() && m_session.multiplayer() &&
+            hand < sim::kMaxPlayers && m_session.world().handOutcome(hand) == sim::HandOutcome::Playing) {
+            m_session.enqueue(hand, sim::Surrender{});
+        }
     }
 
     // The results screen is a pause source of its own and blocks the player like the hold popup.
@@ -454,7 +497,9 @@ namespace kr::game {
     void MatchScreen::phaseInput(const FrameContext& frame) {
         const platform::Input& input = *frame.input;
         // A text field with focus takes the keys: the hotkeys below and in GameInput see none, Esc excepted.
-        const bool typing = m_ui != nullptr && m_ui->panel().textFocus();
+        // The close question takes every key; only Esc answers it.
+        const bool asking = paused(PauseSource::Question);
+        const bool typing = !asking && m_ui != nullptr && m_ui->panel().textFocus();
         // Esc closes an open message first so that the same key press cannot dismiss another panel.
         const bool messageEsc =
             m_ui != nullptr && m_messages.isOpen() && input.wasPressed(platform::Key::Escape);
@@ -467,16 +512,20 @@ namespace kr::game {
         }
         // Enter opens the chat and puts the cursor in its field, in a network match only; it is not a hotkey
         // of the game, and a typing player's Enter posts instead.
-        if (m_ui != nullptr && m_chatLog != nullptr && !typing && !m_results &&
+        if (m_ui != nullptr && m_chatLog != nullptr && !typing && !asking && !m_results &&
             input.wasPressed(platform::Key::Enter)) {
             setChatOpen(true);
             m_ui->panel().focusChat();
         }
-        const bool keysTaken = typing || messageEsc || noticeEsc || chatEsc;
+        const bool keysTaken = asking || typing || messageEsc || noticeEsc || chatEsc;
         const platform::Input keyless = keysTaken ? input.withoutKeys() : platform::Input{};
         const platform::Input& hotkeys = keysTaken ? keyless : input;
         // Join mode and the build tab handle Esc before the menu. Without a UI, Esc closes the game.
-        if (messageEsc) {
+        if (asking) {
+            if (input.wasPressed(platform::Key::Escape)) {
+                setPause(PauseSource::Question, false);
+            }
+        } else if (messageEsc) {
             m_messages.close();
             if (m_sound != nullptr) {
                 m_sound->playMessageWindow(false);
@@ -579,6 +628,7 @@ namespace kr::game {
             m_ui->panel().showResults(m_results, m_restart.has_value(),
                                       m_session.world().handStats(viewHand()), charts, size.width,
                                       size.height);
+            m_ui->panel().showCloseQuestion(paused(PauseSource::Question), size.width, size.height);
         }
         const auto selectedBefore = m_input.selection();
         const auto citizenBefore = m_input.unitSelection();
@@ -602,6 +652,16 @@ namespace kr::game {
         applyMessageActions();
         applyNoticeActions();
         applyChatActions();
+        if (m_ui != nullptr) {
+            if (const std::optional<bool> quit = m_ui->panel().takeCloseAnswer()) {
+                if (*quit) {
+                    surrenderAsGuest();
+                    m_leaveForClose = true;
+                } else {
+                    setPause(PauseSource::Question, false);
+                }
+            }
+        }
         if (m_ui != nullptr && m_saver->canSave()) {
             if (const std::optional<std::string> name = m_ui->panel().takeSaveRequest();
                 name && saveNamed(*name)) {
@@ -630,14 +690,8 @@ namespace kr::game {
         const MenuChoice menuChoice = m_ui != nullptr ? m_ui->panel().takeMenuChoice() : MenuChoice::None;
         if (menuChoice == MenuChoice::Quit) {
             m_quitDuringLinkLoss = m_waitMode != WaitMode::Others;
-            // A guest's explicit quit is a surrender, so every simulation defeats the hand; the host's quit
-            // ends the match for everyone and needs none. The intent goes out before the link closes (the
-            // transport closes only after everything queued was delivered).
-            const std::uint8_t hand = viewHand();
-            if (!m_quitDuringLinkLoss && m_session.isGuest() && m_session.multiplayer() &&
-                hand < sim::kMaxPlayers && m_session.world().handOutcome(hand) == sim::HandOutcome::Playing) {
-                m_session.enqueue(hand, sim::Surrender{});
-            }
+            // The host's quit ends the match for everyone and needs no surrender.
+            surrenderAsGuest();
             const std::optional<sim::HandOutcome> outcome = m_session.matchOutcome();
             openResults(outcome == sim::HandOutcome::Won    ? ResultsKind::Won
                         : outcome == sim::HandOutcome::Lost ? ResultsKind::Lost

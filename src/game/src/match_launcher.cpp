@@ -41,7 +41,10 @@ namespace kr::game {
         };
 
         MapRoots mapRoots(const RunPaths& paths) {
-            return {.maps = paths.mapsDir, .mapsMp = paths.mapsMpDir, .campaigns = paths.campaignsDir};
+            return {.maps = paths.mapsDir,
+                    .mapsMp = paths.mapsMpDir,
+                    .campaigns = paths.campaignsDir,
+                    .mapsDl = paths.mapsDlDir};
         }
 
         // The scenario file at `path` as a world, with the palette that sits next to the game's other data

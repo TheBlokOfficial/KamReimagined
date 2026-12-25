@@ -13,7 +13,7 @@
 namespace kr::net {
 
     // Version byte at the start of every encoded message; a peer speaking another version is refused.
-    inline constexpr std::uint8_t kProtocolVersion = 20;
+    inline constexpr std::uint8_t kProtocolVersion = 21;
 
     // The ack value of a bundle command that no peer is waiting for (another hand's, or not a player intent).
     inline constexpr std::uint32_t kNoSeq = 0xFFFFFFFFu;
@@ -62,6 +62,12 @@ namespace kr::net {
     // Largest deflated world a MatchSnapshot carries, in bytes. The transport's packet cap leaves room for
     // the rest of the message.
     inline constexpr std::size_t kMaxSnapshotBytes = 16 * 1024 * 1024;
+
+    // A map download, in bytes: the largest piece one MapChunk carries, the largest deflated map an offer
+    // may name and the largest size it may inflate to.
+    inline constexpr std::size_t kMaxMapChunkBytes = 16 * 1024;
+    inline constexpr std::size_t kMaxMapPackedBytes = 32 * 1024 * 1024;
+    inline constexpr std::size_t kMaxMapRawBytes = 96 * 1024 * 1024;
 
     enum class LobbySlotKind : std::uint8_t { Open, Closed, Human };
 
@@ -114,6 +120,7 @@ namespace kr::net {
         std::uint64_t saveTick = 0;
         std::vector<LobbySavedHand> savedHands{}; // at most sim::kMaxPlayers
         std::vector<std::string> offeredSaves{};  // at most kMaxOfferedSaves, in host display order
+        bool mapsOffered = false;                 // the room's machine sends its map to a peer that asks
     };
 
     // A new peer introduces itself to the lobby. `label` is the peer's build label, `rulesFingerprint` the
@@ -387,13 +394,48 @@ namespace kr::net {
         std::uint64_t tick = 0;
     };
 
+    // A guest asks for the files of the room's map, named by the content hash of the room's state. The
+    // answer is a MapOffer, or a MapAbort with transferId 0. Asking again restarts the transfer.
+    struct MapFetch {
+        std::uint32_t mapHash = 0;
+    };
+
+    // The sender announces a transfer on the bulk lane: the deflated map takes `packedBytes`, in
+    // [1, kMaxMapPackedBytes], and inflates to `rawBytes`, in [1, kMaxMapRawBytes]. `transferId` is nonzero
+    // and new for every transfer. The receiver answers LobbyRequest MapMissing with `packedBytes`.
+    struct MapOffer {
+        std::uint32_t transferId = 0;
+        std::uint32_t mapHash = 0;
+        std::uint32_t packedBytes = 0;
+        std::uint32_t rawBytes = 0;
+    };
+
+    // The bytes [offset, offset + bytes.size()) of transfer `transferId`, sent on the bulk lane in order:
+    // 1 to kMaxMapChunkBytes of them, ending at kMaxMapPackedBytes at the latest. The receiver acknowledges
+    // with LobbyRequest MapProgress, value = bytes received so far.
+    struct MapChunk {
+        std::uint32_t transferId = 0;
+        std::uint32_t offset = 0;
+        std::vector<std::byte> bytes{};
+    };
+
+    // Unavailable: the fetch was refused. MapChanged: the room took another map. Failed: the transfer or the
+    // installation could not go on.
+    enum class MapAbortReason : std::uint8_t { Unavailable, MapChanged, Failed };
+
+    // Either side ends the transfer `transferId`; 0 answers a MapFetch that no transfer was started for.
+    struct MapAbort {
+        std::uint32_t transferId = 0;
+        MapAbortReason reason = MapAbortReason::Failed;
+    };
+
     // The alternative index is the wire kind, so alternatives are only ever appended.
     using Message =
         std::variant<Intent, TurnBundle, LobbyJoin, LobbyRequest, LobbyChatPost, LobbyStateMsg, LobbyChatLine,
                      MatchStart, PasswordRequired, JoinRefused, MatchSnapshot, MatchLoaded, StartFailed,
                      StartAborted, MatchBegin, TickDone, JoinAccepted, StateHash, DesyncNotice, Waiting,
                      GameSpeed, Rejoin, RejoinAccepted, RejoinRefused, PeerStatus, DropRequest, VoteReturn,
-                     VoteState, ReturnToLobby>;
+                     VoteState, ReturnToLobby, MapFetch, MapOffer, MapChunk, MapAbort>;
 
     // Wire form: u8 protocol version, u8 alternative index, then the fields in BinaryWriter's format.
     // Commands travel as the command codec's block (an Intent's as a block of one command with hand kNoHand).
@@ -408,7 +450,8 @@ namespace kr::net {
     // a lobby string or list over its bound, an enum or a team/colour/speed-step
     // value out of range, a slot location or hand not below sim::kMaxPlayers (a lobby slot's location may
     // also be kRandomLocation), a chat line's sender row not below kMaxLobbySlots, an inputDelay or
-    // speedTenths outside its range, or a snapshot exceeding its bounds or missing a sealed turn key.
+    // speedTenths outside its range, a snapshot exceeding its bounds or missing a sealed turn key, or a map
+    // offer, chunk or abort outside the bounds given at its type.
     // `failedSnapshot` receives the start id of a malformed MatchSnapshot with a readable id, or is cleared
     // for other results. Allocates at most in proportion to `bytes`.
     [[nodiscard]] std::optional<Message>

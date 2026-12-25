@@ -136,6 +136,7 @@ namespace kr::game {
                                     const content::ImportData* importData) {
         menu::LobbyPlayers players;
         players.mapName = state.mapKey;
+        players.heldMapName = map != nullptr ? map->name : std::string{};
         players.saveName = state.saveName;
         players.offeredSaves = state.offeredSaves;
         players.speedStep = std::min<int>(state.speedStep, menu::kLobbySpeedSteps);
@@ -248,7 +249,7 @@ namespace kr::game {
                 .kind = net::LobbyRequestKind::SetPassword, .row = 0, .value = 0, .text = request.text});
             break;
         case menu::LobbyRequest::Kind::DownloadMap:
-            break; // the file transfer has no wire message yet
+            break; // only a guest downloads, and it sends its own message (RemoteLobby)
         }
         return out;
     }

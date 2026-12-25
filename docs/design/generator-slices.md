@@ -38,7 +38,9 @@ narrows, with loops: neither a field nor a corridor.
   reached from behind by a longer way. More entrances, not an open side, which only gives a village's people away to
   raids ([strategy](strategy.md)).
 - No convenient border: every line across the net is longer, leaves a way open or lies nearer to the enemy.
-- Depth between the last narrow and the first houses; ranges and woods hide where a way leads.
+- Depth between the last narrow and the first houses; ranges and woods hide where a way leads. No start sits at a crossing.
+- A team stands together on its own side, never with an enemy between its players, also when no line parts the map, and at
+  least one open place that is nobody's lies between enemies.
 - The barrier of [#90](deviations.md#d90) runs through the middle, so both sides can take up forward places before it
   opens; its rules for crossings hold here too. Small maps may let the players' lands meet directly.
 - Measured on the plan: for every narrow, how much longer the enemy's march gets when it is held and whether a way round
@@ -86,6 +88,12 @@ usable parts: massifs with ore in their slopes, composed coasts, masks fed to th
   worn grass, with a few pebbles and mushrooms, and bushes, dead trees or boulders stand at its corners. A wide river gets
   a long bridge with four piers whose whole deck forms an arch. The first row of water behind such a bridge follows the
   same arch, so that the water does not seem to climb to the deck.
+- Bridges, still open: worn grass beside cobbles shows a straight edge, as the two have no transition, so it belongs only
+  where no neighbouring vertex is cobbled; dents are fainter than on hand-made bridges.
+- The ground of a bridge breaks off in a straight seam at both its ends (`owner-bridge-end-seam.webp`),
+  and on small bridges also along the far parapet, whose painted cobbles meet grass (`owner-bridge-parapet-seam.webp`). Cure it where the deck
+  is laid: a deck tile and its neighbour on the bank take their picture from the same ground at their shared corners. No pass
+  that repairs seams afterwards; a test over many seeds looks for tiles whose shared edge differs, bridges included.
 - Small things left: fords wide and cut off square, a hard shadow beside north-south bridges, one-tile tails and square
   patches in stone, a coal field ending straight at the map's edge.
 ## Character
@@ -113,4 +121,4 @@ To be cut anew once the core stands, because it changes what these rest on.
 
 - A similar amount of ore and number of mine sites for every player, by the balance setting; no ore nearer to a neighbour
   than to its owner (3 players on 36 maps).
-- The [player's settings](editor-generator.md#players-settings): start, balance, climate, size and shape.
+- The [player's settings](editor-generator.md#players-settings): start, balance, climate and size; the shape comes earlier, with T4 of the new core.
