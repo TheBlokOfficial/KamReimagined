@@ -310,9 +310,10 @@ On one branch up to the first version that plays, then each merges to `main`. A 
 | # | Slice | Done when | Lines written |
 |---|---|---|---|
 | K1 | Stages 1-5 | done | |
-| K2a | Stages 6-7: line tasks, ways, crossing kinds with the marsh, long road, lines' final course | crossings and ways on the sheets at all sizes | 700 |
-| K2b | Stages 8 and 10, retry with the second try for 8 and more players, plain Polish legend, tests | narrows, tasks, measures; 8 and 12 players pass within the retry limit | 700 |
-| K3a | Stage 9: quarters, coal shape, whole deposits, no round clearing (stage 3 too), hiding woods; test: full amounts, no deposit on the free tiles | every sheet shows four quarters per start | 600 |
+| K2a | Stages 6-7 | done | |
+| K2b-1 | Retry, *Reach*, *Way round*, *Growth land*, seating of teams | done; *Closing cost* is only noted, because by its definition it rejects about 9 plans of 10 | |
+| K2b-2 | Stage 8, *Hold*, place tasks, reported measures, a new definition of *Closing cost*, second try for 8 and more players, plain Polish legend, a `[slow]` test of the pass rate | narrows, tasks and all measures on the sheets | 600 |
+| K3a | Stage 9 | done; hiding woods still to check | |
 | K3b | Stage 11: causes, characters, ends of rivers (at ranges, dry), marshes, brooks, road kind; full legend; sheets beside `main`'s minimaps | the owner has labelled sheets to judge | 700 |
 | T1 | One simple map: plan to masks, lines with crossings, deposit search, walk comparison (no enemy walk over 10 % shorter than planned, open and with each crossing shut); old plan code deleted | same settings, same map | 750 |
 | T2 | Outlines by rank, each cell one owner; mountains with mine slopes, coal and stone | a test catches an overwrite; a legal mine at each foot | 600 |

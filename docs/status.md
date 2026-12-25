@@ -33,9 +33,10 @@ tylko plasterki bieżącej fazy; drobiazgi do późniejszych faz czekają w [bac
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 11.6m | Generator | [Plan ołówkiem](design/generator-slices.md#pencil-plan): K2a z K3a, K2b i K3b z [projektu](design/generator-core.md) (sekcja „Slices”), na końcu podpisane szkice do oceny | 3000/1600 | w toku, gałęzie | | |
-| 11.6o | Generator | [Zamiana planu w teren](design/generator-slices.md#plan-into-terrain) | ? | | | |
+| 11.6s | Generator | [Czas generowania](design/generator-slices.md#generation-time): przy 12 graczach do 42 s | ? | | | |
 | 11.6r | Generator | [Elementy jako moduły](design/generator-slices.md#elements-as-modules): warianty, warsztat jednego elementu, przełączniki | ? | | | |
+| 11.6m | Generator | [Reszta planu ołówkiem](design/generator-slices.md#pencil-plan): K2b-2 ([mapa](recon/generator-recon/pencil-k2b-map.md)) i K3b, miara „Closing cost” | 3000/1300 | | | |
+| 11.6o | Generator | [Reszta zamiany planu w teren](design/generator-slices.md#plan-into-terrain) | ? | | | |
 | 11.6p | Generator | [Morze jako brzeg mapy](design/generator-slices.md#sea) w planie, po ocenie szkiców | ? | | | |
 | 11.6k | Generator | [Charakter mapy i śnieg](design/generator-slices.md#character) | 900/300 | | | |
 | 11.6q | Generator | [Zwierzęta](design/generator-slices.md#animals): wilki, kraby, zwierzęta wodne, a na części map ryby | ? | | | |

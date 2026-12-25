@@ -69,7 +69,18 @@ settled before the settlements.
 
 ## Plan into terrain
 
-First one simple map from plan to finished terrain, then the rest. The prototype on `feat/mapgen-core-prototype` has
+The first version plays in the game: the plan becomes masks (`town_layout.cpp`), and the drawing stages of the earlier
+generator build the terrain from them. What that version leaves open, beside the look described below:
+
+- The earlier drawing makes every start alike: the same pair of round ore mounds and one solid coal field, although the
+  plan varies them. Rivers look ruled. Both belong to [the elements](#elements-as-modules).
+- A marsh is a plain dry gap in the river.
+- Fords are laid three tiles wide with banks, where the plan says two. The plan caps a bridged river at 11 across, so the
+  code for long bridges practically never runs: remove it or let the plan ask for one.
+- Only square maps. The comparison of enemy walks with the plan and the search for leaks through a barrier are not
+  there; that everybody can walk to everybody is checked.
+
+The prototype on `feat/mapgen-core-prototype` has
 usable parts: massifs with ore in their slopes, composed coasts, masks fed to the kept stages, comparison sheets
 ([its state](../recon/generator-recon/core-prototype.md)).
 
@@ -106,6 +117,13 @@ usable parts: massifs with ore in their slopes, composed coasts, masks fed to th
   that repairs seams afterwards; a test over many seeds looks for tiles whose shared edge differs, bridges included.
 - Small things left: fords wide and cut off square, a hard shadow beside north-south bridges, one-tile tails and square
   patches in stone, a coal field ending straight at the map's edge.
+## Generation time
+
+Median and longest time in release over seeds 1-10: 8 players 1.6 and 4.2 s, 10 players 2.8 and 11.6 s, 12 players 7.5
+and 42 s. The longest is four attempts, each a whole plan and a map that the acceptance then rejects. Most planner time goes
+into `layQuarters`. Find why the finished maps are rejected, since a fault the plan could see costs least there, and cut
+the planner's time. A match with 12 players should be ready in about 5 s.
+
 ## Elements as modules
 
 Follows the first version that plays in the game and comes before work on looks. The plan already knows nothing of how a
