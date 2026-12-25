@@ -119,6 +119,8 @@ over several files. It starts with a design note and its review.
 - A workshop in the generator's tool draws one element alone on empty ground, many seeds side by side, so that it is
   designed without a whole map.
 - Each element can be switched off.
+- Every stage can stop, have its result changed from outside and run on from there, with a seed of its own, so that the
+  [editor's steps](#generation-step-by-step-in-the-editor) need no rework of the core.
 - Shared by all is only what must see the whole map at once: tile transitions and the smoothing of heights where
   elements meet.
 
@@ -158,3 +160,16 @@ as with ore.
 - A similar amount of ore and number of mine sites for every player, by the balance setting; no ore nearer to a neighbour
   than to its owner (3 players on 36 maps).
 - The [player's settings](editor-generator.md#players-settings): start, balance, climate and size; the shape comes earlier, with T4 of the new core.
+
+## Generation step by step in the editor
+
+Last in the phase, when the generator already makes good maps. One click still makes a whole map; a map's author can then
+open any step, change its result by hand and have only the later steps run again. Masks, layers and brush work follow
+[the editor's design](editor-generator.md#in-the-editor); what is new is that the first step is the plan, whose things
+are moved as things and not painted.
+
+1. Plan: move a settlement, a line, a mountain, a crossing.
+2. Settlements: quarters and deposits.
+3. Masks: more, less or leave it to the generator.
+4. Terrain: heights, ground, ornaments.
+5. Brush: work by hand on top, never generated again.

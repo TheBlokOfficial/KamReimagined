@@ -41,6 +41,7 @@ tylko plasterki bieżącej fazy; drobiazgi do późniejszych faz czekają w [bac
 | 11.6q | Generator | [Zwierzęta](design/generator-slices.md#animals): wilki, kraby, zwierzęta wodne, a na części map ryby | ? | | | |
 | 11.6g | Generator | [Góry, skarpy i przepaście](design/generator-slices.md#mountains-and-barriers) | ? | | | |
 | 11.6e | Generator | [Uczciwość i opcje mapy](design/generator-slices.md#fairness-and-options) | ? | | | |
+| 11.6t | Generator | [Generowanie krok po kroku w edytorze](design/generator-slices.md#generation-step-by-step-in-the-editor) | ? | | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
 [ADR-0054](decisions/0054-scope-of-1-0.md).
