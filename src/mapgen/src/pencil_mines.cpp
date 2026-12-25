@@ -1,11 +1,8 @@
 #include "pencil_lines.hpp"
 #include "pencil_work.hpp"
 
-#include <kr/core/isqrt.hpp>
-
 #include <algorithm>
 #include <optional>
-#include <set>
 #include <utility>
 
 namespace kr::mapgen::pencil::detail {
@@ -205,120 +202,10 @@ namespace kr::mapgen::pencil::detail {
             }
         }
 
-        struct Field {
-            DepositKind kind;
-            std::int32_t tiles;
-            std::int32_t nearest; // tiles from the settlement's centre
-            std::int32_t farthest;
-        };
-
-        // Ground for one field, grown round `middle`; empty when there is not enough.
-        std::vector<std::int32_t> growField(const Plan& plan, std::span<const std::uint8_t> taken,
-                                            std::int32_t player, const Field& field, std::int32_t middle) {
-            const std::size_t wanted = static_cast<std::size_t>((field.tiles + kCellTiles * kCellTiles - 1) /
-                                                                (kCellTiles * kCellTiles));
-            const std::int32_t reach =
-                (2 * static_cast<std::int32_t>(core::isqrt(static_cast<std::uint64_t>(field.tiles / 3))) +
-                 2) *
-                kSub;
-            const Point centre = cellCentre(plan, middle);
-            const auto free = [&](std::int32_t c) {
-                const auto i = static_cast<std::size_t>(c);
-                if (plan.cells[i].closed != Closed::None || taken[i] != 0) {
-                    return false;
-                }
-                const Point at = cellCentre(plan, c);
-                const std::int32_t own = distanceSub(at, plan.nodes[static_cast<std::size_t>(player)].centre);
-                if (own < field.nearest * kSub || distanceSub(at, centre) > reach) {
-                    return false;
-                }
-                for (std::int32_t p = 0; p < plan.settings.players; ++p) {
-                    if (p != player &&
-                        distanceSub(at, plan.nodes[static_cast<std::size_t>(p)].centre) <= own) {
-                        return false;
-                    }
-                }
-                return true;
-            };
-            std::vector<std::int32_t> cells;
-            std::set<std::pair<std::int32_t, std::int32_t>> front;
-            std::vector<std::uint8_t> seen(plan.cells.size(), 0);
-            if (free(middle)) {
-                front.insert({0, middle});
-                seen[static_cast<std::size_t>(middle)] = 1;
-            }
-            while (!front.empty() && cells.size() < wanted) {
-                const std::int32_t cell = front.begin()->second;
-                front.erase(front.begin());
-                cells.push_back(cell);
-                forNeighbours(plan, cell, [&](std::int32_t next, bool) {
-                    if (seen[static_cast<std::size_t>(next)] == 0 && free(next)) {
-                        front.insert({distanceSub(centre, cellCentre(plan, next)), next});
-                        seen[static_cast<std::size_t>(next)] = 1;
-                    }
-                });
-            }
-            if (cells.size() < wanted) {
-                cells.clear();
-            }
-            return cells;
-        }
-
-        // Ground for each player's coal, then stone. Coal is tried on the side of the mountains first.
-        bool reserveFields(Work& work, const Numbers& numbers) {
-            Plan& plan = work.plan;
-            std::vector<std::uint8_t> taken(plan.cells.size(), 0);
-            // A field sealed off from its settlement by rock or water would be of no use to it.
-            const std::vector<std::int32_t> area = openAreas(plan);
-            const std::array<Field, 2> fields{{{DepositKind::Coal, numbers.coalTiles, 8, 25},
-                                               {DepositKind::Stone, numbers.stoneTiles, 10, 25}}};
-            for (const Field& field : fields) {
-                for (std::int32_t p = 0; p < plan.settings.players; ++p) {
-                    const Point home = plan.nodes[static_cast<std::size_t>(p)].centre;
-                    core::RandomStream random =
-                        stream(plan, 3, 200 + p * 2 + (field.kind == DepositKind::Stone ? 1 : 0));
-                    std::vector<std::int32_t> cells;
-                    Point middle;
-                    for (std::int32_t draw = 0; draw < kDraws && cells.empty(); ++draw) {
-                        const bool north = field.kind == DepositKind::Coal && draw < kDraws / 2;
-                        const std::int32_t dx = random.between(-field.farthest, field.farthest);
-                        const std::int32_t dy = random.between(-field.farthest, north ? 0 : field.farthest);
-                        middle = {home.x + dx * kSub, home.y + dy * kSub};
-                        const std::int32_t away = distanceSub(home, middle);
-                        if (away < field.nearest * kSub || away > field.farthest * kSub || middle.x < 0 ||
-                            middle.y < 0 || middle.x >= plan.settings.width * kSub ||
-                            middle.y >= plan.settings.height * kSub) {
-                            continue;
-                        }
-                        if (area[static_cast<std::size_t>(cellAt(plan, middle))] !=
-                            area[static_cast<std::size_t>(cellAt(plan, home))]) {
-                            continue;
-                        }
-                        cells = growField(plan, taken, p, field, cellAt(plan, middle));
-                    }
-                    if (cells.empty()) {
-                        plan.failures.emplace_back(field.kind == DepositKind::Coal
-                                                       ? "stage 3: no ground for coal"
-                                                       : "stage 3: no ground for stone");
-                        return false;
-                    }
-                    for (const std::int32_t c : cells) {
-                        taken[static_cast<std::size_t>(c)] = 1;
-                    }
-                    plan.deposits.push_back({.kind = field.kind,
-                                             .player = p,
-                                             .at = middle,
-                                             .end = middle,
-                                             .cells = std::move(cells)});
-                }
-            }
-            return true;
-        }
-
     }
 
-    bool placeLaterLineAndMines(Work& work, const Numbers& numbers) {
-        return drawLaterLines(work) && carryMines(work) && reserveFields(work, numbers);
+    bool placeLaterLineAndMines(Work& work) {
+        return drawLaterLines(work) && carryMines(work);
     }
 
 }

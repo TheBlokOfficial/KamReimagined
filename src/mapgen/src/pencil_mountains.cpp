@@ -8,6 +8,7 @@ namespace kr::mapgen::pencil::detail {
     namespace {
 
         constexpr std::int32_t kOffSettlements = 24; // of what reaches beyond the feet
+        constexpr std::int32_t kOffSouth = 16;       // of the same, south of the start's own storehouse
         constexpr std::int32_t kOffLines = 6;
         constexpr std::int32_t kOffMasses = 3; // cells
         constexpr std::int32_t kOffBoxes = 6;
@@ -124,10 +125,14 @@ namespace kr::mapgen::pencil::detail {
             }
             for (std::int32_t p = 0; p < plan.settings.players; ++p) {
                 const Home& home = work.homes[static_cast<std::size_t>(p)];
-                if (distanceSub(at, home.centre) < kOffSettlements * kSub) {
+                const bool own = std::ranges::any_of(body.feet, [&](const Foot& f) { return f.player == p; });
+                // A start's own rock may stand by its storehouse, only not on the ground its troops take.
+                // South of it, though, the town has its ground, which the mountain's ends must not close off.
+                const std::int32_t away = distanceSub(at, home.centre);
+                if (own ? onStartGround(at, home.centre) || (at.y > home.centre.y && away < kOffSouth * kSub)
+                        : away < kOffSettlements * kSub) {
                     return false;
                 }
-                const bool own = std::ranges::any_of(body.feet, [&](const Foot& f) { return f.player == p; });
                 const Box apron = home.raised
                                       ? Box{home.box.x0, home.box.y0, home.box.x1, home.box.y1 + kOffBoxes}
                                       : Box{home.foot / kSub, home.centre.y / kSub - 44,
@@ -206,7 +211,9 @@ namespace kr::mapgen::pencil::detail {
                     .side = -1,
                     .west = west,
                     .east = west + kIronFoot + kGoldFoot,
-                    .south = random.between(home.box.y0 + thick, home.box.y1)};
+                    .south = home.beside == Beside::Mountain
+                                 ? home.box.y1
+                                 : random.between(home.box.y0 + thick, home.box.y1)};
         }
 
         // Whether two homes' feet stand side by side near enough for one mountain.

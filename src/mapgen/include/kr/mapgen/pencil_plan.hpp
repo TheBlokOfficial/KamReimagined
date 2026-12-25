@@ -132,6 +132,29 @@ namespace kr::mapgen::pencil {
         friend bool operator==(const Deposit&, const Deposit&) = default;
     };
 
+    enum class QuarterKind : std::uint8_t { Industrial, Stone, Wood, Fields };
+
+    // A part of a start on its own ground: industry (the mines' feet and coal), stone, the wood (its cells
+    // are the trees) or open ground for fields.
+    struct Quarter {
+        QuarterKind kind = QuarterKind::Industrial;
+        std::int32_t settlement = 0; // node
+        Point centre{};
+        std::vector<std::int32_t> cells{};
+
+        friend bool operator==(const Quarter&, const Quarter&) = default;
+    };
+
+    // The room a settlement's town has: ground reached from the storehouse within a walk of 38 round rock,
+    // water and deposits, through passages at least 4 wide, and nearer to it than to another storehouse.
+    struct Town {
+        std::int32_t tiles = 0;      // the woods not counted
+        std::int32_t fieldTiles = 0; // of `tiles`, in the fields quarter
+        std::vector<std::int32_t> cells{};
+
+        friend bool operator==(const Town&, const Town&) = default;
+    };
+
     // What closes a cell of the grid.
     enum class Closed : std::uint8_t { None, Line, Mass };
 
@@ -199,6 +222,8 @@ namespace kr::mapgen::pencil {
         std::vector<Line> lines{}; // the first long line is line 0
         std::vector<Mass> masses{};
         std::vector<Deposit> deposits{};
+        std::vector<Quarter> quarters{};
+        std::vector<Town> towns{}; // by player
         std::vector<Border> borders{};
         std::int32_t cellsWide = 0;
         std::int32_t cellsHigh = 0;

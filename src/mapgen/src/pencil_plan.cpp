@@ -1,11 +1,29 @@
 #include "pencil_work.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <utility>
 
 namespace kr::mapgen::pencil {
 
     namespace detail {
+
+        std::vector<std::uint8_t> wayCells(const Plan& plan) {
+            std::vector<std::uint8_t> passed(plan.cells.size(), 0);
+            for (const Way& way : plan.ways) {
+                for (std::size_t i = 1; i < way.points.size(); ++i) {
+                    const Point a = way.points[i - 1];
+                    const Point b = way.points[i];
+                    // Under half a tile apart, so that no cell the leg runs through is stepped over.
+                    const std::int32_t steps = (std::abs(b.x - a.x) + std::abs(b.y - a.y)) / (kSub / 2) + 1;
+                    for (std::int32_t s = 0; s <= steps; ++s) {
+                        const Point at{a.x + (b.x - a.x) * s / steps, a.y + (b.y - a.y) * s / steps};
+                        passed[static_cast<std::size_t>(cellAt(plan, at))] = 1;
+                    }
+                }
+            }
+            return passed;
+        }
 
         void drawIntent(Plan& plan) {
             core::RandomStream random = stream(plan, 1, 0);
@@ -65,7 +83,7 @@ namespace kr::mapgen::pencil {
         plan.cells.assign(static_cast<std::size_t>(plan.cellsWide * plan.cellsHigh), {});
 
         detail::drawIntent(plan);
-        if (detail::placeFirstLineAndSettlements(work) && detail::placeLaterLineAndMines(work, numbers) &&
+        if (detail::placeFirstLineAndSettlements(work) && detail::placeLaterLineAndMines(work) &&
             detail::placePlaces(work)) {
             detail::settlePockets(work);
             detail::floodRegions(plan);
@@ -74,6 +92,8 @@ namespace kr::mapgen::pencil {
             detail::planWays(plan);
             detail::finishCourses(work);
             detail::layWays(plan);
+            // A start without its quarters is reported in the plan's failures.
+            static_cast<void>(detail::layQuarters(work, numbers, detail::wayCells(plan)));
         }
         return std::move(work.plan);
     }
