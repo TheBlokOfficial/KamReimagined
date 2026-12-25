@@ -76,9 +76,11 @@ inside at both ends; half of the ranges run about east-west. A course never meet
 take a crossing. River width 5..11, growing downstream; range thickness 7..11. Settlements stand
 s = 0.9 isqrt(A / P) apart (at least 50, relaxed on misses), 16 from the edges and 20 from the line's edge. Each needs
 ground for mines: a range foot passing 20..44 north of it, about east-west, or a box 36 x 14 (46 with split mountains),
-its near side 16..28 north and offset -20..20, 6 clear of the line and other boxes, 10 from other settlements. Teams take
-consecutive runs round the map centre; an across line gives each side a count in advance, so each team stands whole on one
-side or half on each.
+its near side 16..28 north and offset -20..20, 6 clear of the line and other boxes, 10 from other settlements. An across line gives
+each side a count in advance, so each team stands whole on one side or half on each. Within that, the teams are the groups
+of their sizes with the least sum of squared distances between allies: two teams are then parted by a straight line in
+whatever direction the settlements suggest, and a settlement near the middle belongs to the side it stands on, never to a
+team that surrounds it or that it cuts in two.
 
 **3. Later lines, mines' ground.** Later lines keep 20 from settlements and boxes; at most 1 runs across (2 with P >= 8);
 a third of the others rest squarely on an earlier one, else they keep 16 apart. No line may leave a team split unevenly. A

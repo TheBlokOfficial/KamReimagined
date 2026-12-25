@@ -28,9 +28,11 @@ Seen on `screenshots/generator/pencil-k2a-4p-2v2-192x144.png`.
 1. **Allies with an enemy between.** `src/pencil_settlements.cpp:250-280` (`seatSides`): each side of the line is in
    angular order (`sortRound`, :207) and team t takes the next homes of both lists. With a line about east-west the two
    lists run opposite ways, so allies sit on a diagonal. Visible on seeds 3 and 6; seed 1 (named in the brief) looks
-   consecutive there, not confirmed. Cure (K2b-1): seat consecutive team runs as `runsRound` (:221) does, trying every
-   rotation and keeping those where each side holds `sides.wanted` and each team stands whole or half; take the one
-   with most enemy pairs across. No rotation: empty result, so the next restart (:319) draws again.
+   consecutive there, not confirmed. The angular order fails also without a line: a settlement near the middle has no meaningful
+   angle, so one team gets the middle and the other is strung along the edges (common with 12 players). Cure (K2b-1): one
+   rule replaces `runsRound` and the order in `seatSides`. Start from any seating with the wanted sizes and side counts,
+   then swap two players of different teams (within one side when a line sets the counts) while that lowers the sum of
+   squared distances between allies; integers, fixed scan order.
 2. **Start at a pass** (seed 3: player 2 about 28 tiles from a pass, read off the sheet). `Planner::Site::takes`
    (`src/pencil_ways.cpp:65-117`) never looks at settlements; only `marsh()` does (:681-686). Later lines keep 20 from
    homes (`src/pencil_lines.cpp:109`), so a crossing can be that near. Cure: in `takes` reject a sample within
@@ -169,7 +171,7 @@ way reaches). For cells a body closes set `closed = Mass`, `owner`, `region = -1
 - Flood on `plan.cells` (not the graph): all settlements reached; then with each narrow's cells filled, every enemy
   pair still reached. Include a small map (2p 96x96).
 - No way point on a `Closed::Mass` cell (extend :238-254, which checks lines only). One owner per mass cell exists.
-- Teams: in a 2v2 and 4v4, the angular order of settlements round the centre has each team contiguous.
+- Teams: in 2v2, 4v4 and 6v6 without an across line, a straight line parts the two teams' settlements.
 - No crossing within 38 of a settlement. A setting that fails ends with `failures` filled (:259 is a refusal only;
   add one that runs out of attempts if one is found).
 
