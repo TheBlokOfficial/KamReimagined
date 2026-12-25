@@ -223,6 +223,8 @@ namespace kr::mapgen::detail {
     [[nodiscard]] std::vector<Chain> chooseChains(const Context& context, const Plan& plan);
     // Chains, closed stretches, openings and materials of the borders.
     void closeBorders(const Context& context, Plan& plan);
+    // Dries every water body of fewer than three vertices.
+    void drainSpecks(VertexMask& barrier);
     // The barrier mask, and the keep-open mask of openings and home cores.
     void rasterise(const Context& context, Plan& plan, Masks& masks);
     // Finds for every river opening a place along its river where a bridge along a row or a column fits,

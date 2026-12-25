@@ -1,3 +1,4 @@
+#include "town_layout.hpp"
 #include "work.hpp"
 
 #include <algorithm>
@@ -534,6 +535,75 @@ namespace kr::mapgen::detail {
             }
         }
 
+        // A crossing found by lining up the river, with the masks that hold it.
+        struct Aligned {
+            Candidate candidate;
+            VertexMask barrier;
+            std::int32_t width = 0;
+            std::int32_t cost = 0; // whatever its place
+        };
+
+        // The best bridge or earth ford the water at vertex (x, y) can take along the axis once the river is
+        // lined up with it.
+        std::optional<Aligned> alignedCrossing(const Masks& masks, std::int32_t x, std::int32_t y,
+                                               bool northSouth, const core::ValueNoise& ragged) {
+            const auto run = waterNear(masks.barrier, northSouth, northSouth ? x : y, northSouth ? y : x);
+            if (!run) {
+                return std::nullopt;
+            }
+            const std::int32_t found = run->second - run->first + 1;
+            // The crossings this water could take, the best one first; the first that fits counts.
+            struct Shape {
+                std::int32_t across = 0; // water vertices
+                std::int32_t width = 0;  // walkable tiles
+                std::int32_t cost = 0;
+            };
+            std::array<Shape, 2> shapes{};
+            const std::int32_t across = std::max(found, 3);
+            if (found > kSpan) {
+                const bool wide = found <= kLongestWiden;
+                shapes = {Shape{wide ? kLongAcross : 0, 5, 0}, Shape{kNarrow, 4, wide ? kNarrowedCost : 0}};
+            } else if (across <= kFord) {
+                shapes = {Shape{across, kFordWidth, 0}, Shape{across, kThinFord, kThinFordCost}};
+            } else {
+                shapes[0] = Shape{across, across <= 6 ? 3 : across <= 8 ? 4 : 5, 0};
+            }
+            for (const Shape& shape : shapes) {
+                if (shape.across == 0) {
+                    continue;
+                }
+                const bool ford = shape.across <= kFord;
+                VertexMask trial = masks.barrier;
+                const std::optional<std::int32_t> changed = alignRiver(
+                    trial, masks.keepOpen, x, y, shape.width, shape.across, ford ? 1 : 2, northSouth, ragged);
+                if (!changed) {
+                    continue;
+                }
+                std::optional<Candidate> candidate = measure(trial, x, y, shape.width, northSouth);
+                // The crossing stays on the line the river was drawn along: whether the river still closes
+                // the land is judged by stopping up the water there.
+                if (!candidate || !bridgeFits(trial, *candidate, shape.across) ||
+                    std::abs(candidate->middle - (northSouth ? y : x)) > 2) {
+                    continue;
+                }
+                candidate->crossing.bridge = !ford;
+                return Aligned{*candidate, std::move(trial), shape.width,
+                               *changed * 2 + shape.across * 10 + shape.cost};
+            }
+            return std::nullopt;
+        }
+
+        // What a bare strip over the water as it lies costs, whatever its place.
+        std::int32_t bareCost(const Candidate& candidate) {
+            const Crossing& crossing = candidate.crossing;
+            std::int32_t cost = crossing.water * 10 + crossing.skew * 8;
+            // A long causeway is a ruled line across the land.
+            cost += crossing.water > kSpan ? 200 + (crossing.water - kSpan) * 30 : 0;
+            cost += crossing.skew > kSquare ? 100 : 0;
+            cost += candidate.wet ? 400 : 0;
+            return cost;
+        }
+
         // Which regions can already be walked between.
         class Joined {
         public:
@@ -651,55 +721,14 @@ namespace kr::mapgen::detail {
             std::optional<VertexMask> aligned;
             forEachPoint([&](std::size_t b, std::size_t k, Point p, std::int32_t x, std::int32_t y) {
                 for (const bool northSouth : {false, true}) {
-                    const auto run =
-                        waterNear(masks.barrier, northSouth, northSouth ? x : y, northSouth ? y : x);
-                    if (!run) {
+                    std::optional<Aligned> found = alignedCrossing(masks, x, y, northSouth, ragged);
+                    if (!found) {
                         continue;
                     }
-                    const std::int32_t found = run->second - run->first + 1;
-                    // The crossings this water could take, the best one first; the first that fits counts.
-                    struct Shape {
-                        std::int32_t across = 0; // water vertices
-                        std::int32_t width = 0;  // walkable tiles
-                        std::int32_t cost = 0;
-                    };
-                    std::array<Shape, 2> shapes{};
-                    const std::int32_t across = std::max(found, 3);
-                    if (found > kSpan) {
-                        const bool wide = found <= kLongestWiden;
-                        shapes = {Shape{wide ? kLongAcross : 0, 5, 0},
-                                  Shape{kNarrow, 4, wide ? kNarrowedCost : 0}};
-                    } else if (across <= kFord) {
-                        shapes = {Shape{across, kFordWidth, 0}, Shape{across, kThinFord, kThinFordCost}};
-                    } else {
-                        shapes[0] = Shape{across, across <= 6 ? 3 : across <= 8 ? 4 : 5, 0};
-                    }
-                    for (const Shape& shape : shapes) {
-                        if (shape.across == 0) {
-                            continue;
-                        }
-                        const bool ford = shape.across <= kFord;
-                        VertexMask trial = masks.barrier;
-                        const std::optional<std::int32_t> changed =
-                            alignRiver(trial, masks.keepOpen, x, y, shape.width, shape.across, ford ? 1 : 2,
-                                       northSouth, ragged);
-                        if (!changed) {
-                            continue;
-                        }
-                        std::optional<Candidate> candidate = measure(trial, x, y, shape.width, northSouth);
-                        // The crossing stays on the line the river was drawn along: whether the river
-                        // still closes the land is judged by stopping up the water there.
-                        if (!candidate || !bridgeFits(trial, *candidate, shape.across) ||
-                            std::abs(candidate->middle - (northSouth ? y : x)) > 2) {
-                            continue;
-                        }
-                        candidate->crossing.bridge = !ford;
-                        const std::int32_t cost = *changed * 2 + shape.across * 10 + shape.cost + away(b, p);
-                        if (!best || cost < best->cost) {
-                            best = Place{b, k, shape.width, *candidate, cost};
-                            aligned = std::move(trial);
-                        }
-                        break;
+                    const std::int32_t cost = found->cost + away(b, p);
+                    if (!best || cost < best->cost) {
+                        best = Place{b, k, found->width, found->candidate, cost};
+                        aligned = std::move(found->barrier);
                     }
                 }
             });
@@ -711,12 +740,7 @@ namespace kr::mapgen::detail {
                         if (!candidate) {
                             continue;
                         }
-                        const Crossing& crossing = candidate->crossing;
-                        std::int32_t cost = crossing.water * 10 + crossing.skew * 8 + away(b, p);
-                        // A long causeway is a ruled line across the land.
-                        cost += crossing.water > kSpan ? 200 + (crossing.water - kSpan) * 30 : 0;
-                        cost += crossing.skew > kSquare ? 100 : 0;
-                        cost += candidate->wet ? 400 : 0;
+                        const std::int32_t cost = bareCost(*candidate) + away(b, p);
                         if (!best || cost < best->cost) {
                             best = Place{b, k, wanted.width, *candidate, cost};
                         }
@@ -763,6 +787,86 @@ namespace kr::mapgen::detail {
             }
             planned[n].opening = opening;
             plan.borders[border].openings.push_back(opening);
+        }
+    }
+
+    void layCrossings(const Context& context, const pencil::Plan& plan, Layout& layout, Masks& masks) {
+        constexpr std::int32_t kAround = 8; // tiles from the planned place a crossing may move
+        std::vector<const pencil::Crossing*> planned;
+        for (const pencil::Crossing& crossing : plan.crossings) {
+            if (crossing.kind == pencil::CrossingKind::Bridge ||
+                crossing.kind == pencil::CrossingKind::Ford) {
+                planned.push_back(&crossing);
+            }
+        }
+        // The ways that matter most are placed first, on the river as it was drawn.
+        std::ranges::stable_sort(planned, {}, [](const pencil::Crossing* c) { return c->role; });
+        const core::ValueNoise ragged = context.noise(Pass::Barriers, 3, 2);
+        for (const pencil::Crossing* wanted : planned) {
+            struct Near {
+                Point point;
+                std::int32_t off = 0;
+            };
+            std::vector<Near> points;
+            const std::vector<Point>& course = plan.lines[at(wanted->line)].points;
+            for (std::size_t i = 1; i < course.size(); ++i) {
+                const Point a = course[i - 1];
+                const Point b = course[i];
+                const std::int32_t steps = length(b.x - a.x, b.y - a.y) / kSub + 1;
+                for (std::int32_t s = 0; s <= steps; ++s) {
+                    const Point p{a.x + (b.x - a.x) * s / steps, a.y + (b.y - a.y) * s / steps};
+                    const std::int32_t off = length(p.x - wanted->at.x, p.y - wanted->at.y);
+                    if (off <= kAround * kSub) {
+                        points.push_back({p, off});
+                    }
+                }
+            }
+            std::ranges::stable_sort(points, {}, &Near::off);
+
+            std::optional<Aligned> best;
+            std::int32_t least = 0;
+            const auto forEachPlace = [&](const auto& visit) {
+                for (const Near& near : points) {
+                    const std::int32_t x = (near.point.x + kSub / 2) / kSub;
+                    const std::int32_t y = (near.point.y + kSub / 2) / kSub;
+                    if (!masks.barrier.contains(x, y)) {
+                        continue;
+                    }
+                    for (const bool northSouth : {false, true}) {
+                        visit(x, y, northSouth, near.off * 2 / kSub);
+                    }
+                }
+            };
+            forEachPlace([&](std::int32_t x, std::int32_t y, bool northSouth, std::int32_t away) {
+                std::optional<Aligned> found = alignedCrossing(masks, x, y, northSouth, ragged);
+                if (found && (!best || found->cost + away < least)) {
+                    least = found->cost + away;
+                    best = std::move(found);
+                }
+            });
+            if (best) {
+                masks.barrier = std::move(best->barrier);
+            } else {
+                forEachPlace([&](std::int32_t x, std::int32_t y, bool northSouth, std::int32_t away) {
+                    const std::optional<Candidate> candidate =
+                        measure(masks.barrier, x, y, kFordWidth, northSouth);
+                    if (candidate && (!best || bareCost(*candidate) + away < least)) {
+                        least = bareCost(*candidate) + away;
+                        best = Aligned{*candidate, {}, kFordWidth, 0};
+                    }
+                });
+            }
+            if (!best) {
+                ++layout.lost;
+                continue;
+            }
+            const Crossing& crossing = best->candidate.crossing;
+            if (crossing.bridge) {
+                layBridge(crossing, masks);
+            } else {
+                layStrip(crossing, ragged, masks);
+            }
+            layout.strips.push_back(crossing);
         }
     }
 

@@ -25,4 +25,5 @@ kr_add_module(mapgen
         src/scenery.cpp
         src/sketch.cpp
         src/tiles.cpp
+        src/town_layout.cpp
         src/water.cpp)

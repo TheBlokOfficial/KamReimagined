@@ -470,43 +470,38 @@ namespace kr::mapgen::detail {
         }
     }
 
-    namespace {
-
-        // Dries every water body of fewer than kLeastWater vertices: the ragged fringe of a river drops
-        // single vertices off its bank, and openings and crossings cut others loose, which would be drawn
-        // as dark holes in the ground.
-        void drainSpecks(VertexMask& barrier) {
-            constexpr std::size_t kLeastWater = 3;
-            constexpr std::array<std::array<std::int32_t, 2>, 4> kBeside{{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}};
-            VertexMask seen(barrier.side);
-            std::vector<std::pair<std::int32_t, std::int32_t>> body;
-            for (std::int32_t y = 0; y < barrier.side; ++y) {
-                for (std::int32_t x = 0; x < barrier.side; ++x) {
-                    if (barrier.at(x, y) != kWater || seen.at(x, y) != 0) {
-                        continue;
-                    }
-                    body.assign(1, {x, y});
-                    seen.at(x, y) = 1;
-                    for (std::size_t next = 0; next < body.size(); ++next) {
-                        for (const auto& [dx, dy] : kBeside) {
-                            const std::int32_t nx = body[next].first + dx;
-                            const std::int32_t ny = body[next].second + dy;
-                            if (barrier.contains(nx, ny) && barrier.at(nx, ny) == kWater &&
-                                seen.at(nx, ny) == 0) {
-                                seen.at(nx, ny) = 1;
-                                body.emplace_back(nx, ny);
-                            }
+    // The ragged fringe of a river drops single vertices off its bank, and openings and crossings cut
+    // others loose, which would be drawn as dark holes in the ground.
+    void drainSpecks(VertexMask& barrier) {
+        constexpr std::size_t kLeastWater = 3;
+        constexpr std::array<std::array<std::int32_t, 2>, 4> kBeside{{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}};
+        VertexMask seen(barrier.side);
+        std::vector<std::pair<std::int32_t, std::int32_t>> body;
+        for (std::int32_t y = 0; y < barrier.side; ++y) {
+            for (std::int32_t x = 0; x < barrier.side; ++x) {
+                if (barrier.at(x, y) != kWater || seen.at(x, y) != 0) {
+                    continue;
+                }
+                body.assign(1, {x, y});
+                seen.at(x, y) = 1;
+                for (std::size_t next = 0; next < body.size(); ++next) {
+                    for (const auto& [dx, dy] : kBeside) {
+                        const std::int32_t nx = body[next].first + dx;
+                        const std::int32_t ny = body[next].second + dy;
+                        if (barrier.contains(nx, ny) && barrier.at(nx, ny) == kWater &&
+                            seen.at(nx, ny) == 0) {
+                            seen.at(nx, ny) = 1;
+                            body.emplace_back(nx, ny);
                         }
                     }
-                    if (body.size() < kLeastWater) {
-                        for (const auto& [wx, wy] : body) {
-                            barrier.at(wx, wy) = kNoBarrier;
-                        }
+                }
+                if (body.size() < kLeastWater) {
+                    for (const auto& [wx, wy] : body) {
+                        barrier.at(wx, wy) = kNoBarrier;
                     }
                 }
             }
         }
-
     }
 
     void rasterise(const Context& context, Plan& plan, Masks& masks) {
