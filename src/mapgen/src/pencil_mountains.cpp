@@ -206,17 +206,28 @@ namespace kr::mapgen::pencil::detail {
             plan.masses.push_back(std::move(mass));
         }
 
+        // The northernmost row a foot of the home's box may take with its ore still in reach.
+        std::int32_t southLeast(const Home& home) {
+            const std::int32_t aside = std::abs(home.offset) + kMineBoxWide / 2 - 8;
+            std::int32_t north = 0;
+            while (oreInReach(aside, north + 1)) {
+                ++north;
+            }
+            return home.centre.y / kSub - north;
+        }
+
         // A foot for both of a player's mines, in the home's box.
         Foot wholeFoot(const Plan& plan, core::RandomStream& random, const Home& home, std::int32_t player) {
             const std::int32_t thick = std::clamp(plan.intent.rangeWidth, 8, 11);
             const std::int32_t west = home.box.x0 + 1;
+            const std::int32_t least = std::max(home.box.y0 + thick, southLeast(home));
             return {.player = player,
                     .side = -1,
                     .west = west,
                     .east = west + kIronFoot + kGoldFoot,
                     .south = home.beside == Beside::Mountain
                                  ? home.box.y1
-                                 : random.between(home.box.y0 + thick, home.box.y1)};
+                                 : random.between(std::min(least, home.box.y1), home.box.y1)};
         }
 
         // Whether two homes' feet stand side by side near enough for one mountain.
@@ -292,11 +303,14 @@ namespace kr::mapgen::pencil::detail {
                 std::int32_t west = home(p).box.x0 + 1;
                 for (std::int32_t i = 0; i < 2; ++i) {
                     const std::int32_t side = (i == 0) == iron ? 0 : 1;
-                    const Foot foot{.player = p,
-                                    .side = side,
-                                    .west = west,
-                                    .east = west + (side == 0 ? kIronFoot : kGoldFoot),
-                                    .south = random.between(home(p).box.y0 + thick, home(p).box.y1)};
+                    const Foot foot{
+                        .player = p,
+                        .side = side,
+                        .west = west,
+                        .east = west + (side == 0 ? kIronFoot : kGoldFoot),
+                        .south = random.between(
+                            std::min(std::max(home(p).box.y0 + thick, southLeast(home(p))), home(p).box.y1),
+                            home(p).box.y1)};
                     Body one = empty();
                     one.feet = {foot};
                     standOn(plan, random, foot, thick, one);

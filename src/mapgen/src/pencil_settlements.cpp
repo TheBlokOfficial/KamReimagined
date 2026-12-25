@@ -43,6 +43,10 @@ namespace kr::mapgen::pencil::detail {
                 const std::int32_t x = home.centre.x / kSub + offset - wide / 2;
                 const std::int32_t near = home.centre.y / kSub - north;
                 home.box = {x, near - kMineBoxDeep, x + wide, near};
+                // The middle of the outer mine's ore, about 8 tiles in from the box's far side.
+                if (!oreInReach(std::abs(offset) + wide / 2 - 8, north)) {
+                    return false;
+                }
                 if (home.box.x0 < 0 || home.box.y0 < 0 || home.box.x1 > plan.settings.width) {
                     return false;
                 }

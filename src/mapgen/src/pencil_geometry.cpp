@@ -138,7 +138,7 @@ namespace kr::mapgen::pencil::detail {
                 continue;
             }
             for (std::int32_t dx = -kReach; dx <= kReach; ++dx) {
-                if (std::abs(from - dx * kSub) <= kSub) {
+                if (std::abs(from - dx * kSub) <= kSub && oreInReach(dx, north / kSub)) {
                     covered[static_cast<std::size_t>(dx + kReach)] = true;
                 }
             }

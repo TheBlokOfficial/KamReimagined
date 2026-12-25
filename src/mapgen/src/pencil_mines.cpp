@@ -97,9 +97,11 @@ namespace kr::mapgen::pencil::detail {
                     })) {
                     continue;
                 }
-                // Only the part north of the settlement, not a later bend of the same line.
+                // Only where mines may stand: nearer, their front would run through the storehouse's own
+                // ground, and farther, or on a later bend of the line, their ore would be out of reach.
                 std::erase_if(course, [&](const Sample& s) {
-                    return s.at.y + s.half >= home.centre.y || s.at.y + s.half < home.centre.y - 48 * kSub;
+                    return s.at.y + s.half > home.centre.y - 20 * kSub ||
+                           s.at.y + s.half < home.centre.y - 44 * kSub;
                 });
                 if (!course.empty()) {
                     return {static_cast<std::int32_t>(l), *west, std::move(course)};

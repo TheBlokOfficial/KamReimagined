@@ -20,6 +20,15 @@ namespace kr::mapgen::pencil::detail {
     inline constexpr std::int32_t kIronFoot = 20;
     inline constexpr std::int32_t kGoldFoot = 14;
     inline constexpr std::int32_t kSplitGap = 10; // between the feet of a player's two mountains
+    // Tiles from the storehouse within which a start's deposits count as its own.
+    inline constexpr std::int32_t kMineReach = 45;
+    inline constexpr std::int32_t kOreRise = 4; // tiles the middle of an ore body lies north of its foot
+
+    // Whether ore above a foot `north` tiles north of the storehouse, `aside` tiles east or west of it, is in
+    // the start's reach.
+    [[nodiscard]] constexpr bool oreInReach(std::int32_t aside, std::int32_t north) {
+        return aside * aside + (north + kOreRise) * (north + kOreRise) <= kMineReach * kMineReach;
+    }
 
     // Tiles, edges included.
     struct Box {
