@@ -320,6 +320,6 @@ All on one branch. A slice that draws a thing uses the pattern book ([how](gener
 Scenes that need terrain means the generator lacks come as later slices, each adding its kind and relation to stage 11:
 scarps, then waterfalls with their pools (`fallsOver`), then craters.
 
-Not in the first version: the #90 barrier beyond the Frontier row, rises, filling woods, lakes at river ends, lines
+Not in the first version: a sea ([its slice](generator-slices.md#sea)), the #90 barrier beyond the Frontier row, rises, filling woods, lakes at river ends, lines
 crossing or running beside each other, winding of ways as a setting, and measures of depth, empty stretch and balance.
 Each is added when a sheet shows the fault it cures.

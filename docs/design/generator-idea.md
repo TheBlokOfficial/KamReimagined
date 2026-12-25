@@ -55,7 +55,8 @@ design in [map-generator.md](map-generator.md).
   other is strung out along the edges round it. The middle is as a rule ground between the sides, not somebody's town.
 - **No dead ground.** Open land is there for a town to grow into or for troops to pass through. A stretch that is neither
   belongs to a massif, a sea or a deep wood, or the map is smaller. A huge massif is rare: it takes space and gives play
-  nothing, so mountains are long rather than thick, and spare land is never filled with rock. The land a town can grow into has natural bounds and
+  nothing, so mountains are long rather than thick, and spare land is never filled with rock. A sea is an edge of the map
+  and never fills its middle, for the same reason. The land a town can grow into has natural bounds and
   is of similar size for every player.
 - **No empty stretches.** Away from the towns every part of the map has something of its own to meet. Riches far
   from a town are no goal of play, because building there and carrying wares that far does not pay; what lies between
