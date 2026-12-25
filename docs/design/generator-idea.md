@@ -50,9 +50,9 @@ design in [map-generator.md](map-generator.md).
   places further out, which draws defenders forward, and no single line is the obvious border. The
   land rewards splitting an army over several places: one great host cannot cover all ways, gains little from its numbers
   in a narrow, and a battle lost costs ground with another line behind it, not the match.
-- **A team holds a part of the map.** Allies stand together on their own side, close enough to help each other, and the
-  enemy has a side of its own; neither has to be a mirror of the other. No team sits in the middle while the other is
-  strung out along the edges round it. The middle is as a rule ground between the sides, not somebody's town.
+- **A team holds a part of the map.** Allies are neighbours on a side of their own, of any shape, and helping each other is
+  about as easy for one team as for the other; neither has to be a mirror. No team sits together in the middle while the
+  other is strung out along the edges round it. The middle is as a rule ground between the sides, not somebody's town.
 - **No dead ground.** Open land is there for a town to grow into or for troops to pass through. A stretch that is neither
   belongs to a massif, a sea or a deep wood, or the map is smaller. A huge massif is rare: it takes space and gives play
   nothing, so mountains are long rather than thick, and spare land is never filled with rock. The land a town can grow into has natural bounds and
