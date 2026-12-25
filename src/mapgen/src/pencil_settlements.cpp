@@ -4,6 +4,7 @@
 #include <kr/core/isqrt.hpp>
 
 #include <algorithm>
+#include <bit>
 #include <cstdlib>
 
 namespace kr::mapgen::pencil::detail {
@@ -274,69 +275,154 @@ namespace kr::mapgen::pencil::detail {
             });
         }
 
-        // Each team takes a consecutive run round the map's centre, begun where the most enemy pairs end up
-        // across the first line.
-        std::vector<Home> runsRound(const Plan& plan, std::vector<Home> homes) {
-            const std::int32_t players = plan.settings.players;
-            const std::int32_t teams = teamCount(plan.settings);
-            sortRound(plan, homes);
-            const auto seat = [&](std::int32_t start, std::int32_t player) -> const Home& {
-                return homes[static_cast<std::size_t>((start + player) % players)];
-            };
-            std::int32_t best = 0;
-            std::int32_t most = -1;
-            for (std::int32_t start = 0; start < players; ++start) {
-                std::int32_t across = 0;
-                for (std::int32_t a = 0; a < players; ++a) {
-                    for (std::int32_t b = a + 1; b < players; ++b) {
-                        across += a * teams / players != b * teams / players &&
-                                  separates(plan.lines.front(), seat(start, a).centre, seat(start, b).centre);
+        // Which homes each team may take so that the teams stand alike; sets of homes are bit masks.
+        class Seating {
+        public:
+            Seating(const Plan& plan, core::RandomStream& random, std::span<const Home> homes)
+                : m_random(random), m_sizes(teamSizes(plan.settings)), m_taken(m_sizes.size(), 0),
+                  m_count(homes.size()) {
+                const auto squared = [&](std::size_t a, std::size_t b) {
+                    const std::int64_t dx = homes[a].centre.x - homes[b].centre.x;
+                    const std::int64_t dy = homes[a].centre.y - homes[b].centre.y;
+                    return dx * dx + dy * dy;
+                };
+                m_near.assign(m_count, 0);
+                for (std::size_t a = 0; a < m_count; ++a) {
+                    for (std::size_t b = 0; b < m_count; ++b) {
+                        m_apart.push_back(distanceSub(homes[a].centre, homes[b].centre));
+                        // Neighbours: no third home stands in the circle over the line between them.
+                        bool clear = a != b;
+                        for (std::size_t c = 0; clear && c < m_count; ++c) {
+                            clear = c == a || c == b || squared(a, c) + squared(b, c) >= squared(a, b);
+                        }
+                        m_near[a] |= clear ? 1U << b : 0U;
                     }
                 }
-                if (across > most) {
-                    most = across;
-                    best = start;
+            }
+
+            // One of the valid seatings, each as likely: the homes of each team, or nothing. `onFirst`
+            // holds how many of each team stand on the first side, whose homes are `first`; empty: any.
+            [[nodiscard]] std::vector<std::uint32_t> draw(std::uint32_t first,
+                                                          std::vector<std::int32_t> onFirst) {
+                m_first = first;
+                m_onFirst = std::move(onFirst);
+                m_valid = 0;
+                m_chosen.clear();
+                seat(0, (1U << m_count) - 1U);
+                return m_chosen;
+            }
+
+        private:
+            [[nodiscard]] bool connected(std::uint32_t team) const {
+                std::uint32_t reached = team & (~team + 1U);
+                for (std::uint32_t before = 0; before != reached;) {
+                    before = reached;
+                    for (std::size_t h = 0; h < m_count; ++h) {
+                        if ((before >> h & 1U) != 0) {
+                            reached |= m_near[h] & team;
+                        }
+                    }
+                }
+                return reached == team;
+            }
+
+            // Whether the mean distance between allies of the most spread team is at most 5/4 of the
+            // least spread one's.
+            [[nodiscard]] bool spreadAlike() const {
+                std::int64_t least = 0;
+                std::int64_t most = 0;
+                for (const std::uint32_t team : m_taken) {
+                    std::int64_t sum = 0;
+                    std::int64_t pairs = 0;
+                    for (std::size_t a = 0; a < m_count; ++a) {
+                        for (std::size_t b = a + 1; b < m_count; ++b) {
+                            if ((team >> a & team >> b & 1U) != 0) {
+                                sum += m_apart[a * m_count + b];
+                                ++pairs;
+                            }
+                        }
+                    }
+                    if (pairs != 0) {
+                        const std::int64_t mean = sum / pairs;
+                        least = least == 0 ? mean : std::min(least, mean);
+                        most = std::max(most, mean);
+                    }
+                }
+                return most * 4 <= least * 5;
+            }
+
+            void seat(std::size_t team, std::uint32_t left) {
+                if (team == m_sizes.size()) {
+                    if (spreadAlike() && m_random.below(++m_valid) == 0) {
+                        m_chosen = m_taken;
+                    }
+                    return;
+                }
+                for (std::uint32_t mask = left; mask != 0; mask = (mask - 1U) & left) {
+                    if (std::popcount(mask) != m_sizes[team] ||
+                        (!m_onFirst.empty() && std::popcount(mask & m_first) != m_onFirst[team]) ||
+                        !connected(mask)) {
+                        continue;
+                    }
+                    m_taken[team] = mask;
+                    seat(team + 1, left & ~mask);
                 }
             }
-            std::vector<Home> seated;
-            for (std::int32_t p = 0; p < players; ++p) {
-                seated.push_back(seat(best, p));
-            }
-            return seated;
-        }
 
-        // Each team takes its share of each side: all of it on one, or half on each.
-        std::vector<Home> seatSides(const Plan& plan, std::vector<Home> homes, const Sides& sides,
-                                    std::span<const std::int32_t> area) {
+            core::RandomStream& m_random;
+            std::vector<std::int32_t> m_sizes;
+            std::vector<std::uint32_t> m_taken;
+            std::vector<std::uint32_t> m_chosen{};
+            std::vector<std::uint32_t> m_near{};
+            std::vector<std::int32_t> m_apart{};
+            std::vector<std::int32_t> m_onFirst{};
+            std::size_t m_count;
+            std::uint32_t m_first = 0;
+            std::int32_t m_valid = 0;
+        };
+
+        // The homes by player, or nothing where no seating of the teams is valid. With `sides`, each team
+        // takes its share of each side of the line: all of it on one, or half on each.
+        std::vector<Home> seatPlayers(const Plan& plan, core::RandomStream& random, std::vector<Home> homes,
+                                      const Sides* sides, std::span<const std::int32_t> area) {
             sortRound(plan, homes);
-            std::array<std::vector<Home>, 2> of;
-            for (const Home& home : homes) {
-                const std::int32_t in = area[static_cast<std::size_t>(cellAt(plan, home.centre))];
-                of[in == sides.area[0] ? 0 : 1].push_back(home);
+            if (teamCount(plan.settings) == plan.settings.players) {
+                return homes;
             }
-            const std::vector<std::int32_t> sizes = teamSizes(plan.settings);
-            const std::uint32_t whole = sides.parted ? wholeTeams(sizes, sides.wanted[0]) : 0;
-            std::int32_t spare = sides.wanted[0];
-            for (const std::int32_t s : sizes) {
-                spare -= s / 2;
-            }
-            std::vector<Home> seated;
-            std::array<std::size_t, 2> next{};
-            for (std::size_t t = 0; t < sizes.size(); ++t) {
-                std::int32_t first = (whole >> t & 1U) != 0 ? sizes[t] : 0;
-                if (!sides.parted) {
-                    const std::int32_t extra = sizes[t] % 2 != 0 && spare > 0 ? 1 : 0;
-                    spare -= extra;
-                    first = sizes[t] / 2 + extra;
+            std::uint32_t firstSide = 0;
+            std::vector<std::int32_t> onFirst;
+            if (sides != nullptr) {
+                for (std::size_t h = 0; h < homes.size(); ++h) {
+                    const std::int32_t in = area[static_cast<std::size_t>(cellAt(plan, homes[h].centre))];
+                    firstSide |= in == sides->area[0] ? 1U << h : 0U;
                 }
-                for (std::int32_t i = 0; i < sizes[t]; ++i) {
-                    const std::size_t side = i < first ? 0 : 1;
-                    seated.push_back(of[side][next[side]++]);
+                const std::vector<std::int32_t> sizes = teamSizes(plan.settings);
+                const std::uint32_t whole = sides->parted ? wholeTeams(sizes, sides->wanted[0]) : 0;
+                std::int32_t spare = sides->wanted[0];
+                for (const std::int32_t s : sizes) {
+                    spare -= s / 2;
+                }
+                for (std::size_t t = 0; t < sizes.size(); ++t) {
+                    std::int32_t first = (whole >> t & 1U) != 0 ? sizes[t] : 0;
+                    if (!sides->parted) {
+                        const std::int32_t extra = sizes[t] % 2 != 0 && spare > 0 ? 1 : 0;
+                        spare -= extra;
+                        first = sizes[t] / 2 + extra;
+                    }
+                    onFirst.push_back(first);
+                }
+            }
+            Seating seating(plan, random, homes);
+            std::vector<Home> seated;
+            for (const std::uint32_t team : seating.draw(firstSide, std::move(onFirst))) {
+                for (std::size_t h = 0; h < homes.size(); ++h) {
+                    if ((team >> h & 1U) != 0) {
+                        seated.push_back(homes[h]);
+                    }
                 }
             }
             return seated;
         }
-
         // Gives the homes to players.
         void seatTeams(Work& work, std::vector<Home> homes) {
             Plan& plan = work.plan;
@@ -386,8 +472,10 @@ namespace kr::mapgen::pencil::detail {
                 if (homes.empty()) {
                     continue;
                 }
-                homes = sides ? seatSides(plan, std::move(homes), *sides, area)
-                              : runsRound(plan, std::move(homes));
+                homes = seatPlayers(plan, random, std::move(homes), sides ? &*sides : nullptr, area);
+                if (homes.empty()) {
+                    continue;
+                }
                 // The longer no stand is roomy, the less room is asked for, down to any: the finished towns
                 // are judged later.
                 const std::int32_t wanted = std::max(0, 2400 - 400 * (draw / (kDraws / 2)));

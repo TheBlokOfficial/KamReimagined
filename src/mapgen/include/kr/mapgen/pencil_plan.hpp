@@ -211,6 +211,19 @@ namespace kr::mapgen::pencil {
         friend bool operator==(const Route&, const Route&) = default;
     };
 
+    // What the finished plan is judged by beyond its towns' room: the open width in tiles of each
+    // settlement's own borders, and of the narrowest ground further out that parts it from all its
+    // enemies (-1: none does), by player.
+    struct Measures {
+        std::vector<std::int32_t> home{};
+        std::vector<std::int32_t> outer{};
+
+        friend bool operator==(const Measures&, const Measures&) = default;
+    };
+
+    // Attempts at one map before the best failed one is returned.
+    inline constexpr std::int32_t kAttempts = 48;
+
     // Stages of composing that draw at random, each with a draw index of its own.
     inline constexpr std::size_t kStages = 10;
 
@@ -233,6 +246,9 @@ namespace kr::mapgen::pencil {
         std::vector<Way> ways{};
         std::vector<Route> routes{};
 
+        Measures measures{};
+
+        std::int32_t attempt = 0; // the attempt that made this plan, from 0
         std::array<std::uint32_t, kStages> draws{};
         std::vector<std::string> failures{}; // empty: the plan passed
         std::vector<std::string> notes{};
@@ -240,8 +256,11 @@ namespace kr::mapgen::pencil {
         friend bool operator==(const Plan&, const Plan&) = default;
     };
 
-    // Composes the plan of one map. Never throws for bad settings: they, and a stage that finds no place for
-    // a thing it needs, are reported in `failures`, and the plan holds what was made up to there.
-    [[nodiscard]] Plan composePlan(const Settings& settings, const Numbers& numbers = {});
+    // Composes the plan of one map, trying again with other draws while it fails, up to `attempts` times;
+    // then the attempt that got furthest is returned. Never throws for bad settings: they, a stage that
+    // finds no place for a thing it needs and a measure the plan does not meet are reported in `failures`,
+    // each starting "stage N:", and the plan holds what was made up to there.
+    [[nodiscard]] Plan composePlan(const Settings& settings, const Numbers& numbers = {},
+                                   std::int32_t attempts = kAttempts);
 
 }

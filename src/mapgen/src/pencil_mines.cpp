@@ -49,6 +49,7 @@ namespace kr::mapgen::pencil::detail {
                     }
                 }
                 if (!drawn && both && i == 1) {
+                    closeLines(plan); // without the line tried last
                     plan.failures.emplace_back("stage 3: no room for the second barrier");
                     return false;
                 }

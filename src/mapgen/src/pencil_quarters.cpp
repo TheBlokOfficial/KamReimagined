@@ -58,6 +58,18 @@ namespace kr::mapgen::pencil::detail {
 
     }
 
+    bool roomEnough(std::span<const Town> towns) {
+        std::int64_t sum = 0;
+        std::int32_t least = 1'000'000;
+        for (const Town& town : towns) {
+            const std::int32_t counted = std::min(town.tiles, kAmpleRoom);
+            sum += counted;
+            least = std::min(least, counted);
+        }
+        return least >= kLeastRoom &&
+               std::int64_t{least} * 5 * static_cast<std::int64_t>(towns.size()) >= sum * 4;
+    }
+
     bool onStartGround(Point cell, Point storehouse) {
         return within(cell, storehouse, kFreeRound);
     }
@@ -586,18 +598,6 @@ namespace kr::mapgen::pencil::detail {
             return towns;
         }
 
-        bool roomEnough(std::span<const Town> towns) {
-            std::int64_t sum = 0;
-            std::int32_t least = 1'000'000;
-            for (const Town& town : towns) {
-                const std::int32_t counted = std::min(town.tiles, kAmpleRoom);
-                sum += counted;
-                least = std::min(least, counted);
-            }
-            return least >= kLeastRoom &&
-                   std::int64_t{least} * 5 * static_cast<std::int64_t>(towns.size()) >= sum * 4;
-        }
-
         std::int32_t leastRoom(std::span<const Town> towns) {
             std::int32_t least = 1'000'000;
             for (const Town& town : towns) {
@@ -741,10 +741,6 @@ namespace kr::mapgen::pencil::detail {
         const auto players = static_cast<std::ptrdiff_t>(plan.settings.players);
         if (std::ranges::count(plan.quarters, QuarterKind::Fields, &Quarter::kind) < players) {
             plan.notes.emplace_back("fields left out: no open ground");
-        }
-        if (!roomEnough(plan.towns)) {
-            plan.failures.emplace_back("stage 9: not enough room for a town");
-            return false;
         }
         return true;
     }

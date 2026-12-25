@@ -149,6 +149,13 @@ namespace kr::mapgen::pencil::detail {
     [[nodiscard]] bool layQuarters(Work& work, const Numbers& numbers,
                                    std::span<const std::uint8_t> keepFree);
 
+    // Whether every town has the room to spread over, and none much less than the others.
+    [[nodiscard]] bool roomEnough(std::span<const Town> towns);
+
+    // Stage 10: adds a failure for each rejecting measure the finished plan does not meet and a note for the
+    // closing cost, and records what was measured.
+    void measurePlan(Plan& plan);
+
     // Stage 6: gives every line its task and takes out the lines that only repeat one, then routes the
     // ways over the regions and places their crossings. The ways get no course yet.
     void giveLineTasks(Work& work);

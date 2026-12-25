@@ -5,6 +5,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstdlib>
+#include <utility>
+#include <vector>
 
 using namespace kr::mapgen::pencil;
 using kr::mapgen::kSub;
@@ -137,7 +141,54 @@ namespace {
             number(route.to);
             numbers(route.ways);
         }
+        numbers(plan.measures.home);
+        numbers(plan.measures.outer);
+        number(plan.attempt);
+        numbers(plan.draws);
         return hash.value();
+    }
+
+    double apart(Point a, Point b) {
+        return std::hypot(a.x - b.x, a.y - b.y);
+    }
+
+    // Whether `to` is walked to from `from` over the open cells, none of them in `shut`.
+    bool walks(const Plan& plan, Point from, Point to, const std::vector<std::int32_t>& shut) {
+        const std::int32_t wide = plan.cellsWide;
+        const auto cell = [&](Point p) {
+            return p.y / (kCellTiles * kSub) * wide + p.x / (kCellTiles * kSub);
+        };
+        std::vector<std::uint8_t> closed(plan.cells.size(), 0);
+        for (std::size_t c = 0; c < plan.cells.size(); ++c) {
+            closed[c] = plan.cells[c].closed != Closed::None;
+        }
+        for (const std::int32_t c : shut) {
+            closed[static_cast<std::size_t>(c)] = 1;
+        }
+        const auto open = [&](std::int32_t x, std::int32_t y) {
+            return x >= 0 && y >= 0 && x < wide && y < plan.cellsHigh &&
+                   closed[static_cast<std::size_t>(y * wide + x)] == 0;
+        };
+        std::vector<std::int32_t> left{cell(from)};
+        closed[static_cast<std::size_t>(left.front())] = 1;
+        while (!left.empty()) {
+            const std::int32_t c = left.back();
+            left.pop_back();
+            if (c == cell(to)) {
+                return true;
+            }
+            for (std::int32_t dy = -1; dy <= 1; ++dy) {
+                for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                    const std::int32_t x = c % wide + dx;
+                    const std::int32_t y = c / wide + dy;
+                    if (open(x, y) && (dx == 0 || dy == 0 || open(x, c / wide) || open(c % wide, y))) {
+                        closed[static_cast<std::size_t>(y * wide + x)] = 1;
+                        left.push_back(y * wide + x);
+                    }
+                }
+            }
+        }
+        return false;
     }
 
 }
@@ -148,9 +199,9 @@ TEST_CASE("pencil plan is the same for the same settings", "[mapgen]") {
         std::uint64_t digest;
     };
     const std::array<Recorded, 3> recorded{
-        {{{.seed = 1, .width = 128, .height = 128, .players = 2}, 0x5cb368e4c83d0cb6ULL},
-         {{.seed = 2, .width = 192, .height = 144, .players = 4, .teams = 2}, 0xef2f475a34c9b513ULL},
-         {{.seed = 5, .width = 256, .height = 160, .players = 8}, 0x71e9866c47a94d07ULL}}};
+        {{{.seed = 1, .width = 128, .height = 128, .players = 2}, 0x1c72ba3ae35c777dULL},
+         {{.seed = 2, .width = 192, .height = 144, .players = 4, .teams = 2}, 0xcbd36413577f8bc8ULL},
+         {{.seed = 5, .width = 256, .height = 160, .players = 8}, 0xb7fe4f74fd2c8426ULL}}};
     for (const Recorded& r : recorded) {
         const Plan plan = composePlan(r.settings);
         CHECK(plan == composePlan(r.settings));
@@ -309,6 +360,113 @@ TEST_CASE("pencil plan ways join every settlement and keep off the lines", "[map
             CHECK(onLine == 0);
         }
     }
+}
+
+TEST_CASE("pencil plan stands each team together and all teams alike", "[mapgen]") {
+    const std::array<Settings, 3> settings{{{.width = 192, .height = 144, .players = 4, .teams = 2},
+                                            {.width = 192, .height = 192, .players = 8, .teams = 2},
+                                            {.width = 256, .height = 256, .players = 12, .teams = 2}}};
+    for (Settings one : settings) {
+        for (one.seed = 1; one.seed <= 4; ++one.seed) {
+            const Plan plan = composePlan(one);
+            CAPTURE(one.seed, one.players);
+            const auto players = static_cast<std::size_t>(one.players);
+            REQUIRE(plan.nodes.size() >= players);
+            const auto at = [&](std::size_t p) { return plan.nodes[p].centre; };
+            const auto neighbours = [&](std::size_t a, std::size_t b) {
+                for (std::size_t c = 0; c < players; ++c) {
+                    if (c != a && c != b &&
+                        std::pow(apart(at(a), at(c)), 2) + std::pow(apart(at(b), at(c)), 2) <
+                            std::pow(apart(at(a), at(b)), 2) - 1) {
+                        return false;
+                    }
+                }
+                return true;
+            };
+            std::vector<double> spreads;
+            for (std::int32_t team = 0; team < 2; ++team) {
+                std::vector<std::size_t> members;
+                for (std::size_t p = 0; p < players; ++p) {
+                    if (plan.nodes[p].team == team) {
+                        members.push_back(p);
+                    }
+                }
+                std::vector<std::size_t> reached{members.front()};
+                for (std::size_t i = 0; i < reached.size(); ++i) {
+                    for (const std::size_t next : members) {
+                        if (std::ranges::find(reached, next) == reached.end() &&
+                            neighbours(reached[i], next)) {
+                            reached.push_back(next);
+                        }
+                    }
+                }
+                CHECK(reached.size() == members.size());
+                double sum = 0;
+                for (std::size_t a = 0; a < members.size(); ++a) {
+                    for (std::size_t b = a + 1; b < members.size(); ++b) {
+                        sum += apart(at(members[a]), at(members[b]));
+                    }
+                }
+                spreads.push_back(sum * 2 / static_cast<double>(members.size() * (members.size() - 1)));
+            }
+            const auto [least, most] = std::ranges::minmax(spreads);
+            CHECK(most <= least * 1.26);
+        }
+    }
+}
+
+TEST_CASE("pencil plan keeps crossings out of towns and a way past every narrow", "[mapgen]") {
+    const std::array<Settings, 3> settings{{{.width = 96, .height = 96, .players = 2},
+                                            {.width = 192, .height = 144, .players = 4, .teams = 2},
+                                            {.width = 256, .height = 160, .players = 8}}};
+    std::int32_t passed = 0;
+    for (Settings one : settings) {
+        for (one.seed = 1; one.seed <= 6; ++one.seed) {
+            const Plan plan = composePlan(one);
+            if (!plan.failures.empty()) {
+                continue;
+            }
+            ++passed;
+            CAPTURE(one.seed, one.players);
+            const auto players = static_cast<std::size_t>(one.players);
+            for (const Crossing& crossing : plan.crossings) {
+                for (std::size_t h = 0; h < players; ++h) {
+                    const double off = apart(plan.nodes[h].centre, crossing.at);
+                    double walk = 1e12;
+                    for (std::size_t e = 0; e < players; ++e) {
+                        if (plan.nodes[e].team != plan.nodes[h].team) {
+                            walk = std::min(walk, off + apart(plan.nodes[e].centre, crossing.at));
+                        }
+                    }
+                    // A line's final course moves a crossing on it by a few tiles.
+                    CHECK(off >= std::min(38.0 * kSub, walk / 3) - 4 * kSub);
+                }
+            }
+            for (std::size_t p = 1; p < players; ++p) {
+                CHECK(walks(plan, plan.nodes[0].centre, plan.nodes[p].centre, {}));
+            }
+            for (const Crossing& crossing : plan.crossings) {
+                if (crossing.kind == CrossingKind::Marsh || crossing.kind == CrossingKind::Break) {
+                    continue;
+                }
+                for (const Route& route : plan.routes) {
+                    if (route.role == Role::Front) {
+                        CHECK(walks(plan, plan.nodes[static_cast<std::size_t>(route.from)].centre,
+                                    plan.nodes[static_cast<std::size_t>(route.to)].centre, crossing.cells));
+                    }
+                }
+            }
+            for (const Way& way : plan.ways) {
+                for (const Point p : way.points) {
+                    const std::int32_t c =
+                        std::min(p.y / (kCellTiles * kSub), plan.cellsHigh - 1) * plan.cellsWide +
+                        std::min(p.x / (kCellTiles * kSub), plan.cellsWide - 1);
+                    CHECK(plan.cells[static_cast<std::size_t>(c)].closed != Closed::Mass);
+                }
+            }
+        }
+    }
+    CHECK(passed > 0);
 }
 
 TEST_CASE("pencil plan says why it cannot be made", "[mapgen]") {

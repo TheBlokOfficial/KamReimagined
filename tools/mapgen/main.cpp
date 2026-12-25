@@ -303,20 +303,20 @@ namespace {
         std::fprintf(stderr, "usage: mapgen [--seed a[..b]] [--players n] [--teams t] [--size s] [--sheet] "
                              "[--stats] [--out <dir>] [--data <dir>]\n"
                              "       mapgen --plan [--seed a[..b]] [--players n] [--teams t] [--width w] "
-                             "[--height h] [--stats] [--out <dir>] [--data <dir>]\n");
+                             "[--height h] [--attempts n] [--stats] [--out <dir>] [--data <dir>]\n");
         return 2;
     }
 
     // The pencil plans of the seeds on one SVG sheet, and how many of them each failure stopped.
     int plans(const mapgen::pencil::Settings& first, std::uint64_t last,
-              const mapgen::pencil::Numbers& numbers, const fs::path& out, bool stats) {
+              const mapgen::pencil::Numbers& numbers, const fs::path& out, bool stats, int attempts) {
         std::vector<mapgen::pencil::Plan> sheet;
         std::map<std::string, int> failures;
         int passed = 0;
         for (std::uint64_t seed = first.seed; seed <= std::max(last, first.seed); ++seed) {
             mapgen::pencil::Settings settings = first;
             settings.seed = seed;
-            sheet.push_back(mapgen::pencil::composePlan(settings, numbers));
+            sheet.push_back(mapgen::pencil::composePlan(settings, numbers, attempts));
             passed += sheet.back().failures.empty() ? 1 : 0;
             for (const std::string& failure : sheet.back().failures) {
                 ++failures[failure];
@@ -330,6 +330,23 @@ namespace {
             std::printf("  %d x %s\n", count, failure.c_str());
         }
         if (stats) {
+            int atOnce = 0;
+            std::int64_t sum = 0;
+            std::int64_t most = 0;
+            for (const mapgen::pencil::Plan& plan : sheet) {
+                atOnce += plan.failures.empty() && plan.attempt == 0 ? 1 : 0;
+                const auto rock = std::ranges::count_if(plan.cells, [&](const mapgen::pencil::Cell& cell) {
+                    return cell.closed == mapgen::pencil::Closed::Mass ||
+                           (cell.closed == mapgen::pencil::Closed::Line &&
+                            plan.lines[static_cast<std::size_t>(cell.owner)].kind ==
+                                mapgen::pencil::LineKind::Range);
+                });
+                const std::int64_t share = plan.cells.empty() ? 0 : rock * 1000 / std::ssize(plan.cells);
+                sum += share;
+                most = std::max(most, share);
+            }
+            std::printf("  at once %d, rock per mille mean %d max %d\n", atOnce,
+                        static_cast<int>(sum / std::ssize(sheet)), static_cast<int>(most));
             return 0;
         }
         fs::create_directories(out);
@@ -354,6 +371,7 @@ namespace {
         bool sheet = false;
         bool stats = false; // reports only, no files
         bool pencilSheet = false;
+        int attempts = mapgen::pencil::kAttempts;
         mapgen::pencil::Settings pencil;
         for (int i = 1; i < argc; ++i) {
             const std::string arg = argv[i];
@@ -387,6 +405,8 @@ namespace {
                 settings.size = std::atoi(value);
             } else if (arg == "--width") {
                 pencil.width = std::atoi(value);
+            } else if (arg == "--attempts") {
+                attempts = std::atoi(value);
             } else if (arg == "--height") {
                 pencil.height = std::atoi(value);
             } else if (arg == "--out") {
@@ -413,7 +433,7 @@ namespace {
             return plans(pencil, last,
                          {.coalTiles = tiles(data::DepositResource::Coal),
                           .stoneTiles = tiles(data::DepositResource::Stone)},
-                         out, stats);
+                         out, stats, attempts);
         }
 
         const auto sim = content::loadSimData(dataDir, dataDir / "packs");
