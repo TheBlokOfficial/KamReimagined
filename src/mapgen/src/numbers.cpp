@@ -59,19 +59,9 @@ namespace kr::mapgen {
         n.recommendedEdgeAt8 = read.member(edge, "recommendedAt8");
         n.minEdge = read.member(edge, "min");
         n.maxEdge = read.member(edge, "max");
-        n.widthCapPercent = read.member(edge, "widthCapPercent");
-
-        const data::JsonValue character = root.find("character");
-        n.openness = read.range(character, "openness");
-        n.wetness = read.range(character, "wetness");
-        n.ruggedness = read.range(character, "ruggedness");
-        n.unevenness = read.range(character, "unevenness");
-        n.middle = read.range(character, "middle");
 
         const data::JsonValue home = root.find("home");
-        n.homeRadius = read.member(home, "radius");
         n.coreRadius = read.member(home, "coreRadius");
-        n.minHomeSpacing = read.member(home, "minSpacing");
         n.homeBuildable = read.member(home, "buildableTiles");
         n.homeSoil = read.member(home, "soilTiles");
 
@@ -100,27 +90,11 @@ namespace kr::mapgen {
             read.fail("relief folds");
         }
 
-        const data::JsonValue barrier = root.find("barrier");
-        n.riverWidth = read.range(barrier, "riverWidth");
-        n.ridgeWidth = read.range(barrier, "ridgeWidth");
-        n.bend = read.member(barrier, "bend");
-
-        const data::JsonValue chains = root.find("chains");
-        n.mainRiverWidth = read.range(chains, "mainRiverWidth");
-        n.mainRidgeWidth = read.range(chains, "mainRidgeWidth");
-        n.waterShare = read.range(chains, "waterPerMille");
-
-        const data::JsonValue openings = root.find("openings");
-        n.openingWidth = read.range(openings, "width");
-        n.openingSpacing = read.member(openings, "minSpacing");
-
         const data::JsonValue deposits = root.find("deposits");
         constexpr std::array<std::string_view, 4> kResources{"stone", "coal", "iron", "gold"};
         for (std::size_t i = 0; i < kResources.size(); ++i) {
             const data::JsonValue entry = deposits.find(kResources[i]);
-            // Coal is placed by the mines, not by a walk from the start.
-            n.deposits[i] = {kResources[i] == "coal" ? 0 : read.member(entry, "walk"),
-                             read.member(entry, "tiles")};
+            n.deposits[i] = {read.member(entry, "tiles")};
         }
         n.walkTolerance = read.member(deposits, "walkTolerance");
         n.mineSites = read.member(deposits, "mineSites");
@@ -213,9 +187,7 @@ namespace kr::mapgen {
         }
 
         const data::JsonValue attempts = root.find("attempts");
-        n.candidates = read.member(attempts, "candidates");
         n.maps = read.member(attempts, "maps");
-        n.keepCharacter = read.member(attempts, "keepCharacter");
 
         if (!read.error.empty()) {
             result.error = parsed.error.file.empty() ? "mapgen/generator.json: " + read.error

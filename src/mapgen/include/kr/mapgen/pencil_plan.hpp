@@ -17,6 +17,8 @@ namespace kr::mapgen::pencil {
     inline constexpr std::int32_t kCellTiles = 2;
     // Radius of the lake a river begins or ends in, in tiles.
     inline constexpr std::int32_t kLakeRadius = 8;
+    // Map tiles every player needs; a map with fewer is refused.
+    inline constexpr std::int32_t kTilesPerPlayer = 3500;
 
     struct Settings {
         std::uint64_t seed = 0;

@@ -118,7 +118,7 @@ namespace kr::mapgen::pencil {
             empty.failures.emplace_back("refused: size 96..256 and players 2..12");
             return empty;
         }
-        if (settings.width * settings.height < 3500 * settings.players) {
+        if (settings.width * settings.height < kTilesPerPlayer * settings.players) {
             empty.failures.emplace_back("refused: map too small for the players");
             return empty;
         }

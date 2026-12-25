@@ -80,6 +80,13 @@ namespace kr::mapgen {
         return std::clamp(numbers.recommendedEdgeAt8 * root / 1000, numbers.minEdge, numbers.maxEdge);
     }
 
+    std::int32_t smallestEdge(std::int32_t players, const GeneratorNumbers& numbers) {
+        const std::int32_t tiles = pencil::kTilesPerPlayer * std::max(players, 0);
+        auto edge = static_cast<std::int32_t>(core::isqrt(static_cast<std::uint64_t>(tiles)));
+        edge += edge * edge < tiles ? 1 : 0;
+        return std::clamp(edge, numbers.minEdge, numbers.maxEdge);
+    }
+
     GenerateResult generate(const GeneratorSettings& settings, const GeneratorRules& rules) {
         GenerateResult result;
         const GeneratorNumbers& numbers = rules.numbers;
@@ -149,7 +156,6 @@ namespace kr::mapgen {
         // Only on the chosen map, after it is judged, so that scenery never decides which map is taken. Its
         // draws hang on the seed alone.
         context.attempt = 0;
-        context.candidate = 0;
         result.report.smallObjects = detail::placeScenery(context, bestLayout, bestMasks, best);
         result.map = detail::toDocument(context, bestLayout, best);
         result.strips = std::move(bestLayout.strips);

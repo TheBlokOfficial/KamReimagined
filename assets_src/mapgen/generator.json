@@ -1,13 +1,6 @@
 {
-  "edge": {"recommendedAt8": 200, "min": 128, "max": 256, "widthCapPercent": 130},
-  "character": {
-    "openness": [200, 800],
-    "wetness": [150, 650],
-    "ruggedness": [200, 900],
-    "unevenness": [0, 700],
-    "middle": [0, 1000]
-  },
-  "home": {"radius": 33, "coreRadius": 8, "minSpacing": 50, "buildableTiles": 1300, "soilTiles": 500},
+  "edge": {"recommendedAt8": 200, "min": 128, "max": 256},
+  "home": {"coreRadius": 8, "buildableTiles": 1300, "soilTiles": 500},
   "relief": {
     "broad": 14,
     "hills": 24,
@@ -26,15 +19,12 @@
     "stoneLift": [24, 34, 40],
     "stoneNoise": 7
   },
-  "barrier": {"riverWidth": [4, 6], "ridgeWidth": [5, 9], "bend": 8},
-  "chains": {"mainRiverWidth": [9, 13], "mainRidgeWidth": [13, 17], "waterPerMille": [35, 95]},
-  "openings": {"width": [4, 8], "minSpacing": 25},
   "deposits": {
-    "stone": {"walk": 10, "tiles": 86, "stageShares": [5, 12, 15, 18, 50], "bankGap": 5},
+    "stone": {"tiles": 86, "stageShares": [5, 12, 15, 18, 50], "bankGap": 5},
     "coal": {"tiles": 370, "floor": 340, "minField": 40, "spreadPercent": 5, "reach": 12, "maxWalk": 18,
              "nearPercent": 65, "fieldWeights": [45, 40, 15]},
-    "gold": {"walk": 15, "tiles": 82},
-    "iron": {"walk": 20, "tiles": 77},
+    "gold": {"tiles": 82},
+    "iron": {"tiles": 77},
     "walkTolerance": 4,
     "mineSites": 3,
     "ironFoot": 11,
@@ -56,5 +46,5 @@
     "earth": {"perMille": 140, "objects": [1, 2, 3, 4, 0, 10, 11, 12, 13, 46, 190, 196]},
     "meadow": {"perMille": 40, "objects": [22, 23, 24, 22, 23, 24, 1, 2, 3, 4, 5, 210, 15]}
   },
-  "attempts": {"candidates": 48, "maps": 8, "keepCharacter": 5}
+  "attempts": {"maps": 8}
 }

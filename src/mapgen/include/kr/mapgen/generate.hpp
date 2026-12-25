@@ -77,6 +77,9 @@ namespace kr::mapgen {
     // The edge recommended for `players`, within the numbers' range.
     [[nodiscard]] std::int32_t recommendedEdge(std::int32_t players, const GeneratorNumbers& numbers);
 
+    // The smallest edge, within the numbers' range, of a map that `players` are not refused on.
+    [[nodiscard]] std::int32_t smallestEdge(std::int32_t players, const GeneratorNumbers& numbers);
+
     // A pure function of its arguments: equal settings and rules give an equal map.
     [[nodiscard]] GenerateResult generate(const GeneratorSettings& settings, const GeneratorRules& rules);
 

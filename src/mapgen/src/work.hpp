@@ -55,14 +55,13 @@ namespace kr::mapgen::detail {
         std::int32_t players = 0;
         std::int32_t teams = 0; // sides; players in a free for all
         std::int32_t attempt = 0;
-        std::int32_t candidate = 0;
 
         [[nodiscard]] std::int32_t side() const noexcept { return size + 1; }
         [[nodiscard]] std::int32_t teamOf(std::int32_t player) const noexcept {
             return player * teams / players;
         }
         [[nodiscard]] std::uint32_t nonce() const noexcept {
-            return static_cast<std::uint32_t>(attempt * 256 + candidate);
+            return static_cast<std::uint32_t>(attempt * 256);
         }
         [[nodiscard]] core::RandomStream random(Pass pass, std::int32_t subject) const noexcept {
             return core::RandomStream({.seed = seed,
@@ -87,15 +86,6 @@ namespace kr::mapgen::detail {
     [[nodiscard]] inline std::int32_t length(std::int32_t dx, std::int32_t dy) {
         return static_cast<std::int32_t>(
             core::isqrt(static_cast<std::uint64_t>(std::int64_t{dx} * dx + std::int64_t{dy} * dy)));
-    }
-
-    // Distance along the path to each of its points, in sub-units.
-    [[nodiscard]] inline std::vector<std::int32_t> arcs(const std::vector<Point>& path) {
-        std::vector<std::int32_t> result{0};
-        for (std::size_t i = 1; i < path.size(); ++i) {
-            result.push_back(result.back() + length(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
-        }
-        return result;
     }
 
     // Cheapest costs over a square grid with 8 neighbours. `cost` holds a value of 0 or more at every seed

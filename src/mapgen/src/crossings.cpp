@@ -43,10 +43,7 @@ namespace kr::mapgen::detail {
         constexpr std::int32_t kCrestPlay = 2;
         // Height units the narrowest ford, which has no banks, strays from level, like the ground round it.
         constexpr std::int32_t kThinPlay = 1;
-        // Height units: how much of a face's drop the ground takes away at each end of a bridge, so that
-        // the wall runs almost level into the bank rather than folding up within one tile.
-        constexpr std::int32_t kEndTaper =
-            8; // Height units: how far the water lies under a deck, so that the faces have something to show,
+        // Height units: how far the water lies under a deck, so that the faces have something to show,
         // the lowest a deck stands for that, and how much its middle and its sunny side stand up.
         constexpr std::int32_t kDrop = 26;
         constexpr std::int32_t kFrontDrop = 18; // a face seen head on looks taller, and hides its piers

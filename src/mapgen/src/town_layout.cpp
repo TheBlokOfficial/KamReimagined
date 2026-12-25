@@ -1,6 +1,9 @@
 #include "town_layout.hpp"
 
+#include <kr/core/isqrt.hpp>
+
 #include <algorithm>
+#include <cstdlib>
 
 namespace kr::mapgen::detail {
 
@@ -31,6 +34,33 @@ namespace kr::mapgen::detail {
                 for (std::int32_t x = std::max(x0 - grow, 0); x <= std::min(x0 + kCellTiles + grow, side - 1);
                      ++x) {
                     visit(x, y);
+                }
+            }
+        }
+
+        // Takes the water off a river on both sides of a dry gap `gap` sub-units to either side of `at`, so
+        // that each of its two ends is round and not cut straight across. `axis` points over the river and
+        // `half` is the half width of its course there.
+        void roundWaterEnds(VertexMask& barrier, Point at, Point axis, std::int32_t gap, std::int32_t half) {
+            // As wide as the river can swell and fray to.
+            const std::int64_t wide = half * (100 + kSwing) / 100 + kSub;
+            const std::int64_t across = wide + kGapReach * kSub; // of the gap, to either side of the course
+            const std::int64_t reach = gap + wide;               // along the river
+            const auto box = static_cast<std::int32_t>((across + reach) / kSub) + 1;
+            for (std::int32_t y = toVertex(at.y) - box; y <= toVertex(at.y) + box; ++y) {
+                for (std::int32_t x = toVertex(at.x) - box; x <= toVertex(at.x) + box; ++x) {
+                    if (!barrier.contains(x, y) || barrier.at(x, y) != kWater) {
+                        continue;
+                    }
+                    const std::int64_t dx = std::int64_t{x} * kSub - at.x;
+                    const std::int64_t dy = std::int64_t{y} * kSub - at.y;
+                    const std::int64_t u = std::abs((dx * axis.x + dy * axis.y) / kSub);
+                    const std::int64_t v = std::abs((dx * axis.y - dy * axis.x) / kSub);
+                    const std::int64_t cap =
+                        u < wide ? core::isqrt(static_cast<std::uint64_t>(wide * wide - u * u)) : 0;
+                    if (u <= across && v < reach - cap) {
+                        barrier.at(x, y) = kNoBarrier;
+                    }
                 }
             }
         }
@@ -200,6 +230,12 @@ namespace kr::mapgen::detail {
             if (masks.keepOpen.values[i] != 0 ||
                 (walked.values[i] != 0 && masks.barrier.values[i] == kRock)) {
                 masks.barrier.values[i] = kNoBarrier;
+            }
+        }
+        for (const pencil::Crossing& crossing : plan.crossings) {
+            if (crossing.kind == pencil::CrossingKind::Marsh) {
+                roundWaterEnds(masks.barrier, crossing.at, crossing.axis, (crossing.width + 1) * kSub / 2,
+                               halfAt(plan.lines[at(crossing.line)], crossing.at));
             }
         }
         // After the barriers, since a crossing is placed by the shape the water has in the end.
