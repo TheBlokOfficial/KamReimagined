@@ -15,6 +15,7 @@ kr_add_module(mapgen
         src/pencil_ways.cpp
         src/pencil_geometry.cpp
         src/pencil_lines.cpp
+        src/pencil_measures.cpp
         src/pencil_mines.cpp
         src/pencil_mountains.cpp
         src/pencil_plan.cpp

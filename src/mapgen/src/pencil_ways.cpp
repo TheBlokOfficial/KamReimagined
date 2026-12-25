@@ -16,9 +16,10 @@ namespace kr::mapgen::pencil::detail {
         constexpr std::int32_t kFar = std::numeric_limits<std::int32_t>::max();
         constexpr std::int32_t kBridgesApart = 56; // tiles; closer ones are one bridge
         constexpr std::int32_t kOthersApart = 32;
-        constexpr std::int32_t kShieldReach = 40; // from a settlement to the edge of a line shielding it
-        constexpr std::int32_t kMarshAcross = 14; // the width of a river spread into a marsh
-        constexpr std::int32_t kOpenContact = 16; // cells of a border that make walking over it free
+        constexpr std::int32_t kShieldReach = 40;     // from a settlement to the edge of a line shielding it
+        constexpr std::int32_t kMarshAcross = 14;     // the width of a river spread into a marsh
+        constexpr std::int32_t kOpenContact = 16;     // cells of a border that make walking over it free
+        constexpr std::int32_t kCrossingOffHome = 38; // tiles; nearer, a crossing is part of the town
 
         // The distance from a point to the segment from `a` to `b`.
         std::int32_t segmentDistance(Point point, Point a, Point b) {
@@ -60,6 +61,26 @@ namespace kr::mapgen::pencil::detail {
                 return area[static_cast<std::size_t>(cellAt(plan, point))];
             }
 
+            // Whether a crossing at `at` would stand in a settlement's town. Enemies close to each other
+            // meet at a crossing nearer: it keeps a third of the walk between them through it off both.
+            [[nodiscard]] bool atHome(Point at, std::int32_t room) const {
+                const auto players = static_cast<std::size_t>(plan.settings.players);
+                for (std::size_t h = 0; h < players; ++h) {
+                    const std::int32_t off = distanceSub(plan.nodes[h].centre, at);
+                    std::int32_t beyond = kFar;
+                    for (std::size_t e = 0; e < players; ++e) {
+                        if (plan.nodes[e].team != plan.nodes[h].team) {
+                            beyond = std::min(beyond, distanceSub(plan.nodes[e].centre, at));
+                        }
+                    }
+                    const std::int32_t walk = off + std::min(beyond, kFar / 2);
+                    if (off < std::min((kCrossingOffHome + room / 2) * kSub, walk / 3)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
             // Whether line `l` can be walked through at sample `i` over `room` tiles of its course, with
             // open ground of the areas `a` and `b` on the two sides.
             [[nodiscard]] bool takes(std::size_t l, std::size_t i, Point axis, std::int32_t room,
@@ -79,6 +100,9 @@ namespace kr::mapgen::pencil::detail {
                         distanceSub(tip, sample.at) < (12 + room / 2) * kSub) {
                         return false;
                     }
+                }
+                if (atHome(sample.at, room)) {
+                    return false;
                 }
                 for (std::size_t other = 0; other < courses.size(); ++other) {
                     if (other != l && edgeDistanceSub(courses[other], sample.at) < sample.half + 6 * kSub) {
@@ -276,6 +300,23 @@ namespace kr::mapgen::pencil::detail {
                 });
             }
 
+            // What a step over an edge costs a way that may take any: less where a way already joins its
+            // two regions over the same line, so that ways run together instead of covering the ground.
+            [[nodiscard]] std::int32_t reused(const Edge& edge, std::int32_t step) const {
+                const bool walked = std::ranges::any_of(m_plan.ways, [&](const Way& way) {
+                    if ((way.from != edge.a || way.to != edge.b) &&
+                        (way.from != edge.b || way.to != edge.a)) {
+                        return false;
+                    }
+                    const std::int32_t line =
+                        way.crossings.empty()
+                            ? -1
+                            : m_plan.crossings[static_cast<std::size_t>(way.crossings[0])].line;
+                    return line == edge.line;
+                });
+                return walked ? step * 2 / 3 : step;
+            }
+
             [[nodiscard]] std::int32_t length(const Path& path) const {
                 std::int32_t sum = 0;
                 for (const std::int32_t e : path) {
@@ -386,6 +427,7 @@ namespace kr::mapgen::pencil::detail {
             Plan& m_plan;
             Site m_site;
             std::vector<Edge> m_edges{};
+            std::vector<std::int32_t> m_alone{}; // crossings of enemies who have no way round them
         };
 
         // Front and flank ways for every pair of neighbouring enemies.
@@ -447,7 +489,7 @@ namespace kr::mapgen::pencil::detail {
                     }
                     // Open ground may be walked twice and a third settlement passed, where nothing else
                     // leads round.
-                    std::int32_t step = edge.cost;
+                    std::int32_t step = reused(edge, edge.cost);
                     if (std::ranges::find(between, next) != between.end()) {
                         step = step * 3 / 2;
                     }
@@ -468,6 +510,12 @@ namespace kr::mapgen::pencil::detail {
                     addRoute(pair.a, pair.b, *flank, Role::Flank);
                 } else {
                     missing = true;
+                    for (const std::int32_t e : pair.front) {
+                        const Edge& edge = m_edges[static_cast<std::size_t>(e)];
+                        if (edge.line >= 0) {
+                            m_alone.push_back(crossingOf(edge, Role::Front));
+                        }
+                    }
                 }
             }
             if (missing && mustHave) {
@@ -487,7 +535,11 @@ namespace kr::mapgen::pencil::detail {
                     if (team(a) != team(b)) {
                         continue;
                     }
-                    if (const auto link = shortest(a, b); link && !passesHome(*link, a, b)) {
+                    const auto cost = [&](std::int32_t e, std::int32_t) {
+                        const Edge& edge = m_edges[static_cast<std::size_t>(e)];
+                        return reused(edge, edge.cost);
+                    };
+                    if (const auto link = route(a, b, cost); link && !passesHome(*link, a, b)) {
                         addRoute(a, b, *link, Role::Link);
                         linked[static_cast<std::size_t>(a)] = 1;
                         linked[static_cast<std::size_t>(b)] = 1;
@@ -911,8 +963,10 @@ namespace kr::mapgen::pencil::detail {
                     const bool bridge = road || crossing.role == Role::Front;
                     crossing.kind = bridge ? CrossingKind::Bridge : CrossingKind::Ford;
                     crossing.width = bridge ? 4 : 2;
-                } else if (m_plan.intent.manner == Manner::Broad && crossing.role != Role::Front &&
-                           random.below(2) == 0) {
+                } else if (std::ranges::find(m_alone, static_cast<std::int32_t>(x)) != m_alone.end() ||
+                           (m_plan.intent.manner == Manner::Broad && crossing.role != Role::Front &&
+                            random.below(2) == 0)) {
+                    // The only way between two enemies through a range is too wide for one troop to shut.
                     crossing.kind = CrossingKind::Break;
                     crossing.width = random.between(16, 28);
                 } else {

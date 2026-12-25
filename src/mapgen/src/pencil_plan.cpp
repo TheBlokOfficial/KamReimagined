@@ -62,40 +62,93 @@ namespace kr::mapgen::pencil {
 
     }
 
-    Plan composePlan(const Settings& settings, const Numbers& numbers) {
-        detail::Work work;
-        Plan& plan = work.plan;
-        plan.settings = settings;
+    namespace {
+
+        // One attempt with the plan's draws, from an empty plan.
+        Plan composeOnce(detail::Work work, const Numbers& numbers) {
+            Plan& plan = work.plan;
+            detail::drawIntent(plan);
+            if (detail::placeFirstLineAndSettlements(work) && detail::placeLaterLineAndMines(work) &&
+                detail::placePlaces(work)) {
+                detail::settlePockets(work);
+                detail::floodRegions(plan);
+
+                detail::giveLineTasks(work);
+                detail::planWays(plan);
+                detail::finishCourses(work);
+                detail::layWays(plan);
+                // A start without its quarters is reported in the plan's failures.
+                static_cast<void>(detail::layQuarters(work, numbers, detail::wayCells(plan)));
+                detail::measurePlan(plan);
+            }
+            return std::move(work.plan);
+        }
+
+        // The stage a failure names.
+        std::int32_t stageOf(const std::string& failure) {
+            std::int32_t stage = 0;
+            for (std::size_t i = 6; i < failure.size() && failure[i] >= '0' && failure[i] <= '9'; ++i) {
+                stage = stage * 10 + (failure[i] - '0');
+            }
+            return stage;
+        }
+
+        // Whether the failed plan `a` came nearer to passing than `b`: further through the stages, then
+        // with fewer measures missed.
+        bool nearer(const Plan& a, const Plan& b) {
+            const auto missed = [](const Plan& plan) {
+                return std::ranges::count_if(plan.failures,
+                                             [](const std::string& f) { return stageOf(f) >= 9; });
+            };
+            const std::int32_t first = stageOf(a.failures.front());
+            const std::int32_t second = stageOf(b.failures.front());
+            return first != second ? first > second : missed(a) < missed(b);
+        }
+
+    }
+
+    Plan composePlan(const Settings& settings, const Numbers& numbers, std::int32_t attempts) {
+        Plan empty;
+        empty.settings = settings;
         const auto within = [](std::int32_t value, std::int32_t low, std::int32_t high) {
             return value >= low && value <= high;
         };
         if (!within(settings.width, 96, 256) || !within(settings.height, 96, 256) ||
             !within(settings.players, 2, 12)) {
-            plan.failures.emplace_back("refused: size 96..256 and players 2..12");
-            return std::move(work.plan);
+            empty.failures.emplace_back("refused: size 96..256 and players 2..12");
+            return empty;
         }
         if (settings.width * settings.height < 3500 * settings.players) {
-            plan.failures.emplace_back("refused: map too small for the players");
-            return std::move(work.plan);
+            empty.failures.emplace_back("refused: map too small for the players");
+            return empty;
         }
-        plan.cellsWide = (settings.width + kCellTiles - 1) / kCellTiles;
-        plan.cellsHigh = (settings.height + kCellTiles - 1) / kCellTiles;
-        plan.cells.assign(static_cast<std::size_t>(plan.cellsWide * plan.cellsHigh), {});
+        empty.cellsWide = (settings.width + kCellTiles - 1) / kCellTiles;
+        empty.cellsHigh = (settings.height + kCellTiles - 1) / kCellTiles;
+        empty.cells.assign(static_cast<std::size_t>(empty.cellsWide * empty.cellsHigh), {});
 
-        detail::drawIntent(plan);
-        if (detail::placeFirstLineAndSettlements(work) && detail::placeLaterLineAndMines(work) &&
-            detail::placePlaces(work)) {
-            detail::settlePockets(work);
-            detail::floodRegions(plan);
-
-            detail::giveLineTasks(work);
-            detail::planWays(plan);
-            detail::finishCourses(work);
-            detail::layWays(plan);
-            // A start without its quarters is reported in the plan's failures.
-            static_cast<void>(detail::layQuarters(work, numbers, detail::wayCells(plan)));
+        constexpr std::int32_t kInARow = 4; // failures at a stage before the one before it draws again
+        std::array<std::int32_t, 5> failed{};
+        Plan best;
+        for (std::int32_t attempt = 0; attempt < std::max(attempts, 1); ++attempt) {
+            empty.attempt = attempt;
+            Plan plan = composeOnce({.plan = empty, .homes = {}}, numbers);
+            if (plan.failures.empty()) {
+                return plan;
+            }
+            // Stages 5 to 8 draw nothing that decides where things go, and what stage 9 and the measures
+            // miss comes from the same ground, so all of them draw the places again.
+            auto stage = static_cast<std::size_t>(std::clamp(stageOf(plan.failures.front()), 2, 10));
+            stage = std::min<std::size_t>(stage, 4);
+            while (stage > 2 && ++failed[stage] == kInARow) {
+                --stage;
+            }
+            std::fill(failed.begin() + static_cast<std::ptrdiff_t>(stage) + 1, failed.end(), 0);
+            ++empty.draws[stage - 1];
+            std::fill(empty.draws.begin() + static_cast<std::ptrdiff_t>(stage), empty.draws.end(), 0U);
+            if (best.failures.empty() || nearer(plan, best)) {
+                best = std::move(plan);
+            }
         }
-        return std::move(work.plan);
+        return best;
     }
-
 }

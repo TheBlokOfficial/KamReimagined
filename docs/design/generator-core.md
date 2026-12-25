@@ -108,7 +108,7 @@ gets a `Front` and a `Flank` sharing no crossing, the flank never using one with
 pass) and paying 50 % more for the front's places. Neighbouring allies get a `Link`; each settlement without one gets a
 `Rear` way, on no shortest route. A crossing sits at the point of the border nearest the straight join of the two nodes;
 two closer than 56 (bridges) or 32 are merged unless they are a front and its flank. Where a small map has room for one
-crossing only, a pair has the front alone, and its line ends inside the map or that crossing is `Broad`. Then every place is put on at least 2 ways.
+crossing only, a pair has the front alone: through a range it is a `Break` whatever the manner, a river there must end inside the map. No crossing stands within 38 of a settlement, or within a third of the walk between the two enemies where that is less. A flank and a link take a leg that ways already walk at 2/3 of its cost. Then every place is put on at least 2 ways.
 
 | Kind | The plan chooses it | Width | In the measures |
 |---|---|---|---|
@@ -220,7 +220,7 @@ changes nothing that deposits, room and ways need.
 - Integers only, integer square root, vectors in index order, no hashed containers, ties by index. Own RNG: domain
   `MapGen`, `Pass::Plan`, subject = stage and thing index, nonce = the draw index of its own stage.
 - Each stage has its own draw index. A failure in stage k raises the index of the stage that owns the cause (k itself; for
-  a rejecting measure, stage 4) and resets those after it. After 4 failures in a row at one stage the index of the stage
+  stages 5-9 and every rejecting measure, stage 4) and resets those after it. After every 4 failures at one stage the index of the stage
   before it rises. At most 48 attempts, each rebuilt from empty. The indices are the attempt's record and enough to
   rebuild it.
 - With P >= 8, a plan that left a wanted line out for lack of room is drawn once more from stage 2, as a further
