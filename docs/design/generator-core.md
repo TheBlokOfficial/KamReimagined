@@ -285,8 +285,8 @@ that fails returns `failures` filled and ends; stage 11 keeps measures and failu
 
 ## 7. What goes and what stays
 
-The new generator replaces the present one on a branch; the two are never kept side by side, so each terrain slice deletes
-what it replaces. Files under `src/mapgen/src/`.
+The new generator replaces the present one on `main` with the first version that plays in the game, before its look is
+finished; the rest follows there. The two are never kept side by side, so that version deletes what it replaces. Files under `src/mapgen/src/`.
 
 | Part | Fate |
 |---|---|
@@ -303,7 +303,7 @@ coal, water, earth, transitions, trees, quarries, mine feet and save-load must p
 
 ## 8. Slices
 
-All on one branch. A slice that draws a thing uses the pattern book ([how](generator-slices.md)).
+On one branch up to the first version that plays, then each merges to `main`. A slice that draws a thing uses the pattern book ([how](generator-slices.md)).
 
 | # | Slice | Done when | Lines written |
 |---|---|---|---|
@@ -315,7 +315,7 @@ All on one branch. A slice that draws a thing uses the pattern book ([how](gener
 | T1 | One simple map: plan to masks, lines with crossings, deposit search, walk comparison (no enemy walk over 10 % shorter than planned, open and with each crossing shut); old plan code deleted | same settings, same map | 750 |
 | T2 | Outlines by rank, each cell one owner; mountains with mine slopes, coal and stone | a test catches an overwrite; a legal mine at each foot | 600 |
 | T3 | Tiles, heights, ground along one lie of the land; woods and bodies dressed; marshes, brooks and the five characters | the finished map matches the plan | 1100 |
-| T4 | All sizes and counts, result tests carried over; choice of width and height on the generator's page | the owner, comparing with pictures from `main` at the same sizes and player counts, accepts; the branch merges | 350 |
+| T4 | All sizes and counts, result tests carried over; choice of width and height on the generator's page | the owner, comparing with pictures from `main` at the same sizes and player counts, accepts | 350 |
 
 Scenes that need terrain means the generator lacks come as later slices, each adding its kind and relation to stage 11:
 scarps, then waterfalls with their pools (`fallsOver`), then craters.
