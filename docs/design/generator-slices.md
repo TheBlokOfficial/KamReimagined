@@ -106,6 +106,22 @@ usable parts: massifs with ore in their slopes, composed coasts, masks fed to th
   that repairs seams afterwards; a test over many seeds looks for tiles whose shared edge differs, bridges included.
 - Small things left: fords wide and cut off square, a hard shadow beside north-south bridges, one-tile tails and square
   patches in stone, a coal field ending straight at the map's edge.
+## Elements as modules
+
+Follows the first version that plays in the game and comes before work on looks. The plan already knows nothing of how a
+thing is drawn, but the drawing is split by layer (heights, ground, trees) over the whole map, so one mountain is spread
+over several files. It starts with a design note and its review.
+
+- One module per element: mountain, river, bridge, wood, coal field, scarp, waterfall and so on. Changing one changes no
+  other element and not the plan.
+- An element has variants, chosen by the plan from the thing's role: a mountain with a start's ore, a worked-out one that
+  only parts the land, bare rock.
+- A workshop in the generator's tool draws one element alone on empty ground, many seeds side by side, so that it is
+  designed without a whole map.
+- Each element can be switched off.
+- Shared by all is only what must see the whole map at once: tile transitions and the smoothing of heights where
+  elements meet.
+
 ## Character
 
 [map-character.md](../recon/generator-recon/map-character.md) holds the measurement, the slices and the owner's choices:
