@@ -38,7 +38,6 @@ namespace kr::mapgen {
 
     // Stone, coal, iron, gold: the order of data::DepositResource.
     struct DepositNumbers {
-        std::int32_t walk = 0;  // tiles from the start location to the nearest of it; unused for coal
         std::int32_t tiles = 0; // deposit tiles per player
     };
 
@@ -107,27 +106,10 @@ namespace kr::mapgen {
         std::int32_t recommendedEdgeAt8 = 200;
         std::int32_t minEdge = 128;
         std::int32_t maxEdge = 256;
-        std::int32_t widthCapPercent = 130; // how much barriers may widen on a larger map
-        // Per mille.
-        Range openness;
-        Range wetness;
-        Range ruggedness;
-        Range unevenness;
-        Range middle;
-        std::int32_t homeRadius = 0; // walking radius that caps a home region
         std::int32_t coreRadius = 0; // flat open ground around a start
-        std::int32_t minHomeSpacing = 0;
         std::int32_t homeBuildable = 0;
         std::int32_t homeSoil = 0;
         ReliefNumbers relief;
-        Range riverWidth; // vertices
-        Range ridgeWidth; // vertices
-        std::int32_t bend = 0;
-        Range mainRiverWidth; // vertices, of a river that is the map's main feature
-        Range mainRidgeWidth; // vertices, of a ridge that is the map's main feature
-        Range waterShare;     // per mille of the tiles the rivers aim at, from the driest map to the wettest
-        Range openingWidth;   // walkable tiles
-        std::int32_t openingSpacing = 0;
         std::array<DepositNumbers, 4> deposits{};
         StoneNumbers stone;
         CoalNumbers coal;
@@ -142,9 +124,7 @@ namespace kr::mapgen {
         std::int32_t strayPerMille = 0;
         std::int32_t timberTrees = 0;
         SceneryNumbers scenery;
-        std::int32_t candidates = 0;
         std::int32_t maps = 0;
-        std::int32_t keepCharacter = 0;
     };
 
     struct NumbersResult {

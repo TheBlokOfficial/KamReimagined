@@ -2,17 +2,26 @@ kr_add_module(mapgen
         DEPS core data sim content mapdoc
         SOURCES
         src/accept.cpp
-        src/barriers.cpp
-        src/chains.cpp
         src/crossings.cpp
         src/document.cpp
         src/generate.cpp
         src/ground.cpp
         src/homes.cpp
-        src/layout.cpp
+        src/mask.cpp
         src/numbers.cpp
+        src/pencil_courses.cpp
+        src/pencil_ways.cpp
+        src/pencil_geometry.cpp
+        src/pencil_lines.cpp
+        src/pencil_measures.cpp
+        src/pencil_mines.cpp
+        src/pencil_mountains.cpp
+        src/pencil_plan.cpp
+        src/pencil_quarters.cpp
+        src/pencil_regions.cpp
+        src/pencil_settlements.cpp
         src/relief.cpp
         src/scenery.cpp
-        src/sketch.cpp
         src/tiles.cpp
+        src/town_layout.cpp
         src/water.cpp)

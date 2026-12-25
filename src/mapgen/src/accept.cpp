@@ -1,3 +1,4 @@
+#include "town_layout.hpp"
 #include "work.hpp"
 
 #include <kr/content/mine_sites.hpp>
@@ -100,7 +101,7 @@ namespace kr::mapgen::detail {
         // Each tile is dug from the tile south of it, which must be walkable then and either lie in a
         // start's walk area or have been shut until the digging opened it. Plays the digging itself, as
         // every hit reshapes the ground and may close or open the tiles round it.
-        std::vector<std::uint8_t> quarriable(const Context& context, const Plan& plan,
+        std::vector<std::uint8_t> quarriable(const Context& context, const Layout& layout,
                                              const sim::Terrain& terrain, const sim::PassabilityRules& rules,
                                              const sim::PassabilityCache& cache) {
             const std::int32_t size = context.size;
@@ -109,7 +110,7 @@ namespace kr::mapgen::detail {
                 return deposit && deposit->resource == data::DepositResource::Stone && !deposit->exhausted;
             };
             std::vector<sim::AreaId> areas;
-            for (const Point& home : plan.homes) {
+            for (const Point& home : layout.homes) {
                 areas.push_back(cache.walkConnectAt(home.x / kSub, home.y / kSub, sim::Passability::Walk));
             }
             std::vector<sim::TilePos> stones;
@@ -159,13 +160,13 @@ namespace kr::mapgen::detail {
         using Entrances = std::array<std::vector<std::size_t>, 2>;
 
         // Every player's coal, each tile theirs whose start it is nearest to on foot, in its fields.
-        std::vector<CoalHolding> coalHoldings(const Check& check, const Plan& plan,
+        std::vector<CoalHolding> coalHoldings(const Check& check, const Layout& layout,
                                               const std::vector<Entrances>& entrances) {
             const Context& context = check.context;
             const std::int32_t size = context.size;
             std::vector<std::vector<std::int32_t>> walks;
             for (std::int32_t p = 0; p < context.players; ++p) {
-                const Point home = plan.homes[at(p)];
+                const Point home = layout.homes[at(p)];
                 walks.push_back(walkFrom(check, home.x / kSub, home.y / kSub));
             }
             std::vector<std::int32_t> owner(at(size) * at(size), -1);
@@ -255,14 +256,14 @@ namespace kr::mapgen::detail {
             return holdings;
         }
 
-        void checkPlayer(Check& check, const Plan& plan, std::int32_t player,
+        void checkPlayer(Check& check, const Layout& layout, std::int32_t player,
                          const std::vector<std::uint8_t>& stone, Entrances& entrances,
                          std::vector<std::string>& failures) {
             const Context& context = check.context;
             const GeneratorNumbers& numbers = context.numbers;
             const std::int32_t size = context.size;
-            const std::int32_t hx = plan.homes[at(player)].x / kSub;
-            const std::int32_t hy = plan.homes[at(player)].y / kSub;
+            const std::int32_t hx = layout.homes[at(player)].x / kSub;
+            const std::int32_t hy = layout.homes[at(player)].y / kSub;
             const auto fail = [&](const std::string& what) {
                 failures.push_back("player " + std::to_string(player + 1) + ": " + what);
             };
@@ -298,7 +299,7 @@ namespace kr::mapgen::detail {
                         continue;
                     }
                     const std::size_t i = check.tile(x, y);
-                    if (walk[i] != kUnreached && plan.regionOf[cell(context.side(), x, y)] == player) {
+                    if (walk[i] != kUnreached && layout.regionOf[cell(context.side(), x, y)] == player) {
                         const sim::TileSurroundings ground = check.ground(x, y);
                         buildable += sim::groundAllowsHouse(ground, check.rules) ? 1 : 0;
                         soil += sim::tileIsSoil(ground, check.rules) ? 1 : 0;
@@ -331,10 +332,13 @@ namespace kr::mapgen::detail {
             if (timber < numbers.timberTrees / 2) {
                 fail("timber " + std::to_string(timber));
             }
+            // Iron is planned for every player or for none.
+            const bool noIron = std::ranges::none_of(layout.feet, &MineFoot::iron);
             constexpr std::array<std::string_view, 4> kResources{"stone", "coal", "iron", "gold"};
             for (std::size_t r = 0; r < kResources.size(); ++r) {
                 // Coal is counted per owner, over all players at once.
-                if (r == static_cast<std::size_t>(data::DepositResource::Coal)) {
+                if (r == static_cast<std::size_t>(data::DepositResource::Coal) ||
+                    (noIron && r == static_cast<std::size_t>(data::DepositResource::Iron))) {
                     continue;
                 }
                 // Stone is held close to its full amount, so that no start has visibly less to build with.
@@ -356,6 +360,9 @@ namespace kr::mapgen::detail {
                 const data::DepositResource ore = type->mine == data::MineKind::Iron
                                                       ? data::DepositResource::Iron
                                                       : data::DepositResource::Gold;
+                if (noIron && ore == data::DepositResource::Iron) {
+                    continue;
+                }
                 std::int32_t sites = 0;
                 for (std::int32_t y = std::max(hy - kNearby, 1); y < std::min(hy + kNearby, size - 1); ++y) {
                     for (std::int32_t x = std::max(hx - kNearby, 2); x < std::min(hx + kNearby, size - 2);
@@ -426,10 +433,9 @@ namespace kr::mapgen::detail {
         return terrain;
     }
 
-    std::vector<std::string> accept(const Context& context, const Plan& plan, const Content& content,
+    std::vector<std::string> accept(const Context& context, const Layout& layout, const Content& content,
                                     Report& report) {
         const std::int32_t size = context.size;
-        const std::int32_t side = context.side();
         sim::Terrain terrain = toTerrain(context, content);
         const sim::PassabilityRules rules(context.rules.sim.terrainKinds, context.rules.sim.mapElements,
                                           context.rules.sim.deposits);
@@ -438,7 +444,7 @@ namespace kr::mapgen::detail {
         std::vector<std::string> failures;
 
         const auto area = [&](const sim::PassabilityCache& of, std::int32_t player) {
-            const Point home = plan.homes[at(player)];
+            const Point home = layout.homes[at(player)];
             return of.walkConnectAt(home.x / kSub, home.y / kSub, sim::Passability::Walk);
         };
         for (std::int32_t p = 1; p < context.players; ++p) {
@@ -469,12 +475,12 @@ namespace kr::mapgen::detail {
 
         Check check{.context = context, .terrain = terrain, .rules = rules, .cache = cache, .taken = {}};
         std::vector<Entrances> entrances(at(context.players));
-        const std::vector<std::uint8_t> stone = quarriable(context, plan, terrain, rules, cache);
+        const std::vector<std::uint8_t> stone = quarriable(context, layout, terrain, rules, cache);
         for (std::int32_t p = 0; p < context.players; ++p) {
-            checkPlayer(check, plan, p, stone, entrances[at(p)], failures);
+            checkPlayer(check, layout, p, stone, entrances[at(p)], failures);
         }
         report.coalReach = coalTendency(context).reach;
-        report.coal = coalHoldings(check, plan, entrances);
+        report.coal = coalHoldings(check, layout, entrances);
         const std::int32_t least = std::ranges::min(report.coal, {}, &CoalHolding::units).units;
         const CoalNumbers& coal = context.numbers.coal;
         for (std::size_t p = 0; p < report.coal.size(); ++p) {
@@ -485,63 +491,9 @@ namespace kr::mapgen::detail {
             }
         }
 
-        // The barrier runs on through a river opening, so without a strip there is no way across it.
-        for (const Border& border : plan.borders) {
-            for (const Opening& opening : border.openings) {
-                if (opening.river && opening.crossing.water == 0) {
-                    failures.emplace_back("river crossing without a place");
-                }
-            }
-        }
-
-        // With every opening closed no enemy may be reached: the barriers hold what the plan closes.
-        VertexMask plug(side);
-        for (const Border& border : plan.borders) {
-            for (const Opening& opening : border.openings) {
-                const std::int64_t reach = opening.gap + 2 * kSub;
-                std::vector<Point> across{opening.centre};
-                const auto near = [&](const Point& p) {
-                    const std::int64_t dx = p.x - opening.centre.x;
-                    const std::int64_t dy = p.y - opening.centre.y;
-                    return dx * dx + dy * dy <= reach * reach;
-                };
-                std::size_t from = opening.index;
-                std::size_t to = opening.index;
-                while (from > 0 && near(border.path[from])) {
-                    --from;
-                }
-                while (to + 1 < border.path.size() && near(border.path[to])) {
-                    ++to;
-                }
-                stampPath(plug, std::span(border.path).subspan(from, to - from + 1), 2 * kSub, 1);
-            }
-        }
-        for (std::int32_t y = 0; y < side; ++y) {
-            for (std::int32_t x = 0; x < side; ++x) {
-                if (plug.at(x, y) != 0) {
-                    terrain.setVertexKind(x, y, sim::TerrainKind::Water);
-                    terrain.setVertexHeight(x, y, 0);
-                }
-            }
-        }
-        // A deposit keeps its tile walkable whatever its corners are, so coal in an opening goes with it.
-        for (std::int32_t y = 0; y < size; ++y) {
-            for (std::int32_t x = 0; x < size; ++x) {
-                if (plug.at(x, y) != 0 || plug.at(x + 1, y) != 0 || plug.at(x, y + 1) != 0 ||
-                    plug.at(x + 1, y + 1) != 0) {
-                    terrain.setDeposit(x, y, sim::kDepositNone);
-                }
-            }
-        }
-        sim::PassabilityCache plugged;
-        plugged.rebuild(terrain, rules);
-        for (std::int32_t a = 0; a < context.players; ++a) {
-            for (std::int32_t b = a + 1; b < context.players; ++b) {
-                if (context.teamOf(a) != context.teamOf(b) && area(plugged, a) == area(plugged, b)) {
-                    failures.push_back("leak between players " + std::to_string(a + 1) + " and " +
-                                       std::to_string(b + 1));
-                }
-            }
+        // The water runs on where a planned crossing got no strip, so there is no way over it.
+        if (layout.lost > 0) {
+            failures.emplace_back("river crossing without a place");
         }
         return failures;
     }

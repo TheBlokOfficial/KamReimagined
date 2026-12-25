@@ -1,3 +1,4 @@
+#include "town_layout.hpp"
 #include "work.hpp"
 
 #include <kr/content/kr_map.hpp>
@@ -5,7 +6,6 @@
 #include <kr/core/logger.hpp>
 #include <kr/mapdoc/display_world.hpp>
 #include <kr/mapdoc/validate.hpp>
-#include <kr/mapgen/sketch.hpp>
 
 #include <algorithm>
 
@@ -14,65 +14,41 @@ namespace kr::mapgen {
     namespace {
 
         using detail::Context;
-        using detail::Pass;
 
-        Character drawCharacter(const Context& context) {
-            // The first attempts share one draw, so that a demanding character does not quietly vanish.
-            Context drawn = context;
-            drawn.candidate = 0;
-            if (context.attempt < context.numbers.keepCharacter) {
-                drawn.attempt = 0;
-            }
-            core::RandomStream random = drawn.random(Pass::Character, 0);
-            const auto value = [&](Range range) { return random.between(range.low, range.high); };
-            const GeneratorNumbers& numbers = context.numbers;
-            Character character;
-            character.openness = value(numbers.openness);
-            character.wetness = value(numbers.wetness);
-            character.ruggedness = value(numbers.ruggedness);
-            character.unevenness = value(numbers.unevenness);
-            character.middle = value(numbers.middle);
-            return character;
+        pencil::Plan drawPlan(const GeneratorSettings& settings, const Context& context) {
+            // Neighbouring seeds must not share their retries.
+            const std::uint64_t seed =
+                settings.seed ^ (static_cast<std::uint64_t>(context.attempt) * 0x9E3779B97F4A7C15U);
+            const auto& [stone, coal, iron, gold] = context.numbers.deposits;
+            return pencil::composePlan({.seed = seed,
+                                        .width = context.size,
+                                        .height = context.size,
+                                        .players = settings.players,
+                                        .teams = settings.teams},
+                                       {.coalTiles = coal.tiles, .stoneTiles = stone.tiles});
         }
 
-        Plan drawPlan(Context& context) {
-            Plan plan;
-            plan.size = context.size;
-            context.candidate = 0;
-            plan.character = drawCharacter(context);
-            plan.sketch = drawSketch(context.seed, context.nonce(), context.size, context.size);
-            // The kind of the main feature lasts as long as the character, for the same reason; on each
-            // retry it takes less ground.
-            const std::int32_t kept = context.attempt < context.numbers.keepCharacter ? 0 : context.attempt;
-            const Range wet = context.numbers.wetness;
-            drawElement(plan.sketch, context.seed, static_cast<std::uint32_t>(kept * 256), context.nonce(),
-                        context.players,
-                        (plan.character.wetness - wet.low) * 1000 / std::max(wet.high - wet.low, 1),
-                        100 - 12 * context.attempt);
-            std::int32_t widest = -1;
-            std::int32_t chosen = 0;
-            for (std::int32_t candidate = 0; candidate < context.numbers.candidates; ++candidate) {
-                context.candidate = candidate;
-                std::int32_t spacing = 0;
-                const bool fits = detail::layoutHomes(context, plan, spacing);
-                if (spacing > widest) {
-                    widest = spacing;
-                    chosen = candidate;
-                }
-                if (fits) {
-                    chosen = candidate;
-                    break;
-                }
+        // Whether the plan has a town, gold, coal and stone for every player, and iron for all or none.
+        bool complete(const pencil::Plan& plan, std::int32_t players) {
+            if (std::ssize(plan.towns) != players) {
+                return false;
             }
-            context.candidate = chosen;
-            std::int32_t spacing = 0;
-            (void)detail::layoutHomes(context, plan, spacing);
-            settleTowns(plan.sketch, plan.homes);
-            // The nonce without the candidate, as for the places themselves.
-            blendSketch(plan.sketch, context.seed, static_cast<std::uint32_t>(context.attempt * 256));
-            detail::partition(context, plan);
-            detail::closeBorders(context, plan);
-            return plan;
+            const auto holders = [&](pencil::DepositKind kind) {
+                std::int32_t held = 0;
+                for (std::int32_t p = 0; p < players; ++p) {
+                    held += std::ranges::any_of(plan.deposits,
+                                                [&](const pencil::Deposit& deposit) {
+                                                    return deposit.kind == kind && deposit.player == p;
+                                                })
+                                ? 1
+                                : 0;
+                }
+                return held;
+            };
+            const std::int32_t iron = holders(pencil::DepositKind::Iron);
+            return holders(pencil::DepositKind::Gold) == players &&
+                   holders(pencil::DepositKind::Coal) == players &&
+                   holders(pencil::DepositKind::Stone) == players && (iron == 0 || iron == players);
         }
 
         // What the game's own checks say against the map; players who own nothing are meant to.
@@ -104,6 +80,13 @@ namespace kr::mapgen {
         return std::clamp(numbers.recommendedEdgeAt8 * root / 1000, numbers.minEdge, numbers.maxEdge);
     }
 
+    std::int32_t smallestEdge(std::int32_t players, const GeneratorNumbers& numbers) {
+        const std::int32_t tiles = pencil::kTilesPerPlayer * std::max(players, 0);
+        auto edge = static_cast<std::int32_t>(core::isqrt(static_cast<std::uint64_t>(tiles)));
+        edge += edge * edge < tiles ? 1 : 0;
+        return std::clamp(edge, numbers.minEdge, numbers.maxEdge);
+    }
+
     GenerateResult generate(const GeneratorSettings& settings, const GeneratorRules& rules) {
         GenerateResult result;
         const GeneratorNumbers& numbers = rules.numbers;
@@ -123,40 +106,59 @@ namespace kr::mapgen {
                         .teams = settings.teams == 0 ? settings.players : settings.teams};
         detail::Content best;
         detail::Masks bestMasks;
+        detail::Layout bestLayout;
         for (std::int32_t attempt = 0; attempt < numbers.maps; ++attempt) {
             context.attempt = attempt;
-            Plan plan = drawPlan(context);
+            pencil::Plan plan = drawPlan(settings, context);
+            if (!complete(plan, context.players)) {
+                if (result.report.mapsBuilt == 0) {
+                    result.report.failures = plan.failures;
+                }
+                // The size is too small for the players, whatever the seed.
+                if (!plan.failures.empty() && plan.failures.front().starts_with("refused")) {
+                    return result;
+                }
+                continue;
+            }
+            detail::Layout layout = detail::layoutOf(context, plan);
             detail::Masks masks;
-            detail::rasterise(context, plan, masks);
-            detail::stampElement(plan.sketch, masks);
+            detail::rasterise(context, plan, layout, masks);
             detail::Content content;
-            detail::buildHomes(context, plan, masks, content);
-            detail::routeWays(context, plan, masks);
-            detail::buildGround(context, plan, masks, content);
+            detail::buildHomes(context, layout, masks, content);
+            detail::buildGround(context, layout, masks, content);
             detail::shapeWater(context, content);
-            detail::paveCrossings(context, plan, content);
+            detail::paveCrossings(context, layout, content);
             detail::separateKinds(context, masks, content);
             detail::settleShores(context, masks, content);
-            detail::buildGroves(context, plan, masks, content);
+            detail::buildGroves(context, layout, masks, content);
             Report report{.size = size, .teams = context.teams, .attempt = attempt};
-            report.failures = detail::accept(context, plan, content, report);
-            if (attempt == 0 || report.failures.size() < result.report.failures.size()) {
+            report.failures = detail::accept(context, layout, content, report);
+            const std::int32_t built = result.report.mapsBuilt + 1;
+            if (built == 1 || report.failures.size() < result.report.failures.size()) {
+                report.planFailures = plan.failures;
                 result.report = std::move(report);
                 result.plan = std::move(plan);
+                bestLayout = std::move(layout);
                 best = std::move(content);
                 bestMasks = std::move(masks);
             }
-            result.report.mapsBuilt = attempt + 1;
+            result.report.mapsBuilt = built;
             if (result.report.failures.empty()) {
                 break;
             }
         }
+        if (result.report.mapsBuilt == 0) {
+            if (result.report.failures.empty()) {
+                result.report.failures.emplace_back("no plan with deposits for every player");
+            }
+            return result;
+        }
         // Only on the chosen map, after it is judged, so that scenery never decides which map is taken. Its
         // draws hang on the seed alone.
         context.attempt = 0;
-        context.candidate = 0;
-        result.report.smallObjects = detail::placeScenery(context, result.plan, bestMasks, best);
-        result.map = detail::toDocument(context, result.plan, best);
+        result.report.smallObjects = detail::placeScenery(context, bestLayout, bestMasks, best);
+        result.map = detail::toDocument(context, bestLayout, best);
+        result.strips = std::move(bestLayout.strips);
         checkDocument(*result.map, rules, result.report.failures);
         result.accepted = result.report.failures.empty();
         return result;

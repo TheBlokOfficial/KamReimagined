@@ -10,6 +10,7 @@
 #include <chrono>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace kr::game {
 
@@ -40,11 +41,15 @@ namespace kr::game {
             return static_cast<std::uint64_t>(now) % kDrawnSeeds;
         }
 
-        // The generator's reasons are written for its report; this says one in the player's language. One it
-        // does not know is shown as written.
+        // The generator's reasons are written for its report; this says one in the player's language, and
+        // nothing for one it does not know, which only the log then has.
         std::string describe(std::string_view failure, const data::LocalizedTexts& texts) {
             using Pair = std::pair<std::string_view, std::uint32_t>;
-            constexpr std::array<Pair, 11> kKinds{{{"leak", data::kTextEditorGenLeak},
+            // Whatever stops the plan of a map is a want of room for what it has to hold, so those come
+            // first, before the resource their sentence may name.
+            constexpr std::array<Pair, 13> kKinds{{{"stage ", data::kTextEditorGenNoRoom},
+                                                   {"refused", data::kTextEditorGenNoRoom},
+                                                   {"no plan", data::kTextEditorGenNoRoom},
                                                    {"cannot walk", data::kTextEditorGenCutOff},
                                                    {"no place for", data::kTextEditorGenNoRoom},
                                                    {"buildable", data::kTextEditorGenNoRoom},
@@ -71,7 +76,7 @@ namespace kr::game {
             if (failure.find(": gold") != std::string_view::npos) {
                 return who + texts.text(data::kTextEditorGenGold);
             }
-            return std::string(failure);
+            return {};
         }
 
     }
@@ -82,7 +87,7 @@ namespace kr::game {
           m_numbers(mapgen::loadGeneratorNumbers(sources.dataDir)) {
         if (!m_numbers.ok()) {
             m_log.log(core::LogLevel::Error, "{}", m_numbers.error);
-            m_status = m_numbers.error;
+            m_status = texts.text(data::kTextEditorGenNone);
         }
         m_settings.seed = drawSeed();
         m_settings.size = mapgen::recommendedEdge(m_settings.players, m_numbers.numbers);
@@ -149,7 +154,9 @@ namespace kr::game {
                     m_settings.teams = 0;
                 }
             } else if (change.control == m_size) {
-                m_settings.size = m_numbers.numbers.minEdge + change.value;
+                // A size too small for the players falls to the smallest they fit on.
+                m_settings.size = std::max(m_numbers.numbers.minEdge + change.value,
+                                           mapgen::smallestEdge(m_settings.players, m_numbers.numbers));
             }
         }
         for (const ui::UiCheckChange& change : update.checkChanges) {
@@ -211,6 +218,9 @@ namespace kr::game {
         m_run.reset();
         for (const std::string& failure : result.report.failures) {
             m_log.log(core::LogLevel::Warning, "map generator, seed {}: {}", m_settings.seed, failure);
+        }
+        for (const std::string& failure : result.report.planFailures) {
+            m_log.log(core::LogLevel::Info, "map generator, seed {}: plan: {}", m_settings.seed, failure);
         }
         m_status = outcome(result);
         if (!result.map) {
@@ -276,11 +286,16 @@ namespace kr::game {
         }
         std::string message =
             m_texts.text(result.map ? data::kTextEditorGenFlawed : data::kTextEditorGenNone);
-        const std::vector<std::string>& failures = result.report.failures;
         // A reason may take two lines, and more than these would run under the buttons below the page. The
         // log has them all.
-        for (std::size_t i = 0; i < std::min(failures.size(), kListedFailures); ++i) {
-            message += "\n" + describe(failures[i], m_texts);
+        std::vector<std::string> reasons;
+        for (const std::string& failure : result.report.failures) {
+            const std::string reason = describe(failure, m_texts);
+            if (reasons.size() < kListedFailures && !reason.empty() &&
+                std::ranges::find(reasons, reason) == reasons.end()) {
+                reasons.push_back(reason);
+                message += "\n" + reason;
+            }
         }
         return message;
     }

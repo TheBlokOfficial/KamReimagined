@@ -707,9 +707,19 @@ namespace kr::mapgen::detail {
                     });
                     return true;
                 };
+                // Where the ground round the end of a deck cannot all be bared, as beside the water, its own
+                // earth still stays, or grass would be cut off by the paving's straight edge.
+                const auto keep = [&](std::size_t vertex) {
+                    if (earthOrCobble(vertex)) {
+                        m_bare[vertex] = 1;
+                    }
+                };
                 for (const std::vector<std::size_t>& run : m_content.paving) {
                     for (const std::size_t vertex : run) {
                         if (!bare(vertex)) {
+                            if (vertex == run.front()) {
+                                keep(vertex);
+                            }
                             break;
                         }
                         m_content.kind[vertex] = m_content.ground[vertex] = cobble;
@@ -717,7 +727,9 @@ namespace kr::mapgen::detail {
                 }
                 // Earth that runs off a bridge meets the deck's paving, so no grass may lie beside it.
                 for (const std::size_t vertex : m_content.wornEnds) {
-                    bare(vertex);
+                    if (!bare(vertex)) {
+                        keep(vertex);
+                    }
                 }
             }
             // Away from hard ground, moves vertices towards grass until every tile has a transition. Rims

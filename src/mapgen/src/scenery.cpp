@@ -1,3 +1,4 @@
+#include "town_layout.hpp"
 #include "work.hpp"
 
 #include <kr/sim/passability.hpp>
@@ -29,7 +30,7 @@ namespace kr::mapgen::detail {
 
     }
 
-    std::int32_t placeScenery(const Context& context, const Plan& plan, const Masks& masks,
+    std::int32_t placeScenery(const Context& context, const Layout& layout, const Masks& masks,
                               Content& content) {
         const std::int32_t size = context.size;
         const SceneryNumbers& numbers = context.numbers.scenery;
@@ -78,7 +79,7 @@ namespace kr::mapgen::detail {
         const auto mount = [](TerrainKind kind) { return isMount(static_cast<std::uint8_t>(kind)); };
         const auto townAway = [&](std::int32_t x, std::int32_t y) {
             std::int32_t away = size * 2;
-            for (const Point& home : plan.homes) {
+            for (const Point& home : layout.homes) {
                 away = std::min(away, length(x - home.x / kSub, y - home.y / kSub));
             }
             return away;
@@ -104,29 +105,25 @@ namespace kr::mapgen::detail {
         // Per tile round the crossings: 2 where nothing is strewn, as it would be drawn over a bridge's
         // walls and piers; 1 where nothing that stops a step stands, on a ford and before a bridge's ends.
         std::vector<std::uint8_t> crossed(content.object.size(), 0);
-        for (const Border& border : plan.borders) {
-            for (const Opening& opening : border.openings) {
-                const Crossing& way = opening.crossing;
-                if (!opening.river || way.to <= way.from) {
-                    continue;
-                }
-                // Raises the tiles of the lines and ends, both inclusive, to `level`.
-                const auto mark = [&](std::int32_t firstLine, std::int32_t lastLine, std::int32_t from,
-                                      std::int32_t to, std::uint8_t level) {
-                    for (std::int32_t line = std::max(firstLine, 0); line <= std::min(lastLine, size - 1);
-                         ++line) {
-                        for (std::int32_t along = std::max(from, 0); along <= std::min(to, size - 1);
-                             ++along) {
-                            std::uint8_t& tile =
-                                crossed[way.northSouth ? cell(size, line, along) : cell(size, along, line)];
-                            tile = std::max(tile, level);
-                        }
+        for (const Crossing& way : layout.strips) {
+            if (way.to <= way.from) {
+                continue;
+            }
+            // Raises the tiles of the lines and ends, both inclusive, to `level`.
+            const auto mark = [&](std::int32_t firstLine, std::int32_t lastLine, std::int32_t from,
+                                  std::int32_t to, std::uint8_t level) {
+                for (std::int32_t line = std::max(firstLine, 0); line <= std::min(lastLine, size - 1);
+                     ++line) {
+                    for (std::int32_t along = std::max(from, 0); along <= std::min(to, size - 1); ++along) {
+                        std::uint8_t& tile =
+                            crossed[way.northSouth ? cell(size, line, along) : cell(size, along, line)];
+                        tile = std::max(tile, level);
                     }
-                };
-                mark(way.firstLine - 1, way.lastLine, way.from - 4, way.to + 3, 1);
-                if (way.bridge) {
-                    mark(way.firstLine - 3, way.lastLine + 2, way.from - 2, way.to + 1, 2);
                 }
+            };
+            mark(way.firstLine - 1, way.lastLine, way.from - 4, way.to + 3, 1);
+            if (way.bridge) {
+                mark(way.firstLine - 3, way.lastLine + 2, way.from - 2, way.to + 1, 2);
             }
         }
         for (std::int32_t y = 0; y < size; ++y) {
@@ -293,72 +290,67 @@ namespace kr::mapgen::detail {
                    content.deposit[cell(size, x, y)] == sim::kDepositNone;
         };
         std::int32_t subject = 2;
-        for (const Border& border : plan.borders) {
-            for (const Opening& opening : border.openings) {
-                const Crossing& way = opening.crossing;
-                if (!way.bridge || way.water == 0) {
-                    continue;
+        for (const Crossing& way : layout.strips) {
+            if (!way.bridge) {
+                continue;
+            }
+            core::RandomStream chance = context.random(Pass::Scenery, subject++);
+            const auto put = [&](std::int32_t x, std::int32_t y, std::uint8_t object) {
+                content.object[cell(size, x, y)] = object;
+                ++placed;
+            };
+            const auto tile = [&](std::int32_t line, std::int32_t along) {
+                return way.northSouth ? std::pair{line, along} : std::pair{along, line};
+            };
+            const std::int32_t lanes = way.lastLine - way.firstLine - 2; // without the parapets
+            const std::int32_t length = way.to - way.from;
+            for (std::int32_t n = std::max(lanes * length / 8, 1); n > 0 && lanes > 0; --n) {
+                const auto [x, y] =
+                    tile(way.firstLine + 1 + chance.below(lanes), way.from + chance.below(length));
+                const std::uint8_t object =
+                    kOnDecks[static_cast<std::size_t>(chance.below(std::ssize(kOnDecks)))];
+                if (vacant(x, y) && !stops(object)) {
+                    put(x, y, object);
                 }
-                core::RandomStream chance = context.random(Pass::Scenery, subject++);
-                const auto put = [&](std::int32_t x, std::int32_t y, std::uint8_t object) {
-                    content.object[cell(size, x, y)] = object;
-                    ++placed;
-                };
-                const auto tile = [&](std::int32_t line, std::int32_t along) {
-                    return way.northSouth ? std::pair{line, along} : std::pair{along, line};
-                };
-                const std::int32_t lanes = way.lastLine - way.firstLine - 2; // without the parapets
-                const std::int32_t length = way.to - way.from;
-                for (std::int32_t n = std::max(lanes * length / 8, 1); n > 0 && lanes > 0; --n) {
-                    const auto [x, y] =
-                        tile(way.firstLine + 1 + chance.below(lanes), way.from + chance.below(length));
-                    const std::uint8_t object =
-                        kOnDecks[static_cast<std::size_t>(chance.below(std::ssize(kOnDecks)))];
-                    if (vacant(x, y) && !stops(object)) {
-                        put(x, y, object);
-                    }
-                }
+            }
 
-                std::array<std::int32_t, 4> corners{0, 1, 2, 3}; // bit 0: the far end, bit 1: the far side
-                for (std::int32_t i = 3; i > 0; --i) {
-                    std::swap(corners[static_cast<std::size_t>(i)],
-                              corners[static_cast<std::size_t>(chance.below(i + 1))]);
+            std::array<std::int32_t, 4> corners{0, 1, 2, 3}; // bit 0: the far end, bit 1: the far side
+            for (std::int32_t i = 3; i > 0; --i) {
+                std::swap(corners[static_cast<std::size_t>(i)],
+                          corners[static_cast<std::size_t>(chance.below(i + 1))]);
+            }
+            std::int32_t wanted = chance.between(2, 3);
+            for (const std::int32_t corner : corners) {
+                if (wanted == 0) {
+                    break;
                 }
-                std::int32_t wanted = chance.between(2, 3);
-                for (const std::int32_t corner : corners) {
-                    if (wanted == 0) {
-                        break;
+                const std::uint8_t object =
+                    kAtCorners[static_cast<std::size_t>(chance.below(std::ssize(kAtCorners)))];
+                // The nearest free dry tile off the way, outside the face and past the end.
+                bool set = false;
+                for (std::int32_t reach = 0; !set && reach < 6; ++reach) {
+                    const std::int32_t out = reach / 3;
+                    const std::int32_t past = reach % 3;
+                    const auto [x, y] = tile((corner & 2) != 0 ? way.lastLine + out : way.firstLine - 1 - out,
+                                             (corner & 1) != 0 ? way.to + past : way.from - 1 - past);
+                    if (!vacant(x, y) || !walk(x, y)) {
+                        continue;
                     }
-                    const std::uint8_t object =
-                        kAtCorners[static_cast<std::size_t>(chance.below(std::ssize(kAtCorners)))];
-                    // The nearest free dry tile off the way, outside the face and past the end.
-                    bool set = false;
-                    for (std::int32_t reach = 0; !set && reach < 6; ++reach) {
-                        const std::int32_t out = reach / 3;
-                        const std::int32_t past = reach % 3;
-                        const auto [x, y] =
-                            tile((corner & 2) != 0 ? way.lastLine + out : way.firstLine - 1 - out,
-                                 (corner & 1) != 0 ? way.to + past : way.from - 1 - past);
-                        if (!vacant(x, y) || !walk(x, y)) {
-                            continue;
-                        }
-                        // What stops a step needs free ground all round, so that it closes no way.
-                        bool open = true;
-                        for (std::int32_t dy = -1; open && stops(object) && dy <= 1; ++dy) {
-                            for (std::int32_t dx = -1; dx <= 1; ++dx) {
-                                open = open && walk(x + dx, y + dy);
-                            }
-                        }
-                        if (open) {
-                            put(x, y, object);
-                            set = true;
+                    // What stops a step needs free ground all round, so that it closes no way.
+                    bool open = true;
+                    for (std::int32_t dy = -1; open && stops(object) && dy <= 1; ++dy) {
+                        for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                            open = open && walk(x + dx, y + dy);
                         }
                     }
-                    wanted -= set ? 1 : 0;
+                    if (open) {
+                        put(x, y, object);
+                        set = true;
+                    }
                 }
+                wanted -= set ? 1 : 0;
             }
         }
         return static_cast<std::int32_t>(placed * 1000 / std::max<std::int64_t>(land, 1));
     }
-
 }

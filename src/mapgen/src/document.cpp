@@ -1,3 +1,4 @@
+#include "town_layout.hpp"
 #include "work.hpp"
 
 #include <kr/data/saved_terrain_look.hpp>
@@ -7,7 +8,7 @@
 
 namespace kr::mapgen::detail {
 
-    content::MapDocument toDocument(const Context& context, const Plan& plan, const Content& content) {
+    content::MapDocument toDocument(const Context& context, const Layout& layout, const Content& content) {
         const mapdoc::EditRules rules{.sim = context.rules.sim, .import = context.rules.import};
         const std::int32_t size = context.size;
         const std::int32_t side = context.side();
@@ -43,7 +44,7 @@ namespace kr::mapgen::detail {
             }
         }
         // Water drifts the way its tile is turned: down the course on a river, one turn for still water.
-        const VertexMask turns = flowTurns(context, plan);
+        const VertexMask turns = flowTurns(context, layout);
         for (std::int32_t y = 0; y < size; ++y) {
             for (std::int32_t x = 0; x < size; ++x) {
                 // A turn would spin a bridge piece.
@@ -76,7 +77,7 @@ namespace kr::mapgen::detail {
             settings.ai = true;
             settings.team =
                 static_cast<std::uint8_t>(context.teams < context.players ? context.teamOf(p) + 1 : 0);
-            settings.start = sim::TilePos{plan.homes[at(p)].x / kSub, plan.homes[at(p)].y / kSub};
+            settings.start = sim::TilePos{layout.homes[at(p)].x / kSub, layout.homes[at(p)].y / kSub};
             (void)stroke.setPlayer(player, settings);
         }
         (void)stroke.takeChange(); // empties the terrain's write journals before the copy

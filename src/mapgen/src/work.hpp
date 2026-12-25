@@ -1,5 +1,7 @@
 #pragma once
 
+#include "pass.hpp"
+
 #include <kr/core/isqrt.hpp>
 #include <kr/core/random.hpp>
 #include <kr/core/value_noise.hpp>
@@ -20,21 +22,6 @@
 // What the passes of one run share. All grids are row-major; vertex grids have size + 1 vertices per row,
 // tile grids size tiles.
 namespace kr::mapgen::detail {
-
-    // The salt of each pass's random draws, so that a change of one pass leaves the others' draws alone.
-    enum class Pass : std::uint16_t {
-        Character = 1,
-        Layout,
-        Relief,
-        Space,
-        Barriers,
-        Homes,
-        Ground,
-        Groves,
-        Sketch,
-        Scenes,
-        Scenery,
-    };
 
     // Lattice cells at least this wide are also warped: cut at a level, their squares would show.
     inline constexpr std::int32_t kWarpedCell = 13;
@@ -68,14 +55,13 @@ namespace kr::mapgen::detail {
         std::int32_t players = 0;
         std::int32_t teams = 0; // sides; players in a free for all
         std::int32_t attempt = 0;
-        std::int32_t candidate = 0;
 
         [[nodiscard]] std::int32_t side() const noexcept { return size + 1; }
         [[nodiscard]] std::int32_t teamOf(std::int32_t player) const noexcept {
             return player * teams / players;
         }
         [[nodiscard]] std::uint32_t nonce() const noexcept {
-            return static_cast<std::uint32_t>(attempt * 256 + candidate);
+            return static_cast<std::uint32_t>(attempt * 256);
         }
         [[nodiscard]] core::RandomStream random(Pass pass, std::int32_t subject) const noexcept {
             return core::RandomStream({.seed = seed,
@@ -100,15 +86,6 @@ namespace kr::mapgen::detail {
     [[nodiscard]] inline std::int32_t length(std::int32_t dx, std::int32_t dy) {
         return static_cast<std::int32_t>(
             core::isqrt(static_cast<std::uint64_t>(std::int64_t{dx} * dx + std::int64_t{dy} * dy)));
-    }
-
-    // Distance along the path to each of its points, in sub-units.
-    [[nodiscard]] inline std::vector<std::int32_t> arcs(const std::vector<Point>& path) {
-        std::vector<std::int32_t> result{0};
-        for (std::size_t i = 1; i < path.size(); ++i) {
-            result.push_back(result.back() + length(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y));
-        }
-        return result;
     }
 
     // Cheapest costs over a square grid with 8 neighbours. `cost` holds a value of 0 or more at every seed
@@ -216,33 +193,10 @@ namespace kr::mapgen::detail {
         std::vector<std::size_t> wornEnds;
     };
 
-    // What the sketch asks of the passes at vertex `vertex` of its grid. The relief's scale of local rise
-    // and fall, per cent; what is added to the dirt field and to the wood density, of 0..255; and the
-    // share of the usual stray trees, per cent.
-    [[nodiscard]] std::int32_t reliefScale(const mapgen::Sketch& sketch, std::size_t vertex);
-    [[nodiscard]] std::int32_t dirtBias(const mapgen::Sketch& sketch, std::size_t vertex);
-    [[nodiscard]] std::int32_t woodBias(const mapgen::Sketch& sketch, std::size_t vertex);
-    [[nodiscard]] std::int32_t strayPercent(const mapgen::Sketch& sketch, std::size_t vertex);
+    struct Layout;
 
-    // Closes the area of the sketch's main feature in the barrier mask, outside what is kept open.
-    void stampElement(const mapgen::Sketch& sketch, Masks& masks);
-
-    // Home centres, round the sketch's main feature, by player. False when the homes of this candidate
-    // stand too close, one is open to enemies all round or stands alone among them; `spacing` is then the
-    // nearest distance between two homes, held below the least allowed. The plan has its homes only.
-    bool layoutHomes(const Context& context, Plan& plan, std::int32_t& spacing);
-    void partition(const Context& context, Plan& plan);
-    // The long rivers and ridges over the plan's borders, whose paths and relations must be final.
-    [[nodiscard]] std::vector<Chain> chooseChains(const Context& context, const Plan& plan);
-    // Chains, closed stretches, openings and materials of the borders.
-    void closeBorders(const Context& context, Plan& plan);
-    // The barrier mask, and the keep-open mask of openings and home cores.
-    void rasterise(const Context& context, Plan& plan, Masks& masks);
-    // Finds for every river opening a place along its river where a bridge along a row or a column fits,
-    // narrowing the water there if none does, and a strip of bare land where not even that works. Cuts
-    // the crossing into the barrier mask and moves the opening onto it, possibly to another border of the
-    // same river. The water mask must be final but for this.
-    void layCrossings(const Context& context, Plan& plan, Masks& masks);
+    // Dries every water body of fewer than three vertices.
+    void drainSpecks(VertexMask& barrier);
     // Gives every vertex of water one surface of soft swells over a calmed level, the same for rivers,
     // lakes and seas. Moves no dry vertex. Goes before the crossings are paved, which level the water
     // round a bridge.
@@ -252,12 +206,12 @@ namespace kr::mapgen::detail {
     void settleShores(const Context& context, const Masks& masks, Content& content);
     // The ground and tiles of the river crossings: a bridge with its paved ends, or a level causeway,
     // each with a worn track.
-    void paveCrossings(const Context& context, const Plan& plan, Content& content);
+    void paveCrossings(const Context& context, const Layout& layout, Content& content);
     // Per vertex near a river, 1 + the quarter turn that makes water drift down its course; 0 elsewhere.
-    [[nodiscard]] VertexMask flowTurns(const Context& context, const Plan& plan);
+    [[nodiscard]] VertexMask flowTurns(const Context& context, const Layout& layout);
     // Fills `content` with grass on the base ground: landforms, valleys along the water barriers, slopes
     // up to the rock barriers and level ground round every start.
-    void buildRelief(const Context& context, const Plan& plan, const Masks& masks, Content& content);
+    void buildRelief(const Context& context, const Layout& layout, const Masks& masks, Content& content);
     // Evens out the ground under the surfaces until neighbouring vertices, diagonal ones too, differ by
     // at most the numbers' step, leaving the pinned vertices where they are.
     void limitSlopes(const Context& context, Content& content);
@@ -279,10 +233,8 @@ namespace kr::mapgen::detail {
     // ground under it, its outermost vertices left on that ground. Takes the final vertex kinds.
     void raiseStone(const Context& context, const Masks& masks, Content& content);
     // Relief, barrier terrain, start cores and every player's deposits.
-    void buildHomes(const Context& context, const Plan& plan, Masks& masks, Content& content);
-    // A way from every region's seed to each of its openings, round the deposits; widens the keep-open mask.
-    void routeWays(const Context& context, Plan& plan, Masks& masks);
-    void buildGround(const Context& context, const Plan& plan, const Masks& masks, Content& content);
+    void buildHomes(const Context& context, const Layout& layout, Masks& masks, Content& content);
+    void buildGround(const Context& context, const Layout& layout, const Masks& masks, Content& content);
     // Reshapes the vertex kinds until no tile holds three, save soft ground where two mountains of
     // different rock meet, or two the tile set has no transition between, and no legal mine place is left
     // without ore, then settles the mountain heights on those final kinds. Deposits stay where they are;
@@ -296,20 +248,21 @@ namespace kr::mapgen::detail {
     // ground lies on the ground, and a ridge or massif rises from where the whole rock begins, across the
     // seam between the two as well.
     void settleMountains(const Context& context, const Masks& masks, Content& content);
-    void buildGroves(const Context& context, const Plan& plan, const Masks& masks, Content& content);
+    void buildGroves(const Context& context, const Layout& layout, const Masks& masks, Content& content);
 
     // Thins single trees out past the woods and strews small objects on the finished tiles. Only what may
     // be built over goes on town ground, and nothing that stops a step on a way or a deposit. Returns the
     // small objects per thousand land tiles.
-    std::int32_t placeScenery(const Context& context, const Plan& plan, const Masks& masks, Content& content);
+    std::int32_t placeScenery(const Context& context, const Layout& layout, const Masks& masks,
+                              Content& content);
 
     // The base a tile with its own look gives the simulation; sim::kTileBaseNone without one.
     [[nodiscard]] std::uint8_t tileBaseOf(const content::ImportData& import, const data::TileLook& look);
     [[nodiscard]] sim::Terrain toTerrain(const Context& context, const Content& content);
     // The unmet conditions of play; also fills the report's shares.
-    [[nodiscard]] std::vector<std::string> accept(const Context& context, const Plan& plan,
+    [[nodiscard]] std::vector<std::string> accept(const Context& context, const Layout& layout,
                                                   const Content& content, Report& report);
-    [[nodiscard]] content::MapDocument toDocument(const Context& context, const Plan& plan,
+    [[nodiscard]] content::MapDocument toDocument(const Context& context, const Layout& layout,
                                                   const Content& content);
 
 }

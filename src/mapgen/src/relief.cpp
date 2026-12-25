@@ -1,3 +1,4 @@
+#include "town_layout.hpp"
 #include "work.hpp"
 
 #include <kr/core/isqrt.hpp>
@@ -24,6 +25,7 @@ namespace kr::mapgen::detail {
         constexpr std::int32_t kHighestHome = 50;
         // Tenths of a vertex past a start core over which the calm of a town passes into the country.
         constexpr std::int32_t kTownCalm = 300;
+        constexpr std::int32_t kOpenCountry = 80; // percent of the numbers' rise and fall on open ground
 
         // Breadth in vertices of a fold of the ground and of a swell under the folds.
         constexpr std::int32_t kFoldWidth = 3;
@@ -204,11 +206,10 @@ namespace kr::mapgen::detail {
 
     }
 
-    void buildRelief(const Context& context, const Plan& plan, const Masks& masks, Content& content) {
+    void buildRelief(const Context& context, const Layout& layout, const Masks& masks, Content& content) {
         const std::int32_t side = context.side();
         const ReliefNumbers& numbers = context.numbers.relief;
         const core::ValueNoise broad = context.noise(Pass::Relief, 0, 40);
-        const core::ValueNoise hills = context.noise(Pass::Relief, 1, 13);
         const core::ValueNoise bumps = context.noise(Pass::Relief, 2, 4);
         const core::ValueNoise reaches = context.noise(Pass::Relief, 4, 15);
         const core::ValueNoise strengths = context.noise(Pass::Relief, 5, 23);
@@ -232,7 +233,7 @@ namespace kr::mapgen::detail {
         // Per mille of a town's calm at (x, y).
         const auto townCalm = [&](std::int32_t x, std::int32_t y) {
             std::int32_t nearest = core * 10 + 2 * kTownCalm;
-            for (const Point& home : plan.homes) {
+            for (const Point& home : layout.homes) {
                 const std::int32_t dx = x - home.x / kSub;
                 const std::int32_t dy = y - home.y / kSub;
                 nearest = std::min(nearest, static_cast<std::int32_t>(core::isqrt(
@@ -241,35 +242,19 @@ namespace kr::mapgen::detail {
             const std::int32_t outline = nearest + signedSample(rim, x, y) * 90 / 128;
             return ease(core * 10 + kTownCalm - outline, kTownCalm);
         };
-        // Tenths of a vertex from the rim of the main feature, inwards.
-        const mapgen::Element& element = plan.sketch.element;
-        std::vector<std::int32_t> depth(element.area.size(), kUnreached);
-        for (std::size_t i = 0; i < depth.size(); ++i) {
-            if (element.area[i] == 0) {
-                depth[i] = 0;
-            }
-        }
-        flood(
-            side, depth,
-            [](std::int32_t, std::int32_t, std::int32_t dx, std::int32_t dy) {
-                return dx == 0 || dy == 0 ? 10 : 14;
-            },
-            [](std::int32_t, std::int32_t) {});
-
         std::vector<std::int32_t> level(vertices, 0);
         for (std::int32_t y = 0; y < side; ++y) {
             for (std::int32_t x = 0; x < side; ++x) {
                 const std::size_t i = cell(side, x, y);
                 const std::int32_t valley = slopeAt(water[i], numbers.valleyReach, reaches, strengths, x, y);
                 const std::int32_t foot = slopeAt(rock[i], numbers.footReach, strengths, reaches, x, y);
-                // Wide calm meadows, rolling country where the sketch wants it, the roughest ground on the
+                // Rolling country, the roughest ground on the
                 // slopes beside water and rock, and a calm valley floor. Calm is never flat: dry ground
                 // keeps a least strength, so that meadows and towns still swell softly, while water lies
                 // still.
-                const std::int32_t wild = reliefScale(plan.sketch, i);
                 const std::int32_t beside = std::min(std::max(valley, foot), 1000);
                 const std::int32_t shoulder = beside * (1000 - beside) / 250;
-                const std::int32_t rolling = (wild + shoulder * 90 / 1000) *
+                const std::int32_t rolling = (kOpenCountry + shoulder * 90 / 1000) *
                                              (1000 - std::min(valley, 1000) / 2) / 1000 *
                                              (1000 - townCalm(x, y) * 7 / 10) / 1000;
                 const std::int32_t calm =
@@ -293,21 +278,11 @@ namespace kr::mapgen::detail {
                 level[i] = held(kBaseHeight + signedSample(broad, x, y) * numbers.broad / 128 +
                                 local * strength / 100 + rough - valley * numbers.valleyDepth / 1000 +
                                 foot * numbers.footRise / 1000);
-                if (!element.area.empty() && element.area[i] != 0) {
-                    // A great water lies level, and a great mountain climbs from its rim towards its heart.
-                    // Peaks and saddles grow with the depth too: on an even dome the broken surface of
-                    // the rock reads as one repeated pattern.
-                    const std::int32_t inward = std::min(depth[i], 120);
-                    level[i] = element.material == Material::Water
-                                   ? held(kBaseHeight - numbers.valleyDepth)
-                                   : held(level[i] + inward / 8 +
-                                          signedSample(hills, x, y) * inward * 24 / (120 * 128));
-                }
             }
         }
 
         const std::int32_t farthest = core + numbers.homeBlend * 3 / 2 + 4;
-        for (const Point& home : plan.homes) {
+        for (const Point& home : layout.homes) {
             const std::int32_t hx = home.x / kSub;
             const std::int32_t hy = home.y / kSub;
             const std::int32_t x0 = std::max(hx - farthest, 0);
