@@ -161,8 +161,27 @@ namespace kr::mapdoc {
                     sim::passabilityBit(sim::Passability::Walk)) != 0;
         }
 
+        // Whether a picked object is strewn on `pos`: walkable ground, or ground it is part of the mix of,
+        // which lets water plants onto water.
+        bool groundSuitsPicked(const Stroke& stroke, const sim::World& display, const ScatterBrush& brush,
+                               sim::TilePos pos) {
+            const sim::Terrain& terrain = stroke.data().map.terrain;
+            if (brush.mixed != nullptr) {
+                const auto kind = static_cast<std::uint8_t>(terrain.kindAt(pos.x, pos.y));
+                const std::vector<std::uint8_t>& mix = brush.mixed->byKind[kind];
+                if (std::ranges::find(mix, *brush.object) != mix.end()) {
+                    return true;
+                }
+            }
+            const sim::TileSurroundings surroundings =
+                sim::tileSurroundings(terrain, pos.x, pos.y, sim::HeightScale::Terrain);
+            return (sim::computePassability(surroundings, display.passabilityRules()) &
+                    sim::passabilityBit(sim::Passability::Walk)) != 0;
+        }
+
+        // `single`: the brush is one tile wide, so what was picked goes there whatever the density.
         void paintTile(Stroke& stroke, const sim::World& display, const ScatterBrush& brush, sim::TilePos pos,
-                       bool erase) {
+                       bool erase, bool single) {
             if (erase) {
                 setObject(stroke, pos, sim::Terrain::kNoObject);
                 return;
@@ -170,23 +189,29 @@ namespace kr::mapdoc {
             const sim::Terrain& terrain = stroke.data().map.terrain;
             core::RandomStream random(
                 {.seed = brush.seed, .subject = static_cast<std::uint32_t>(terrain.tileIndex(pos.x, pos.y))});
-            if (random.below(100) >= brush.densityPercent || !bare(stroke, display, pos)) {
+            const bool certain = single && brush.object;
+            if ((random.below(100) >= brush.densityPercent && !certain) || !bare(stroke, display, pos)) {
                 return;
             }
-            std::span<const std::uint8_t> objects = brush.objects;
-            if (brush.mixed != nullptr) {
-                objects = brush.mixed->byKind[static_cast<std::uint8_t>(terrain.kindAt(pos.x, pos.y))];
-            } else if (!groundSuits(stroke, display, brush, pos)) {
-                return;
+            std::uint8_t object = sim::Terrain::kNoObject;
+            if (brush.object) {
+                if (certain || groundSuitsPicked(stroke, display, brush, pos)) {
+                    object = *brush.object;
+                }
+            } else if (brush.mixed != nullptr) {
+                object = drawObject(
+                    stroke, brush.mixed->byKind[static_cast<std::uint8_t>(terrain.kindAt(pos.x, pos.y))],
+                    random);
+            } else if (groundSuits(stroke, display, brush, pos)) {
+                object = drawObject(stroke, brush.objects, random);
             }
-            const std::uint8_t object = drawObject(stroke, objects, random);
             if (object != sim::Terrain::kNoObject && mayStand(stroke, display, pos, object)) {
                 setObject(stroke, pos, object);
             }
         }
 
         void paintTile(Stroke& stroke, const sim::World& display, const TreeBrush& brush, sim::TilePos pos,
-                       bool erase) {
+                       bool erase, bool single) {
             const sim::Terrain& terrain = stroke.data().map.terrain;
             if (erase) {
                 const sim::TreeRules& trees = stroke.rules().sim.treeRules;
@@ -198,7 +223,7 @@ namespace kr::mapdoc {
             }
             core::RandomStream random(
                 {.seed = brush.seed, .subject = static_cast<std::uint32_t>(terrain.tileIndex(pos.x, pos.y))});
-            if (random.below(100) >= brush.densityPercent) {
+            if (random.below(100) >= brush.densityPercent && !(single && brush.sapling)) {
                 return;
             }
             const std::uint8_t object = treeFor(stroke, display, pos, brush.stage, brush.sapling, random);
@@ -208,7 +233,7 @@ namespace kr::mapdoc {
         }
 
         void paintTile(Stroke& stroke, const sim::World& display, const ObjectBrush& brush, sim::TilePos pos,
-                       bool erase) {
+                       bool erase, bool /*single*/) {
             const std::uint8_t object = erase ? sim::Terrain::kNoObject : brush.object;
             if (object != sim::Terrain::kNoObject &&
                 (!display.houseAt(pos).empty() || !mayStand(stroke, display, pos, object))) {
@@ -274,7 +299,7 @@ namespace kr::mapdoc {
                     for (const sim::TilePos pos : tiles) {
                         // A field's object belongs to its growth stage.
                         if (!display.fieldAt(pos)) {
-                            paintTile(stroke, display, which, pos, erase);
+                            paintTile(stroke, display, which, pos, erase, area.size <= 1);
                         }
                     }
                 }

@@ -179,6 +179,21 @@ namespace kr::game {
             }
         }
 
+        bool mountainsHidden(const EditorSession& session) {
+            return session.view != nullptr && session.view->options().hideMountains;
+        }
+
+        // Tells the editor when one of `vertices` is a mountain's. To be asked before the sample paints,
+        // which may take the mountain away.
+        void noteMountains(EditorSession& session, const std::vector<sim::TilePos>& vertices) {
+            const sim::Terrain& terrain = session.document.data().map.terrain;
+            if (std::ranges::any_of(vertices, [&](sim::TilePos at) {
+                    return mapdoc::isMountainKind(terrain.kindAt(at.x, at.y));
+                })) {
+                session.reachedMountain = true;
+            }
+        }
+
     }
 
     sim::TilePos KindTool::centreOf(const EditorSession& session, sim::TilePos tile) const noexcept {
@@ -217,7 +232,13 @@ namespace kr::game {
             m_lastSample.reset();
             m_lastOnVertex = onVertex();
         }
+        // A mask of another ground keeps the brush off every mountain.
+        const bool mayReach = mountainsHidden(session) && (!m_mask || mapdoc::isMountainKind(*m_mask));
         forEachOnLine(m_lastSample, to, [&](sim::TilePos centre) {
+            if (mayReach) {
+                noteMountains(session, mapdoc::brushVertices(session.document.data().map.terrain.view(),
+                                                             m_area, centre));
+            }
             mapdoc::paint(session.document.openStroke(), session.display.world(), brush, m_area, centre,
                           elapsedMs, false);
         });
@@ -307,6 +328,10 @@ namespace kr::game {
 
     void HeightTool::drag(EditorSession& session, sim::TilePos, std::int32_t elapsedMs) {
         if (m_painting) {
+            if (mountainsHidden(session)) {
+                noteMountains(session, mapdoc::brushHeightVertices(session.document.data().map.terrain.view(),
+                                                                   m_area, session.vertex));
+            }
             mapdoc::paint(session.document.openStroke(), session.display.world(), mapdoc::Brush{m_brush},
                           m_area, session.vertex, elapsedMs, erasing());
         }
@@ -410,12 +435,12 @@ namespace kr::game {
                                      .replace = m_replace,
                                      .sapling = species()};
         }
-        if (m_picked) {
-            return mapdoc::ObjectBrush{.object = *m_picked};
-        }
         mapdoc::ScatterBrush scatter{
             .densityPercent = densityPercent(), .seed = m_strokeSeed, .replace = m_replace};
-        if (m_category == kMixedCategory) {
+        if (m_picked) {
+            scatter.object = m_picked;
+            scatter.mixed = &m_groups;
+        } else if (m_category == kMixedCategory) {
             scatter.mixed = &m_groups;
         } else {
             const data::ObjectGroup& group = m_groups.groups[static_cast<std::size_t>(m_category - 2)];
@@ -442,6 +467,10 @@ namespace kr::game {
             }
             return;
         }
+        pickListed(object);
+    }
+
+    void ObjectTool::pickListed(std::uint8_t object) noexcept {
         for (int category = kMixedCategory; category < kObjectCategories; ++category) {
             const std::vector<std::uint8_t>& list = objects(category);
             const auto found = std::ranges::find(list, object);
@@ -477,12 +506,8 @@ namespace kr::game {
             m_lastOnVertex = onVertex();
         }
         const mapdoc::Brush painted = brush();
-        mapdoc::BrushArea area = m_area;
-        if (stamping()) {
-            area.size = 0;
-        }
         forEachOnLine(m_lastSample, to, [&](sim::TilePos centre) {
-            mapdoc::paint(session.document.openStroke(), session.display.world(), painted, area, centre,
+            mapdoc::paint(session.document.openStroke(), session.display.world(), painted, m_area, centre,
                           elapsedMs, m_erase);
         });
         m_lastSample = to;
@@ -491,12 +516,7 @@ namespace kr::game {
     void ObjectTool::drawCursor(const EditorSession& session, render::TerrainRenderer&,
                                 const render::TerrainCamera&, render::Viewport, sim::TilePos tile,
                                 render::MapDrawList& overlay) const {
-        const sim::TerrainView terrain = session.display.world().terrainView();
-        if (stamping()) {
-            addBrushOutline(overlay, terrain, mapdoc::Shape::Square, tileCentre(tile), kHalfTile);
-            return;
-        }
-        addBrushOutline(overlay, terrain, m_area.shape,
+        addBrushOutline(overlay, session.display.world().terrainView(), m_area.shape,
                         onVertex() ? vertexPoint(session.vertex) : tileCentre(tile),
                         std::max(m_area.size, 1) * kHalfTile);
     }
@@ -525,6 +545,9 @@ namespace kr::game {
         const std::vector<std::uint8_t>& species = m_objects.objects(kTreeCategory);
         if (show.species && std::ranges::find(species, *show.species) != species.end()) {
             m_objects.togglePicked(*show.species);
+        }
+        if (show.object) {
+            m_objects.pickListed(*show.object);
         }
     }
 

@@ -89,6 +89,8 @@ namespace kr::game {
         void followViewOptions();
         // Shows again the hidden parts that a press of `button` with `tool` on `tile` is about to edit.
         void showEdited(const MapTool& tool, platform::MouseButton button, sim::TilePos tile);
+        // Shows the hidden mountains once a sample of the tool has reached one.
+        void showReached();
         // Hands the whole map, as it is shown, to the renderer.
         void uploadShown();
         // Shows the map at its new size, everything on it `moved` tiles from where it was.

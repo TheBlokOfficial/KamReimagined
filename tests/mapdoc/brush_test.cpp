@@ -227,6 +227,41 @@ TEST_CASE("A picked species stands alone, also on ground it does not suit", "[ma
     CHECK(planted > 0);
 }
 
+TEST_CASE("A picked object strews by tile and seed, and one tile always takes what was picked", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    constexpr std::uint8_t bush = 210;
+    constexpr std::uint8_t sapling = 149;
+    const Brush strewn = ScatterBrush{.densityPercent = 35, .seed = 5, .object = bush};
+    const Painted once = paintTwice(strewn);
+    CHECK(once.repeated == once.first);
+    CHECK(paintTwice(strewn).first == once.first);
+    const auto placed = std::ranges::count(once.first, bush);
+    CHECK(placed > std::ssize(once.first) / 10);
+    CHECK(placed < std::ssize(once.first) / 2);
+
+    const sim::TreeRules& trees = testing::gameData().sim.treeRules;
+    for (const std::int32_t size : {0, 1}) {
+        for (std::uint32_t seed = 1; seed <= 4; ++seed) {
+            INFO("size " << size << ", seed " << seed);
+            EditorDocument document(testing::furnishedMap(), testing::rules());
+            DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+            Stroke& stroke = document.beginStroke();
+            const BrushArea area{.size = size};
+            paint(stroke, display.world(), ScatterBrush{.densityPercent = 0, .seed = seed, .object = bush},
+                  area, {26, 26}, 16, false);
+            paint(stroke, display.world(), TreeBrush{.densityPercent = 0, .seed = seed, .sapling = sapling},
+                  area, {10, 26}, 16, false);
+            display.mirror(document.data(), stroke.takeChange());
+            document.endStroke();
+            const sim::Terrain& terrain = document.data().map.terrain;
+            CHECK(terrain.objectAt(26, 26) == bush);
+            CHECK(terrain.objectAt(10, 26) == treeStageObject(trees, sapling, TreeStage::Full));
+        }
+    }
+}
+
 TEST_CASE("A cancelled stroke gives the document its objects back", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");

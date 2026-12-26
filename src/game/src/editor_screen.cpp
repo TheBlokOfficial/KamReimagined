@@ -110,6 +110,7 @@ namespace kr::game {
         tool->press(*m_session, *m_pinnedTile, platform::MouseButton::Left);
         tool->drag(*m_session, *m_pinnedTile, kShowStrokeMs);
         endStroke();
+        showReached();
     }
 
     EditorScreen::~EditorScreen() {
@@ -127,6 +128,15 @@ namespace kr::game {
                 m_column->showMountains();
             }
         }
+        followViewOptions();
+    }
+
+    void EditorScreen::showReached() {
+        if (!m_session->reachedMountain) {
+            return;
+        }
+        m_session->reachedMountain = false;
+        m_column->showMountains();
         followViewOptions();
     }
 
@@ -627,6 +637,8 @@ namespace kr::game {
         if (m_strokeTool != nullptr) {
             applyChange(m_document->openStroke().takeChange());
         }
+        // After the change is mirrored: showing the mountains uploads the whole map anew.
+        showReached();
         if (step.release) {
             endStroke();
         }
