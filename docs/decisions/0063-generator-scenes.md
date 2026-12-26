@@ -1,6 +1,6 @@
 # ADR-0063: Starting deposits are planned as scenes with the landscape
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0064](0064-generator-elements.md)
 - **Date:** 2026-12-23
 - **Decided by:** user (see [contract](../../.claude/heliotrop/contract.md), section User decisions)
 

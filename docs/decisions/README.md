@@ -19,7 +19,7 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | Wydania, pochodzenie zasobów, tryb gracza i dewelopera | [0033](0033-releases-and-asset-provenance.md) |
 | Mapa drogowa do 1.0 (fazy 6–13) | [0034](0034-roadmap-to-1-0.md), [0050](0050-core-phase-and-generator-before-ai.md), [0051](0051-screen-contract-and-match-launcher.md), [0052](0052-terrain-state.md) |
 | Pętla meczu i multiplayer (fazy 7–8) | [0041](0041-match-loop-and-multiplayer.md), [0044](0044-match-outcome-only-from-sim.md), [0045](0045-lan-beacon.md), [0047](0047-match-reconnect.md), [0048](0048-mp-save-and-lobby-return.md), [0049](0049-match-chat.md) |
-| Edytor map, format map i gizmo (faza 10) | [0055](0055-own-map-format.md), [0056](0056-gizmo-module.md), [0057](0057-mapdoc-module.md), [0058](0058-ground-under-every-mountain.md), [0059](0059-mining-reveals-the-ground.md), [0060](0060-editor-layers.md), [0061](0061-map-generator.md), [0062](0062-generator-composition-sketch.md), [0063](0063-generator-scenes.md) |
+| Edytor map, format map i gizmo (faza 10) | [0055](0055-own-map-format.md), [0056](0056-gizmo-module.md), [0057](0057-mapdoc-module.md), [0058](0058-ground-under-every-mountain.md), [0059](0059-mining-reveals-the-ground.md), [0060](0060-editor-layers.md), [0061](0061-map-generator.md), [0062](0062-generator-composition-sketch.md), [0063](0063-generator-scenes.md), [0064](0064-generator-elements.md) |
 | Paczki zasobów i pochodzenie (A1) | [0035](0035-runtime-packs-and-provenance-manifest.md) |
 | Numeracja wersji do 1.0 | [0036](0036-version-numbering-to-1-0.md) |
 
@@ -87,6 +87,7 @@ Rejestr decyzji architektonicznych (ADR). Każda decyzja to jeden plik: nowy ADR
 | [0058](0058-ground-under-every-mountain.md) | Grunt pod każdą górą, nie tylko pod kamieniem i węglem (zmienia 0055) | Accepted (2026-12-22) |
 | [0059](0059-mining-reveals-the-ground.md) | Wydobycie odsłania grunt spod złoża: osiadanie góry kamienia, grunt po węglu, miejsce kopalni obok węgla | Accepted (2026-12-22) |
 | [0060](0060-editor-layers.md) | Warstwy w edytorze map: stos krajobrazu w pliku `.kredit`, gra czyta mapę jak dotąd | Accepted (2026-12-23) |
-| [0061](0061-map-generator.md) | Generator map, pierwsza wersja: najpierw plan regionów z barierami, moduł `mapgen`, podzakładka terenu | Accepted (2026-12-23) |
-| [0062](0062-generator-composition-sketch.md) | Szkic kompozycji przed planem generatora: rozrzucone miejsca z grafem sąsiedztwa, najpierw duży element, bez rozpoznawalnej siatki | Accepted (2026-12-23) |
-| [0063](0063-generator-scenes.md) | Sceny generatora: złoża startowe planowane razem z krajobrazem przed terenem, węgiel wstęgą na ziemi przy kopalniach, ta sama ilość w każdym domu | Accepted (2026-12-23) |
+| [0061](0061-map-generator.md) | Generator map, pierwsza wersja: najpierw plan regionów z barierami, moduł `mapgen`, podzakładka terenu | Superseded by 0064 (2026-12-26) |
+| [0062](0062-generator-composition-sketch.md) | Szkic kompozycji przed planem generatora: rozrzucone miejsca z grafem sąsiedztwa, najpierw duży element, bez rozpoznawalnej siatki | Superseded by 0064 (2026-12-26) |
+| [0063](0063-generator-scenes.md) | Sceny generatora: złoża startowe planowane razem z krajobrazem przed terenem, węgiel wstęgą na ziemi przy kopalniach, ta sama ilość w każdym domu | Superseded by 0064 (2026-12-26) |
+| [0064](0064-generator-elements.md) | Generator z osobnych elementów wywoływanych po kolei, zaczynając od łąki; równa ilość spokojnego gruntu dla każdego gracza | Accepted (2026-12-26) |

@@ -36,9 +36,9 @@ zgodzie.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 11.8 | Generator | Cienka konstrukcja z łąką jako pierwszym elementem i stroną „jak dodać element”: projekt, recenzja, zgoda właściciela, kod ([notatka](handoff.md)) | ? | | | |
-| 11.9 | Edytor | Okienko „Warstwy” z ukrywaniem gór i obiektów oraz przełącznik „Płaski teren” w nakładkach; tylko podgląd, zakres uzgodniony ([notatka](handoff.md)), może iść równolegle z 11.8 | ? | | | |
-| 11.11 | Edytor | Pędzel drzew: wybór gatunku z siatki obrazków (domyślnie dobór do gruntu) i widoczny rząd gęstości (właściciel, 26.12); przyda się przy lasku | 1200/250 | w toku | | |
+| 11.8 | Generator | Rzeźba łąki, równa ilość spokojnego gruntu dla każdego gracza, polecenie do zdjęć i strona „jak dodać element”; potem nierówności i trawa w kępach ([projekt](design/generator-structure.md)) | 900/450 | w toku | | |
+| 11.9 | Edytor | Okienko „Warstwy” z ukrywaniem gór i obiektów; tylko podgląd, mapa się nie zmienia | 1500/350 | w toku | | |
+| 11.10 | Generator | Lasek: kępy drzew z gęstym środkiem i nieregularnym brzegiem; po nim skała z kamieniem | ? | | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
 [ADR-0054](decisions/0054-scope-of-1-0.md).

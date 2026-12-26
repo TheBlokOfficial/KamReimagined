@@ -1,6 +1,6 @@
 # ADR-0061: The map generator, first version
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0064](0064-generator-elements.md)
 - **Date:** 2026-12-23
 - **Decided by:** user (direction) and orchestrator (see [contract](../../.claude/heliotrop/contract.md), section User decisions)
 

@@ -1,8 +1,7 @@
 # Generator structure: elements in a row, the meadow first
 
-Proposal of 2026-12-26, changed after its [review](reviews/generator-structure-review.md); not decided until the owner
-chooses. What binds it is in [direction.md](../direction.md): separate elements, one short page "how to add an element"
-beside the code, the order meadow, grove, rock, and the meadow shape of the third sample.
+Chosen by the owner on 2026-12-26 ([ADR-0064](../decisions/0064-generator-elements.md)), after its
+[review](reviews/generator-structure-review.md). The owner's decisions behind it are in [direction.md](../direction.md).
 
 ## Problem
 
@@ -39,7 +38,7 @@ no draw of another. The *result* of a later element may still change, because it
 scores, a shared library of shapes. Separate elements will not by themselves give a map a main idea; whether a layout plan is needed is
 asked again after the rock.
 
-**Numbers.** Section `meadow` in `assets_src/mapgen/generator.json`, in whole hundredths, starting with few: two radii, the
+**Numbers.** Section `meadow` in `assets_src/mapgen/generator.json`, in whole hundredths, starting with few: the calm tiles per player, the width of the growth, the
 strength of swells, folds and roughness, and the patch contrast. Numbers that define a shape stay in the code.
 
 **Arithmetic.** `double` with only `+ - * /` and `sqrt`, rounded once when heights are written. The map reaches other
@@ -59,16 +58,22 @@ change, how to check it, traps met. No ideas and no history.
 The recipe of the third sample, `screenshots/generator/relief-background-3/`:
 
 1. broad swells, folds of widely spread size, vertex roughness;
-2. calm round every start instead of round the middle: calm radius 14 tiles, full strength from 40. The distance is bent by noise in
-   proportion to itself, so that the ground at the start itself is always calm. The sample's 62 would never be reached between
-   neighbours on an 8-player map, whose starts are 67 tiles apart;
+2. calm ground as an equal amount for every player, in any shape (the owner, 2026-12-26). It spreads from the start like spilt
+   paint: tile by tile over the cheapest way, where a smooth noise makes some directions dear, for all players in turn, until
+   each has the same number of tiles. It goes round what it may not enter: another player's calm ground and the map's edge. The
+   relief is calm on it and grows to full strength over the next 25 tiles or so. First amount to look at: 1200 tiles a player (the
+   sample's calm middle had about 1800, the smallest map gives 3500 a player in all);
 3. a patch field that multiplies folds and roughness, with its contrast raised from the sample's 0.65-1.4 to about 0.35-1.8 as the owner
-   asked, fading out towards the starts;
+   asked, fading out towards calm ground;
 4. a limit on the step between neighbours;
-5. aggressive oddities, never within 25 tiles of a start;
+5. aggressive oddities only where the relief has grown to 0.4 or more, so never on calm ground;
 6. small oddities everywhere, each made shallower until no tile stops passing the house rule;
 7. grass pictures in patches: a noise field says where picture variants are allowed and the tile's style keeps the rest plain,
    so pebbles and flowers lie in clumps.
+
+**When rock comes.** A mountain beside the storehouse must not eat a player's share of calm ground, so the places of rock must be
+known before the calm ground spreads, which then goes round them. How the rock says where it will stand is designed with the
+rock; the calm ground is therefore a function of its own that takes the tiles it may not enter.
 
 ## Slices
 
@@ -78,8 +83,8 @@ The recipe of the third sample, `screenshots/generator/relief-background-3/`:
 | 2 | Oddities and grass patches (5-7), tuning against pictures with the owner | ~250 |
 
 The critical tests: equal settings give equal maps (exists, with fewer player counts so that it stays quick); for 2, 8 and 12
-players every tile within 12 of a start passes the house rule, and no aggressive oddity lies within 25; with the grove, switching it off
-leaves every height unchanged.
+players every player has the same number of calm tiles, in one piece that holds the start, and each passes the house rule; with the
+grove, switching it off leaves every height unchanged.
 
 The ADR that records the choice supersedes ADR-0061, 0062 and 0063: 0061 still demands a plan first and no floating point.
 
