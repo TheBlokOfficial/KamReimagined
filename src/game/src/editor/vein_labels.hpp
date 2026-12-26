@@ -25,7 +25,7 @@ namespace kr::game {
         // as `terrain`, that of `shown`, is there.
         void draw(GameUi& ui, const sim::World& shown, const sim::TerrainView& terrain,
                   std::uint64_t revision, const render::TerrainCamera& camera, const MapRect& map,
-                  int uiScale, render::Viewport framebuffer);
+                  int uiScale, render::Viewport framebuffer, bool mountainsShown);
 
     private:
         struct Label {

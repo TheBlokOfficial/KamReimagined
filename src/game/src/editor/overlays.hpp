@@ -13,18 +13,18 @@
 
 namespace kr::game {
 
-    // The layers over the edited map: the Layers button of the foot with the number of layers on, the
+    // The overlays on the edited map: the Overlays button of the foot with the number of layers on, the
     // box over the top right of the map that switches them, L and G, and what the enabled layers draw. Which
     // are on and whether the box is open are kept in the player's settings, except the flat terrain switch,
     // which the box also holds and which starts off. Needs a current GL context for its whole lifetime.
-    class Layers {
+    class Overlays {
     public:
         static constexpr int kBoxWidth = 170;
         static constexpr int kBoxMargin = 8;
 
         // Makes the button under `strip`, inside `button`, and the box as a root of `tree`, so it is made
         // after whatever it must draw over. The settings of `context` must outlive this.
-        Layers(ui::UiTree& tree, ui::ControlId strip, ui::Box button, const EditorContext& context);
+        Overlays(ui::UiTree& tree, ui::ControlId strip, ui::Box button, const EditorContext& context);
 
         // The box, hidden or shown: while the pointer is over it the map does not get it.
         [[nodiscard]] ui::ControlId box() const noexcept { return m_box; }

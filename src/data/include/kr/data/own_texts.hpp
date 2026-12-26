@@ -179,6 +179,11 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorGenFlawed = kOwnTextBase + 460;
     inline constexpr std::uint32_t kTextEditorGenNone = kOwnTextBase + 461;
 
+    inline constexpr std::uint32_t kTextEditorViewLayers = kOwnTextBase + 491;
+    inline constexpr std::uint32_t kTextEditorGround = kOwnTextBase + 492;
+    inline constexpr std::uint32_t kTextEditorMountains = kOwnTextBase + 493;
+    inline constexpr std::uint32_t kTextEditorObjects = kOwnTextBase + 494;
+
     inline constexpr std::uint32_t kTextEditorMissionLost = kOwnTextBase + 420;
     // The ground uncovered for a player from the start: the button's hint.
     inline constexpr std::uint32_t kTextEditorRevealedArea = kOwnTextBase + 390;

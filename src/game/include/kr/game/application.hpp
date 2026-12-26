@@ -55,6 +55,9 @@ namespace kr::game {
         };
         std::optional<Page> page;
         bool flat = false;                // the flat terrain switch of the overlays box is on
+        bool hideMountains = false;       // mountains are unticked in the Layers box
+        bool hideObjects = false;         // map objects are unticked in the Layers box
+        bool viewLayers = false;          // the Layers box is open
         std::optional<std::uint8_t> kind; // number of a ground kind the Painting page offers
         // A tree species picked on the Objects page, by its young tree's object; other numbers pick none.
         std::optional<std::uint8_t> species;

@@ -61,7 +61,7 @@ namespace kr::game {
 
     void VeinLabels::draw(GameUi& ui, const sim::World& shown, const sim::TerrainView& terrain,
                           std::uint64_t revision, const render::TerrainCamera& camera, const MapRect& map,
-                          int uiScale, render::Viewport framebuffer) {
+                          int uiScale, render::Viewport framebuffer, bool mountainsShown) {
         const Key key{revision, terrain.width, terrain.height};
         if (m_counted != key) {
             count(shown);
@@ -90,6 +90,9 @@ namespace kr::game {
             ui::Control& root = m_tree.control(m_labels[i].root);
             root.visible = x >= 0.0F && y >= 0.0F && x < static_cast<float>(map.size.width) &&
                            y < static_cast<float>(map.size.height);
+            // A hidden mountain's ore has nothing to label.
+            root.visible = root.visible && (mountainsShown || vein.resource == mapdoc::VeinResource::Coal ||
+                                            vein.resource == mapdoc::VeinResource::Fish);
             if (!root.visible) {
                 continue;
             }

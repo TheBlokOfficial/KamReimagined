@@ -392,7 +392,7 @@ kr_add_tests(game
         game/command_line_test.cpp
         game/maturity_test.cpp
         game/camera_test.cpp
-        game/height_view_test.cpp
+        game/shown_terrain_test.cpp
         game/data_file_policy_test.cpp
         game/group_march_test.cpp
         game/group_march_spec_test.cpp

@@ -79,6 +79,9 @@ namespace kr::game {
         void setReplace(bool replace) noexcept { m_replace = replace; }
         // Whether a left press picks what is under the pointer; read at the press.
         void setPicking(bool picking) noexcept { m_picking = picking; }
+        [[nodiscard]] bool writesObjects(platform::MouseButton button) const noexcept override {
+            return button == platform::MouseButton::Right || !m_picking;
+        }
         // What a ground painting stroke with `seed` strews, at the chosen category's density, the trees' age
         // and the picked species.
         [[nodiscard]] mapdoc::KindScatter kindScatter(std::uint32_t seed) const noexcept;
@@ -130,6 +133,9 @@ namespace kr::game {
             return m_kind.has_value() || m_picking;
         }
         [[nodiscard]] bool usesRightButton() const noexcept override { return false; }
+        [[nodiscard]] bool writesObjects(platform::MouseButton) const noexcept override {
+            return m_scatter && m_kind.has_value() && !m_picking;
+        }
         void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) override;
         void drag(EditorSession& session, sim::TilePos tile, std::int32_t elapsedMs) override;
         void leave() override { m_lastSample.reset(); }

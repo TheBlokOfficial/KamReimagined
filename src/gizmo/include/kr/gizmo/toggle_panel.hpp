@@ -48,6 +48,7 @@ namespace kr::gizmo {
             ui::ControlId legend = ui::kNoControl; // none for a layer without one
             int legendHeight = 0;
             std::string_view id; // the layer's own string
+            bool locked = false;
         };
 
         struct Group {
