@@ -29,7 +29,7 @@ reguły.
 | 26.12.2026 | Generator powstaje od nowa, zostaje tylko jego panel | generator ma być zrobiony porządnie |
 | 26.12.2026 | Każdy element projektujemy z właścicielem i sprawdzamy najpierw sam, potem z sąsiednimi; agent rusza dopiero po zgodzie właściciela | |
 | 26.12.2026 | Wzorem wyglądu są ręcznie robione mapy; badamy tylko element, nad którym pracujemy. Układu nie bierzemy z nich wprost | nie powstały pod dynamiczną mgłę |
-| 26.12.2026 | Kolejność: rzeka, potem lasek i skała z kamieniem; łąka na razie wystarcza, jej dopracowanie jest odłożone | reszta dopasowuje się do rzeki; nie dopracowujemy wiecznie tego samego |
+| 26.12.2026 | Kolejność: kod lasku od razu, równolegle projekt i próbki rzeki, potem skała z kamieniem; łąka na razie wystarcza, jej dopracowanie jest odłożone | lasek jest najbliżej kodu; nie dopracowujemy wiecznie tego samego |
 | 26.12.2026 | Mapa jest dla 2-12 graczy i 0-4 drużyn w dowolnym układzie; starty zależą od ziarna, sojusznicy osiedlają się blisko siebie | |
 | 26.12.2026 | Mniej więcej równe są tylko surowce startowe i miejsce do budowy; reszta ma być dzika i ciekawa, bez map lustrzanych i fraktalnych | to nie są mapy turniejowe |
 | 26.12.2026 | Granice mają kierować tym, którędy się chodzi i co się trzyma; granica nie musi prowadzić od razu do przeciwnika, a środek mapy może mieć własne granice i miejsca do trzymania | przy dynamicznej mgle przez otwarte pole wchodzi się do wioski za darmo ([strategia](design/strategy.md)) |

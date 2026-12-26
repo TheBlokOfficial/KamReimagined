@@ -36,8 +36,8 @@ zgodzie.
 
 | # | Etap | Cel | Wejście | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|---|:---:|:---:|:---:|:---:|
+| 11.10 | Generator | Lasek: jeden element w trzech odmianach na ściółce; poprawić projekt według przeglądu, potem kod, równolegle z 11.14; około 40 drzew na start, 32-48 (właściciel, 26.12) ([notatka](handoff.md)) | `docs/design/generator-grove.md`, `docs/design/reviews/generator-grove-review.md`, `docs/recon/generator-recon/groves.md`, `src/mapgen/CLAUDE.md` | ? | | | |
 | 11.14 | Generator | Obszary, granice i rzeka: krótki projekt oraz próbki samej rzeki, potem zgoda właściciela i kod ([notatka](handoff.md)) | `docs/design/generator-river.md` (szkic sprzed ustaleń o obszarach), `docs/recon/generator-recon/rivers.md`, `docs/recon/generator-recon/starts-and-borders.md`, `src/mapgen/CLAUDE.md` | ? | w toku | | |
-| 11.10 | Generator | Lasek: jeden element w trzech odmianach na ściółce; projekt do poprawienia według przeglądu, potem zgoda właściciela; czeka na rzekę | `docs/design/generator-grove.md`, `docs/design/reviews/generator-grove-review.md`, `docs/recon/generator-recon/groves.md`, `src/mapgen/CLAUDE.md` | ? | | | |
 | 11.12 | Generator | Skała z kamieniem, od małych ozdobnych po duże startowe; projekt z właścicielem, potem kod ([notatka](handoff.md)) | `src/mapgen/CLAUDE.md`, `docs/recon/generator-recon/rock-edges.md`, `src/mapgen/src/calm_ground.cpp` | ? | | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:

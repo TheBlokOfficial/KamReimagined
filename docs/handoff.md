@@ -1,8 +1,16 @@
-# Handover: areas, borders and the river
+# Handover: the grove's code, and the design of areas, borders and the river
 
-Resume phrase: "generator: rzeka".
+Resume phrase: "generator: las i rzeka".
 
-**Start with.** 11.14, two agents at once: a researcher reworks `design/generator-river.md` into a short design of areas, borders and
+**Start with.** Both rows at once; their files are disjoint.
+
+*11.10, the grove.* A doc-writer corrects `design/generator-grove.md` by its review; then an implementer builds the first slice: one
+dense wood with its forest floor at every start. The owner agreed to code (2026-12-26) and to about 40 grown trees per start, 32-48. Look: the
+second samples in `groves.md`, with A denser, each small clump on a floor of its own, and B's lane checked and drawn again when it fails.
+The other varieties and far woods are later slices. The river will later be laid before the grove, so its sites must not be fixed in
+advance.
+
+*11.14, the river.* Two agents: a researcher reworks `design/generator-river.md` into a short design of areas, borders and
 the river; an implementer makes throwaway picture samples of the river alone, beside the rivers of Across the Desert and Golden
 Cliffs. Then the design review, the owner's yes, code. The owner's decisions are in `direction.md`.
 
@@ -16,9 +24,6 @@ an enemy, start resources lie on the player's own side.
 **Reading the study.** `starts-and-borders.md` measures openness between pairs of players. The owner showed that this misjudges whole
 maps: it calls Across the Desert wide open, and they like its river; it calls Border Rivers a deadlock, and they find it closer to what our fog
 needs, though it has no middle. Use its numbers for one border, not to rate a map. Many large maps are free for all, not teams.
-
-**Grove, next.** Correct `design/generator-grove.md` by its review first. Then ask the owner: about 40 trees per start, give or take a
-fifth (recommended)?
 
 **Rock, after the grove.** Small decorative to large starting rocks are one element. Proposed: stored as height above the ground, +0 at
 the rim, less of the meadow's folds towards the middle. Stone borders exist only for grass, coast sand, dirt and snow. Iron and gold
