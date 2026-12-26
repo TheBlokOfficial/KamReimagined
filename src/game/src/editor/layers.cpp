@@ -17,6 +17,19 @@ namespace kr::game {
             return {&world.terrain(), &world.passability(), &world};
         }
 
+        constexpr std::string_view kFlatId = "view.flat";
+
+        // Only a checkbox of the list: it draws nothing of its own, the editor reads it to lay the map flat.
+        class FlatViewLayer final : public gizmo::Layer {
+        public:
+            [[nodiscard]] const gizmo::LayerInfo& info() const noexcept override { return m_info; }
+
+        private:
+            gizmo::LayerInfo m_info{.id = kFlatId,
+                                    .name = data::kTextEditorFlatTerrain,
+                                    .editorRank = 255}; // last: it changes the map's look, not marks on it
+        };
+
     }
 
     Layers::Layers(ui::UiTree& tree, ui::ControlId strip, ui::Box button, const EditorContext& context)
@@ -29,6 +42,8 @@ namespace kr::game {
                 m_registry.setEnabled(info.id, true);
             }
         }
+        // After the stored ones are switched on, so it starts off.
+        m_registry.add(std::make_unique<FlatViewLayer>());
         m_storedRevision = m_registry.revision();
 
         const data::LocalizedTexts& texts = context.ui.texts();
@@ -109,9 +124,17 @@ namespace kr::game {
         int count = 0;
         for (const auto& layer : m_registry.layers()) {
             const gizmo::LayerInfo& info = layer->info();
-            count += info.editorRank != 0 && m_registry.enabled(info.id) ? 1 : 0;
+            count += info.editorRank != 0 && info.id != kFlatId && m_registry.enabled(info.id) ? 1 : 0;
         }
         return count;
+    }
+
+    bool Layers::flatView() const noexcept {
+        return m_registry.enabled(kFlatId);
+    }
+
+    void Layers::showFlat() noexcept {
+        m_registry.setEnabled(kFlatId, true);
     }
 
     void Layers::storeEnabled() {
@@ -119,7 +142,7 @@ namespace kr::game {
         ids.clear();
         for (const auto& layer : m_registry.layers()) {
             const std::string_view id = layer->info().id;
-            if (m_registry.enabled(id)) {
+            if (id != kFlatId && m_registry.enabled(id)) {
                 ids.emplace_back(id);
             }
         }

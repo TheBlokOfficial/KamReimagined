@@ -14,11 +14,12 @@ namespace kr::game {
     }
 
     void uploadWorld(render::TerrainRenderer& terrain, render::WorldSpriteLayer* sprites,
-                     const sim::World& world, const data::SavedTerrainLook& look, std::uint64_t mapSeed,
+                     const sim::World& world, const sim::TerrainView& shown,
+                     const data::SavedTerrainLook& look, std::uint64_t mapSeed,
                      std::span<const data::Rgb8> playerColors) {
         terrain.setFieldGrounds(render::fieldGrounds(world.fields(), world.fieldStages()));
         terrain.setWineSoilTile(render::wineSoilTile(world.fieldStages()));
-        terrain.setTerrain(world.terrainView(), mapSeed, look);
+        terrain.setTerrain(shown, mapSeed, look);
         uploadTeamColors(sprites, playerColors);
     }
 

@@ -44,14 +44,14 @@ namespace kr::game {
     }
 
     // The dotted connector from the entrance to the flag point in `color`, on the terrain under the sprites.
-    // Both ends are tile centres lifted by the terrain height there. Nothing for a house without a point.
+    // Both ends are tile centres lifted by the height of `terrain` there. Nothing for a house without a
+    // point.
     inline void drawRallyLine(render::TerrainRenderer& renderer, const render::TerrainCamera& camera,
-                              render::Viewport view, const sim::World& world, const sim::House& house,
-                              data::Rgb8 color) {
+                              render::Viewport view, const sim::World& world, const sim::TerrainView& terrain,
+                              const sim::House& house, data::Rgb8 color) {
         if (!house.rallyPoint) {
             return;
         }
-        const sim::TerrainView terrain = world.terrainView();
         const data::FootprintTile entrance =
             data::entranceTile(world.houseTypes().types[house.type], house.x, house.y);
         // Sprite pixels (40 a tile) of the centre, lifted, to the terrain's 32 texels a tile.

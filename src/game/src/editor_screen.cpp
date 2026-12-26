@@ -187,7 +187,8 @@ namespace kr::game {
                                   applyChange(change);
                                   m_display->settle(); // large maps do not settle in applyChange
                               },
-                          .unitDat = &m_context.assets.sim.unitDat});
+                          .unitDat = &m_context.assets.sim.unitDat,
+                          .heights = &m_heights});
         // What the player would save over is missing, so this is up before they touch anything.
         if (missionLost) {
             m_column->openMenu();
@@ -224,8 +225,9 @@ namespace kr::game {
         show(View::Editing);
         const content::OriginalMap& map = m_document->data().map;
         m_teamColors = map.playerColors;
-        uploadWorld(m_context.terrain, m_context.sprites, m_display->world(), map.look, m_context.mapSeed,
-                    m_teamColors);
+        m_heights.setFlat(m_column->flatView());
+        uploadWorld(m_context.terrain, m_context.sprites, m_display->world(), m_session->shownTerrain(),
+                    map.look, m_context.mapSeed, m_teamColors);
         ++m_mapChanges; // a match leaves its own minimap in the renderer
         if (std::exchange(m_paintPinned, false)) {
             paintPinned();
@@ -351,6 +353,7 @@ namespace kr::game {
                                           .cameraMap = m_cameraMap,
                                           .mapChanges = m_mapChanges};
             m_column->handle(editorFrame);
+            followHeightView();
             if (const std::optional<EditorRequest> request = m_column->takeRequest()) {
                 switch (request->kind) {
                 case EditorRequest::Kind::Quit:
@@ -417,8 +420,9 @@ namespace kr::game {
         if (size.width > 0 && size.height > 0) {
             if (m_view == View::Editing) {
                 drawWorld(nowNs);
-                m_veinLabels->draw(m_context.ui, m_display->world(), m_document->revision(),
-                                   m_camera.terrainCamera(), m_mapRect, scale, {size.width, size.height});
+                m_veinLabels->draw(m_context.ui, m_display->world(), m_session->shownTerrain(),
+                                   m_document->revision(), m_camera.terrainCamera(), m_mapRect, scale,
+                                   {size.width, size.height});
             }
             m_context.ui.drawTree(m_tree, {size.width, size.height});
             if (const std::optional<MarchImage> image = m_choice.image()) {
@@ -538,7 +542,7 @@ namespace kr::game {
         updateCamera(m_camera, input, std::min(seconds, kMaxCameraStepSeconds), m_cameraMap, m_mapRect.size,
                      placement, scrollSpeedOfPosition(m_context.settings.input.scrollSpeed));
         const std::optional<render::ScreenPoint> point = mapPoint(input.pointer(), m_mapRect);
-        m_hover = point ? render::pickTerrain(m_display->world().terrainView(), m_camera.terrainCamera(),
+        m_hover = point ? render::pickTerrain(m_session->shownTerrain(), m_camera.terrainCamera(),
                                               m_mapRect.size, *point)
                         : std::nullopt;
         if (m_pinnedTile) {
@@ -677,7 +681,19 @@ namespace kr::game {
         if (change.rebuild || sim::hasAny(change.terrain.mask, sim::TerrainDirtyMask::Field)) {
             m_context.terrain.setFieldGrounds(render::fieldGrounds(world.fields(), world.fieldStages()));
         }
-        m_context.terrain.update(world.terrainView(), change.terrain);
+        m_context.terrain.update(m_session->shownTerrain(), change.terrain);
+    }
+
+    // The renderer holds its own copy of the heights, which gives the ground its lift and light.
+    void EditorScreen::followHeightView() {
+        if (m_column->flatView() == m_heights.flat()) {
+            return;
+        }
+        m_heights.setFlat(m_column->flatView());
+        const sim::TerrainView shown = m_session->shownTerrain();
+        m_context.terrain.update(
+            shown, {{0, 0, shown.vertexWidth(), shown.vertexHeight()}, sim::TerrainDirtyMask::Height});
+        m_previewed.reset(); // the update dropped the preview
     }
 
     // Uploads the whole map anew and lets go of whatever points at a tile of the one shown before.
@@ -686,8 +702,8 @@ namespace kr::game {
         m_context.terrain.clearPreview();
         m_previewed.reset();
         m_teamColors = map.playerColors;
-        uploadWorld(m_context.terrain, m_context.sprites, m_display->world(), map.look, m_context.mapSeed,
-                    m_teamColors);
+        uploadWorld(m_context.terrain, m_context.sprites, m_display->world(), m_session->shownTerrain(),
+                    map.look, m_context.mapSeed, m_teamColors);
         m_cameraMap = cameraMap(m_display->world().terrainView());
         m_hover.reset();
         m_pinnedTile.reset();
@@ -787,7 +803,7 @@ namespace kr::game {
 
     void EditorScreen::drawWorld(std::int64_t nowNs) {
         const sim::World& world = m_display->world();
-        const sim::TerrainView terrain = world.terrainView();
+        const sim::TerrainView terrain = m_session->shownTerrain();
         const render::TerrainCamera camera = m_camera.terrainCamera();
         const render::Viewport view = m_mapRect.size;
         const PendingPlans noPlans(world, {});
@@ -821,6 +837,7 @@ namespace kr::game {
             }
         }
         scene.filter.redTiles = redTiles;
+        scene.filter.heights = terrain.heights;
         WorldLayers layers;
         layers.onGround = [&] {
             const bool rebuilt = m_column->drawOnGround(*m_session, m_context.terrain, camera, view,
@@ -833,7 +850,8 @@ namespace kr::game {
             }
             if (const sim::House* house = m_column->flaggedHouse(world);
                 house != nullptr && house->owner < m_teamColors.size()) {
-                drawRallyLine(m_context.terrain, camera, view, world, *house, m_teamColors[house->owner]);
+                drawRallyLine(m_context.terrain, camera, view, world, terrain, *house,
+                              m_teamColors[house->owner]);
             }
         };
         layers.withSprites = [&](render::WorldSpriteLayer& sprites, const render::TileRect&) {

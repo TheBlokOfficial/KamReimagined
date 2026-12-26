@@ -54,6 +54,8 @@ namespace kr::game {
         }
         // Opens the tab and sub-tab and takes the tool settings that `show` sets.
         void preset(const EditorShow& show) noexcept;
+        // Whether the overlays box asks for the map shown flat.
+        [[nodiscard]] bool flatView() const noexcept { return m_layers.flatView(); }
         // Presses what `show` lists on the Generator page and on Undo and Redo.
         void script(const EditorShow& show, ui::UiTree& tree, EditorSession& session);
 

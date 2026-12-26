@@ -95,6 +95,9 @@ namespace kr::game {
                 m_checks.list().open();
             }
         }
+        if (show.flat) {
+            m_layers.showFlat();
+        }
         m_terrain.preset(show);
         m_town.preset(show);
         m_players.preset(show);

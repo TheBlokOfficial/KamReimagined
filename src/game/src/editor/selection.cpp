@@ -551,7 +551,7 @@ namespace kr::game {
                               .team = team(unit.owner),
                               .fishCount = unit.fishCount});
         }
-        addUnitGhosts(ghosts, world, *session.unitDat, sprites);
+        addUnitGhosts(ghosts, world, session.shownTerrain(), *session.unitDat, sprites);
     }
 
     const sim::House* SelectionPage::flaggedHouse(const sim::World& world) const {

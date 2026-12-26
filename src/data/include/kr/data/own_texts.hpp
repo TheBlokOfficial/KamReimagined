@@ -37,6 +37,8 @@ namespace kr::data {
     // The map editor: the button of the view layers and the problem count.
     inline constexpr std::uint32_t kTextEditorLayers = kOwnTextBase + 16;
     inline constexpr std::uint32_t kTextEditorProblems = kOwnTextBase + 17;
+    // The checkbox of the overlays box that shows the edited map with no heights.
+    inline constexpr std::uint32_t kTextEditorFlatTerrain = kOwnTextBase + 18;
     // The word before the height of the pointer's tile, over the map.
     inline constexpr std::uint32_t kTextEditorHeight = kOwnTextBase + 19;
     // The button that plays the edited map.

@@ -530,7 +530,11 @@ namespace kr::game {
         out.spriteUnits.clear();
         out.houses.clear();
         out.batches.clear();
-        const Context context{world, unitDat, archive, alpha, animTick, world.terrainView(), out, selected};
+        sim::TerrainView view = world.terrainView();
+        if (!filter.heights.empty()) {
+            view.heights = filter.heights;
+        }
+        const Context context{world, unitDat, archive, alpha, animTick, view, out, selected};
 
         // Each pool ordered by owner once, into one scratch list; the three runs then merge owner by owner.
         // Houses include dying ones, which are still drawn.
