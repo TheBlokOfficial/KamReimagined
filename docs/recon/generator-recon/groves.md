@@ -107,6 +107,40 @@ A chance of 1.0 still gives at most about .2 trees per tile, because no tree may
 - C: the clumps look set down on the meadow: nothing on the ground joins them; the two small ones are thin.
 - No sample stands by rock, water or a road, where most hand groves get their shape.
 
+## Second samples
+
+`screenshots/generator/grove2/`: `a2.png`, `b2.png`, `c2.png`, `sheet.png`. Floor first, then trees; all from
+`N(w)`, value noise in [-1,1] on a lattice of spacing w tiles hashed from seed, layer and point. No tree is hand-placed.
+
+1. **Floor depth** `f` (tiles, >0 inside). Frame at the grove centre, turned by an angle; point warped by 3.5 N(8).
+   Union of three ellipses, depth `(1-d)*sqrt(ab)`: main 0.8a x 0.9b; two lobes (0.48a x 0.62b, 0.5a x 0.6b) at
+   u = +-0.55a, v = +-0.45b, opposite sides. Add 2 N(3.2) + 1.3 N(1.6). (a,b): A 17,11; B 18,13; C 18,10.
+2. **Ground**, per vertex, later rules win; tone noises read at a point warped by 1.8 N(3). Grass-dirt where f>0;
+   dirt where f>1.5 and N(4.5)+0.45 N(1.8) > 0.08; moss where N(3)+0.4 N(1.4) > 0.62; grass glade where
+   N(4)+0.45 N(1.5) > 0.66 (B: 0.95); grass where f<2 and N(2.2) > 0.25. Flecks of grass-dirt where -3.5<f<=0 and N(2)>0.42.
+3. **Wood** `d = f(without the ragged terms) - m + s N(5)`: m, s = 2.4, 2.4 (A), 1.8, 2.2 (B).
+4. **Bunches**: one centre per 4.6-tile cell, anywhere in it; a tile takes the nearest (point warped by 1.2 N(3.5)).
+   Tight / loose / empty shares: A .70/.22/.08, B .55/.35/.10. Chance per tile: tight 1.0 within 2.8 of the centre,
+   else .4; loose .3; empty .03; x0.6 where d<=1.5. Outside the wood .012 while f>-3.
+5. **Tree rules**, tiles tried in hashed order: no tree on the 8 neighbours; no third tree at an even spacing in
+   line (step up to 3), which removes the chains.
+6. **Species**: 6% guest; of the rest 70% the bunch's own of the clump's 3-4, else any of those.
+7. **Lane (B)**: `l = |v - 3.6 sin(u/4.2 + phase) - 1.2 N(6)|`. No tree where l<1.6, but l<0.6 where N(4) along u > 0.35
+   (crowns close over). For l<3.8 chance at least .35; empty bunches within 5 become loose. Ground, on l+0.5 N(2):
+   grass below 1.6, patchy to 2.2, then no grass or moss to 5, dirt patches 2.2-4.5.
+8. **Clumps (C)**, in the floor frame at (u/a, v/b) = (-.45,.15), (.22,-.55), (.45,.45), radius 7.5, 5, 3.3; depth
+   `r - hypot(du/1.25, dv) + 2.2 N(3.5)`. The two larger: bunches with tight .6 / .7, loose .3, chance .3 below depth
+   1.2. Smallest: 1.0 above depth 0.8, else .4. Loose trees .012 while -3<f<4, 40% cypress.
+9. **Objects**, in hashed order: stumps 12-18, mushrooms 10-14 (both gathered by N(3)), pebbles 9-10 at the edge,
+   bushes 2-3; flowers along the lane. Stumps and bushes keep off the trees' neighbours.
+
+Trees: 54, 79, 51. Picked by eye: the angles, the three clump places, and B's seed (one of six; in the others tried
+the lane reads more as a gap). A generator would need a check or a retry there.
+
+**Still wrong:** A is thinner and patchier than TSK 15, with bright bays in the floor's edge. B's lane shows as a bend
+of bright grass, not a path, and B is nearer dense than open. C's small clump reads as a tail of the large one. The
+floor is more even in tone than on hand maps, and our meadow is brighter; rock, water and roads are still absent.
+
 ## Uncertain
 
 - Ten places picked by eye and filters; l:w and solidity depend on the 3-tile clump rule and the area's closing.
