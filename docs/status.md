@@ -31,12 +31,12 @@ Kolejka: najwyżej trzy plasterki, każdy służy obecnemu zakładowi z [directi
 tabeli (historia w gicie, zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie`; `?` to plasterek niezmapowany.
 
 **Generator powstaje od nowa** (właściciel, 26.12): stary kod jest wycięty (tag `generator-old`), został panel, a nowy kładzie
-łąkę i miejsca startowe. Plasterki starego generatora odpadły. Każdy element projektujemy z właścicielem, a agenta wysyłamy dopiero po jego
+łąkę, miejsca startowe i laski przy nich. Plasterki starego generatora odpadły. Każdy element projektujemy z właścicielem, a agenta wysyłamy dopiero po jego
 zgodzie.
 
 | # | Etap | Cel | Wejście | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|---|:---:|:---:|:---:|:---:|
-| 11.14 | Generator | Rzeka: 1a starty zostawiają luki, 1b działająca rzeka przez całą mapę i zakończona jeziorem, 1c wygląd brzegów i wody; potem skarpy, potem rozwidlenie i dwie rzeki | `docs/design/generator-river.md`, `docs/recon/generator-recon/rivers.md`, `docs/recon/generator-recon/river-banks.md`, `src/mapgen/CLAUDE.md` | 1a 900/200, 1b 1500/850, 1c 700/300 | w toku | | |
+| 11.14 | Generator | Rzeka: 1b działająca, przez całą mapę i zakończona jeziorem, potem 1c wygląd brzegów i wody; dalej skarpy, na końcu rozwidlenie i dwie rzeki ([notatka](handoff.md)) | `docs/design/generator-river.md`, `src/mapgen/src/starts.hpp`, `docs/recon/generator-recon/river-banks.md`, `src/mapgen/CLAUDE.md` | 1b 1500/850, 1c 700/300 | w toku | | |
 | 11.10 | Generator | Lasek przy starcie działa w różnych rodzajach; poprawić po uwagach właściciela z gry: naprawdę luźny las, szersze kształty, miękkie brzegi ziemi, widoczniejsze drobiazgi. Małe kępy i lasy z dala od startów później | `docs/design/generator-grove.md`, `src/mapgen/src/grove.cpp`, `src/mapgen/CLAUDE.md` | ? | czeka na uwagi | | |
 | 11.12 | Generator | Skała z kamieniem, od małych ozdobnych po duże startowe; projekt z właścicielem, potem kod ([notatka](handoff.md)) | `src/mapgen/CLAUDE.md`, `docs/recon/generator-recon/rock-edges.md`, `src/mapgen/src/calm_ground.cpp` | ? | | | |
 

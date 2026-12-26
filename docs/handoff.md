@@ -1,37 +1,30 @@
-# Handover: the grove's code, and the design of areas, borders and the river
+# Handover: the river's code
 
-Resume phrase: "generator: las i rzeka".
+Resume phrase: "generator: rzeka".
 
-**Start with.** Both rows at once; their files are disjoint.
+**Start with.** 11.14, slice 1b of `design/generator-river.md`: a working river, across the map and lake-ended, by an implementer.
+The owner agreed to code (2026-12-26). The starts already leave two gaps of at least 60 tiles; the slice reads
+`placeStarts(const ElementInput&)` (`src/mapgen/src/starts.hpp`: one tile per player in ring order) and `starts` and `teams` in
+`ElementInput`; the river takes `Element` number 5. Then 1c, the look, and only then scarps.
 
-*11.10, the grove.* A doc-writer corrects `design/generator-grove.md` by its review; then an implementer builds the first slice: one
-dense wood with its forest floor at every start. The owner agreed to code (2026-12-26) and to about 40 grown trees per start, 32-48. Look: the
-second samples in `groves.md`, with A denser, each small clump on a floor of its own, and B's lane checked and drawn again when it fails.
-The other varieties and far woods are later slices. The river will later be laid before the grove, so its sites must not be fixed in
-advance.
+If the owner comes with remarks on the groves from the game, they go into 11.10 together with what its row lists.
 
-*11.14, the river.* Two agents: a researcher reworks `design/generator-river.md` into a short design of areas, borders and
-the river; an implementer makes throwaway picture samples of the river alone, beside the rivers of Across the Desert and Golden
-Cliffs. Then the design review, the owner's yes, code. The owner's decisions are in `direction.md`.
+**In flight.** `feat/mapgen-river-samples` (local, slot 2, never to be merged): throwaway code of the river pictures; it holds a
+working course, lake, fork, shores, shallows with a walkable tile base and reeds, worth reading for 1b and 1c. Its notes and the
+sheets the owner saw are in `.claude/heliotrop/returns/river-samples`, `river-samples-2` and `river-shapes` (untracked); delete them and the branch
+once the river's look is accepted. `grove-variety` there is the sheet the groves are judged by.
 
-**Proposals to test in the design** (the orchestrator's, the owner let them stand as such). The map is a few areas, some a player's,
-some nobody's; an area holds only its place and owner, a border only its kind and crossings. The river comes first, for its own
-sake; then the generator looks where wide open ground is left between enemies and adds something there, so it must know the
-teams. A crossing about every 25-30 tiles of border, 6-14 wide; shallows first, stone bridges later. Buildable land may differ
-by about 15 %, where the code today gives exactly equal calm ground. Hard rules: everyone can walk to everyone, nobody starts next to
-an enemy, start resources lie on the player's own side.
+**Look of the river, from the pictures.** The worst faults were straight runs with right angles in the fork and the lake, reeds in rows and
+square blocks, and too flat a bank. Bare meadow makes any river look worse; rock and woods beside it helped most.
 
-**Reading the study.** `starts-and-borders.md` measures openness between pairs of players. The owner showed that this misjudges whole
-maps: it calls Across the Desert wide open, and they like its river; it calls Border Rivers a deadlock, and they find it closer to what our fog
-needs, though it has no middle. Use its numbers for one border, not to rate a map. Many large maps are free for all, not teams.
-
-**Rock, after the grove.** Small decorative to large starting rocks are one element. Proposed: stored as height above the ground, +0 at
+**Rock, after the river.** Small decorative to large starting rocks are one element. Proposed: stored as height above the ground, +0 at
 the rim, less of the meadow's folds towards the middle. Stone borders exist only for grass, coast sand, dirt and snow. Iron and gold
 need a gentler front for a mine.
 
-**Open for the owner.** Resources in the middle of the map (with the mountains). Ore mountains as a separate element after stone? "Gotowe,
-gdy" in `direction.md`. Mountains, water and snow under the corrected light.
+**Open for the owner.** Do the groves look right in the game? Resources in the middle of the map (with the mountains). Ore mountains
+as a separate element after stone? "Gotowe, gdy" in `direction.md`. Mountains, water and snow under the corrected light.
 
-**Traps.** `tools/slot.ps1` refuses a slot that still holds a branch: `-Release` first. Slot 1 holds unmerged network work. The editor's
-side panel is exactly four buttons wide. Judge lit pictures beside a hand-made map, not averages. `heliotrop:researcher` has no shell;
-the installed Python has no numpy or Pillow.
+**Traps.** Not tried in a match: felling a dense wood, and walking over a shallow. A slot's `build/release` may hold objects newer than its sources,
+so a change seems ignored: touch the sources. `starts-and-borders.md` judges one border, never a whole map. `tools/slot.ps1` refuses a slot that still
+holds a branch: `-Release` first. Slot 1 holds unmerged network work. Judge lit pictures beside a hand-made map, not averages.
+`heliotrop:researcher` has no shell; the installed Python has no numpy or Pillow.
