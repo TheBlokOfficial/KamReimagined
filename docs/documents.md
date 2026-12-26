@@ -13,7 +13,7 @@ tabular, bullets only for real lists.
 [research/kam-remake/README.md](research/kam-remake/README.md) for Remake research, and use a content search with a
 result limit for the rest. `CHANGELOG.md` is for players: it is not a source, and nobody reads it outside a release.
 
-**Session end.** Update `status.md` (done rows, queue with the entry points of every row, audit marker); delete `handoff.md`, so a stale note is never
+**Session end.** Update `status.md` (done rows, queue with the entry points of every row, audit marker); clear `direction.md` of decisions that meet its removal rule, in one edit, and name them in the end report; delete `handoff.md`, so a stale note is never
 read as current; write it anew only when something is in flight, a trap or an open
 decision; delete every document whose removal rule is met, repointing live links in the same commit. Committed
 straight to `main`.
@@ -34,7 +34,7 @@ Places are relative to `docs/` unless marked otherwise.
 
 | Type | Place | Purpose | Add | Remove | Limit |
 |---|---|---|---|---|---|
-| Direction | `direction.md` | The only document that binds the direction: the goal, the current bet with its evidence, the owner's decisions, open hypotheses | exists once; changed only when the owner confirms it | a hypothesis when decided or refuted, a decision when a later one replaces it | one page |
+| Direction | `direction.md` | The only document that binds the direction: the goal, the current bet with its evidence, the owner's decisions, open hypotheses | exists once; changed only when the owner confirms it; details such as numbers go to the element's design, not here | a hypothesis when decided or refuted; a decision when a later one replaces it, or when it is carried out and stands in a design, an ADR or the code | one page |
 | Status | `status.md` | The only place for phase, stage and slice status, the work queue and the audit marker | exists once | never | tables only, ~150 lines |
 | Backlog | `backlog.md` | Noticed but unscheduled items | when something is noticed and not planned | see Backlog item below | ~40 items, one line each, sub-bullets for detail |
 | Deviations | `design/deviations.md` | Player-visible deviations from Remake and product directions, proposed and decided | before any player-visible change | never; a rejected entry stays marked | one entry per deviation |
