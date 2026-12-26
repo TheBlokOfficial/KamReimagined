@@ -183,6 +183,8 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorGround = kOwnTextBase + 492;
     inline constexpr std::uint32_t kTextEditorMountains = kOwnTextBase + 493;
     inline constexpr std::uint32_t kTextEditorObjects = kOwnTextBase + 494;
+    // The hint of the button that opens the overlays box and the Layers box.
+    inline constexpr std::uint32_t kTextEditorLayersAndOverlays = kOwnTextBase + 504;
 
     inline constexpr std::uint32_t kTextEditorMissionLost = kOwnTextBase + 420;
     // The ground uncovered for a player from the start: the button's hint.

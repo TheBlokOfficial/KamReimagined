@@ -14,9 +14,10 @@
 namespace kr::game {
 
     // The overlays on the edited map: the Overlays button of the foot with the number of layers on, the
-    // box over the top right of the map that switches them, L and G, and what the enabled layers draw. Which
-    // are on and whether the box is open are kept in the player's settings, except the flat terrain switch,
-    // which the box also holds and which starts off. Needs a current GL context for its whole lifetime.
+    // box over the top right of the map that switches them, L and G, and what the enabled layers draw. The
+    // button and L also stand for the Layers box beside it, which is open whenever this one is. Which are on
+    // and whether the box is open are kept in the player's settings, except the flat terrain switch, which
+    // the box also holds and which starts off. Needs a current GL context for its whole lifetime.
     class Overlays {
     public:
         static constexpr int kBoxWidth = 170;
@@ -34,6 +35,11 @@ namespace kr::game {
         void place(ui::UiTree& tree, int windowWidth);
         void handle(const EditorFrame& frame);
         void refresh(ui::UiTree& tree, const EditorSession& session);
+
+        // Whether the player has the box open; it is off the screen all the same while the column is.
+        [[nodiscard]] bool isOpen() const noexcept { return m_settings->editor.layersOpen; }
+        void open() noexcept { m_settings->editor.layersOpen = true; }
+        void close() noexcept { m_settings->editor.layersOpen = false; }
 
         // The tint of the enabled layers on the minimap, reading the world `session` shows now; empty with
         // none on. Valid while this and that world live.

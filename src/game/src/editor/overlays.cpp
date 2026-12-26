@@ -48,7 +48,7 @@ namespace kr::game {
 
         const data::LocalizedTexts& texts = context.ui.texts();
         m_button = tree.addButton(button, tree.gui(kOverlaysSprite), strip);
-        tree.control(m_button).hint = texts.text(data::kTextEditorLayers);
+        tree.control(m_button).hint = texts.text(data::kTextEditorLayersAndOverlays);
         m_box = tree.addPanel({0, kBoxMargin, kBoxWidth, 0});
         m_panel.emplace(
             tree, m_box, ui::Box{0, 0, kBoxWidth, 0}, m_registry,
