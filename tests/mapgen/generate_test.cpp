@@ -20,6 +20,7 @@
 #include <iterator>
 #include <limits>
 #include <string>
+#include <utility>
 
 using namespace kr;
 using namespace kr::mapgen;
@@ -70,6 +71,41 @@ namespace {
         return result;
     }
 
+    // In straight lines between the start positions: every player's nearest enemy is at least 1.2 times as
+    // far as their nearest ally, and two of the gaps between players next to each other are 60 tiles wide.
+    void checkStarts(const content::MapDocument& document, std::int32_t teams) {
+        const auto players = document.meta.locations.size();
+        const auto square = [&](std::size_t a, std::size_t b) {
+            const std::int64_t dx = document.map.centerScreens[a]->x - document.map.centerScreens[b]->x;
+            const std::int64_t dy = document.map.centerScreens[a]->y - document.map.centerScreens[b]->y;
+            return dx * dx + dy * dy;
+        };
+        std::vector<std::int64_t> gaps;
+        for (std::size_t p = 0; p < players; ++p) {
+            CAPTURE(p);
+            gaps.push_back(square(p, (p + 1) % players));
+            std::int64_t ally = std::numeric_limits<std::int64_t>::max();
+            std::int64_t enemy = std::numeric_limits<std::int64_t>::max();
+            const auto teamOf = [&](std::size_t q) {
+                return teams == 0 || std::cmp_equal(teams, players)
+                           ? 0
+                           : static_cast<std::int32_t>(q * static_cast<std::size_t>(teams) / players) + 1;
+            };
+            const std::int32_t team = teamOf(p);
+            for (std::size_t other = 0; other < players; ++other) {
+                if (other != p) {
+                    std::int64_t& nearest = team != 0 && team == teamOf(other) ? ally : enemy;
+                    nearest = std::min(nearest, square(p, other));
+                }
+            }
+            if (ally != std::numeric_limits<std::int64_t>::max()) {
+                CHECK(25 * enemy >= 36 * ally);
+            }
+        }
+        std::ranges::sort(gaps, std::greater{});
+        CHECK(gaps[1] >= 60 * 60);
+    }
+
 }
 
 TEST_CASE("Equal settings give identical maps", "[mapgen]") {
@@ -106,6 +142,32 @@ TEST_CASE("Every setting of the panel gives an accepted map with the starts on i
                     const auto& start = result.map->map.centerScreens[static_cast<std::size_t>(p)];
                     REQUIRE(start);
                     CHECK(result.map->map.terrain.containsTile(start->x, start->y));
+                }
+                checkStarts(*result.map, teams);
+            }
+        }
+    }
+}
+
+TEST_CASE("On many seeds the starts keep allies close and leave two wide gaps", "[mapgen][slow]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const GeneratorNumbers& numbers = gameData().numbers;
+    for (const std::int32_t players : {2, 3, 5, 8, 12}) {
+        for (const std::int32_t teams : {0, 2, 3, 4}) {
+            if (teams > players) {
+                continue;
+            }
+            for (const std::int32_t size :
+                 {smallestEdge(players, numbers), recommendedEdge(players, numbers)}) {
+                for (std::uint64_t seed = 1; seed <= 8; ++seed) {
+                    CAPTURE(players, teams, size, seed);
+                    const GenerateResult result = generate(
+                        {.seed = seed, .players = players, .teams = teams, .size = size}, gameData().rules());
+                    REQUIRE(result.map);
+                    CHECK(result.accepted);
+                    checkStarts(*result.map, teams);
                 }
             }
         }

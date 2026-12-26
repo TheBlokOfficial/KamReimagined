@@ -55,7 +55,7 @@ with their own `Element` number:
 
 - the square ring of today, inset `size / 6`; players keep their order round it, so teammates are neighbours;
 - a turn is a seeded position of the first seat along the ring's perimeter, then each seat pushed away from the centre
-  by a seeded -3 % to +5 % of the side **[E]** (samples);
+  by a seeded -3 % to +5 % of the map's edge **[E]** (samples);
 - arc length between neighbours in proportion to 1 between allies and 2 between teams. Without teams (also a team per
   player) two gaps weigh 2 and the rest 1: gap `i` (seeded) and gap `i + players / 2`;
 - up to 16 turns are drawn (turn number as the subject). The first is taken where **both** hold, in straight lines:
@@ -67,6 +67,11 @@ Spacing is 2 and not 1.5 because round a square the corners eat a 1.5 gap: in 28
 start was then an enemy **[E]** (scripts). One turn meets both rules in about two cases of three; without the 60-tile
 rule up to 28 % of seeds with 8-12 players at the panel's smallest edge had no gap for any shape **[E]** (scripts).
 Equal teams, 2v1 and 3v2 come from today's settings; 5v1 needs a team per player in them.
+
+**[E]** (slice 1a, 50 seeds for each player count, team count and both edges of the panel): no map refused, both rules
+held in every one, the narrower wide gap was at least 60.0 tiles and calm ground was full. Below the panel's edges (the
+`mapgen` tool) both can fail while the map is still accepted: at 128, 12 players never had the two gaps and calm ground
+shrank to 617 tiles at worst; 8 players in 2 or 3 teams had it short in 5 seeds of 100.
 
 ### Three changes, walked through
 
