@@ -36,8 +36,7 @@ zgodzie.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 11.7a | Generator | Dlaczego ta sama łąka jest u nas łagodniejsza niż w Remake'u ([notatka](handoff.md)) | ? | | | |
-| 11.7b | Generator | Próbka tła rzeźby gruntu w 3 wersjach ([pomiary](recon/generator-recon/ground-relief.md)), czeka na zgodę właściciela | ? | | | |
+| 11.7b | Generator | Druga próbka tła rzeźby gruntu: najpierw kształt fałd, potem 3 siły ([pomiary](recon/generator-recon/ground-relief.md)); pierwsza wyszła kropkowana i w kratkę | ? | w toku | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
 [ADR-0054](decisions/0054-scope-of-1-0.md).
@@ -45,4 +44,4 @@ G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres
 ## Audyt
 
 Marker: `efcae56b` (23.12, koniec fazy 10; poważne uwagi poprawione). Nieaudytowane od markera do `main`: `mapgen`, `mapdoc`
-(warstwy, podmiana mapy), strona generatora w `game`, szum w `core`, mgła w `render`. Same poprawki po audycie mają zielone testy, ale osobnego przeglądu nie miały.
+(warstwy, podmiana mapy), strona generatora w `game`, szum w `core`, mgła i światło gruntu w `render`. Same poprawki po audycie mają zielone testy, ale osobnego przeglądu nie miały.
