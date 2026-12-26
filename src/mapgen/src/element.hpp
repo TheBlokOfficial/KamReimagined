@@ -15,6 +15,7 @@ namespace kr::mapgen {
     struct ElementInput {
         std::int32_t size = 0;                // map edge in tiles
         std::span<const sim::TilePos> starts; // one per player, in player order
+        std::span<const std::uint8_t> teams;  // one per player, in player order; 0: no team
         const GeneratorNumbers& numbers;      // each element reads its own members
         core::RngKey random;                  // the element's own stream; salt is free for its parts
     };

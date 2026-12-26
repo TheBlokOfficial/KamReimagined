@@ -1,9 +1,11 @@
 # mapgen: adding an element
 
 The generator lays a map element by element. An element is one function in one file that writes to the map through
-the editor's stroke. `generate()` in `src/generate.cpp` places the players and then lays the elements of the table in
-`elementsOf()`, in its order: `meadow`, `start`, `grove`. `src/meadow.cpp` is the one to read as an example of a
-field over the whole map, `src/grove.cpp` of a thing placed for every player.
+the editor's stroke. `generate()` in `src/generate.cpp` places the players, their starts from `src/starts.cpp`, and then
+lays the elements of the table in `elementsOf()`, in its order: `meadow`, `start`, `grove`. `src/meadow.cpp` is the one
+to read as an example of a field over the whole map, `src/grove.cpp` of a thing placed for every player. The starts
+follow the seed and are no element: `without` cannot leave them out, and every element finds them, with each player's
+team, in `ElementInput`.
 
 ## Steps
 

@@ -1,6 +1,7 @@
 #include "grove.hpp"
 #include "meadow.hpp"
 #include "start_place.hpp"
+#include "starts.hpp"
 
 #include <kr/content/kr_map.hpp>
 #include <kr/core/isqrt.hpp>
@@ -20,28 +21,9 @@ namespace kr::mapgen {
 
     namespace {
 
-        // Spaced evenly clockwise round a square inside the map, so that players of one team, who have
-        // consecutive numbers, start next to each other.
-        sim::TilePos startOf(std::int32_t player, std::int32_t players, std::int32_t size) {
-            const std::int32_t margin = size / 6;
-            const std::int32_t side = size - 2 * margin;
-            const std::int32_t at = player * 4 * side / players;
-            const std::int32_t along = at % side;
-            switch (at / side) {
-            case 0:
-                return {margin + along, margin};
-            case 1:
-                return {margin + side, margin + along};
-            case 2:
-                return {margin + side - along, margin + side};
-            default:
-                return {margin, margin + side - along};
-            }
-        }
-
         // Each element draws from the map generator's domain with a number of its own as the nonce, so
         // that adding one changes no draw of another.
-        enum class Element : std::uint32_t { Meadow = 1, StartPlace = 2, Grove = 3 };
+        enum class Element : std::uint32_t { Meadow = 1, StartPlace = 2, Grove = 3, Starts = 4 };
 
         struct ElementEntry {
             std::string_view name; // for GeneratorSettings::without
@@ -50,9 +32,11 @@ namespace kr::mapgen {
         };
 
         ElementInput inputOf(Element element, const GeneratorSettings& settings, std::int32_t size,
-                             std::span<const sim::TilePos> starts, const GeneratorRules& rules) {
+                             std::span<const sim::TilePos> starts, std::span<const std::uint8_t> teams,
+                             const GeneratorRules& rules) {
             return {.size = size,
                     .starts = starts,
+                    .teams = teams,
                     .numbers = rules.numbers,
                     .random = {.seed = settings.seed,
                                .domain = static_cast<std::uint16_t>(sim::RngDomain::MapGen),
@@ -75,7 +59,8 @@ namespace kr::mapgen {
         }
 
         content::MapDocument buildMap(const GeneratorSettings& settings, std::int32_t size,
-                                      std::span<const sim::TilePos> starts, const GeneratorRules& rules,
+                                      std::span<const sim::TilePos> starts,
+                                      std::span<const std::uint8_t> teams, const GeneratorRules& rules,
                                       const std::vector<std::uint8_t>& calm,
                                       std::vector<std::string>& failures) {
             const mapdoc::EditRules editRules{.sim = rules.sim, .import = rules.import};
@@ -84,20 +69,19 @@ namespace kr::mapgen {
             for (std::int32_t p = 1; p < settings.players; ++p) {
                 (void)stroke.addPlayer();
             }
-            const bool teamed = settings.teams != 0 && settings.teams < settings.players;
             for (std::int32_t p = 0; p < settings.players; ++p) {
                 const auto player = static_cast<std::uint8_t>(p);
                 mapdoc::PlayerSettings wanted = flat.player(player);
                 wanted.human = true;
                 wanted.ai = true;
-                wanted.team =
-                    static_cast<std::uint8_t>(teamed ? p * settings.teams / settings.players + 1 : 0);
+                wanted.team = teams[static_cast<std::size_t>(p)];
                 wanted.start = starts[static_cast<std::size_t>(p)];
                 (void)stroke.setPlayer(player, wanted);
             }
             for (const ElementEntry& element : elementsOf(calm)) {
                 if (std::ranges::find(settings.without, element.name) == settings.without.end()) {
-                    element.lay(inputOf(element.number, settings, size, starts, rules), stroke, failures);
+                    element.lay(inputOf(element.number, settings, size, starts, teams, rules), stroke,
+                                failures);
                 }
             }
             flat.endStroke();
@@ -162,12 +146,17 @@ namespace kr::mapgen {
         if (!result.report.failures.empty()) {
             return result;
         }
-        std::vector<sim::TilePos> starts;
+        // A team per player is a free for all.
+        const bool teamed = settings.teams != 0 && settings.teams < settings.players;
+        std::vector<std::uint8_t> teams;
         for (std::int32_t p = 0; p < settings.players; ++p) {
-            starts.push_back(startOf(p, settings.players, size));
+            teams.push_back(
+                static_cast<std::uint8_t>(teamed ? p * settings.teams / settings.players + 1 : 0));
         }
-        result.calm = meadowCalm(inputOf(Element::Meadow, settings, size, starts, rules));
-        result.map = buildMap(settings, size, starts, rules, result.calm, result.report.failures);
+        const std::vector<sim::TilePos> starts =
+            placeStarts(inputOf(Element::Starts, settings, size, {}, teams, rules));
+        result.calm = meadowCalm(inputOf(Element::Meadow, settings, size, starts, teams, rules));
+        result.map = buildMap(settings, size, starts, teams, rules, result.calm, result.report.failures);
         result.report.size = size;
         checkDocument(*result.map, rules, result.report.failures);
         result.accepted = result.report.failures.empty();
