@@ -19,7 +19,7 @@ potwierdzenia).
 panel i płaska mapa ze startami. Rzeźbę ręcznych map zmierzyliśmy w
 [dziesięciu miejscach](recon/generator-recon/ground-relief.md); to próbka, nie reguła.
 
-**Następna decyzja właściciela.** Jak ma wyglądać lasek i czy jego projekt wchodzi do kodu.
+**Następna decyzja właściciela.** Czy próbka lasku ze ściółką i jego projekt wchodzą do kodu.
 
 ## Decyzje właściciela
 
@@ -35,6 +35,9 @@ panel i płaska mapa ze startami. Rzeźbę ręcznych map zmierzyliśmy w
 | 26.12.2026 | Łąka z pierwszego etapu wystarcza na razie, jej dopracowanie (skos fałd, nierówności, trawa w kępach) jest odłożone; dalej las, góry i inne elementy świata | nie dopracowujemy wiecznie tego samego |
 | 26.12.2026 | Projekt konstrukcji generatora wchodzi do kodu, zaczynając od rzeźby łąki ([ADR-0064](decisions/0064-generator-elements.md)) | |
 | 26.12.2026 | Każdy gracz dostaje tyle samo spokojnego gruntu, w dowolnym kształcie, rozlanym losowo jak farba; nie musi on otaczać spichlerza | góra startowa obok spichlerza i tak zajmuje miejsce, liczy się ilość |
+| 26.12.2026 | Lasek to jeden element w trzech odmianach: gęsty las, luźny las i małe kępy; drzewa stoją na nieregularnej plamie ściółki szerszej niż las | tak wyglądają laski na ręcznych mapach |
+| 26.12.2026 | Każdy gracz ma przy starcie lasek, mniejszy lub większy, z podobną liczbą drzew jak inni | drewno jest potrzebne od początku, a nierówny start psuje mecz |
+| 26.12.2026 | Generator stawia na starcie spichlerz, trzy pola drogi przed nim, 4 pomocników i 3 budowniczych (liczby wstępne) | |
 
 ## Hipotezy
 
