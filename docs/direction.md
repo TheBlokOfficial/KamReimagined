@@ -39,6 +39,8 @@ panel i płaska mapa ze startami. Rzeźbę ręcznych map zmierzyliśmy w
 | 26.12.2026 | Każdy gracz ma przy starcie lasek, mniejszy lub większy, z podobną liczbą drzew jak inni | drewno jest potrzebne od początku, a nierówny start psuje mecz |
 | 26.12.2026 | Generator stawia na starcie spichlerz, trzy pola drogi przed nim, 4 pomocników i 3 budowniczych (liczby wstępne) | |
 
+| 26.12.2026 | Najpierw miejsca drużyn i starty zależne od ziarna, potem granice między wrogami, na końcu ich wypełnienie rzeką lub górami z dość licznymi przejściami; sojusznicy osiedlają się blisko siebie, mapa może nie mieć rzeki | do wroga nie może prowadzić szerokie, otwarte pole |
+
 ## Hipotezy
 
 | Hipoteza | Skąd | Co by ją obaliło |
