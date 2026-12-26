@@ -228,7 +228,7 @@ namespace {
 
     int usage() {
         std::fprintf(stderr, "usage: mapgen [--seed a[..b]] [--players n] [--teams t] [--size s] [--sheet] "
-                             "[--calm] [--out <dir>] [--data <dir>]\n");
+                             "[--calm] [--without <element>]... [--out <dir>] [--data <dir>]\n");
         return 2;
     }
 
@@ -265,6 +265,8 @@ namespace {
                 settings.teams = std::atoi(value);
             } else if (arg == "--size") {
                 settings.size = std::atoi(value);
+            } else if (arg == "--without") {
+                settings.without.emplace_back(value);
             } else if (arg == "--out") {
                 out = value;
             } else if (arg == "--data") {

@@ -19,6 +19,9 @@ namespace kr::mapgen {
         std::int32_t players = 2; // kMinPlayers..kMaxPlayers
         std::int32_t teams = 0;   // 0: free for all, else 2..players teams of consecutive players
         std::int32_t size = 0;    // map edge in tiles within the numbers' range; 0: from the player count
+        // Elements left out, by name: "meadow", "start". The others draw as they do with all of
+        // them. An unknown name gives no map and a failure.
+        std::vector<std::string> without{};
     };
 
     // What generate() reads; borrowed for the call.
@@ -34,8 +37,8 @@ namespace kr::mapgen {
     };
 
     struct GenerateResult {
-        // A meadow in relief with the players, their teams and start positions, and at each start a
-        // stocked storehouse with a road and a crew of serfs and builders.
+        // A meadow in relief with the players, their teams and start positions, at each start a stocked
+        // storehouse with a road and a crew of serfs and builders.
         // Empty when the settings are out of range.
         std::optional<content::MapDocument> map;
         bool accepted = false; // the map passes the game's own checks of a map
