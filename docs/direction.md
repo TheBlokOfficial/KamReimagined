@@ -39,7 +39,8 @@ reguły.
 | 26.12.2026 | Rzeki mają różne kształty: przez całą mapę, zakończona jeziorem, rozwidlona, dwie osobne, a mapa bez rzeki dopiero razem z górami. Projekt obejmuje je od początku; w kodzie najpierw dwa pierwsze | jedna rzeka zawsze przez środek daje wciąż tę samą mapę; na ręcznych mapach tylko co piąta długa rzeka biegnie od krawędzi do krawędzi ([pomiary](recon/generator-recon/rivers.md)) |
 | 26.12.2026 | Rzeka jest osobnym, wymiennym komponentem: jej przebudowa nie wymaga przebudowy reszty generatora | |
 | 26.12.2026 | Gdy każdy gra na każdego, rzeka może osłaniać tylko część graczy, a reszta granic zostaje otwarta do czasu gór | |
-| 26.12.2026 | Lasek to jeden element w trzech odmianach: gęsty las, luźny las i małe kępy, na nieregularnej plamie ściółki szerszej niż las; każdy gracz ma lasek przy starcie, z podobną liczbą drzew jak inni | tak wyglądają laski na ręcznych mapach, a drewno jest potrzebne od początku |
+| 26.12.2026 | Lasek to jeden element w trzech odmianach: gęsty las, luźny las i małe kępy; każdy gracz ma lasek przy starcie, z podobną liczbą drzew jak inni | drewno jest potrzebne od początku |
+| 26.12.2026 | Laski są liściaste, iglaste i mieszane, od zwartych po luźne, losowane osobno dla każdego gracza. Stoją zwykle na trawie z łagodnymi przebarwieniami; wyraźna ziemia tylko czasem, głównie pod iglastymi. W lesie i obok leżą grzyby, pieńki, kłody i pojedyncze krzaki | na ręcznych mapach grunt pod lasem często zostaje taki, jaki był, a drobiazgi leżą przy większości lasów ([pomiary](recon/generator-recon/groves.md)) |
 
 ## Hipotezy
 
