@@ -1,7 +1,6 @@
 # Scarps, by rivers and away from them
 
-Read from `.map` of KaM Remake r16397 by throwaway scripts, and looked at in the editor. Sheet:
-`.claude/heliotrop/returns/river-scarps/sheet.png` (original graphics, never into git). Certainty: **high** = counted or
+Read from `.map` of KaM Remake r16397 by throwaway scripts, and looked at in the editor. Certainty: **high** = counted or
 seen and robust to the rules; **medium** = depends on the detection rules; **low** = a few places or a rough estimate.
 
 ## What a scarp is
@@ -78,7 +77,7 @@ upper bounds. Both examples are found.
 
 ## For the generator
 
-**An element of its own, sharing the mountains' tiles.** Kinds, tiles and rock-to-water transitions are those of
+**A shaper of its own, sharing the mountains' tiles.** Kinds, tiles and rock-to-water transitions are those of
 ordinary mountains, and `terrain_transitions.json` already maps water under rock to 143, 237, 239, 200, 236. What differs
 is the shaping: a one-sided step, not a mass with a crest. A shaper taking a line and a high side serves river and dry
 scarps alike, so a rebuild of the river does not touch it.

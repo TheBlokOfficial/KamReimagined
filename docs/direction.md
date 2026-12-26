@@ -20,7 +20,7 @@ zmierzone pod kątem [rzeźby](recon/generator-recon/ground-relief.md), [lasków
 [rzek](recon/generator-recon/rivers.md) oraz [startów i granic](recon/generator-recon/starts-and-borders.md); to próbki, nie
 reguły.
 
-**Następna decyzja właściciela.** Czy po drugiej turze próbek rzeka wchodzi do kodu.
+**Następna decyzja właściciela.** Czy laski i pierwsza rzeka wyglądają w grze dobrze.
 
 ## Decyzje właściciela
 
@@ -37,6 +37,9 @@ reguły.
 | 26.12.2026 | Rzeka jest ciągła i ładna, niezależnie od tego, co odgradza (wzór: rzeki z Across the Desert i Golden Cliffs); zwykle dzieli wrogów, a mapa może jej nie mieć, jeśli granice tworzy coś innego | |
 | 26.12.2026 | Najpierw starty, potem swobodnie wijąca się rzeka przez luki między nimi, więc starty wyznaczają, którędy może płynąć; przejścia to zielone płycizny, nie piaszczyste brody | przy rzece kładzionej pierwszej brakowało miejsca na starty nierównych drużyn, a piasek przerywa rzekę ([przegląd](design/reviews/generator-river-review.md)) |
 | 26.12.2026 | Rzeki mają różne kształty: przez całą mapę, zakończona jeziorem, rozwidlona, dwie osobne, a mapa bez rzeki dopiero razem z górami. Projekt obejmuje je od początku; w kodzie najpierw dwa pierwsze | jedna rzeka zawsze przez środek daje wciąż tę samą mapę; na ręcznych mapach tylko co piąta długa rzeka biegnie od krawędzi do krawędzi ([pomiary](recon/generator-recon/rivers.md)) |
+| 26.12.2026 | Rzeka wchodzi do kodu: najpierw przez całą mapę i zakończona jeziorem, z łagodnymi brzegami, potem skarpy, potem rozwidlenie i dwie rzeki | próbki pokazały wyraźnie różne mapy; brzegi i kąty dopracowujemy na prawdziwym kodzie |
+| 26.12.2026 | Dopóki nie ma gór, rzeka tylko rzadko nikogo nie rozdziela. Odnoga albo druga rzeka może rozdzielić sojuszników. Gdy każdy gra na każdego, niektórzy sąsiedzi mogą być bliżej siebie, żeby zmieściła się rzeka | bez rzeki między wrogami zostaje otwarte pole |
+| 26.12.2026 | Skarpa rzeczna należy do rzeki: wąski pas skały tam, gdzie grunt leży dużo wyżej niż woda. Ma ją około dwóch rzek na pięć, po 1-3 odcinki | tak jest na ręcznych mapach ([pomiary](recon/generator-recon/river-banks.md)) |
 | 26.12.2026 | Rzeka jest osobnym, wymiennym komponentem: jej przebudowa nie wymaga przebudowy reszty generatora | |
 | 26.12.2026 | Gdy każdy gra na każdego, rzeka może osłaniać tylko część graczy, a reszta granic zostaje otwarta do czasu gór | |
 | 26.12.2026 | Lasek to jeden element w trzech odmianach: gęsty las, luźny las i małe kępy; każdy gracz ma lasek przy starcie, z podobną liczbą drzew jak inni | drewno jest potrzebne od początku |
