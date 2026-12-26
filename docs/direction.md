@@ -19,7 +19,7 @@ potwierdzenia).
 panel i płaska mapa ze startami. Rzeźbę ręcznych map zmierzyliśmy w
 [dziesięciu miejscach](recon/generator-recon/ground-relief.md); to próbka, nie reguła.
 
-**Następna decyzja właściciela.** Czy łąka z generatora, obejrzana w grze obok próbki i ręcznej mapy, jest dobrą podstawą.
+**Następna decyzja właściciela.** Jak ma wyglądać lasek i czy jego projekt wchodzi do kodu.
 
 ## Decyzje właściciela
 
@@ -32,6 +32,7 @@ panel i płaska mapa ze startami. Rzeźbę ręcznych map zmierzyliśmy w
 | 26.12.2026 | Kształt łąki z trzeciej próbki jest przyjęty jako baza; dalej poprawiamy go już w generatorze | wygląda wystarczająco dobrze, a element da się później zmienić bez burzenia reszty |
 | 26.12.2026 | Generator składa się z osobnych elementów i ma jedną krótką stronę „jak dodać element” obok kodu | nowy agent ma przeczytać jedno miejsce i wiedzieć, jak dodać las albo rzekę |
 | 26.12.2026 | Kolejność: łąka, lasek, potem skała z kamieniem | lasek jest prostszy |
+| 26.12.2026 | Łąka z pierwszego etapu wystarcza na razie, jej dopracowanie (skos fałd, nierówności, trawa w kępach) jest odłożone; dalej las, góry i inne elementy świata | nie dopracowujemy wiecznie tego samego |
 | 26.12.2026 | Projekt konstrukcji generatora wchodzi do kodu, zaczynając od rzeźby łąki ([ADR-0064](decisions/0064-generator-elements.md)) | |
 | 26.12.2026 | Każdy gracz dostaje tyle samo spokojnego gruntu, w dowolnym kształcie, rozlanym losowo jak farba; nie musi on otaczać spichlerza | góra startowa obok spichlerza i tak zajmuje miejsce, liczy się ilość |
 

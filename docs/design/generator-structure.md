@@ -80,7 +80,7 @@ rock; the calm ground is therefore a function of its own that takes the tiles it
 | # | Result | Write |
 |---|---|---|
 | 1 | Meadow steps 1-4, numbers, picture command, the page; one sheet of the sample beside the game's meadow | ~400 |
-| 2 | Oddities and grass patches (5-7), tuning against pictures with the owner | ~250 |
+| 2 | Set aside by the owner on 2026-12-26: oddities and grass patches (5-7), tuning against pictures | ~250 |
 
 The critical tests: equal settings give equal maps (exists, with fewer player counts so that it stays quick); for 2, 8 and 12
 players every player has the same number of calm tiles, in one piece that holds the start, and each passes the house rule; with the

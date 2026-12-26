@@ -36,9 +36,9 @@ zgodzie.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 11.8 | Generator | Łąka, etap 2: małe i duże nierówności, trawa w kępach, mniej fałdów po skosie, mocniejszy kontrast; po ocenie etapu 1 przez właściciela ([projekt](design/generator-structure.md)) | 700/250 | | | |
-| 11.9 | Edytor | Wybrany krzak, kwiat lub inny mały obiekt sieje się z gęstością, a najmniejszy pędzel stawia zawsze jeden (właściciel, 26.12) | 700/120 | | | |
-| 11.10 | Generator | Lasek: kępy drzew z gęstym środkiem i nieregularnym brzegiem; po nim skała z kamieniem | ? | | | |
+| 11.9 | Edytor | Wybrany krzak, kwiat lub inny mały obiekt sieje się z gęstością, a najmniejszy pędzel stawia zawsze jeden; pędzel wysokości i malowanie gruntu pokazują ukrytą górę, gdy na nią trafią (właściciel, 26.12) | 800/150 | | | |
+| 11.10 | Generator | Lasek: kępy drzew z gęstym środkiem i nieregularnym brzegiem; projekt z właścicielem, potem kod ([notatka](handoff.md)) | ? | | | |
+| 11.12 | Generator | Skała z kamieniem, od małych ozdobnych po duże startowe; projekt z właścicielem, potem kod ([notatka](handoff.md)) | ? | | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
 [ADR-0054](decisions/0054-scope-of-1-0.md).
