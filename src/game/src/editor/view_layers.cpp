@@ -4,13 +4,13 @@
 
 #include <kr/data/own_texts.hpp>
 
+#include <algorithm>
 #include <memory>
 
 namespace kr::game {
 
     namespace {
 
-        constexpr std::int32_t kViewSprite = 314; // GUI.rxx
         constexpr std::string_view kGroundId = "show.ground";
         constexpr std::string_view kMountainsId = "show.mountains";
         constexpr std::string_view kObjectsId = "show.objects";
@@ -27,8 +27,7 @@ namespace kr::game {
 
     }
 
-    ViewLayers::ViewLayers(ui::UiTree& tree, ui::ControlId strip, ui::Box button,
-                           const EditorContext& context) {
+    ViewLayers::ViewLayers(ui::UiTree& tree, const EditorContext& context) {
         for (const gizmo::LayerInfo& info :
              {gizmo::LayerInfo{
                   .id = kGroundId, .name = data::kTextEditorGround, .editorRank = 1, .locked = true},
@@ -38,16 +37,14 @@ namespace kr::game {
             m_registry.setEnabled(info.id, true);
         }
         const data::LocalizedTexts& texts = context.ui.texts();
-        m_button = tree.addButton(button, tree.gui(kViewSprite), strip);
-        tree.control(m_button).hint = texts.text(data::kTextEditorViewLayers);
         m_box = tree.addPanel({0, 0, kBoxWidth, 0});
         m_panel.emplace(tree, m_box, ui::Box{0, 0, kBoxWidth, 0}, m_registry, gizmo::Needs{0}, texts,
                         data::kTextEditorViewLayers);
         tree.control(m_box).visible = false;
     }
 
-    void ViewLayers::show(ui::UiTree& tree, bool columnShown) {
-        tree.control(m_box).visible = columnShown && m_open;
+    void ViewLayers::show(ui::UiTree& tree, bool boxShown) {
+        tree.control(m_box).visible = boxShown;
         tree.control(m_box).box.height = m_panel->height();
     }
 
@@ -56,22 +53,14 @@ namespace kr::game {
         tree.control(m_box).box.y = Overlays::kBoxMargin;
     }
 
-    void ViewLayers::handle(const EditorFrame& frame) {
-        for (const ui::UiClick& click : frame.update.clicks) {
-            if (click.button != platform::MouseButton::Left) {
-                continue;
-            }
-            if (click.control == m_button) {
-                m_open = !m_open;
-            } else if (click.control == m_panel->closeButton()) {
-                m_open = false;
-            }
-        }
+    bool ViewLayers::handle(const EditorFrame& frame) {
         m_panel->handle(frame.update, m_registry);
+        return std::ranges::any_of(frame.update.clicks, [this](const ui::UiClick& click) {
+            return click.button == platform::MouseButton::Left && click.control == m_panel->closeButton();
+        });
     }
 
-    void ViewLayers::refresh(ui::UiTree& tree) {
-        tree.control(m_button).down = m_open;
+    void ViewLayers::refresh() {
         // Shows rows switched by the editor itself.
         m_panel->handle({}, m_registry);
     }

@@ -262,5 +262,6 @@
     "10492": { "eng": "Ground", "pol": "Grunt" },
     "10493": { "eng": "Mountains", "pol": "Góry" },
     "10494": { "eng": "Objects", "pol": "Obiekty" },
+    "10504": { "eng": "Layers and overlays", "pol": "Warstwy i nakładki" },
     "10420": { "eng": "The map's mission could not be read. Only the terrain is open.", "pol": "Nie udało się wczytać misji tej mapy. Otwarto sam teren." }
 }
