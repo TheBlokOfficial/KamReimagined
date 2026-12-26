@@ -13,10 +13,7 @@ tabular, bullets only for real lists.
 [research/kam-remake/README.md](research/kam-remake/README.md) for Remake research, and use a content search with a
 result limit for the rest. `CHANGELOG.md` is for players: it is not a source, and nobody reads it outside a release.
 
-**Session start.** Read `direction.md`, `status.md` and, if it exists, `handoff.md`; take the first queue item. Its sources are read by
-the agent that does the work, not at the start. No `handoff.md` means nothing carries over: start from the queue.
-
-**Session end.** Update `status.md` (done rows, queue, audit marker); delete `handoff.md`, so a stale note is never
+**Session end.** Update `status.md` (done rows, queue with the entry points of every row, audit marker); delete `handoff.md`, so a stale note is never
 read as current; write it anew only when something is in flight, a trap or an open
 decision; delete every document whose removal rule is met, repointing live links in the same commit. Committed
 straight to `main`.
@@ -58,7 +55,7 @@ Places are relative to `docs/` unless marked otherwise.
 ## Templates
 
 **Status.** Three tables and an audit line. `## Fazy` (Faza, Zakres, Status). `## Faza N: etapy` for the current
-phase (Etap, ADR, Plasterki done/total, Status). `## Plasterki`: one table of the queue (#, Etap, Cel, Rozmiar, Status,
+phase (Etap, ADR, Plasterki done/total, Status). `## Plasterki`: one table of the queue (#, Etap, Cel, Wejście, Rozmiar, Status,
 Sesja, Audyt) in order, so the first row not done is the next work; at most three rows, each serving the current bet in `direction.md`, changed only when that bet is decided or a row is done; a done row leaves the table at once (git keeps
 it). `## Audyt`: the last review marker and the unaudited scope (everything from the marker to `main`, only
 module names, at most four lines; git shows the rest). Status is empty
@@ -66,7 +63,7 @@ module names, at most four lines; git shows the rest). Status is empty
 `## Plasterki` and only its stages row stays; when a phase closes, its stages table goes too.
 
 **Slice row.** Cel is a headline of a few words that links to the slice's details (for the generator
-[generator-slices.md](design/generator-slices.md)); the row itself holds none. Rozmiar is lines to read beyond any pasted excerpts and lines to write (`read/write`, e.g. `400/250`),
+[generator-slices.md](design/generator-slices.md)); the row itself holds none. Wejście holds the entry points: two to four paths, to code and notes, where the agent starts reading. Whoever adds the row writes them, because they know them then. Rozmiar is lines to read beyond any pasted excerpts and lines to write (`read/write`, e.g. `400/250`),
 filled by the mapping slice or, for a slice the contract does not require to be mapped, by the orchestrator's estimate;
 `?` before either. Only a sized slice may be the first row not done.
 

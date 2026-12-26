@@ -10,6 +10,18 @@
   means nothing carries over)
 - Behaviour reference: `D:\Projekty\kam_remake_ref`; game install with the frozen assets: `D:\Gry\KaM Remake Beta r16397`
 
+## Session start
+
+This is the whole session start, the same every time.
+
+1. Read, in one message and nothing besides: this contract, the working guidance, [status.md](../../docs/status.md),
+   [direction.md](../../docs/direction.md) and, if it exists, [handoff.md](../../docs/handoff.md).
+2. Take the topic the owner named, else the note's "Start with", else the first queue row that does not wait for the owner.
+3. Say in a few lines where the work stands and what happens next, then send the agents or answer the owner.
+
+No searching, no git history, no listing of files, no other document: the agent gets the row's entry points and reads them
+itself. A row without entry points goes to its agent with the goal alone, and the agent finds the files.
+
 ## Language
 
 Conversation in Polish. The owner answers in text, so ask in the message, not with question widgets or answer buttons.
@@ -39,8 +51,9 @@ separate task. Cut along topic seams that leave `main` green. Small fixes in one
 **What the orchestrator reads** (the owner, 2026-12-26: one session has to last for many tasks). Its context holds decisions,
 not material.
 
-- It reads the steering documents, the returns of agents and, before a brief, at most what `Grep` or a file list with a limit
-  shows of the paths concerned. It does not read source files, scripts, recon notes or reviews whole.
+- It reads the documents of `## Session start` and the returns of agents. A brief is written from these and names the row's
+  entry points; the orchestrator does not search for files or read source files, scripts, module guides, recon notes or
+  reviews to write it.
 - A design note, an ADR and their corrections after a review are written by `doc-writer` from a brief with the decisions; a
   design that must first look at the code is drafted by `researcher`.
 - Pictures are judged by the agent that makes them. The orchestrator opens at most one per slice, when the look is
@@ -112,8 +125,8 @@ a test run left returns at once.
 
 ## Documents
 
-Types, places, templates and rules, including session start and end, are in
-[docs/documents.md](../../docs/documents.md). No agent lists the directories of `docs/` or touches or reads
+Types, places, templates and rules, including the session end, are in [docs/documents.md](../../docs/documents.md); read
+the part you need when you write a document, not at the start. No agent lists the directories of `docs/` or touches or reads
 `CHANGELOG.md` outside a release; how to find a document is in documents.md, "Finding a document". Owner in-game checks go in no document: the end report says what to
 check, and what the owner has not commented on is unaccepted, not approved. Only a brief changes an ADR's status.
 
