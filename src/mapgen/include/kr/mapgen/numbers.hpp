@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace kr::mapgen {
 
@@ -35,6 +36,8 @@ namespace kr::mapgen {
     struct GroveNumbers {
         std::int32_t startTrees = 40; // full-grown; a wood counts 4/5 to 6/5 of this
         std::int32_t clearRadius = 9; // no tree of a wood stands nearer to any storehouse entrance
+        // The species of a wood, each by the map object of its youngest tree; they should look alike.
+        std::vector<std::uint8_t> species{97};
     };
 
     // The tunable numbers of the generator, as mapgen/generator.json holds them. Lengths are in tiles.

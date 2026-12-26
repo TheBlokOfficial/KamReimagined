@@ -258,7 +258,14 @@ TEST_CASE("Every player has a wood of their own that their people can walk to", 
                     }
                     ++count[owner];
                     nearest[owner] = std::min(nearest[owner], least);
-                    unreachable += areaOf({x, y}) == areas[owner] ? 0 : 1;
+                    // The tree's own tile is one a woodcutter fells it from, and stays one for the trees
+                    // round it as long as neither a tree nor its stump closes a tile.
+                    const std::uint8_t object = map.terrain.objectAt(x, y);
+                    const sim::PassabilityRules& walking = display.world().passabilityRules();
+                    unreachable += areaOf({x, y}) == areas[owner] && !walking.allBlocked(object) &&
+                                           !walking.allBlocked(trees.felling(object).stump)
+                                       ? 0
+                                       : 1;
                     crowding += least < std::int64_t{wanted.clearRadius} * wanted.clearRadius ? 1 : 0;
                 }
             }

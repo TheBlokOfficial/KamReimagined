@@ -57,6 +57,18 @@ namespace kr::mapgen {
                             .fish = member(start, "fish")},
              .grove = {.startTrees = member(grove, "startTrees"),
                        .clearRadius = member(grove, "clearRadius")}};
+        n.grove.species.clear();
+        for (const data::JsonValue& entry : grove.find("species").elements()) {
+            const auto value = entry.asInt64();
+            if (!value || *value < 0 || *value > std::numeric_limits<std::uint8_t>::max()) {
+                fail("species");
+                break;
+            }
+            n.grove.species.push_back(static_cast<std::uint8_t>(*value));
+        }
+        if (n.grove.species.empty()) {
+            fail("species");
+        }
         const StartPlaceNumbers& s = n.startPlace;
         for (const auto& [name, count] :
              {std::pair{"stone", s.stone}, std::pair{"timber", s.timber}, std::pair{"gold", s.gold},
