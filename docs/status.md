@@ -36,7 +36,6 @@ zgodzie.
 
 | # | Etap | Cel | Wejście | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|---|:---:|:---:|:---:|:---:|
-| 11.9 | Edytor | Wybrany krzak, kwiat lub inny mały obiekt sieje się z gęstością, a najmniejszy pędzel stawia zawsze jeden; pędzel wysokości i malowanie gruntu pokazują ukrytą górę, gdy na nią trafią (właściciel, 26.12) | `src/mapdoc/include/kr/mapdoc/brush.hpp`, `src/mapdoc/src/brush_objects.cpp`, `src/game/src/editor/terrain_page.cpp` | 800/150 | w toku | | |
 | 11.10 | Generator | Lasek: kępy drzew z gęstym środkiem i nieregularnym brzegiem; projekt z właścicielem, potem kod ([notatka](handoff.md)) | `src/mapgen/CLAUDE.md`, `docs/design/generator-structure.md`, `src/mapdoc/src/brush_objects.cpp` | ? | w toku | | |
 | 11.12 | Generator | Skała z kamieniem, od małych ozdobnych po duże startowe; projekt z właścicielem, potem kod ([notatka](handoff.md)) | `src/mapgen/CLAUDE.md`, `docs/recon/generator-recon/rock-edges.md`, `src/mapgen/src/calm_ground.cpp` | ? | | | |
 
