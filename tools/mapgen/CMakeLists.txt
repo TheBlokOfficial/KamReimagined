@@ -1,4 +1,4 @@
-add_executable(mapgen main.cpp plan_svg.cpp)
+add_executable(mapgen main.cpp)
 target_link_libraries(mapgen PRIVATE kr::mapgen kr::content thirdparty::stb_image_write)
 kr_set_warnings(mapgen)
 # The data files and runtime packs of the built game are the tool's default --data.

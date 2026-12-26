@@ -8,9 +8,7 @@
 #include <algorithm>
 #include <charconv>
 #include <chrono>
-#include <string_view>
 #include <utility>
-#include <vector>
 
 namespace kr::game {
 
@@ -34,49 +32,10 @@ namespace kr::game {
         constexpr std::array<std::int32_t, 4> kTeamCounts{0, 2, 3, 4};
         constexpr std::size_t kSeedLength = 18;
         constexpr std::uint64_t kDrawnSeeds = 1'000'000; // short enough to read out
-        constexpr std::size_t kListedFailures = 2;
 
         std::uint64_t drawSeed() {
             const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
             return static_cast<std::uint64_t>(now) % kDrawnSeeds;
-        }
-
-        // The generator's reasons are written for its report; this says one in the player's language, and
-        // nothing for one it does not know, which only the log then has.
-        std::string describe(std::string_view failure, const data::LocalizedTexts& texts) {
-            using Pair = std::pair<std::string_view, std::uint32_t>;
-            // Whatever stops the plan of a map is a want of room for what it has to hold, so those come
-            // first, before the resource their sentence may name.
-            constexpr std::array<Pair, 13> kKinds{{{"stage ", data::kTextEditorGenNoRoom},
-                                                   {"refused", data::kTextEditorGenNoRoom},
-                                                   {"no plan", data::kTextEditorGenNoRoom},
-                                                   {"cannot walk", data::kTextEditorGenCutOff},
-                                                   {"no place for", data::kTextEditorGenNoRoom},
-                                                   {"buildable", data::kTextEditorGenNoRoom},
-                                                   {"soil", data::kTextEditorGenSoil},
-                                                   {"timber", data::kTextEditorGenTimber},
-                                                   {"iron_mine", data::kTextEditorGenIronMines},
-                                                   {"gold_mine", data::kTextEditorGenGoldMines},
-                                                   {": stone", data::kTextEditorGenStone},
-                                                   {": coal", data::kTextEditorGenCoal},
-                                                   {": iron", data::kTextEditorGenIron}}};
-            std::string who;
-            constexpr std::string_view kPlayer = "player ";
-            if (failure.starts_with(kPlayer)) {
-                const std::size_t end = failure.find_first_not_of("0123456789", kPlayer.size());
-                who = texts.text(data::kTextEditorGenPlayer,
-                                 std::string(failure.substr(kPlayer.size(), end - kPlayer.size()))) +
-                      ": ";
-            }
-            for (const auto& [mark, text] : kKinds) {
-                if (failure.find(mark) != std::string_view::npos) {
-                    return who + texts.text(text);
-                }
-            }
-            if (failure.find(": gold") != std::string_view::npos) {
-                return who + texts.text(data::kTextEditorGenGold);
-            }
-            return {};
         }
 
     }
@@ -219,9 +178,6 @@ namespace kr::game {
         for (const std::string& failure : result.report.failures) {
             m_log.log(core::LogLevel::Warning, "map generator, seed {}: {}", m_settings.seed, failure);
         }
-        for (const std::string& failure : result.report.planFailures) {
-            m_log.log(core::LogLevel::Info, "map generator, seed {}: plan: {}", m_settings.seed, failure);
-        }
         m_status = outcome(result);
         if (!result.map) {
             return;
@@ -281,23 +237,10 @@ namespace kr::game {
     }
 
     std::string GeneratorView::outcome(const mapgen::GenerateResult& result) const {
-        if (result.map && result.accepted) {
-            return m_texts.text(data::kTextEditorGenDone);
+        if (!result.map) {
+            return m_texts.text(data::kTextEditorGenNone);
         }
-        std::string message =
-            m_texts.text(result.map ? data::kTextEditorGenFlawed : data::kTextEditorGenNone);
-        // A reason may take two lines, and more than these would run under the buttons below the page. The
-        // log has them all.
-        std::vector<std::string> reasons;
-        for (const std::string& failure : result.report.failures) {
-            const std::string reason = describe(failure, m_texts);
-            if (reasons.size() < kListedFailures && !reason.empty() &&
-                std::ranges::find(reasons, reason) == reasons.end()) {
-                reasons.push_back(reason);
-                message += "\n" + reason;
-            }
-        }
-        return message;
+        return m_texts.text(result.accepted ? data::kTextEditorGenDone : data::kTextEditorGenFlawed);
     }
 
     bool GeneratorView::escape() noexcept {

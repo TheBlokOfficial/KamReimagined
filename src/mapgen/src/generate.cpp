@@ -1,11 +1,10 @@
-#include "town_layout.hpp"
-#include "work.hpp"
-
 #include <kr/content/kr_map.hpp>
 #include <kr/core/isqrt.hpp>
 #include <kr/core/logger.hpp>
 #include <kr/mapdoc/display_world.hpp>
+#include <kr/mapdoc/editor_document.hpp>
 #include <kr/mapdoc/validate.hpp>
+#include <kr/mapgen/generate.hpp>
 
 #include <algorithm>
 
@@ -13,42 +12,49 @@ namespace kr::mapgen {
 
     namespace {
 
-        using detail::Context;
-
-        pencil::Plan drawPlan(const GeneratorSettings& settings, const Context& context) {
-            // Neighbouring seeds must not share their retries.
-            const std::uint64_t seed =
-                settings.seed ^ (static_cast<std::uint64_t>(context.attempt) * 0x9E3779B97F4A7C15U);
-            const auto& [stone, coal, iron, gold] = context.numbers.deposits;
-            return pencil::composePlan({.seed = seed,
-                                        .width = context.size,
-                                        .height = context.size,
-                                        .players = settings.players,
-                                        .teams = settings.teams},
-                                       {.coalTiles = coal.tiles, .stoneTiles = stone.tiles});
+        // Spaced evenly clockwise round a square inside the map, so that players of one team, who have
+        // consecutive numbers, start next to each other.
+        sim::TilePos startOf(std::int32_t player, std::int32_t players, std::int32_t size) {
+            const std::int32_t margin = size / 6;
+            const std::int32_t side = size - 2 * margin;
+            const std::int32_t at = player * 4 * side / players;
+            const std::int32_t along = at % side;
+            switch (at / side) {
+            case 0:
+                return {margin + along, margin};
+            case 1:
+                return {margin + side, margin + along};
+            case 2:
+                return {margin + side - along, margin + side};
+            default:
+                return {margin, margin + side - along};
+            }
         }
 
-        // Whether the plan has a town, gold, coal and stone for every player, and iron for all or none.
-        bool complete(const pencil::Plan& plan, std::int32_t players) {
-            if (std::ssize(plan.towns) != players) {
-                return false;
+        content::MapDocument flatMap(const GeneratorSettings& settings, std::int32_t size,
+                                     const GeneratorRules& rules) {
+            const mapdoc::EditRules editRules{.sim = rules.sim, .import = rules.import};
+            mapdoc::EditorDocument flat = mapdoc::EditorDocument::flat(size, size, editRules);
+            mapdoc::Stroke& stroke = flat.beginStroke();
+            for (std::int32_t p = 1; p < settings.players; ++p) {
+                (void)stroke.addPlayer();
             }
-            const auto holders = [&](pencil::DepositKind kind) {
-                std::int32_t held = 0;
-                for (std::int32_t p = 0; p < players; ++p) {
-                    held += std::ranges::any_of(plan.deposits,
-                                                [&](const pencil::Deposit& deposit) {
-                                                    return deposit.kind == kind && deposit.player == p;
-                                                })
-                                ? 1
-                                : 0;
-                }
-                return held;
-            };
-            const std::int32_t iron = holders(pencil::DepositKind::Iron);
-            return holders(pencil::DepositKind::Gold) == players &&
-                   holders(pencil::DepositKind::Coal) == players &&
-                   holders(pencil::DepositKind::Stone) == players && (iron == 0 || iron == players);
+            const bool teamed = settings.teams != 0 && settings.teams < settings.players;
+            for (std::int32_t p = 0; p < settings.players; ++p) {
+                const auto player = static_cast<std::uint8_t>(p);
+                mapdoc::PlayerSettings wanted = flat.player(player);
+                wanted.human = true;
+                wanted.ai = true;
+                wanted.team =
+                    static_cast<std::uint8_t>(teamed ? p * settings.teams / settings.players + 1 : 0);
+                wanted.start = startOf(p, settings.players, size);
+                (void)stroke.setPlayer(player, wanted);
+            }
+            flat.endStroke();
+            content::MapDocument document = flat.data();
+            document.meta.fog = content::MapFog{};
+            document.meta.title = "Generated " + std::to_string(settings.seed);
+            return document;
         }
 
         // What the game's own checks say against the map; players who own nothing are meant to.
@@ -81,10 +87,10 @@ namespace kr::mapgen {
     }
 
     std::int32_t smallestEdge(std::int32_t players, const GeneratorNumbers& numbers) {
-        const std::int32_t tiles = pencil::kTilesPerPlayer * std::max(players, 0);
-        auto edge = static_cast<std::int32_t>(core::isqrt(static_cast<std::uint64_t>(tiles)));
+        const std::int64_t tiles = std::int64_t{numbers.tilesPerPlayer} * std::max(players, 0);
+        auto edge = static_cast<std::int64_t>(core::isqrt(static_cast<std::uint64_t>(tiles)));
         edge += edge * edge < tiles ? 1 : 0;
-        return std::clamp(edge, numbers.minEdge, numbers.maxEdge);
+        return static_cast<std::int32_t>(std::clamp<std::int64_t>(edge, numbers.minEdge, numbers.maxEdge));
     }
 
     GenerateResult generate(const GeneratorSettings& settings, const GeneratorRules& rules) {
@@ -98,67 +104,8 @@ namespace kr::mapgen {
             result.report.failures.emplace_back("settings out of range");
             return result;
         }
-        Context context{.rules = rules,
-                        .numbers = numbers,
-                        .seed = settings.seed,
-                        .size = size,
-                        .players = settings.players,
-                        .teams = settings.teams == 0 ? settings.players : settings.teams};
-        detail::Content best;
-        detail::Masks bestMasks;
-        detail::Layout bestLayout;
-        for (std::int32_t attempt = 0; attempt < numbers.maps; ++attempt) {
-            context.attempt = attempt;
-            pencil::Plan plan = drawPlan(settings, context);
-            if (!complete(plan, context.players)) {
-                if (result.report.mapsBuilt == 0) {
-                    result.report.failures = plan.failures;
-                }
-                // The size is too small for the players, whatever the seed.
-                if (!plan.failures.empty() && plan.failures.front().starts_with("refused")) {
-                    return result;
-                }
-                continue;
-            }
-            detail::Layout layout = detail::layoutOf(context, plan);
-            detail::Masks masks;
-            detail::rasterise(context, plan, layout, masks);
-            detail::Content content;
-            detail::buildHomes(context, layout, masks, content);
-            detail::buildGround(context, layout, masks, content);
-            detail::shapeWater(context, content);
-            detail::paveCrossings(context, layout, content);
-            detail::separateKinds(context, masks, content);
-            detail::settleShores(context, masks, content);
-            detail::buildGroves(context, layout, masks, content);
-            Report report{.size = size, .teams = context.teams, .attempt = attempt};
-            report.failures = detail::accept(context, layout, content, report);
-            const std::int32_t built = result.report.mapsBuilt + 1;
-            if (built == 1 || report.failures.size() < result.report.failures.size()) {
-                report.planFailures = plan.failures;
-                result.report = std::move(report);
-                result.plan = std::move(plan);
-                bestLayout = std::move(layout);
-                best = std::move(content);
-                bestMasks = std::move(masks);
-            }
-            result.report.mapsBuilt = built;
-            if (result.report.failures.empty()) {
-                break;
-            }
-        }
-        if (result.report.mapsBuilt == 0) {
-            if (result.report.failures.empty()) {
-                result.report.failures.emplace_back("no plan with deposits for every player");
-            }
-            return result;
-        }
-        // Only on the chosen map, after it is judged, so that scenery never decides which map is taken. Its
-        // draws hang on the seed alone.
-        context.attempt = 0;
-        result.report.smallObjects = detail::placeScenery(context, bestLayout, bestMasks, best);
-        result.map = detail::toDocument(context, bestLayout, best);
-        result.strips = std::move(bestLayout.strips);
+        result.map = flatMap(settings, size, rules);
+        result.report.size = size;
         checkDocument(*result.map, rules, result.report.failures);
         result.accepted = result.report.failures.empty();
         return result;

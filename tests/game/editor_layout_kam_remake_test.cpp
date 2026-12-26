@@ -376,8 +376,8 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
             CHECK(fonts.size(FontId::Grey, row, 0, false).width <= kr::ui::kSidePageWidth - kRowInset);
         }
 
-        // The Generator page's status has room above the buttons for a heading and two reasons of two lines,
-        // or for the sentence of an accepted run.
+        // The Generator page's status has room above the buttons for the sentence of an accepted run; the
+        // headings of a failed one take a line.
         const int line = fonts.size(FontId::Grey, "A", 0, false).height;
         const auto lines = [&](const std::string& text) {
             return fonts.size(FontId::Grey, text, kr::ui::kSidePageWidth, true).height / line;
@@ -385,15 +385,6 @@ TEST_CASE("Every editor page keeps its widgets and captions inside the column in
         for (const std::uint32_t heading : {data::kTextEditorGenFlawed, data::kTextEditorGenNone}) {
             INFO("status \"" << texts.text(heading) << "\"");
             CHECK(lines(texts.text(heading)) == 1);
-        }
-        for (std::uint32_t reason = data::kTextEditorGenLeak; reason <= data::kTextEditorGenGold; ++reason) {
-            if (reason == data::kTextEditorGenPlayer) {
-                continue;
-            }
-            const std::string row =
-                texts.text(data::kTextEditorGenPlayer, std::string("12")) + ": " + texts.text(reason);
-            INFO("status \"" << row << "\"");
-            CHECK(lines(row) <= 2);
         }
         CHECK(lines(texts.text(data::kTextEditorGenDone)) <= 5);
     }
