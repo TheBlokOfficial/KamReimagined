@@ -6,12 +6,24 @@
 
 namespace kr::mapgen {
 
+    // The relief of the meadow. Height units are those of the original maps (0..100).
+    struct MeadowNumbers {
+        std::int32_t calmTiles = 1200; // calm ground of every player, in tiles
+        std::int32_t growthWidth = 25; // tiles from calm ground to full strength
+        std::int32_t swells = 1000;    // broad swells, in hundredths of a height unit
+        std::int32_t folds = 1250;     // the usual fold, in hundredths of a height unit
+        std::int32_t roughness = 350;  // vertex by vertex, in hundredths of a height unit
+        std::int32_t patchLow = 35;    // hundredths of the usual strength of folds and roughness in the
+        std::int32_t patchHigh = 180;  // calmest and in the liveliest stretches; 1..100 and from 100
+    };
+
     // The tunable numbers of the generator, as mapgen/generator.json holds them. Lengths are in tiles.
     struct GeneratorNumbers {
         std::int32_t recommendedEdgeAt8 = 200; // map edge for 8 players
         std::int32_t minEdge = 128;
         std::int32_t maxEdge = 256;
         std::int32_t tilesPerPlayer = 3500; // the least map area a player needs
+        MeadowNumbers meadow{};
     };
 
     struct NumbersResult {

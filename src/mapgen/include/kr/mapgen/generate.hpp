@@ -34,10 +34,14 @@ namespace kr::mapgen {
     };
 
     struct GenerateResult {
-        // Flat grass with the players, their teams and start positions; no houses, units or wares.
+        // A meadow in relief with the players, their teams and start positions; no houses, units or wares.
         // Empty when the settings are out of range.
         std::optional<content::MapDocument> map;
         bool accepted = false; // the map passes the game's own checks of a map
+        // Each player's calm ground, where the relief is gentle: per tile, row-major, the player's number
+        // + 1, or 0. Every player has the same number of tiles, in one piece that holds their start.
+        // Empty when there is no map.
+        std::vector<std::uint8_t> calm{};
         Report report;
     };
 

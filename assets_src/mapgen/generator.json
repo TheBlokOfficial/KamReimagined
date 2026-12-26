@@ -1,3 +1,5 @@
 {
-  "edge": {"recommendedAt8": 200, "min": 128, "max": 256, "tilesPerPlayer": 3500}
+  "edge": {"recommendedAt8": 200, "min": 128, "max": 256, "tilesPerPlayer": 3500},
+  "meadow": {"calmTiles": 1200, "growthWidth": 25, "swells": 1000, "folds": 1250, "roughness": 350,
+             "patchLow": 35, "patchHigh": 180}
 }

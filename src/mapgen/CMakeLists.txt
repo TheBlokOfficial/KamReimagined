@@ -1,5 +1,7 @@
 kr_add_module(mapgen
         DEPS core data sim content mapdoc
         SOURCES
+        src/calm_ground.cpp
         src/generate.cpp
+        src/meadow.cpp
         src/numbers.cpp)

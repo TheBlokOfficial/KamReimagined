@@ -21,8 +21,9 @@ namespace kr::mapgen {
             }
         };
         const data::JsonValue edge = parsed.document.root().find("edge");
-        const auto member = [&](std::string_view key) {
-            const auto value = edge.find(key).asInt64();
+        const data::JsonValue meadow = parsed.document.root().find("meadow");
+        const auto member = [&](const data::JsonValue& section, std::string_view key) {
+            const auto value = section.find(key).asInt64();
             if (!value || *value < 1 || *value > std::numeric_limits<std::int32_t>::max()) {
                 fail(key);
                 return 1;
@@ -30,10 +31,23 @@ namespace kr::mapgen {
             return static_cast<std::int32_t>(*value);
         };
         GeneratorNumbers& n = result.numbers;
-        n = {.recommendedEdgeAt8 = member("recommendedAt8"),
-             .minEdge = member("min"),
-             .maxEdge = member("max"),
-             .tilesPerPlayer = member("tilesPerPlayer")};
+        n = {.recommendedEdgeAt8 = member(edge, "recommendedAt8"),
+             .minEdge = member(edge, "min"),
+             .maxEdge = member(edge, "max"),
+             .tilesPerPlayer = member(edge, "tilesPerPlayer"),
+             .meadow = {.calmTiles = member(meadow, "calmTiles"),
+                        .growthWidth = member(meadow, "growthWidth"),
+                        .swells = member(meadow, "swells"),
+                        .folds = member(meadow, "folds"),
+                        .roughness = member(meadow, "roughness"),
+                        .patchLow = member(meadow, "patchLow"),
+                        .patchHigh = member(meadow, "patchHigh")}};
+        if (n.meadow.patchLow > 100) {
+            fail("patchLow");
+        }
+        if (n.meadow.patchHigh < 100) {
+            fail("patchHigh");
+        }
         // The starts of the most players need some room apart from each other.
         constexpr std::int32_t kLeastEdge = 32;
         if (n.minEdge < kLeastEdge || n.minEdge > n.maxEdge) {
