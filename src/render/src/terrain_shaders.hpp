@@ -48,6 +48,7 @@ uniform vec2 uViewportSize; // pixels
 
 out vec2 vLocal;      // tile-local texel coordinate, 0..32, map orientation
 flat out vec4 vLight; // corner lights: top-left, top-right, bottom-left, bottom-right
+flat out uint vMapCorner; // 1 on the four tiles in the corners of the map
 flat out uvec4 vLook; // packed TileLook
 flat out uint vOverlay;
 flat out vec4 vFog;   // corner explored coverages, same order as vLight; interpolated per texel in the fragment stage
@@ -93,6 +94,9 @@ void main() {
     vLocal = vec2(corner) * kTileTexels;
     vLight = vec4(lightAt(tile), lightAt(tile + ivec2(1, 0)), lightAt(tile + ivec2(0, 1)),
                   lightAt(tile + ivec2(1, 1)));
+    bool cornerColumn = tile.x == 0 || tile.x == uMapSize.x - 1;
+    bool cornerRow = tile.y == 0 || tile.y == uMapSize.y - 1;
+    vMapCorner = cornerColumn && cornerRow ? 1u : 0u;
     vLook = texelFetch(uAppearance, tile, 0);
     vOverlay = texelFetch(uOverlays, tile, 0).r;
     vec2 fogNW = texelFetch(uFog, tile, 0).rg;
@@ -117,6 +121,7 @@ uniform uint uTick;           // simulation tick, the global animation phase
 
 in vec2 vLocal;
 flat in vec4 vLight;
+flat in uint vMapCorner;
 flat in uvec4 vLook;
 flat in uint vOverlay;
 flat in vec4 vFog;
@@ -275,12 +280,19 @@ int footprintSamples(vec2 stepX, vec2 stepY) {
     return texels <= kNearestFootprint ? 1 : min(int(ceil(texels * 2.0)), kMaxFootprintSamples);
 }
 
-// Light quantised per tile texel (deviations #8): the bilinear corner light at the centre of the texel at
-// `local`. Remake draws light with blend (DST_COLOR, ONE) and shadow with (ZERO, ONE_MINUS_SRC_COLOR); one
-// pass in gamma space gives the same result.
+// Colour factor of the light, quantised per tile texel: evaluated at the centre of the texel at `local`, at
+// any zoom. The corner lights are linear over each of the two triangles NW-SW-SE and NW-SE-NE, so a ridge or
+// hollow running NW-SE stays one unbroken line; mixing all four corners would break it into one blot per
+// tile. The four corner tiles of the map mix all four corners instead: with three corners black, triangles
+// would black out half of the north-east and south-west map corners but not of the other two. Brightening and
+// darkening both multiply the colour in gamma space, so one pass does either.
 float brightnessAt(vec2 local) {
-    vec2 centre = texelCentre(local);
-    float light = mix(mix(vLight.x, vLight.y, centre.x), mix(vLight.z, vLight.w, centre.x), centre.y);
+    vec2 c = texelCentre(local);
+    float light = c.y >= c.x ? vLight.x * (1.0 - c.y) + vLight.z * (c.y - c.x) + vLight.w * c.x
+                             : vLight.x * (1.0 - c.x) + vLight.y * (c.x - c.y) + vLight.w * c.y;
+    if (vMapCorner != 0u) {
+        light = mix(mix(vLight.x, vLight.y, c.x), mix(vLight.z, vLight.w, c.x), c.y);
+    }
     return light >= 0.0 ? 1.0 + lightCurve(light) : 1.0 - lightCurve(-light);
 }
 
