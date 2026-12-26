@@ -13,7 +13,7 @@
 ## Language
 
 Conversation in Polish. The owner answers in text, so ask in the message, not with question widgets or answer buttons.
-Messenger style: short messages, no report on every turn; the long report only at the end (owner, 21.12). An evaluation of
+Messenger style: short messages, no report on every turn; the long report only at the end. An evaluation of
 an idea may be longer: shortness never hides a cost, a doubt or an alternative.
 
 ## Workflow
@@ -36,7 +36,7 @@ separate task. Cut along topic seams that leave `main` green. Small fixes in one
 **Agents.** `sonnet` for every agent; `opus` only for the design review of a new mechanism and for a retry after a
 `sonnet` agent failed or returned a doubtful result. The orchestrator stays on `opus`.
 
-**Checking before an answer** (owner, 2026-12-26). The orchestrator makes at most two small lookups of known size. When
+**Checking before an answer.** The orchestrator makes at most two small lookups of known size. When
 they do not settle the question, it says what it knows and what it does not, and proposes an agent with its scope in one
 sentence.
 
@@ -82,7 +82,7 @@ orchestrator starts every run of the whole suite itself, in the background, beca
 cached context; an agent is called only to analyse a failure. A slice that changes save or network formats, or shared test or build files, still runs the full quick suite
 itself.
 
-**Checks match the size of the change** (owner, 2026-12-22). A small fix gets its area's quick tests and nothing more:
+**Checks match the size of the change.** A small fix gets its area's quick tests and nothing more:
 no measurement campaign, no proof beyond the cause, no slow run. The `[slow]` cases and the runs over every installed
 map (`tools/all_maps.ps1`, 5 minutes) run once, together, at the end of a phase, or after a change of the map format. The
 orchestrator starts them in the background, split into parallel processes, while other work goes on; no agent waits for
