@@ -6,13 +6,13 @@
                  "stone": 65, "timber": 50, "gold": 60, "wine": 60, "bread": 45, "sausage": 20, "fish": 30},
   "grove": {"startTrees": 40, "clearRadius": 9, "kinds": [
     {"weight": 45, "species": [97, 102, 107, 92, 88], "others": [112, 116], "otherPercent": 8,
-     "earthPercent": 8, "density": [0, 90], "litterPercent": 90,
-     "litter": [17, 18, 19, 17, 18, 21, 13, 14, 15, 16, 13, 14, 15, 16, 10, 11, 12, 11, 5, 5, 5, 1, 2, 3]},
+     "othersOnEarth": false, "earthPercent": 4, "density": [0, 90], "litterPercent": 90,
+     "litter": [10, 11, 12, 10, 11, 12, 13, 14, 15, 16, 21, 21, 5, 5, 5, 4, 4, 1, 2, 3]},
     {"weight": 30, "species": [149, 153, 157, 162, 167], "others": [], "otherPercent": 0,
-     "earthPercent": 35, "density": [10, 100], "litterPercent": 75,
-     "litter": [17, 18, 19, 21, 13, 14, 15, 16, 13, 14, 15, 16, 10, 11, 12, 5, 1, 2, 3, 4]},
+     "othersOnEarth": false, "earthPercent": 90, "density": [10, 100], "litterPercent": 75,
+     "litter": [10, 11, 12, 10, 11, 12, 13, 14, 15, 16, 13, 14, 15, 16, 21, 5, 5, 1, 2, 3, 4]},
     {"weight": 25, "species": [97, 102, 107, 92, 88], "others": [149, 153, 157, 162, 167], "otherPercent": 40,
-     "earthPercent": 15, "density": [0, 90], "litterPercent": 85,
-     "litter": [17, 18, 19, 21, 17, 13, 14, 15, 16, 13, 14, 15, 16, 10, 11, 12, 5, 5, 1, 2, 3]}
+     "othersOnEarth": true, "earthPercent": 90, "density": [0, 90], "litterPercent": 85,
+     "litter": [10, 11, 12, 10, 11, 12, 13, 14, 15, 16, 21, 21, 5, 5, 5, 4, 1, 2, 3]}
   ]}
 }

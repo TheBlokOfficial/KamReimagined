@@ -6,8 +6,10 @@ samples" of [groves.md](../recon/generator-recon/groves.md).
 others: about 40 grown trees, 32-48. Hand-made maps are the model, and the groves of one map differ:
 
 - A wood is broadleaf, conifer or mixed, drawn for every player on their own.
-- It usually stands on grass whose colour shifts softly; cleared earth only sometimes, mainly under conifers, and never
-  with a stair-stepped or square edge.
+- Trees match the ground: conifers stand on earth about 90% of the time, broadleaves on grass whose colour shifts
+  softly. In a mixed wood the conifers have a patch of earth and the broadleaves the grass beside it. Earth never has a
+  stair-stepped or square edge.
+- A loose wood is really loose: trees apart, air between the crowns, evenly scattered.
 - Mushrooms, stumps, logs and a few single bushes lie in it and beside it.
 - Its density varies, from a closed wood to a loose one.
 
@@ -62,8 +64,7 @@ Players are served in player order, each from their own stream (`subject` = play
 ## What a wood is
 Each player's wood draws, from a stream of its own and before any site is tried: its kind (by the kinds' weights),
 whether its ground is cleared (`earthPercent`), its density `q` within the kind's range, and three or four of the
-kind's species, the first listed three times and the second twice.
-
+kind's species, the first listed three times and the second twice. A wood with `q` below 0.45 is **loose**.
 ## Laying the trees
 `N(w)` is value noise in [-1, 1] on a lattice of spacing `w` tiles, a layer of its own for each term.
 
@@ -72,9 +73,13 @@ centre's direction, v across). With `a` = 9k and `b` = 6.5k take three ellipses:
 lobes (0.48a, 0.62b) at (0.55a, 0.45b) and (0.5a, 0.6b) at (-0.55a, -0.45b). Each has depth `(1-d)*sqrt(AB)`, `d` its
 normalised radius and A, B its semi-axes. `f0` is the largest.
 
-A tile's depth is `d` = `f0` + 1.6 N(5). Its chance is that of the table times `0.45 + 0.55q`. With chance `1 - q` the
-tile's tree stands apart (no other tree within a square distance below 8); else the table says how close another may
-come.
+A tile's depth is `d` = `f0` + 1.6 N(5). Tiles are visited in an order drawn per tile; a tree goes where the chance is
+met, the spacing holds and "A tree tile" holds.
+
+**Loose wood.** Chance 1 where d > 0.2 and 0.35 in the fringe (-1 < d <= 0.2), no gaps. No two trees stand within a
+square distance below 8, or below 10 where `q` < 0.2, so they fill the outline evenly with air between the crowns.
+
+**Other woods.** The chance is that of the table times `0.45 + 0.55q`, and a tenth of it where N(3) > 0.55: a gap.
 
 | Part | Depth | Chance | Neighbours of the same wood |
 |---|---|---|---|
@@ -82,39 +87,36 @@ come.
 | Body | 0.2 < d <= 1.5 | 0.4 | by corners only |
 | Fringe | -1 < d <= 0.2 | 0.12 | none |
 
-Where N(3) > 0.55 the chance is a tenth: a gap. Tiles are visited in an order drawn per tile; a tree goes where the
-chance is met, the spacing holds and "A tree tile" holds.
-
-**Species.** The kind's `others` (cypresses in a broadleaf wood, conifers in a mixed one) take `otherPercent` of the
-trees: those where N(4.5) plus a draw in [-0.6, 0.6] is highest, so they gather loosely instead of standing evenly.
-
+**Species.** The kind's `others` take `otherPercent` of the trees: those where N(4.5) plus a draw in [-0.6, 0.6] is
+highest, so they gather loosely (cypresses in a broadleaf wood). With `othersOnEarth` (conifers in a mixed wood) the
+score is the distance along the wood's long axis plus 3 N(4.5) plus the draw, so they take one end of the wood.
 ## Ground and small objects
-**Ground.** With `r` the distance from a vertex to the nearest tree, `cover` = (5 + 2.5 N(3.2) - r) / 3.5, kept in
-[0, 1]. Each vertex is drawn on its own, so the changed ground has no edge and no straight run:
+**Earth.** In a cleared wood the earthy trees are all of them, or only the `others` where `othersOnEarth`. A vertex's
+`reach` is 3.8 + 2 N(7) + 2 N(3.2) minus its distance to the nearest earthy tree, and no more than its distance to the
+nearest other tree of the wood minus that, plus 1 + 2 N(3.2). Vertices with `reach` > 0 are earth; then, twice, one with
+five or more earth vertices among its eight joins and one with two or fewer leaves, so the patch has no holes or crumbs.
+Earth is `GrassDirt`. Outside it, a vertex touching it is `GrassDirt` with chance 0.35, and else one with `reach` > -2
+is `PaleGrass` with chance 0.45: the frayed, graded edge.
 
-| Wood | Vertex |
-|---|---|
-| On grass | with chance `cover` x (0.55 + 0.6 N(4.5), kept in [0.1, 0.9]): `PaleGrass`, or `Moss` where N(4) > 0.4 |
-| On earth | with chance `cover`^2 x (0.6 + N(4.5)): `GrassDirt`, or `Dirt` where `cover` = 1 and N(4.5) > 0.25; else as on grass |
-
-Scattered vertices of pale grass read as the speckled ground of hand-made woods; a filled patch of them, or of earth,
-shows its tiles' steps. A vertex is changed only if it is still `Grass` and none of the four tiles round it has a house
+**Grass.** With `r` the distance from a vertex to the nearest tree, `cover` = (5 + 2.5 N(3.2) - r) / 3.5, kept in [0, 1].
+Any vertex the earth did not take is, with chance `cover` x (0.55 + 0.6 N(4.5), kept in [0.1, 0.9]), `PaleGrass`, or
+`Moss` where N(4) > 0.4. A vertex is changed only if it is still `Grass` and none of the four tiles round it has a house
 or a road or field overlay, so a bank, a rock's foot or a road laid earlier stays.
 
-**Small objects.** `litterPercent` per hundred trees, on tiles within 4 of a tree, in a drawn order, no two on
-neighbouring tiles. Each is drawn from the kind's `litter` list. A tile takes one under the conditions of "A tree
-tile" except those about neighbouring trees, and never on calm ground. Every listed object must be one a house can be
-planned over and a unit can stand on, else `failures` says so. Stumps forbid one diagonal step, as trees do.
-
+**Small objects.** `litterPercent` per hundred trees, on tiles within 4 of a tree and not behind a crown (up to 3 tiles
+north of a trunk and one to either side), in a drawn order, no two on neighbouring tiles. Each is drawn from the kind's
+`litter` list: logs, stumps, red mushrooms, bushes and stones. A tile takes one under the conditions of "A tree tile"
+except those about neighbouring trees, and never on calm ground. Every listed object must be one a house can be planned
+over and a unit can stand on, else `failures` says so. Stumps forbid one diagonal step, as trees do.
 ## Numbers and space
 Section `grove` in `generator.json`: `startTrees` 40, `clearRadius` 9 and `kinds`. The band is `startTrees` x 4/5 to
 x 6/5.
 
 | Kind | Weight | Species | Others | On earth | Density |
 |---|---|---|---|---|---|
-| Broadleaf | 45 | five broadleaves | 8% cypresses | 8% | 0-90 |
-| Conifer | 30 | five dark conifers | none | 35% | 10-100 |
-| Mixed | 25 | five broadleaves | 40% conifers | 15% | 0-90 |
+| Broadleaf | 45 | five broadleaves | 8% cypresses | 4% | 0-90 |
+| Conifer | 30 | five dark conifers | none | 90% | 10-100 |
+| Mixed | 25 | five broadleaves | 40% conifers, on earth | 90% | 0-90 |
 
 40 grown trees are 80 timber, which builds one each of 19 house types, beside 50 in store. Hand-made starts have a
 median of 33 full-grown trees within 30 tiles (quartiles 20 and 43); their nearest tree is at a median of 9.5 tiles.
