@@ -1,34 +1,34 @@
-# Handover: map generator, after the first version that plays
+# Handover: map generator rebuilt from scratch, ground relief first
 
-Resume phrase: "generator: elementy".
+Resume phrase: "generator: rzeźba".
 
-**Start with.** The owner's word on the new maps, which they had not seen in the game when the session closed; their
-remarks go first. Then the queue from 11.6s. 11.6r starts with a design note and its review, not with code.
+**Start with.** 11.7a: propose one agent for it and wait for the owner's yes. Then the owner's word on 11.7b.
 
-**Open.**
+**Owner's decisions (26.12).** The generator is new except its panel. Each element is designed with the owner and tested
+alone, then with its neighbours; hand-made maps are the model, and only the element in work is catalogued. No agent goes
+out before the owner agrees, and research stays short. Relief comes first: calm where players start, so that they can
+build, wilder further away; the game's slope limits measure whether ground can be built on or walked.
 
-- A team may still hold the middle: at 6 players (2 teams, seed 1) one player of a team stands there although the spreads
-  are within 5/4. Tighten the rule on sheets if the owner sees it in the game.
-- With 8 and 12 players the maps are crowded: every player has a mountain of their own over the town.
-- [ADR-0061](decisions/0061-map-generator.md) describes the generator that was replaced. The new core needs an ADR of its
-  own, best written with the design of 11.6r.
+**Proposed, not confirmed.**
 
-**Branches.** `feat/mapgen-pencil-plan`, `feat/mapgen-pencil-starts` and `feat/mapgen-plan-to-terrain` are merged.
-`feat/mapgen-core-prototype` (pushed) is kept only for the parts named in generator-slices.md, "Plan into terrain".
+- Relief (heights only), cover (grass, dirt, sand, snow) and biome (the settings that join them) are separate. Order:
+  settings, sketch in which elements reserve their place, relief, cover, plants and small objects, check.
+- Relief is a background plus rare set pieces (hills, hollows). 11.7b is the background alone: broad swells, short lumps
+  about 4-5 x 8-12 tiles, fine roughness, strength growing from the middle outwards; three strengths beside `c1.png`,
+  each with its share of tiles fit for houses and for walking.
+- `direction.md` still names the workflow bet and the hand-made scenes as the next decision. Ask the owner to confirm a
+  new text. ADR-0061 to 0063 and the `design/generator-*` notes describe the removed generator: propose which to delete.
+
+**11.7a, what is known.** On "Complication in Simplicity" the owner's Remake screenshots show stronger folds than our
+editor. By reading the code, height import (x17/10), vertical lift, slope light (divisor 22 x 1.7), light gradient and
+blending equal the reference checkout, so the cause is unknown. Not checked: Remake's brightness setting, the version and
+map file behind the owner's screenshots, our capture itself. Pairs: `screenshots/generator/relief/c1..c3.png` and
+`screenshots/inspiration/owner-meadow-relief-2.webp`, `owner-big-folds.webp`, `owner-hollow.webp`. Do not raise relief
+heights to make up for it. The installed Python has no numpy or Pillow.
 
 **Traps.**
 
-- Parallel agents share one scratchpad: give each brief its own folder there.
-- A slice that rewrites calls over many files of `mapgen` fills an agent's context with reading alone. Let one agent write
-  the edit plan with line numbers and another carry it out.
-- The recorded plan digests change with every change of the planner: renewing them is part of it.
-- The generator counts heights in Remake units; the editor shows 17/10 of them.
-- Measures of height miss what only looks raised (coal behind a one-sided rock). Compare pictures too.
-- `tools/slot.ps1` only creates new branches (use `git switch` in the slot for an existing one) and must not be piped into
-  `Select-Object -First`.
-- The editor's page recognises failed conditions by the generator's English strings (`generator_view.cpp`), so a changed
-  string in `accept.cpp` loses its translation.
-
-**Models.** Kept out of git in `screenshots/generator/`: `owner-*` (`owner-baseline-present-generator.webp` is the replaced
-generator at its best; `owner-huge-massif-*`, `owner-teams-middle-*` and `owner-sea-too-deep-*` its faults), `first-playable-*`
-sheets of the new one, `pencil-*`, `bridge-*`, `ford-*`.
+- Lit pictures mislead: the light shows folds from upper left to lower right and hides the others. Judge heights too.
+- Relief notes count in Remake height units; the simulation uses 17/10 of them.
+- `heliotrop:researcher` has no shell, so it cannot take pictures or run scripts.
+- `tools/slot.ps1` must not be piped into `Select-Object -First`.

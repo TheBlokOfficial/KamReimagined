@@ -18,7 +18,7 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 | 8: Multiplayer | Lockstep przez ENet, serwer dedykowany | ✓ | 0.4 |
 | 9: Rdzeń | Porządki w `Shell`, `Application` i `World` przed edytorem ([projekt](design/core-split.md)) | ✓ | |
 | 10: Edytor | Edytor map z paneli gry ([zakres i projekt](design/editor.md)), [format mapy](design/map-format.md), [nakładki](design/gizmo.md) | ✓ | 0.5 |
-| 11: Generator | Generator map od układu graczy w dół ([ustalenia i materiały](design/editor-generator.md#generator)) | | 0.6 |
+| 11: Generator | Generator map budowany od nowa, element po elemencie | | 0.6 |
 | 12: Autonomiczne AI | Własne AI v1 przez `PlayerView` ([szkic](design/skirmish-ai.md)), turnieje AI kontra AI, powtórki ([projekt](design/replays.md)) | | 0.7 |
 | Kandydat | Tylko stabilizacja: pełny audyt, długie biegi determinizmu | | 0.9 |
 | Wydanie | Kompletna potyczka ([ADR-0054](decisions/0054-scope-of-1-0.md)) | | 1.0 |
@@ -30,11 +30,14 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 Kolejka: najwyżej trzy plasterki, każdy służy obecnemu zakładowi z [direction.md](direction.md). Zrobiony od razu wychodzi z
 tabeli (historia w gicie, zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie`; `?` to plasterek niezmapowany.
 
-**Kolejka jest zamrożona.** Dziesięć plasterków generatora (11.6e, g, k, m, o, p, q, r, s, t) czeka na decyzję właściciela o jego
-kierunku; ich zakres jest w [generator-slices.md](design/generator-slices.md).
+**Generator powstaje od nowa** (właściciel, 26.12): stary kod jest wycięty (tag `generator-old`), został panel i płaska mapa ze
+startami. Plasterki starego generatora odpadły. Każdy element projektujemy z właścicielem, a agenta wysyłamy dopiero po jego
+zgodzie.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
+| 11.7a | Generator | Dlaczego ta sama łąka jest u nas łagodniejsza niż w Remake'u ([notatka](handoff.md)) | ? | | | |
+| 11.7b | Generator | Próbka tła rzeźby gruntu w 3 wersjach ([pomiary](recon/generator-recon/ground-relief.md)), czeka na zgodę właściciela | ? | | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
 [ADR-0054](decisions/0054-scope-of-1-0.md).
