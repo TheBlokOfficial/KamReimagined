@@ -8,7 +8,8 @@ others: about 40 grown trees, 32-48. Hand-made maps are the model, and the grove
 - A wood is broadleaf or conifer, never mixed, drawn for every player on their own.
 - Trees match the ground: conifers stand on earth about 90% of the time, broadleaves on grass whose colour shifts
   softly. Earth never has a stair-stepped or square edge.
-- A loose wood is really loose: trees apart, air between the crowns, evenly scattered.
+- A loose wood is really loose: trees apart, air between the crowns, at uneven distances, never in rows.
+- A wood is long and irregular, not round or square.
 - Mushrooms, stumps, logs and a few single bushes lie in it and beside it.
 - Its density varies, from a closed wood to a loose one.
 
@@ -67,16 +68,20 @@ kind's species, the first listed three times and the second twice. A wood with `
 ## Laying the trees
 `N(w)` is value noise in [-1, 1] on a lattice of spacing `w` tiles, a layer of its own for each term.
 
-**Outline depth** `f0` (tiles, above 0 inside). Turn the point, warped by 2.5 N(8), into the frame (u along the
-centre's direction, v across). With `a` = 9k and `b` = 6.5k take three ellipses: main semi-axes (0.8a, 0.9b) at (0, 0);
-lobes (0.48a, 0.62b) at (0.55a, 0.45b) and (0.5a, 0.6b) at (-0.55a, -0.45b). Each has depth `(1-d)*sqrt(AB)`, `d` its
-normalised radius and A, B its semi-axes. `f0` is the largest.
+**Outline.** Each player's wood draws its own, in the frame (u along the centre's direction, v across) at scale 1:
+a bent spine through four points at u = -11, -4, 4, 11 (each +-1.5) and v in [-3.5, 3.5], reaching to each side 1.5-3
+at its ends and 2-5 between, and a tongue from one of the middle points, 2.5 wide at its root and 1-2.5 at its tip,
+running 6-9 to one side and up to 5 along. The limbs taper evenly; the bays lie between them.
 
-A tile's depth is `d` = `f0` + 1.6 N(5). Tiles are visited in an order drawn per tile; a tree goes where the chance is
-met, the spacing holds and "A tree tile" holds.
+**Depth** `d` of a tile, in tiles, above 0 inside: the point is warped by 2.5 N(8), turned into the frame and divided by
+`k`; `d` is the largest over the limbs of (width there - distance to the limb), times `k`, plus 1.6 N(5) + N(3.2).
+Tiles are visited in an order drawn per tile; a tree goes where the chance is met, the spacing holds and "A tree tile"
+holds.
 
-**Loose wood.** Chance 1 where d > 0.2 and 0.35 in the fringe (-1 < d <= 0.2), no gaps. No two trees stand within a
-square distance below 8, or below 10 where `q` < 0.2, so they fill the outline evenly with air between the crowns.
+**Loose wood.** Chance 1 where d > 0.2 and 0.35 in the fringe (-1 < d <= 0.2), no gaps. Each tile draws the square
+distance a tree on it keeps to those laid before it: 2, 4, 8 or 10 with chances 0.2, 0.25, 0.3 and 0.25, and where
+`q` < 0.2 one of 4, 6, 10, 10. So no two share a side, pairs and threes stand close and others well apart. A tree has
+at most two others within a square distance of 5.
 
 **Other woods.** The chance is that of the table times `0.45 + 0.55q`, and a tenth of it where N(3) > 0.55: a gap.
 
@@ -87,13 +92,11 @@ square distance below 8, or below 10 where `q` < 0.2, so they fill the outline e
 | Fringe | -1 < d <= 0.2 | 0.12 | none |
 
 **Species.** The kind's `others` take `otherPercent` of the trees: those where N(4.5) plus a draw in [-0.6, 0.6] is
-highest, so they gather loosely (cypresses in a broadleaf wood). With `othersOnEarth`, which no kind uses, the
-score is the distance along the wood's long axis plus 3 N(4.5) plus the draw, so they take one end of the wood.
+highest, so they gather loosely (cypresses in a broadleaf wood).
 ## Ground and small objects
-**Earth.** In a cleared wood the earthy trees are all of them, or only the `others` where `othersOnEarth`. A vertex's
-`reach` is 3.8 + 2 N(7) + 2 N(3.2) minus its distance to the nearest earthy tree, and no more than its distance to the
-nearest other tree of the wood minus that, plus 1 + 2 N(3.2). Vertices with `reach` > 0 are earth; then, twice, one with
-five or more earth vertices among its eight joins and one with two or fewer leaves, so the patch has no holes or crumbs.
+**Earth.** In a cleared wood a vertex's `reach` is 3 + 2 N(7) + 2 N(3.2) minus its distance to the nearest tree.
+Vertices with `reach` > 0 are earth; then, twice, one with five or more earth vertices among its eight joins and one
+with two or fewer leaves, so the patch has no holes or crumbs.
 Earth is `GrassDirt`. Outside it, a vertex touching it is `GrassDirt` with chance 0.35, and else one with `reach` > -2
 is `PaleGrass` with chance 0.45: the frayed, graded edge.
 
@@ -156,7 +159,7 @@ In `tests/mapgen/generate_test.cpp`. Determinism and save and load are covered b
 - Young trees, dead trees in woods on earth, flowers.
 
 ## What would prove it wrong
-- Beside hand-made woods, the generated ones read as alike, or as even carpets.
+- Beside hand-made woods, the generated ones read as alike, as even carpets, or as round or square.
 - At 12 players on the smallest map more than one start in a hundred finds no centre, so groves need a place before the
   river.
 - A woodcutter in a match cannot reach trees the map counted.
