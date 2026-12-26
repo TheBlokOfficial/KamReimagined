@@ -8,7 +8,7 @@
 
 The generator fits each player's deposits into finished terrain, so they look like stickers: coal lies 8 walking tiles
 from the mine sites against 1-2 on hand-made maps ([measurement](../recon/generator-recon/coal-scenes.md)). Detail:
-[generator-scenes.md](../design/generator-scenes.md).
+`docs/design/generator-scenes.md` (.
 
 ## Decision
 

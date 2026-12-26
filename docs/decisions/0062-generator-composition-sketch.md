@@ -7,7 +7,7 @@
 ## Context
 
 The plan of [ADR-0061](0061-map-generator.md) starts from the homes, so nothing composes the map as a whole: maps lack a
-dominant feature and scenes that relate to their neighbours. Detail: [generator-sketch.md](../design/generator-sketch.md).
+dominant feature and scenes that relate to their neighbours. Detail: `docs/design/generator-sketch.md` (.
 
 ## Decision
 

@@ -30,8 +30,7 @@ the rim, less of the meadow's folds towards the middle. Stone borders exist only
 need a gentler front for a mine.
 
 **Open for the owner.** Resources in the middle of the map (with the mountains). Ore mountains as a separate element after stone? "Gotowe,
-gdy" in `direction.md`. Mountains, water and snow under the corrected light. Deleting the documents of the old generator, asked once and
-not answered (recommended): `design/map-generator`, `generator-core`, `-sketch`, `-scenes`, `-slices` and the reviews of sketch and scenes.
+gdy" in `direction.md`. Mountains, water and snow under the corrected light.
 
 **Traps.** `tools/slot.ps1` refuses a slot that still holds a branch: `-Release` first. Slot 1 holds unmerged network work. The editor's
 side panel is exactly four buttons wide. Judge lit pictures beside a hand-made map, not averages. `heliotrop:researcher` has no shell;

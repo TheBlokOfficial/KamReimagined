@@ -3,7 +3,7 @@
 **These are working hypotheses, not decisions.** Most were written down from conversation without being tested against
 alternatives; what is decided is in [direction.md](../direction.md). Other documents link here instead of repeating it. Details, only when
 the task needs them, by section: the wanted look and play in [editor-generator.md](editor-generator.md#generator), the
-design in [map-generator.md](map-generator.md).
+design in [generator-structure.md](generator-structure.md).
 
 - **A composed place, not a filled grid.** The generator composes a map as a whole and knows what each thing is for: first
   a plan (who is where, what separates them, where one gets through), then terrain that serves it. Noise only shapes

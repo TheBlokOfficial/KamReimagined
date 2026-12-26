@@ -1,7 +1,7 @@
 # Coal floor at the ore mountain: code map
 
 Read at main `0dcc8135` (2026-12-23). Nothing built or run. Scope: slice 1 of
-[generator-scenes-review.md](../../design/reviews/generator-scenes-review.md) ("Recommended slices", "Blockers", "Pin with
+`docs/design/reviews/generator-scenes-review.md` ( ("Recommended slices", "Blockers", "Pin with
 tests"); targets: [coal-scenes.md](coal-scenes.md). The design note is being revised in parallel and wins on behaviour.
 Paths are under `src/mapgen/src/` unless given.
 

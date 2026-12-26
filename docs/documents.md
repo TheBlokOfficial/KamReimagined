@@ -62,8 +62,8 @@ module names, at most four lines; git shows the rest). Status is empty
 (not started), `w toku` or `✓`, centred (`:---:`). No prose beyond a line or two. When a stage closes, its rows leave
 `## Plasterki` and only its stages row stays; when a phase closes, its stages table goes too.
 
-**Slice row.** Cel is a headline of a few words that links to the slice's details (for the generator
-[generator-slices.md](design/generator-slices.md)); the row itself holds none. Wejście holds the entry points: two to four paths, to code and notes, where the agent starts reading. Whoever adds the row writes them, because they know them then. Rozmiar is lines to read beyond any pasted excerpts and lines to write (`read/write`, e.g. `400/250`),
+**Slice row.** Cel is a headline of a few words that links to the slice's details, such as its design note;
+the row itself holds none. Wejście holds the entry points: two to four paths, to code and notes, where the agent starts reading. Whoever adds the row writes them, because they know them then. Rozmiar is lines to read beyond any pasted excerpts and lines to write (`read/write`, e.g. `400/250`),
 filled by the mapping slice or, for a slice the contract does not require to be mapped, by the orchestrator's estimate;
 `?` before either. Only a sized slice may be the first row not done.
 

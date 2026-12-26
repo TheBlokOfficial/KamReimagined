@@ -9,7 +9,7 @@
 One action in the editor has to give a different, natural looking, playable map each time, for any number of players and
 teams and for every map size. Later components (more kinds of barrier, lakes, hand-painted masks, rebuilt passes) stand
 on how the map is composed, so the composition has to be right from the start while the components stay few. The result
-is finished by hand in the [layer stack](0060-editor-layers.md). Detail: [map-generator.md](../design/map-generator.md).
+is finished by hand in the [layer stack](0060-editor-layers.md). Detail: `docs/design/map-generator.md` (.
 
 ## Decision
 

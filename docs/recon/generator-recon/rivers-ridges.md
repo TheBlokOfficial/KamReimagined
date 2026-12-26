@@ -2,7 +2,7 @@
 
 Pinned to `3ec9bf33`. Paths are under `src/mapgen/` unless given in full. "Inference" marks what was not measured or
 seen; no map was generated for this note. Requirements: [editor-generator.md, "Look"](../../design/editor-generator.md#look)
-(Rivers, Sea, Barriers of rock, Enclosed ground); [map-generator.md](../../design/map-generator.md#5-barriers). The
+(Rivers, Sea, Barriers of rock, Enclosed ground); `docs/design/map-generator.md`, "Barriers" (. The
 two-kinds-per-tile rule, woods and the animated water tiles are not covered here, apart from what these plans owe them.
 
 ## 1. How it works today
@@ -97,7 +97,7 @@ sand and water specks across river openings; heights untouched.
 
 ## 4. Source and end of every river; sea and mountain belt
 
-Slice 4 (sea and edge mountain belt) is replaced by [the composition sketch](../../design/generator-sketch.md#slices).
+Slice 4 (sea and edge mountain belt) is replaced by the composition sketch, `docs/design/generator-sketch.md` (.
 
 **Rule.** A river chain's source is an edge node (in a mountain belt where there is one) or a ridge node. Its mouth is
 the sea, a swamp, a spread into streams, or another river. Leaving over the bare edge is not a mouth.
