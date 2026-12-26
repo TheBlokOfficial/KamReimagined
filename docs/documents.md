@@ -13,8 +13,8 @@ tabular, bullets only for real lists.
 [research/kam-remake/README.md](research/kam-remake/README.md) for Remake research, and use a content search with a
 result limit for the rest. `CHANGELOG.md` is for players: it is not a source, and nobody reads it outside a release.
 
-**Session start.** Read `direction.md` and `status.md`, take the first queue item, read its sources and `handoff.md` if it exists. No
-`handoff.md` means nothing carries over: start from the queue.
+**Session start.** Read `direction.md`, `status.md` and, if it exists, `handoff.md`; take the first queue item. Its sources are read by
+the agent that does the work, not at the start. No `handoff.md` means nothing carries over: start from the queue.
 
 **Session end.** Update `status.md` (done rows, queue, audit marker); delete `handoff.md`, so a stale note is never
 read as current; write it anew only when something is in flight, a trap or an open

@@ -36,6 +36,24 @@ separate task. Cut along topic seams that leave `main` green. Small fixes in one
 **Agents.** `sonnet` for every agent; `opus` only for the design review of a new mechanism and for a retry after a
 `sonnet` agent failed or returned a doubtful result. The orchestrator stays on `opus`.
 
+**What the orchestrator reads** (the owner, 2026-12-26: one session has to last for many tasks). Its context holds decisions,
+not material.
+
+- It reads the steering documents, the returns of agents and, before a brief, at most what `Grep` or a file list with a limit
+  shows of the paths concerned. It does not read source files, scripts, recon notes or reviews whole.
+- A design note, an ADR and their corrections after a review are written by `doc-writer` from a brief with the decisions; a
+  design that must first look at the code is drafted by `researcher`.
+- Pictures are judged by the agent that makes them. The orchestrator opens at most one per slice, when the look is
+  about to be shown to the owner.
+- A brief asks for a return of at most 15 lines; the rest goes to the document under Details. What every implementer brief
+  repeats stands in [brief-implementer.md](brief-implementer.md): name that file in the brief and write only what is
+  particular to the slice.
+
+Safety comes first: the orchestrator still reads the decisive lines itself when two returns contradict each other, when a
+return is doubtful, before it tells the owner something as a fact that no return or document shows, and before an
+action that is hard to undo. A change in `sim`, save or network formats gets its check from a `reviewer` when its tests do not
+cover the risk, never from skipping it.
+
 **Checking before an answer.** The orchestrator makes at most two small lookups of known size. When
 they do not settle the question, it says what it knows and what it does not, and proposes an agent with its scope in one
 sentence.
