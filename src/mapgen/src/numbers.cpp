@@ -84,16 +84,10 @@ namespace kr::mapgen {
                 fail("density");
                 break;
             }
-            const auto onEarth = entry.find("othersOnEarth").asBool();
-            if (!onEarth) {
-                fail("othersOnEarth");
-                break;
-            }
             n.grove.kinds.push_back({.weight = member(entry, "weight"),
                                      .species = objects(entry, "species"),
                                      .others = objects(entry, "others"),
                                      .otherPercent = percent(entry.find("otherPercent"), "otherPercent"),
-                                     .othersOnEarth = *onEarth,
                                      .earthPercent = percent(entry.find("earthPercent"), "earthPercent"),
                                      .densityLow = density[0],
                                      .densityHigh = density[1],
