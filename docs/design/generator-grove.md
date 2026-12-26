@@ -2,12 +2,16 @@
 The design of the second element of [generator-structure.md](generator-structure.md). The look follows the "Second
 samples" of [groves.md](../recon/generator-recon/groves.md).
 
-**Decided by the owner (2026-12-26).** One element in three varieties (dense wood, loose wood, small clumps) on an
-irregular patch of forest floor wider than the wood. Every player has a grove at the start, with a similar number of
-trees as the others: about 40 grown trees, 32-48. Hand-made maps are the model.
+**Decided by the owner (2026-12-26).** Every player has a grove at the start, with a similar number of trees as the
+others: about 40 grown trees, 32-48. Hand-made maps are the model, and the groves of one map differ:
 
-**First slice:** one dense wood with its floor at every start. Everything below describes that slice, except "Later
-slices".
+- A wood is broadleaf, conifer or mixed, drawn for every player on their own.
+- It usually stands on grass whose colour shifts softly; cleared earth only sometimes, mainly under conifers, and never
+  with a stair-stepped or square edge.
+- Mushrooms, stumps, logs and a few single bushes lie in it and beside it.
+- Its density varies, from a closed wood to a loose one.
+
+**Built:** one such wood at every start. Everything below describes it, except "Later slices".
 
 ## What the element does
 **Order:** meadow (1), start place (`start`, 2), grove (`grove`, 3). An element laid before the grove, such as a river,
@@ -18,7 +22,7 @@ needs no change here: the grove chooses its site from the ground that is free wh
 | | |
 |---|---|
 | Reads | `ElementInput` (unchanged), its stream and `numbers.grove`; `calm`, which `generate()` takes from `meadowCalm` with the meadow's input; from the stroke the terrain, houses and units |
-| Writes | vertex kinds of the floor and full-grown tree objects; no heights, styles, deposits or small objects |
+| Writes | vertex kinds and tile styles of the ground, full-grown trees and small objects; no heights or deposits |
 | Returns | in `failures`, one line for each player left without a wood |
 
 It builds one `mapdoc::DisplayWorld` from `map.data()` before writing anything, for houses, units, locks, passability
@@ -55,17 +59,22 @@ Players are served in player order, each from their own stream (`subject` = play
    by `sqrt(startTrees / count)` and lay it again, at most 4 layings.
 4. Take the first centre whose wood counts 32-48 and has its nearest tree at most 16 tiles from the entrance. Write it.
 
-## Laying the floor and the trees
-`N(w)` is value noise in [-1, 1] on a lattice of spacing `w` tiles, a layer of its own for each term: `core::ValueNoise`
-over coordinates in tenths of a tile, with a salt per layer below `0x2000`. Vertices are read at (x, y), tiles at their
-middle.
+## What a wood is
+Each player's wood draws, from a stream of its own and before any site is tried: its kind (by the kinds' weights),
+whether its ground is cleared (`earthPercent`), its density `q` within the kind's range, and three or four of the
+kind's species, the first listed three times and the second twice.
+
+## Laying the trees
+`N(w)` is value noise in [-1, 1] on a lattice of spacing `w` tiles, a layer of its own for each term.
 
 **Outline depth** `f0` (tiles, above 0 inside). Turn the point, warped by 2.5 N(8), into the frame (u along the
 centre's direction, v across). With `a` = 9k and `b` = 6.5k take three ellipses: main semi-axes (0.8a, 0.9b) at (0, 0);
 lobes (0.48a, 0.62b) at (0.55a, 0.45b) and (0.5a, 0.6b) at (-0.55a, -0.45b). Each has depth `(1-d)*sqrt(AB)`, `d` its
 normalised radius and A, B its semi-axes. `f0` is the largest.
 
-**Trees.** A tile's depth is `d` = `f0` + 1.6 N(5). Its chance and how close another tree may come:
+A tile's depth is `d` = `f0` + 1.6 N(5). Its chance is that of the table times `0.45 + 0.55q`. With chance `1 - q` the
+tile's tree stands apart (no other tree within a square distance below 8); else the table says how close another may
+come.
 
 | Part | Depth | Chance | Neighbours of the same wood |
 |---|---|---|---|
@@ -73,31 +82,39 @@ normalised radius and A, B its semi-axes. `f0` is the largest.
 | Body | 0.2 < d <= 1.5 | 0.4 | by corners only |
 | Fringe | -1 < d <= 0.2 | 0.12 | none |
 
-Where N(4) > 0.55 the chance is a tenth: a gap. No tree stands outside the fringe. Give each tile one stream
-(`subject` = tile index); visit tiles sorted by (first draw, tile index); a tree goes where the chance is met, the
-spacing holds and "A tree tile" holds. Objects are `mapdoc::treeStageObject(..., TreeStage::Full)`.
+Where N(3) > 0.55 the chance is a tenth: a gap. Tiles are visited in an order drawn per tile; a tree goes where the
+chance is met, the spacing holds and "A tree tile" holds.
 
-The result against hand maps, over 240 woods (seeds 1-20, 12 players): .53 of the trees have a tree on a side
-neighbour and .63 on a corner neighbour, the nearest tree is 1.36 tiles away on average, and there are .22 trees per
-tile of the wood's area (tiles within 2 of a tree, eroded by 1; before the denser rules .13 and 2.3 tiles). Hand-made
-dense woods measure .17-.22 per tile, side .18-.55 (.83 in one belt), diagonal .41-.54.
+**Species.** The kind's `others` (cypresses in a broadleaf wood, conifers in a mixed one) take `otherPercent` of the
+trees: those where N(4.5) plus a draw in [-0.6, 0.6] is highest, so they gather loosely instead of standing evenly.
 
-**Floor**, one patch per wood. With `r` the distance from the vertex to the nearest tree,
-`f` = max(3 - r, `f0` - 1.5) + 1.1 N(3.2) + 0.6 N(1.6).
+## Ground and small objects
+**Ground.** With `r` the distance from a vertex to the nearest tree, `cover` = (5 + 2.5 N(3.2) - r) / 3.5, kept in
+[0, 1]. Each vertex is drawn on its own, so the changed ground has no edge and no straight run:
 
-| Kind | Where |
+| Wood | Vertex |
 |---|---|
-| `GrassDirt` | f > 0 |
-| `Dirt` | f > 1.4 and, at a point warped by 1.8 N(3), N(4.5) + 0.45 N(1.8) > -0.25 |
+| On grass | with chance `cover` x (0.55 + 0.6 N(4.5), kept in [0.1, 0.9]): `PaleGrass`, or `Moss` where N(4) > 0.4 |
+| On earth | with chance `cover`^2 x (0.6 + N(4.5)): `GrassDirt`, or `Dirt` where `cover` = 1 and N(4.5) > 0.25; else as on grass |
 
-A vertex is repainted only if it is still `Grass` and none of the four tiles round it has a house or a road or field
-overlay. So a bank, a rock's foot or a road laid earlier stays.
+Scattered vertices of pale grass read as the speckled ground of hand-made woods; a filled patch of them, or of earth,
+shows its tiles' steps. A vertex is changed only if it is still `Grass` and none of the four tiles round it has a house
+or a road or field overlay, so a bank, a rock's foot or a road laid earlier stays.
 
-**Species.** The five dark conifers of `generator.json`, which look alike; a species of another look reads as dropped
-in by chance. The wood draws one as its main species; a tree takes it with 70%, else any of the five.
+**Small objects.** `litterPercent` per hundred trees, on tiles within 4 of a tree, in a drawn order, no two on
+neighbouring tiles. Each is drawn from the kind's `litter` list. A tile takes one under the conditions of "A tree
+tile" except those about neighbouring trees, and never on calm ground. Every listed object must be one a house can be
+planned over and a unit can stand on, else `failures` says so. Stumps forbid one diagonal step, as trees do.
+
 ## Numbers and space
-Section `grove` in `generator.json`: `startTrees` 40, `clearRadius` 9, `species` (sapling objects of the wood's trees).
-The band is `startTrees` x 4/5 to x 6/5. All other numbers above define the shape and stay in the code.
+Section `grove` in `generator.json`: `startTrees` 40, `clearRadius` 9 and `kinds`. The band is `startTrees` x 4/5 to
+x 6/5.
+
+| Kind | Weight | Species | Others | On earth | Density |
+|---|---|---|---|---|---|
+| Broadleaf | 45 | five broadleaves | 8% cypresses | 8% | 0-90 |
+| Conifer | 30 | five dark conifers | none | 35% | 10-100 |
+| Mixed | 25 | five broadleaves | 40% conifers | 15% | 0-90 |
 
 40 grown trees are 80 timber, which builds one each of 19 house types, beside 50 in store. Hand-made starts have a
 median of 33 full-grown trees within 30 tiles (quartiles 20 and 43); their nearest tree is at a median of 9.5 tiles.
@@ -127,30 +144,22 @@ In `tests/mapgen/generate_test.cpp`. Determinism and save and load are covered b
 - With and without the grove: every tile has the same `Walk` area id and every vertex the same height.
 
 ## Done
-- The tests above, the existing `mapgen` cases and the `mapdoc` brush cases pass.
+- The tests above and the existing `mapgen` cases pass.
 - `mapgen` reports no failure on seeds 1-20 at 12 players on the smallest map.
-- `tools/element.ps1` sheets show the wood beside the hand-made places g2 and g6, to compare with sample A too; the
-  look is the owner's to accept.
-- `src/mapgen/CLAUDE.md` describes adding an element through the table.
+- A sheet shows generated woods beside the owner's model and a hand-made conifer wood; the look is the owner's to
+  accept.
 
 ## Later slices
-- Loose wood with lanes and glades; a lane is checked for being passable and the wood drawn again when it fails.
-- Small clumps, each on a floor of its own.
+- A wood with lanes; a lane is checked for being passable and the wood drawn again when it fails.
+- Small clumps, each on ground of its own.
 - Woods far from the starts.
-- Small objects and young trees; of the stones, objects 8 and 9 block walking and are left out.
+- Young trees, dead trees in woods on earth, flowers.
 
 ## What would prove it wrong
-- Lit beside g2, g6 and sample A, the dense wood reads as an even carpet or thinner than on hand maps.
+- Beside hand-made woods, the generated ones read as alike, or as even carpets.
 - At 12 players on the smallest map more than one start in a hundred finds no centre, so groves need a place before the
   river.
 - A woodcutter in a match cannot reach trees the map counted.
-
-## Slices
-| # | Result | Read / write (lines) |
-|---|---|---|
-| 1 | Element table and `--without`; `treeFits`; one dense wood with its floor per start, numbers, tests | 1100 / 450 |
-
-The table and `--without` make a commit of their own.
 
 ## Open for the owner
 - **Trees side by side.** The hearts of generated woods have them, as hand maps do; the brush and woodcutter planting

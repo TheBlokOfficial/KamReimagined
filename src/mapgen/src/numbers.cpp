@@ -57,17 +57,48 @@ namespace kr::mapgen {
                             .fish = member(start, "fish")},
              .grove = {.startTrees = member(grove, "startTrees"),
                        .clearRadius = member(grove, "clearRadius")}};
-        n.grove.species.clear();
-        for (const data::JsonValue& entry : grove.find("species").elements()) {
-            const auto value = entry.asInt64();
-            if (!value || *value < 0 || *value > std::numeric_limits<std::uint8_t>::max()) {
-                fail("species");
+        const auto percent = [&](const data::JsonValue& value, std::string_view name) {
+            const auto number = value.asInt64();
+            if (!number || *number < 0 || *number > 100) {
+                fail(name);
+                return 0;
+            }
+            return static_cast<std::int32_t>(*number);
+        };
+        const auto objects = [&](const data::JsonValue& section, std::string_view key) {
+            std::vector<std::uint8_t> ids;
+            for (const data::JsonValue& entry : section.find(key).elements()) {
+                const auto value = entry.asInt64();
+                if (!value || *value < 0 || *value > std::numeric_limits<std::uint8_t>::max()) {
+                    fail(key);
+                    break;
+                }
+                ids.push_back(static_cast<std::uint8_t>(*value));
+            }
+            return ids;
+        };
+        n.grove.kinds.clear();
+        for (const data::JsonValue& entry : grove.find("kinds").elements()) {
+            const std::vector<std::uint8_t> density = objects(entry, "density");
+            if (density.size() != 2 || density[0] > density[1] || density[1] > 100) {
+                fail("density");
                 break;
             }
-            n.grove.species.push_back(static_cast<std::uint8_t>(*value));
+            n.grove.kinds.push_back({.weight = member(entry, "weight"),
+                                     .species = objects(entry, "species"),
+                                     .others = objects(entry, "others"),
+                                     .otherPercent = percent(entry.find("otherPercent"), "otherPercent"),
+                                     .earthPercent = percent(entry.find("earthPercent"), "earthPercent"),
+                                     .densityLow = density[0],
+                                     .densityHigh = density[1],
+                                     .litterPercent = percent(entry.find("litterPercent"), "litterPercent"),
+                                     .litter = objects(entry, "litter")});
+            if (n.grove.kinds.back().species.empty()) {
+                fail("species");
+            }
         }
-        if (n.grove.species.empty()) {
-            fail("species");
+        if (n.grove.kinds.empty()) {
+            fail("kinds");
         }
         const StartPlaceNumbers& s = n.startPlace;
         for (const auto& [name, count] :
