@@ -36,8 +36,8 @@ zgodzie.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 11.8 | Generator | Rzeźba łąki, równa ilość spokojnego gruntu dla każdego gracza, polecenie do zdjęć i strona „jak dodać element”; potem nierówności i trawa w kępach ([projekt](design/generator-structure.md)) | 900/450 | w toku | | |
-| 11.9 | Edytor | Okienko „Warstwy” z ukrywaniem gór i obiektów; tylko podgląd, mapa się nie zmienia. Potem: wybrany krzak, kwiat lub inny mały obiekt sieje się z gęstością, a najmniejszy pędzel stawia zawsze jeden (właściciel, 26.12) | 1500/350 | w toku | | |
+| 11.8 | Generator | Łąka, etap 2: małe i duże nierówności, trawa w kępach, mniej fałdów po skosie, mocniejszy kontrast; po ocenie etapu 1 przez właściciela ([projekt](design/generator-structure.md)) | 700/250 | | | |
+| 11.9 | Edytor | Wybrany krzak, kwiat lub inny mały obiekt sieje się z gęstością, a najmniejszy pędzel stawia zawsze jeden (właściciel, 26.12) | 700/120 | | | |
 | 11.10 | Generator | Lasek: kępy drzew z gęstym środkiem i nieregularnym brzegiem; po nim skała z kamieniem | ? | | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
@@ -46,4 +46,4 @@ G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres
 ## Audyt
 
 Marker: `efcae56b` (23.12, koniec fazy 10; poważne uwagi poprawione). Nieaudytowane od markera do `main`: `mapgen`, `mapdoc`
-(warstwy, podmiana mapy), strona generatora w `game`, szum w `core`, mgła i światło gruntu w `render`. Same poprawki po audycie mają zielone testy, ale osobnego przeglądu nie miały.
+(warstwy, podmiana mapy), strona generatora, „Płaski teren”, „Warstwy” i pędzel drzew w `game`, szum w `core`, mgła i światło gruntu w `render`. Same poprawki po audycie mają zielone testy, ale osobnego przeglądu nie miały.
