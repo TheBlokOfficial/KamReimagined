@@ -19,7 +19,7 @@ namespace kr::mapgen {
 
     // What every player begins with: the road and the crew at their storehouse, and the wares in it.
     struct StartPlaceNumbers {
-        std::int32_t roadTiles = 3; // out of the storehouse's entrance
+        std::int32_t roadTiles = 3; // in a row across the storehouse's front
         std::int32_t serfs = 4;
         std::int32_t builders = 3;
         std::int32_t stone = 65; // the wares, 1..65535 each

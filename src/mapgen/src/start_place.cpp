@@ -16,18 +16,22 @@ namespace kr::mapgen {
 
     namespace {
 
-        // Puts the storehouse and its road nearest to `start`; the entrance it got, or none.
+        // Puts the storehouse nearest to `start`, with a row of road across its front that is centred on the
+        // entrance; the entrance it got, or none.
         std::optional<sim::TilePos> layStore(mapdoc::Stroke& map, const sim::World& display,
                                              std::uint8_t player, std::uint8_t store, sim::TilePos start,
                                              std::int32_t roadTiles) {
             const sim::Terrain& terrain = map.data().map.terrain;
+            const auto road = [roadTiles](sim::TilePos entrance, std::int32_t i) {
+                return sim::TilePos{entrance.x - roadTiles / 2 + i, entrance.y + 1};
+            };
             const auto fits = [&](sim::TilePos entrance) {
                 if (!mapdoc::canPlaceHouse(map.data(), display, player, store, entrance)) {
                     return false;
                 }
-                for (std::int32_t i = 1; i <= roadTiles; ++i) {
-                    if (!sim::canPlanField(display, sim::BuildQueryInputs{}, player,
-                                           {entrance.x, entrance.y + i}, sim::PlanKind::Road)) {
+                for (std::int32_t i = 0; i < roadTiles; ++i) {
+                    if (!sim::canPlanField(display, sim::BuildQueryInputs{}, player, road(entrance, i),
+                                           sim::PlanKind::Road)) {
                         return false;
                     }
                 }
@@ -38,8 +42,8 @@ namespace kr::mapgen {
             if (!entrance || !mapdoc::placeHouse(map, display, player, store, *entrance)) {
                 return std::nullopt;
             }
-            for (std::int32_t i = 1; i <= roadTiles; ++i) {
-                (void)mapdoc::placeRoad(map, display, player, {entrance->x, entrance->y + i});
+            for (std::int32_t i = 0; i < roadTiles; ++i) {
+                (void)mapdoc::placeRoad(map, display, player, road(*entrance, i));
             }
             return entrance;
         }
@@ -108,7 +112,7 @@ namespace kr::mapgen {
                 continue;
             }
             refresh();
-            const sim::TilePos middle{entrance->x, entrance->y + (numbers.roadTiles + 1) / 2};
+            const sim::TilePos middle{entrance->x, entrance->y + 2}; // just past the road
             layCrew(map, display.world(), player, static_cast<sim::UnitType>(*serf), numbers.serfs, middle);
             layCrew(map, display.world(), player, static_cast<sim::UnitType>(*builder), numbers.builders,
                     middle);

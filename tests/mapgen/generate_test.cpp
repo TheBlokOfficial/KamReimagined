@@ -109,7 +109,7 @@ TEST_CASE("Every setting of the panel gives an accepted map with the starts on i
     }
 }
 
-TEST_CASE("Every player starts with a storehouse, the road out of it and the crew beside", "[mapgen]") {
+TEST_CASE("Every player starts with a storehouse, the road across its front and the crew by it", "[mapgen]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");
     }
@@ -131,8 +131,10 @@ TEST_CASE("Every player starts with a storehouse, the road out of it and the cre
             CHECK(houseTypes[store.type].key == "store");
             const data::FootprintTile door =
                 data::tileBelowEntrance(houseTypes[store.type], store.x, store.y);
-            for (std::int32_t i = -1; i < wanted.roadTiles; ++i) { // from the entrance outwards
-                CHECK(map.terrain.overlayAt(door.x, door.y + i) == sim::TileOverlay::Road);
+            // The entrance, the tile it opens onto and that tile's left and right neighbours.
+            CHECK(map.terrain.overlayAt(door.x, door.y - 1) == sim::TileOverlay::Road);
+            for (const std::int32_t dx : {-1, 0, 1}) {
+                CHECK(map.terrain.overlayAt(door.x + dx, door.y) == sim::TileOverlay::Road);
             }
             std::int32_t serfs = 0;
             std::int32_t builders = 0;
