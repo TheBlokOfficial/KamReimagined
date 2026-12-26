@@ -14,7 +14,7 @@ If the owner comes with remarks on the groves from the game, they go into 11.10 
 **In flight.** `feat/mapgen-river-samples` (local, slot 2, never to be merged): throwaway code of the river pictures; it holds a
 working course, lake, fork, shores, shallows with a walkable tile base and reeds, worth reading for 1b and 1c. Its notes and the
 sheets the owner saw are in `.claude/heliotrop/returns/river-samples`, `river-samples-2` and `river-shapes` (untracked); delete them and the branch
-once the river's look is accepted. `grove-ground` there is the sheet the groves are judged by.
+once the river's look is accepted. `grove-outline` there is the sheet the groves are judged by.
 
 **Look of the river, from the pictures.** The worst faults were straight runs with right angles in the fork and the lake, reeds in rows and
 square blocks, and too flat a bank. Bare meadow makes any river look worse; rock and woods beside it helped most.
