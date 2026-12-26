@@ -46,6 +46,12 @@ namespace kr::mapdoc {
     [[nodiscard]] std::uint8_t treeStageObject(const sim::TreeRules& trees, std::uint8_t sapling,
                                                TreeStage stage);
 
+    // Whether a tree may stand on `pos`, a tile of the map: walkable soil with no object, overlay, deposit,
+    // house or unit on it, no house or road on it or to its west, north and north west, and no tree or
+    // stump next to it. Terrain is read from the stroke, houses, units and locks from `display`, which must
+    // show the stroke's document. Fields are not judged: their tiles are the caller's to leave out.
+    [[nodiscard]] bool treeFits(const Stroke& stroke, const sim::World& display, sim::TilePos pos);
+
     // What a KindBrush strews over the ground it paints. Each tile of the area (none with size 0) whose four
     // corners are the painted kind and that has no object, overlay, house, field or deposit takes, with
     // chance `densityPercent`, an object of the kind's mix (ObjectGroups::byKind, placeable ones), else with

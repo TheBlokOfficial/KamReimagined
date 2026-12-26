@@ -24,6 +24,7 @@ namespace kr::mapgen {
         const data::JsonValue edge = parsed.document.root().find("edge");
         const data::JsonValue meadow = parsed.document.root().find("meadow");
         const data::JsonValue start = parsed.document.root().find("startPlace");
+        const data::JsonValue grove = parsed.document.root().find("grove");
         const auto member = [&](const data::JsonValue& section, std::string_view key) {
             const auto value = section.find(key).asInt64();
             if (!value || *value < 1 || *value > std::numeric_limits<std::int32_t>::max()) {
@@ -53,7 +54,9 @@ namespace kr::mapgen {
                             .wine = member(start, "wine"),
                             .bread = member(start, "bread"),
                             .sausage = member(start, "sausage"),
-                            .fish = member(start, "fish")}};
+                            .fish = member(start, "fish")},
+             .grove = {.startTrees = member(grove, "startTrees"),
+                       .clearRadius = member(grove, "clearRadius")}};
         const StartPlaceNumbers& s = n.startPlace;
         for (const auto& [name, count] :
              {std::pair{"stone", s.stone}, std::pair{"timber", s.timber}, std::pair{"gold", s.gold},

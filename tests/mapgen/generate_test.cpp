@@ -3,7 +3,9 @@
 #include <kr/content/kr_map.hpp>
 #include <kr/content/match_assembly.hpp>
 #include <kr/content/world_assembly.hpp>
+#include <kr/core/logger.hpp>
 #include <kr/data/house_footprint.hpp>
+#include <kr/mapdoc/display_world.hpp>
 #include <kr/mapdoc/editor_document.hpp>
 #include <kr/mapdoc/map_file.hpp>
 #include <kr/mapdoc/new_map.hpp>
@@ -16,6 +18,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <limits>
 #include <string>
 
 using namespace kr;
@@ -200,6 +203,111 @@ TEST_CASE("Every player has as much calm ground, in one piece round their start,
                 CHECK(std::ranges::count(result.calm, own) == reached);
             }
             CHECK(unfit == 0);
+        }
+    }
+}
+
+TEST_CASE("Every player has a wood of their own that their people can walk to", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const GroveNumbers& wanted = gameData().numbers.grove;
+    const auto& houseTypes = gameData().sim.houseTypes.types;
+    const sim::TreeRules& trees = gameData().sim.treeRules;
+    core::Logger log(core::LogLevel::Error, {});
+    for (const std::int32_t players : {kMinPlayers, 8, kMaxPlayers}) {
+        for (const std::uint64_t seed : {1, 2, 3}) {
+            CAPTURE(players, seed);
+            const GenerateResult result = generate({.seed = seed, .players = players}, gameData().rules());
+            REQUIRE(result.map);
+            CHECK(result.accepted);
+            const content::OriginalMap& map = result.map->map;
+            mapdoc::DisplayWorld display(*result.map, gameData().sim, log);
+            display.settle();
+            const auto areaOf = [&](sim::TilePos tile) {
+                return display.world().passability().walkConnectAt(tile.x, tile.y, sim::Passability::Walk);
+            };
+
+            std::vector<sim::TilePos> entrances(static_cast<std::size_t>(players));
+            std::vector<sim::AreaId> areas(static_cast<std::size_t>(players));
+            for (const content::MissionHouse& house : map.houses) {
+                const data::FootprintTile door = data::entranceTile(houseTypes[house.type], house.x, house.y);
+                entrances[house.owner] = {door.x, door.y};
+                areas[house.owner] = areaOf({door.x, door.y + 1});
+            }
+
+            std::vector<std::int32_t> count(static_cast<std::size_t>(players), 0);
+            std::vector<std::int64_t> nearest(static_cast<std::size_t>(players),
+                                              std::numeric_limits<std::int64_t>::max());
+            std::int32_t unreachable = 0;
+            std::int32_t crowding = 0;
+            for (std::int32_t y = 0; y < map.terrain.height(); ++y) {
+                for (std::int32_t x = 0; x < map.terrain.width(); ++x) {
+                    if (trees.startAge(map.terrain.objectAt(x, y)) == 0) {
+                        continue;
+                    }
+                    std::size_t owner = 0;
+                    std::int64_t least = std::numeric_limits<std::int64_t>::max();
+                    for (std::size_t p = 0; p < entrances.size(); ++p) {
+                        const std::int64_t dx = x - entrances[p].x;
+                        const std::int64_t dy = y - entrances[p].y;
+                        if (dx * dx + dy * dy < least) {
+                            least = dx * dx + dy * dy;
+                            owner = p;
+                        }
+                    }
+                    ++count[owner];
+                    nearest[owner] = std::min(nearest[owner], least);
+                    unreachable += areaOf({x, y}) == areas[owner] ? 0 : 1;
+                    crowding += least < std::int64_t{wanted.clearRadius} * wanted.clearRadius ? 1 : 0;
+                }
+            }
+            CHECK(unreachable == 0);
+            CHECK(crowding == 0);
+            for (std::size_t p = 0; p < entrances.size(); ++p) {
+                CAPTURE(p);
+                CHECK(count[p] >= wanted.startTrees * 4 / 5);
+                CHECK(count[p] <= wanted.startTrees * 6 / 5);
+                CHECK(nearest[p] <= 16 * 16);
+            }
+        }
+    }
+}
+
+TEST_CASE("A wood changes no walk area and no height", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    core::Logger log(core::LogLevel::Error, {});
+    for (const std::int32_t players : {kMinPlayers, 8, kMaxPlayers}) {
+        for (const std::uint64_t seed : {1, 2, 3}) {
+            CAPTURE(players, seed);
+            const GenerateResult with = generate({.seed = seed, .players = players}, gameData().rules());
+            const GenerateResult without =
+                generate({.seed = seed, .players = players, .without = {"grove"}}, gameData().rules());
+            REQUIRE(with.map);
+            REQUIRE(without.map);
+            mapdoc::DisplayWorld wooded(*with.map, gameData().sim, log);
+            mapdoc::DisplayWorld bare(*without.map, gameData().sim, log);
+            wooded.settle();
+            bare.settle();
+            const sim::Terrain& terrain = with.map->map.terrain;
+            std::int32_t areas = 0;
+            std::int32_t heights = 0;
+            for (std::int32_t y = 0; y <= terrain.height(); ++y) {
+                for (std::int32_t x = 0; x <= terrain.width(); ++x) {
+                    heights += terrain.heightAt(x, y) == without.map->map.terrain.heightAt(x, y) ? 0 : 1;
+                    if (terrain.containsTile(x, y)) {
+                        areas +=
+                            wooded.world().passability().walkConnectAt(x, y, sim::Passability::Walk) ==
+                                    bare.world().passability().walkConnectAt(x, y, sim::Passability::Walk)
+                                ? 0
+                                : 1;
+                    }
+                }
+            }
+            CHECK(areas == 0);
+            CHECK(heights == 0);
         }
     }
 }

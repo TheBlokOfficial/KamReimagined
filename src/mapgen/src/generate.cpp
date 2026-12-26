@@ -1,3 +1,4 @@
+#include "grove.hpp"
 #include "meadow.hpp"
 #include "start_place.hpp"
 
@@ -11,6 +12,9 @@
 #include <kr/sim/rng_domain.hpp>
 
 #include <algorithm>
+#include <array>
+#include <functional>
+#include <string_view>
 
 namespace kr::mapgen {
 
@@ -37,7 +41,13 @@ namespace kr::mapgen {
 
         // Each element draws from the map generator's domain with a number of its own as the nonce, so
         // that adding one changes no draw of another.
-        enum class Element : std::uint32_t { Meadow = 1, StartPlace = 2 };
+        enum class Element : std::uint32_t { Meadow = 1, StartPlace = 2, Grove = 3 };
+
+        struct ElementEntry {
+            std::string_view name; // for GeneratorSettings::without
+            Element number;
+            std::function<void(const ElementInput&, mapdoc::Stroke&, std::vector<std::string>&)> lay;
+        };
 
         ElementInput inputOf(Element element, const GeneratorSettings& settings, std::int32_t size,
                              std::span<const sim::TilePos> starts, const GeneratorRules& rules) {
@@ -49,8 +59,25 @@ namespace kr::mapgen {
                                .nonce = static_cast<std::uint32_t>(element)}};
         }
 
+        // The elements in the order they are laid. `calm` is borrowed.
+        std::array<ElementEntry, 3> elementsOf(const std::vector<std::uint8_t>& calm) {
+            return {{{"meadow", Element::Meadow,
+                      [](const ElementInput& in, mapdoc::Stroke& map, std::vector<std::string>&) {
+                          layMeadow(in, map);
+                      }},
+                     {"start", Element::StartPlace,
+                      [](const ElementInput& in, mapdoc::Stroke& map, std::vector<std::string>&) {
+                          layStartPlace(in, map);
+                      }},
+                     {"grove", Element::Grove,
+                      [&calm](const ElementInput& in, mapdoc::Stroke& map,
+                              std::vector<std::string>& failures) { layGrove(in, calm, map, failures); }}}};
+        }
+
         content::MapDocument buildMap(const GeneratorSettings& settings, std::int32_t size,
-                                      std::span<const sim::TilePos> starts, const GeneratorRules& rules) {
+                                      std::span<const sim::TilePos> starts, const GeneratorRules& rules,
+                                      const std::vector<std::uint8_t>& calm,
+                                      std::vector<std::string>& failures) {
             const mapdoc::EditRules editRules{.sim = rules.sim, .import = rules.import};
             mapdoc::EditorDocument flat = mapdoc::EditorDocument::flat(size, size, editRules);
             mapdoc::Stroke& stroke = flat.beginStroke();
@@ -68,8 +95,11 @@ namespace kr::mapgen {
                 wanted.start = starts[static_cast<std::size_t>(p)];
                 (void)stroke.setPlayer(player, wanted);
             }
-            layMeadow(inputOf(Element::Meadow, settings, size, starts, rules), stroke);
-            layStartPlace(inputOf(Element::StartPlace, settings, size, starts, rules), stroke);
+            for (const ElementEntry& element : elementsOf(calm)) {
+                if (std::ranges::find(settings.without, element.name) == settings.without.end()) {
+                    element.lay(inputOf(element.number, settings, size, starts, rules), stroke, failures);
+                }
+            }
             flat.endStroke();
             content::MapDocument document = flat.data();
             document.meta.fog = content::MapFog{};
@@ -122,12 +152,22 @@ namespace kr::mapgen {
             result.report.failures.emplace_back("settings out of range");
             return result;
         }
+        const std::vector<std::uint8_t> noCalm; // only the names are read here
+        const auto elements = elementsOf(noCalm);
+        for (const std::string& name : settings.without) {
+            if (std::ranges::find(elements, name, &ElementEntry::name) == elements.end()) {
+                result.report.failures.push_back("unknown element: " + name);
+            }
+        }
+        if (!result.report.failures.empty()) {
+            return result;
+        }
         std::vector<sim::TilePos> starts;
         for (std::int32_t p = 0; p < settings.players; ++p) {
             starts.push_back(startOf(p, settings.players, size));
         }
-        result.map = buildMap(settings, size, starts, rules);
         result.calm = meadowCalm(inputOf(Element::Meadow, settings, size, starts, rules));
+        result.map = buildMap(settings, size, starts, rules, result.calm, result.report.failures);
         result.report.size = size;
         checkDocument(*result.map, rules, result.report.failures);
         result.accepted = result.report.failures.empty();

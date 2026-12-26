@@ -1,16 +1,20 @@
 # mapgen: adding an element
 
 The generator lays a map element by element. An element is one function in one file that writes to the map through
-the editor's stroke. `generate()` in `src/generate.cpp` places the players and then calls the elements; their order is
-the order of those calls. `src/meadow.cpp` is the one to read as an example.
+the editor's stroke. `generate()` in `src/generate.cpp` places the players and then lays the elements of the table in
+`elementsOf()`, in its order: `meadow`, `start`, `grove`. `src/meadow.cpp` is the one to read as an example of a
+field over the whole map, `src/grove.cpp` of a thing placed for every player.
 
 ## Steps
 
 1. `src/<element>.hpp` and `.cpp` with `void lay<Element>(const ElementInput& in, mapdoc::Stroke& map)`
-   (`src/element.hpp`). Add the `.cpp` to `CMakeLists.txt`.
-2. In `src/generate.cpp` give it a number in `Element`, never one used before, and call it where it belongs. The number
-   is the nonce of its random stream, so adding it changes no draw of another element. Its result may still change what
-   a later element does, because that one sees different ground.
+   (`src/element.hpp`), with more arguments where it needs them; one that may fail to give a player their share takes
+   `failures` and adds a line, which refuses the map. Add the `.cpp` to `CMakeLists.txt`.
+2. In `src/generate.cpp` give it a number in `Element`, never one used before, and add an entry to `elementsOf()`
+   where it belongs: its name, its number and a function of `(in, map, failures)`. Add the name to
+   `GeneratorSettings::without`'s comment. The number is the nonce of its random stream, so adding it changes no draw
+   of another element. Its result may still change what a later element does, because that one sees different ground.
+   `mapgen --without <name>` shows the map without it.
 3. Numbers to tune go in a section of its own in `assets_src/mapgen/generator.json`, whole numbers (hundredths where a
    fraction is needed): a struct in `include/kr/mapgen/numbers.hpp`, loaded in `src/numbers.cpp`. Keep them few. Numbers
    that define a shape stay in the code.
@@ -31,7 +35,7 @@ tiles of `terrain`) with the tiles round them that have to stay open.
 ## Arithmetic and randomness
 
 - `double` with `+ - * /` and `sqrt` only, rounded once when written, so that one seed is one map on every machine.
-- One `core::RandomStream` per part, told apart by `salt`. Draw one statement at a time: the order in which the
+- One `core::RandomStream` per part, told apart by `salt` (`Draws` in `src/element.hpp`). Draw one statement at a time: the order in which the
   arguments of a call are evaluated differs between compilers.
 
 ## Checking
