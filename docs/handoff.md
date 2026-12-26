@@ -1,33 +1,33 @@
-# Handover: from the meadow to the grove and the rock
+# Handover: areas, borders and the river
 
-Resume phrase: "generator: lasek".
+Resume phrase: "generator: rzeka".
 
-**Start with.** 11.10, the grove: agree its look with the owner, then a design section, then code after their yes. 11.9 is agreed and can go
-to one implementer at the same time. The meadow is done for now; its polish is in the backlog, do not propose it again.
+**Start with.** 11.14, two agents at once: a researcher reworks `design/generator-river.md` into a short design of areas, borders and
+the river; an implementer makes throwaway picture samples of the river alone, beside the rivers of Across the Desert and Golden
+Cliffs. Then the design review, the owner's yes, code. The owner's decisions are in `direction.md`.
 
-**How an element is added.** `src/mapgen/CLAUDE.md`; the design is [generator-structure.md](design/generator-structure.md). The
-grove also tests the structure: an agent that has to open more than three files besides the page and `meadow.cpp` shows that
-the page or the structure has failed. With the grove come the table of elements and `mapgen --without <name>`.
+**Proposals to test in the design** (the orchestrator's, the owner let them stand as such). The map is a few areas, some a player's,
+some nobody's; an area holds only its place and owner, a border only its kind and crossings. The river comes first, for its own
+sake; then the generator looks where wide open ground is left between enemies and adds something there, so it must know the
+teams. A crossing about every 25-30 tiles of border, 6-14 wide; shallows first, stone bridges later. Buildable land may differ
+by about 15 %, where the code today gives exactly equal calm ground. Hard rules: everyone can walk to everyone, nobody starts next to
+an enemy, start resources lie on the player's own side.
 
-**Grove.** Proposed: its own operation (shape, density falling to the rim, young trees there, clearings), usable by the editor later;
-`TreeBrush` strews evenly, and can take one species. `treeFor` in `brush_objects.cpp` needs a world, so the grove places
-trees itself or that function is split.
+**Reading the study.** `starts-and-borders.md` measures openness between pairs of players. The owner showed that this misjudges whole
+maps: it calls Across the Desert wide open, and they like its river; it calls Border Rivers a deadlock, and they find it closer to what our fog
+needs, though it has no middle. Use its numbers for one border, not to rate a map. Many large maps are free for all, not teams.
 
-**Rock, after the grove.** Small decorative to large starting rocks are one element; no level front. Proposed: stored as height above the
-ground, +0 at the rim, less of the meadow's folds towards the middle. Its places must be known before the calm ground spreads, so
-that every player keeps an equal share. Stone borders exist only for grass, coast sand, dirt and snow. Iron and gold need a
-gentler front for a mine.
+**Grove, next.** Correct `design/generator-grove.md` by its review first. Then ask the owner: about 40 trees per start, give or take a
+fifth (recommended)?
 
-**11.9.** Today a picked bush or flower is stamped under the pointer and ignores density. The smallest brush always places one, for
-picked tree species too (the orchestrator's proposal). A hidden mountain shows again when the height brush or a painted ground reaches
-it; painting rock and placing objects do this already.
+**Rock, after the grove.** Small decorative to large starting rocks are one element. Proposed: stored as height above the ground, +0 at
+the rim, less of the meadow's folds towards the middle. Stone borders exist only for grass, coast sand, dirt and snow. Iron and gold
+need a gentler front for a mine.
 
-**Open for the owner.** Ore mountains as a separate element after stone? "Gotowe, gdy" in `direction.md`. Mountains, water and snow
-under the corrected light. Which old generator documents to delete, now that ADR-0061 to 0063 are superseded (`design/generator-*`
-except structure and idea, `design/map-generator.md`): propose a list. Start places are the same for every seed: with the plan
-question, after the rock.
+**Open for the owner.** Resources in the middle of the map (with the mountains). Ore mountains as a separate element after stone? "Gotowe,
+gdy" in `direction.md`. Mountains, water and snow under the corrected light. Deleting the documents of the old generator, asked once and
+not answered (recommended): `design/map-generator`, `generator-core`, `-sketch`, `-scenes`, `-slices` and the reviews of sketch and scenes.
 
-**Traps.** `tools/slot.ps1` refuses a slot that still holds a branch, even a merged one: `-Release` first, and read its output. The
-editor's side panel is exactly four buttons wide. Matching averages did not mean a matching look: judge lit pictures beside a
-hand-made map. The owner wants no height pictures or whole-map views. `heliotrop:researcher` has no shell; the installed Python has no
-numpy or Pillow.
+**Traps.** `tools/slot.ps1` refuses a slot that still holds a branch: `-Release` first. Slot 1 holds unmerged network work. The editor's
+side panel is exactly four buttons wide. Judge lit pictures beside a hand-made map, not averages. `heliotrop:researcher` has no shell;
+the installed Python has no numpy or Pillow.

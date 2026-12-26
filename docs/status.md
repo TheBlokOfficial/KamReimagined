@@ -30,13 +30,13 @@ Wersja po zamknięciu fazy według [ADR-0036](decisions/0036-version-numbering-t
 Kolejka: najwyżej trzy plasterki, każdy służy obecnemu zakładowi z [direction.md](direction.md). Zrobiony od razu wychodzi z
 tabeli (historia w gicie, zakres audytu w `## Audyt`). Rozmiar `czytanie/pisanie`; `?` to plasterek niezmapowany.
 
-**Generator powstaje od nowa** (właściciel, 26.12): stary kod jest wycięty (tag `generator-old`), został panel i płaska mapa ze
-startami. Plasterki starego generatora odpadły. Każdy element projektujemy z właścicielem, a agenta wysyłamy dopiero po jego
+**Generator powstaje od nowa** (właściciel, 26.12): stary kod jest wycięty (tag `generator-old`), został panel, a nowy kładzie
+łąkę i miejsca startowe. Plasterki starego generatora odpadły. Każdy element projektujemy z właścicielem, a agenta wysyłamy dopiero po jego
 zgodzie.
 
 | # | Etap | Cel | Wejście | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|---|:---:|:---:|:---:|:---:|
-| 11.14 | Generator | Rzeka: badanie ręcznych map, projekt z właścicielem, potem kod | `docs/recon/generator-recon/rivers-ridges.md`, `docs/recon/generator-recon/bridges.md`, `src/mapgen/CLAUDE.md` | ? | w toku | | |
+| 11.14 | Generator | Obszary, granice i rzeka: krótki projekt oraz próbki samej rzeki, potem zgoda właściciela i kod ([notatka](handoff.md)) | `docs/design/generator-river.md` (szkic sprzed ustaleń o obszarach), `docs/recon/generator-recon/rivers.md`, `docs/recon/generator-recon/starts-and-borders.md`, `src/mapgen/CLAUDE.md` | ? | w toku | | |
 | 11.10 | Generator | Lasek: jeden element w trzech odmianach na ściółce; projekt do poprawienia według przeglądu, potem zgoda właściciela; czeka na rzekę | `docs/design/generator-grove.md`, `docs/design/reviews/generator-grove-review.md`, `docs/recon/generator-recon/groves.md`, `src/mapgen/CLAUDE.md` | ? | | | |
 | 11.12 | Generator | Skała z kamieniem, od małych ozdobnych po duże startowe; projekt z właścicielem, potem kod ([notatka](handoff.md)) | `src/mapgen/CLAUDE.md`, `docs/recon/generator-recon/rock-edges.md`, `src/mapgen/src/calm_ground.cpp` | ? | | | |
 

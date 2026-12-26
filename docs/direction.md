@@ -10,16 +10,17 @@ Zakres wersji 1.0: [ADR-0054](decisions/0054-scope-of-1-0.md).
 
 ## Teraz
 
-**Zakład.** Budujemy generator map od nowa, element po elemencie, zaczynając od rzeźby gruntu.
+**Zakład.** Budujemy generator map od nowa, element po elemencie. Są łąka i miejsca startowe, teraz rzeka.
 
 **Gotowe, gdy** właściciel uzna w grze, że mapy z nowego generatora są warte rozegrania (założenie agenta, do
 potwierdzenia).
 
-**Dowody.** Przegląd z 25.12: w 21,5 godziny powstało pięć projektów rdzenia generatora. Stary generator jest wycięty, został
-panel i płaska mapa ze startami. Rzeźbę ręcznych map zmierzyliśmy w
-[dziesięciu miejscach](recon/generator-recon/ground-relief.md); to próbka, nie reguła.
+**Dowody.** Przegląd z 25.12: w 21,5 godziny powstało pięć projektów rdzenia generatora, wszystkie wycięte. Ręczne mapy są
+zmierzone pod kątem [rzeźby](recon/generator-recon/ground-relief.md), [lasków](recon/generator-recon/groves.md),
+[rzek](recon/generator-recon/rivers.md) oraz [startów i granic](recon/generator-recon/starts-and-borders.md); to próbki, nie
+reguły.
 
-**Następna decyzja właściciela.** Czy próbka lasku ze ściółką i jego projekt wchodzą do kodu.
+**Następna decyzja właściciela.** Czy projekt obszarów i rzeki oraz próbki rzeki wchodzą do kodu.
 
 ## Decyzje właściciela
 
@@ -27,23 +28,19 @@ panel i płaska mapa ze startami. Rzeźbę ręcznych map zmierzyliśmy w
 |---|---|---|
 | 26.12.2026 | Generator powstaje od nowa, zostaje tylko jego panel | generator ma być zrobiony porządnie |
 | 26.12.2026 | Każdy element projektujemy z właścicielem i sprawdzamy najpierw sam, potem z sąsiednimi; agent rusza dopiero po zgodzie właściciela | |
-| 26.12.2026 | Wzorem są ręcznie robione mapy; badamy tylko element, nad którym pracujemy | |
-| 26.12.2026 | Rzeźba gruntu jest pierwsza: spokojna tam, gdzie zaczynają gracze, dziksza dalej | na starcie musi być gdzie budować |
-| 26.12.2026 | Kształt łąki z trzeciej próbki jest przyjęty jako baza; dalej poprawiamy go już w generatorze | wygląda wystarczająco dobrze, a element da się później zmienić bez burzenia reszty |
-| 26.12.2026 | Generator składa się z osobnych elementów i ma jedną krótką stronę „jak dodać element” obok kodu | nowy agent ma przeczytać jedno miejsce i wiedzieć, jak dodać las albo rzekę |
-| 26.12.2026 | Kolejność: łąka, rzeka, potem lasek i skała z kamieniem; projekt lasku czeka, aż rzeka będzie zaprojektowana | rzeka wyznacza granice graczy, a reszta się do niej dopasowuje |
-| 26.12.2026 | Łąka z pierwszego etapu wystarcza na razie, jej dopracowanie (skos fałd, nierówności, trawa w kępach) jest odłożone; dalej las, góry i inne elementy świata | nie dopracowujemy wiecznie tego samego |
-| 26.12.2026 | Projekt konstrukcji generatora wchodzi do kodu, zaczynając od rzeźby łąki ([ADR-0064](decisions/0064-generator-elements.md)) | |
-| 26.12.2026 | Każdy gracz dostaje tyle samo spokojnego gruntu, w dowolnym kształcie, rozlanym losowo jak farba; nie musi on otaczać spichlerza | góra startowa obok spichlerza i tak zajmuje miejsce, liczy się ilość |
-| 26.12.2026 | Lasek to jeden element w trzech odmianach: gęsty las, luźny las i małe kępy; drzewa stoją na nieregularnej plamie ściółki szerszej niż las | tak wyglądają laski na ręcznych mapach |
-| 26.12.2026 | Każdy gracz ma przy starcie lasek, mniejszy lub większy, z podobną liczbą drzew jak inni | drewno jest potrzebne od początku, a nierówny start psuje mecz |
-| 26.12.2026 | Generator stawia na starcie spichlerz, trzy pola drogi przed nim, 4 pomocników i 3 budowniczych (liczby wstępne) | |
-| 26.12.2026 | Najpierw miejsca drużyn i starty zależne od ziarna, potem granice między wrogami, na końcu ich wypełnienie rzeką lub górami z dość licznymi przejściami; sojusznicy osiedlają się blisko siebie, mapa może nie mieć rzeki | do wroga nie może prowadzić szerokie, otwarte pole |
+| 26.12.2026 | Wzorem wyglądu są ręcznie robione mapy; badamy tylko element, nad którym pracujemy. Układu nie bierzemy z nich wprost | nie powstały pod dynamiczną mgłę |
+| 26.12.2026 | Kolejność: rzeka, potem lasek i skała z kamieniem; łąka na razie wystarcza, jej dopracowanie jest odłożone | reszta dopasowuje się do rzeki; nie dopracowujemy wiecznie tego samego |
+| 26.12.2026 | Mapa jest dla 2-12 graczy i 0-4 drużyn w dowolnym układzie; starty zależą od ziarna, sojusznicy osiedlają się blisko siebie | |
+| 26.12.2026 | Mniej więcej równe są tylko surowce startowe i miejsce do budowy; reszta ma być dzika i ciekawa, bez map lustrzanych i fraktalnych | to nie są mapy turniejowe |
+| 26.12.2026 | Granice mają kierować tym, którędy się chodzi i co się trzyma; granica nie musi prowadzić od razu do przeciwnika, a środek mapy może mieć własne granice i miejsca do trzymania | przy dynamicznej mgle przez otwarte pole wchodzi się do wioski za darmo ([strategia](design/strategy.md)) |
+| 26.12.2026 | Przejścia liczymy na granicę, nie na wroga; ma ich być dość dużo | za mało daje pat, za dużo zabija taktykę |
+| 26.12.2026 | Rzeka jest ciągła i ładna, niezależnie od tego, co odgradza (wzór: rzeki z Across the Desert i Golden Cliffs); zwykle dzieli wrogów, a mapa może jej nie mieć, jeśli granice tworzy coś innego | |
+| 26.12.2026 | Lasek to jeden element w trzech odmianach: gęsty las, luźny las i małe kępy, na nieregularnej plamie ściółki szerszej niż las; każdy gracz ma lasek przy starcie, z podobną liczbą drzew jak inni | tak wyglądają laski na ręcznych mapach, a drewno jest potrzebne od początku |
 
 ## Hipotezy
 
 | Hipoteza | Skąd | Co by ją obaliło |
 |---|---|---|
-| Plan układu mapy przed terenem to dobra podstawa generatora | praktyka innych gier i własny research | mapy z planem nie wygrywają z mapami bez planu w ocenie na ślepo |
+| Mały szkic przed terenem wystarczy: obszary (graczy i niczyje) oraz granice między nimi, twarde (rzeka, zwarte góry) i miękkie (góry do obejścia) | wniosek agenta z 26.12 z uwag właściciela o środku mapy i granicach; praktyka innych gier | szkic rozrasta się w plan całej mapy albo mapy z nim nie są ciekawsze niż bez niego |
 | Generator ma działać bez przepisów na całe mapy | wniosek agenta z 23.12 po uwadze właściciela, że nie chce sztywnego podziału na mapy z rzeką i bez rzeki; research zalecał przepisy | mapy z przepisem wyglądają lepiej i nadal się od siebie różnią |
 | Sceny wycięte z ręcznych map dadzą mapom brakujący środek | przegląd z 25.12 | mapa z wklejonymi scenami nie wygrywa wyraźnie w ocenie na ślepo |
