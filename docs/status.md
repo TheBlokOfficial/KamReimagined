@@ -36,7 +36,8 @@ zgodzie.
 
 | # | Etap | Cel | Wejście | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|---|:---:|:---:|:---:|:---:|
-| 11.10 | Generator | Lasek: kępy drzew z gęstym środkiem i nieregularnym brzegiem; projekt z właścicielem, potem kod ([notatka](handoff.md)) | `src/mapgen/CLAUDE.md`, `docs/design/generator-structure.md`, `src/mapdoc/src/brush_objects.cpp` | ? | w toku | | |
+| 11.14 | Generator | Rzeka: badanie ręcznych map, projekt z właścicielem, potem kod | `docs/recon/generator-recon/rivers-ridges.md`, `docs/recon/generator-recon/bridges.md`, `src/mapgen/CLAUDE.md` | ? | w toku | | |
+| 11.10 | Generator | Lasek: jeden element w trzech odmianach na ściółce; projekt jest, czeka na rzekę i zgodę właściciela | `docs/design/generator-grove.md`, `docs/recon/generator-recon/groves.md`, `src/mapgen/CLAUDE.md` | ? | | | |
 | 11.12 | Generator | Skała z kamieniem, od małych ozdobnych po duże startowe; projekt z właścicielem, potem kod ([notatka](handoff.md)) | `src/mapgen/CLAUDE.md`, `docs/recon/generator-recon/rock-edges.md`, `src/mapgen/src/calm_ground.cpp` | ? | | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
