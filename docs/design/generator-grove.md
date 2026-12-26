@@ -5,10 +5,9 @@ samples" of [groves.md](../recon/generator-recon/groves.md).
 **Decided by the owner (2026-12-26).** Every player has a grove at the start, with a similar number of trees as the
 others: about 40 grown trees, 32-48. Hand-made maps are the model, and the groves of one map differ:
 
-- A wood is broadleaf, conifer or mixed, drawn for every player on their own.
+- A wood is broadleaf or conifer, never mixed, drawn for every player on their own.
 - Trees match the ground: conifers stand on earth about 90% of the time, broadleaves on grass whose colour shifts
-  softly. In a mixed wood the conifers have a patch of earth and the broadleaves the grass beside it. Earth never has a
-  stair-stepped or square edge.
+  softly. Earth never has a stair-stepped or square edge.
 - A loose wood is really loose: trees apart, air between the crowns, evenly scattered.
 - Mushrooms, stumps, logs and a few single bushes lie in it and beside it.
 - Its density varies, from a closed wood to a loose one.
@@ -88,7 +87,7 @@ square distance below 8, or below 10 where `q` < 0.2, so they fill the outline e
 | Fringe | -1 < d <= 0.2 | 0.12 | none |
 
 **Species.** The kind's `others` take `otherPercent` of the trees: those where N(4.5) plus a draw in [-0.6, 0.6] is
-highest, so they gather loosely (cypresses in a broadleaf wood). With `othersOnEarth` (conifers in a mixed wood) the
+highest, so they gather loosely (cypresses in a broadleaf wood). With `othersOnEarth`, which no kind uses, the
 score is the distance along the wood's long axis plus 3 N(4.5) plus the draw, so they take one end of the wood.
 ## Ground and small objects
 **Earth.** In a cleared wood the earthy trees are all of them, or only the `others` where `othersOnEarth`. A vertex's
@@ -116,7 +115,6 @@ x 6/5.
 |---|---|---|---|---|---|
 | Broadleaf | 45 | five broadleaves | 8% cypresses | 4% | 0-90 |
 | Conifer | 30 | five dark conifers | none | 90% | 10-100 |
-| Mixed | 25 | five broadleaves | 40% conifers, on earth | 90% | 0-90 |
 
 40 grown trees are 80 timber, which builds one each of 19 house types, beside 50 in store. Hand-made starts have a
 median of 33 full-grown trees within 30 tiles (quartiles 20 and 43); their nearest tree is at a median of 9.5 tiles.

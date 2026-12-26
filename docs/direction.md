@@ -41,7 +41,7 @@ reguły.
 | 26.12.2026 | Skarpa rzeczna należy do rzeki: wąski pas skały tam, gdzie grunt leży dużo wyżej niż woda. Ma ją około dwóch rzek na pięć, po 1-3 odcinki | tak jest na ręcznych mapach ([pomiary](recon/generator-recon/river-banks.md)) |
 | 26.12.2026 | Rzeka jest osobnym, wymiennym komponentem: jej przebudowa nie wymaga przebudowy reszty generatora | |
 | 26.12.2026 | Lasek to jeden element w trzech odmianach: gęsty las, luźny las i małe kępy; każdy gracz ma lasek przy starcie, z podobną liczbą drzew jak inni | drewno jest potrzebne od początku |
-| 26.12.2026 | Laski są liściaste, iglaste i mieszane, od zwartych po luźne, losowane osobno dla każdego gracza. Stoją zwykle na trawie z łagodnymi przebarwieniami; wyraźna ziemia tylko czasem, głównie pod iglastymi. W lesie i obok leżą grzyby, pieńki, kłody i pojedyncze krzaki | na ręcznych mapach grunt pod lasem często zostaje taki, jaki był, a drobiazgi leżą przy większości lasów ([pomiary](recon/generator-recon/groves.md)) |
+| 26.12.2026 | Laski są liściaste albo iglaste, bez mieszanych, od zwartych po luźne, losowane osobno dla każdego gracza. Liściaste stoją na trawie z łagodnymi przebarwieniami, iglaste prawie zawsze na ziemi. W lesie i obok leżą grzyby, pieńki, kłody i pojedyncze krzaki | na ręcznych mapach grunt pod lasem często zostaje taki, jaki był, a drobiazgi leżą przy większości lasów ([pomiary](recon/generator-recon/groves.md)) |
 
 ## Hipotezy
 
