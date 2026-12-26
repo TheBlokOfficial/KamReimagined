@@ -18,6 +18,10 @@ the order of those calls. `src/meadow.cpp` is the one to read as an example.
 
 ## What an element may change
 
+`src/start_place.cpp` is laid right after the meadow: every player's storehouse, road and crew. An element that plants
+or builds something goes after it and keeps off them, reading them from `map.data().map` (`houses`, `units`, road
+tiles of `terrain`) with the tiles round them that have to stay open.
+
 - Anything the stroke writes: heights, vertex kinds, objects, styles, deposits. What earlier elements wrote can be read
   back at once, and the ground under a mountain is kept.
 - Not the players, their starts, or another element's draws.

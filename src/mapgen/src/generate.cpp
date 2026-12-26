@@ -1,4 +1,5 @@
 #include "meadow.hpp"
+#include "start_place.hpp"
 
 #include <kr/content/kr_map.hpp>
 #include <kr/core/isqrt.hpp>
@@ -36,7 +37,7 @@ namespace kr::mapgen {
 
         // Each element draws from the map generator's domain with a number of its own as the nonce, so
         // that adding one changes no draw of another.
-        enum class Element : std::uint32_t { Meadow = 1 };
+        enum class Element : std::uint32_t { Meadow = 1, StartPlace = 2 };
 
         ElementInput inputOf(Element element, const GeneratorSettings& settings, std::int32_t size,
                              std::span<const sim::TilePos> starts, const GeneratorRules& rules) {
@@ -68,6 +69,7 @@ namespace kr::mapgen {
                 (void)stroke.setPlayer(player, wanted);
             }
             layMeadow(inputOf(Element::Meadow, settings, size, starts, rules), stroke);
+            layStartPlace(inputOf(Element::StartPlace, settings, size, starts, rules), stroke);
             flat.endStroke();
             content::MapDocument document = flat.data();
             document.meta.fog = content::MapFog{};
@@ -75,7 +77,7 @@ namespace kr::mapgen {
             return document;
         }
 
-        // What the game's own checks say against the map; players who own nothing are meant to.
+        // What the game's own checks say against the map.
         void checkDocument(const content::MapDocument& document, const GeneratorRules& rules,
                            std::vector<std::string>& failures) {
             const content::KrMapRules mapRules{.tiles = rules.import.tileDefinitions,
@@ -90,9 +92,7 @@ namespace kr::mapgen {
             core::Logger log(core::LogLevel::Error, {});
             const mapdoc::DisplayWorld display(document, rules.sim, log);
             for (const mapdoc::Problem& problem : mapdoc::checkMap(document, display.world())) {
-                if (problem.kind != mapdoc::ProblemKind::NothingOwned) {
-                    failures.push_back("map check " + std::to_string(static_cast<int>(problem.kind)));
-                }
+                failures.push_back("map check " + std::to_string(static_cast<int>(problem.kind)));
             }
         }
 

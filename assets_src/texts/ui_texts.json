@@ -255,7 +255,7 @@
     "10456": { "eng": "Generate", "pol": "Generuj" },
     "10457": { "eng": "Generating...", "pol": "Generowanie..." },
     "10458": { "eng": "The generated map will replace this one. Undo brings it back.", "pol": "Wygenerowana mapa zastąpi obecną. Można to cofnąć." },
-    "10459": { "eng": "Done. Place a storehouse and people at the starts. Until then a try-out shows the whole map.", "pol": "Gotowe. Postaw spichlerz i ludzi na startach. Do tego czasu test pokazuje całą mapę." },
+    "10459": { "eng": "Done.", "pol": "Gotowe." },
     "10460": { "eng": "Loaded with errors.", "pol": "Wczytana z błędami." },
     "10461": { "eng": "No map generated.", "pol": "Nie wygenerowano mapy." },
     "10491": { "eng": "Layers", "pol": "Warstwy" },
