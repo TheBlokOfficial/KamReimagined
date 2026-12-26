@@ -104,6 +104,7 @@ namespace kr::gizmo {
         ui::UiTree& tree = *m_tree;
         Row row;
         row.id = info.id;
+        row.locked = info.locked;
         row.check = tree.addCheckbox({kPadding, 0, width, kRowHeight}, texts.text(info.name), m_background);
         tree.control(row.check).font = kLegendFont;
         // The square's own bevel is all but invisible on the dark box.
@@ -205,6 +206,7 @@ namespace kr::gizmo {
                 ui::Control& check = tree.control(row.check);
                 check.visible = group.open;
                 check.value = enabled ? 1 : 0;
+                check.enabled = !row.locked;
                 check.box.y = y;
                 tree.control(row.rim).visible = group.open;
                 tree.control(row.rim).box.y = y;

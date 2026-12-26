@@ -41,6 +41,8 @@ namespace kr::gizmo {
         // The layer's place, from 1, in the list offered to someone making a map; 0 for a layer that serves
         // to find faults in the game and is left out of it.
         std::uint8_t editorRank = 0;
+        // A row that always stays as the registry has it: its checkbox takes no clicks.
+        bool locked = false;
     };
 
     // One debug view of the map. A layer keeps no state about the source and changes none.

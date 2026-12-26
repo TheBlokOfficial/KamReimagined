@@ -153,8 +153,11 @@ namespace kr::game {
                 show.select = true;
                 return true;
             }
-            constexpr std::array<std::pair<std::string_view, bool EditorShow::*>, 5> kPresses{
+            constexpr std::array<std::pair<std::string_view, bool EditorShow::*>, 8> kPresses{
                 {{"flat", &EditorShow::flat},
+                 {"hide-mountains", &EditorShow::hideMountains},
+                 {"hide-objects", &EditorShow::hideObjects},
+                 {"view-layers", &EditorShow::viewLayers},
                  {"generate", &EditorShow::generate},
                  {"confirm", &EditorShow::confirm},
                  {"undo", &EditorShow::undo},

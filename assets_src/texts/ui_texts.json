@@ -257,5 +257,9 @@
     "10459": { "eng": "Done. Place a storehouse and people at the starts. Until then a try-out shows the whole map.", "pol": "Gotowe. Postaw spichlerz i ludzi na startach. Do tego czasu test pokazuje całą mapę." },
     "10460": { "eng": "Loaded with errors.", "pol": "Wczytana z błędami." },
     "10461": { "eng": "No map generated.", "pol": "Nie wygenerowano mapy." },
+    "10491": { "eng": "Layers", "pol": "Warstwy" },
+    "10492": { "eng": "Ground", "pol": "Grunt" },
+    "10493": { "eng": "Mountains", "pol": "Góry" },
+    "10494": { "eng": "Objects", "pol": "Obiekty" },
     "10420": { "eng": "The map's mission could not be read. Only the terrain is open.", "pol": "Nie udało się wczytać misji tej mapy. Otwarto sam teren." }
 }

@@ -104,6 +104,7 @@ namespace kr::game {
             return;
         }
         m_session->vertex = *m_pinnedTile;
+        showEdited(*tool, platform::MouseButton::Left, *m_pinnedTile);
         m_strokeTool = tool;
         static_cast<void>(m_document->beginStroke());
         tool->press(*m_session, *m_pinnedTile, platform::MouseButton::Left);
@@ -113,6 +114,20 @@ namespace kr::game {
 
     EditorScreen::~EditorScreen() {
         removeTryCopy(); // the program may be left from inside a test match
+    }
+
+    // Nobody edits what they cannot see.
+    void EditorScreen::showEdited(const MapTool& tool, platform::MouseButton button, sim::TilePos tile) {
+        if (tool.writesObjects(button)) {
+            m_column->showObjects();
+        }
+        if (button == platform::MouseButton::Left) {
+            const std::optional<PaintAim> aim = tool.paintAim(*m_session, tile);
+            if (aim && mapdoc::isMountainKind(aim->kind)) {
+                m_column->showMountains();
+            }
+        }
+        followViewOptions();
     }
 
     mapdoc::EditRules EditorScreen::editRules() const noexcept {
@@ -188,7 +203,7 @@ namespace kr::game {
                                   m_display->settle(); // large maps do not settle in applyChange
                               },
                           .unitDat = &m_context.assets.sim.unitDat,
-                          .heights = &m_heights});
+                          .view = &m_shown});
         // What the player would save over is missing, so this is up before they touch anything.
         if (missionLost) {
             m_column->openMenu();
@@ -225,9 +240,8 @@ namespace kr::game {
         show(View::Editing);
         const content::OriginalMap& map = m_document->data().map;
         m_teamColors = map.playerColors;
-        m_heights.setFlat(m_column->flatView());
-        uploadWorld(m_context.terrain, m_context.sprites, m_display->world(), m_session->shownTerrain(),
-                    map.look, m_context.mapSeed, m_teamColors);
+        m_shown.set(m_column->viewOptions());
+        uploadShown();
         ++m_mapChanges; // a match leaves its own minimap in the renderer
         if (std::exchange(m_paintPinned, false)) {
             paintPinned();
@@ -353,7 +367,7 @@ namespace kr::game {
                                           .cameraMap = m_cameraMap,
                                           .mapChanges = m_mapChanges};
             m_column->handle(editorFrame);
-            followHeightView();
+            followViewOptions();
             if (const std::optional<EditorRequest> request = m_column->takeRequest()) {
                 switch (request->kind) {
                 case EditorRequest::Kind::Quit:
@@ -422,7 +436,7 @@ namespace kr::game {
                 drawWorld(nowNs);
                 m_veinLabels->draw(m_context.ui, m_display->world(), m_session->shownTerrain(),
                                    m_document->revision(), m_camera.terrainCamera(), m_mapRect, scale,
-                                   {size.width, size.height});
+                                   {size.width, size.height}, !m_shown.options().hideMountains);
             }
             m_context.ui.drawTree(m_tree, {size.width, size.height});
             if (const std::optional<MarchImage> image = m_choice.image()) {
@@ -586,6 +600,7 @@ namespace kr::game {
         }
         if (step.press) {
             m_column->endEdit(*m_session);
+            showEdited(*tool, *step.press, tile);
             m_strokeTool = tool;
             static_cast<void>(m_document->beginStroke());
             m_strokeTool->press(*m_session, tile, *step.press);
@@ -657,6 +672,7 @@ namespace kr::game {
         }
         const sim::World& world = m_display->world();
         const sim::TerrainView terrain = world.terrainView();
+        m_shown.follow(world.terrain(), world.fields(), change.terrain.rect);
         if (std::int64_t{terrain.width} * terrain.height <= kLiveSettleTiles) {
             m_display->settle();
         }
@@ -664,16 +680,17 @@ namespace kr::game {
         const std::vector<data::TileLook>& looks = m_document->data().map.look.looks;
         const std::vector<std::uint8_t>& styles = m_document->data().map.look.styles;
         if ((!looks.empty() || !styles.empty()) &&
-            sim::hasAny(change.terrain.mask, sim::TerrainDirtyMask::Deposit)) {
+            sim::hasAny(change.terrain.mask, sim::TerrainDirtyMask::Deposit | sim::TerrainDirtyMask::Kind)) {
+            // With a tile's corner, since a hidden mountain there takes the tile's picture.
             const sim::VertexRect& rect = change.terrain.rect;
-            for (std::int32_t y = rect.y0; y < std::min(rect.y1, terrain.height); ++y) {
-                for (std::int32_t x = rect.x0; x < std::min(rect.x1, terrain.width); ++x) {
+            for (std::int32_t y = std::max(rect.y0 - 1, 0); y < std::min(rect.y1, terrain.height); ++y) {
+                for (std::int32_t x = std::max(rect.x0 - 1, 0); x < std::min(rect.x1, terrain.width); ++x) {
                     const auto index = static_cast<std::size_t>(y * terrain.width + x);
                     if (!looks.empty()) {
-                        m_context.terrain.setSavedLook(x, y, looks[index]);
+                        m_context.terrain.setSavedLook(x, y, m_shown.shownLook(index, looks[index]));
                     }
                     if (!styles.empty()) {
-                        m_context.terrain.setStyle(x, y, styles[index]);
+                        m_context.terrain.setStyle(x, y, m_shown.shownStyle(index, styles[index]));
                     }
                 }
             }
@@ -684,26 +701,30 @@ namespace kr::game {
         m_context.terrain.update(m_session->shownTerrain(), change.terrain);
     }
 
-    // The renderer holds its own copy of the heights, which gives the ground its lift and light.
-    void EditorScreen::followHeightView() {
-        if (m_column->flatView() == m_heights.flat()) {
-            return;
-        }
-        m_heights.setFlat(m_column->flatView());
-        const sim::TerrainView shown = m_session->shownTerrain();
-        m_context.terrain.update(
-            shown, {{0, 0, shown.vertexWidth(), shown.vertexHeight()}, sim::TerrainDirtyMask::Height});
-        m_previewed.reset(); // the update dropped the preview
+    void EditorScreen::uploadShown() {
+        const sim::World& world = m_display->world();
+        m_shown.rebuild(world.terrain(), world.fields());
+        uploadWorld(m_context.terrain, m_context.sprites, world, m_session->shownTerrain(),
+                    m_shown.shown(m_document->data().map.look), m_context.mapSeed, m_teamColors);
     }
 
+    // The renderer holds its own copy of the heights, the kinds and the saved look.
+    void EditorScreen::followViewOptions() {
+        if (m_column->viewOptions() == m_shown.options()) {
+            return;
+        }
+        m_shown.set(m_column->viewOptions());
+        uploadShown();
+        m_previewed.reset(); // the upload dropped the preview
+        ++m_mapChanges;
+    }
     // Uploads the whole map anew and lets go of whatever points at a tile of the one shown before.
     void EditorScreen::reloadMap() {
         const content::OriginalMap& map = m_document->data().map;
         m_context.terrain.clearPreview();
         m_previewed.reset();
         m_teamColors = map.playerColors;
-        uploadWorld(m_context.terrain, m_context.sprites, m_display->world(), m_session->shownTerrain(),
-                    map.look, m_context.mapSeed, m_teamColors);
+        uploadShown();
         m_cameraMap = cameraMap(m_display->world().terrainView());
         m_hover.reset();
         m_pinnedTile.reset();
@@ -788,6 +809,10 @@ namespace kr::game {
             return;
         }
         const PaintAim& aim = wanted->first;
+        // A mountain about to be painted is shown as it would be.
+        const bool hides = m_shown.options().hideMountains && !mapdoc::isMountainKind(aim.kind);
+        const sim::World& world = m_display->world();
+        sim::VertexRect followed{};
         mapdoc::previewPaint(*m_document, m_display->world(),
                              mapdoc::KindBrush{.kind = aim.kind,
                                                .amount = aim.amount,
@@ -797,8 +822,21 @@ namespace kr::game {
                              {.shape = aim.shape, .size = aim.size}, aim.centre,
                              [&](const sim::TerrainView& painted, const sim::TerrainDirty& changed,
                                  std::span<const std::uint8_t> styles) {
-                                 m_context.terrain.setPreview(painted, changed, styles);
+                                 if (!hides) {
+                                     m_context.terrain.setPreview(painted, changed, styles);
+                                     return;
+                                 }
+                                 followed = changed.rect;
+                                 m_shown.follow(m_document->data().map.terrain, world.fields(), followed);
+                                 std::vector<std::uint8_t> shownStyles(styles.begin(), styles.end());
+                                 for (std::size_t tile = 0; tile < shownStyles.size(); ++tile) {
+                                     shownStyles[tile] = m_shown.shownStyle(tile, shownStyles[tile]);
+                                 }
+                                 m_context.terrain.setPreview(m_shown.shown(painted), changed, shownStyles);
                              });
+        if (hides) {
+            m_shown.follow(world.terrain(), world.fields(), followed); // the sample is taken back
+        }
     }
 
     void EditorScreen::drawWorld(std::int64_t nowNs) {

@@ -2,7 +2,7 @@
 
 #include "../build_cursor.hpp"
 
-#include <kr/game/height_view.hpp>
+#include <kr/game/shown_terrain.hpp>
 #include <kr/mapdoc/brush.hpp>
 #include <kr/mapdoc/display_world.hpp>
 #include <kr/mapdoc/editor_document.hpp>
@@ -33,11 +33,11 @@ namespace kr::game {
         // The map vertex nearest the pointer, for tools that work on vertices; kept from the last frame
         // while the pointer is off the map.
         sim::TilePos vertex{};
-        HeightView* heights = nullptr; // null: the map is always shown with its own heights
-        // The shown map's terrain with the heights it is drawn with, for placing things on screen.
+        ShownTerrain* view = nullptr; // null: the map is always shown as it is
+        // The shown map's terrain as it is drawn, for placing things on screen.
         [[nodiscard]] sim::TerrainView shownTerrain() const {
             const sim::TerrainView terrain = display.world().terrainView();
-            return heights == nullptr ? terrain : heights->shown(terrain);
+            return view == nullptr ? terrain : view->shown(terrain);
         }
     };
 
@@ -73,6 +73,8 @@ namespace kr::game {
         // False while the tool has nothing for the left button: the press selects what is there, as on a page
         // without a tool.
         [[nodiscard]] virtual bool usesLeftButton() const noexcept { return true; }
+        // Whether a press of `button` starts a stroke that lays or erases map objects.
+        [[nodiscard]] virtual bool writesObjects(platform::MouseButton) const noexcept { return false; }
         // The left or right button went down on `tile`; drag() follows in the same frame.
         virtual void press(EditorSession& session, sim::TilePos tile, platform::MouseButton button) = 0;
         // Every frame of the stroke with the pointer on the map, `elapsedMs` since the last frame.

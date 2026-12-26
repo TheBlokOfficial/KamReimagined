@@ -13,6 +13,9 @@
 #include "selection.hpp"
 #include "terrain_page.hpp"
 #include "town_page.hpp"
+#include "view_layers.hpp"
+
+#include <kr/game/shown_terrain.hpp>
 
 #include <array>
 #include <optional>
@@ -21,8 +24,8 @@
 namespace kr::game {
 
     // The editor's left panel: a match's stone and minimap without the swords, the row of players, four tabs
-    // and a page under them, the foot with undo, redo, layers and problems, and the anchor of the box that
-    // floats over the map. A click on the open tab closes it, leaving no page and no tool.
+    // and a page under them, the foot with undo, redo, overlays, layers and problems, and the anchor of the
+    // boxes that float over the map. A click on the open tab closes it, leaving no page and no tool.
     class SideColumn {
     public:
         // Adds its controls to `tree`, over what is there.
@@ -55,7 +58,14 @@ namespace kr::game {
         // Opens the tab and sub-tab and takes the tool settings that `show` sets.
         void preset(const EditorShow& show) noexcept;
         // Whether the overlays box asks for the map shown flat.
-        [[nodiscard]] bool flatView() const noexcept { return m_overlays.flatView(); }
+        [[nodiscard]] ViewOptions viewOptions() const noexcept {
+            return {.flat = m_overlays.flatView(),
+                    .hideMountains = !m_view.mountainsShown(),
+                    .hideObjects = !m_view.objectsShown()};
+        }
+        // Ticks the parts in the Layers box again, for an edit that is about to change them.
+        void showMountains() noexcept { m_view.showMountains(true); }
+        void showObjects() noexcept { m_view.showObjects(true); }
         // Presses what `show` lists on the Generator page and on Undo and Redo.
         void script(const EditorShow& show, ui::UiTree& tree, EditorSession& session);
 
@@ -142,6 +152,7 @@ namespace kr::game {
         ui::ControlId m_redo = ui::kNoControl;
         CheckView m_checks;
         Overlays m_overlays;
+        ViewLayers m_view;
         MinimapView m_minimap;
         PageSwitch m_pages;
         bool m_shown = true;
