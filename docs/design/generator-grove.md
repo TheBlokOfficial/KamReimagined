@@ -10,6 +10,7 @@ others: about 40 grown trees, 32-48. Hand-made maps are the model, and the grove
   softly. Earth never has a stair-stepped or square edge.
 - A loose wood is really loose: trees apart, air between the crowns, at uneven distances, never in rows.
 - A wood is long and irregular, not round or square.
+- A wood may fall into two groups. This is wanted, not a fault: keep it when the outline changes.
 - Mushrooms, stumps, logs and a few single bushes lie in it and beside it.
 - Its density varies, from a closed wood to a loose one.
 

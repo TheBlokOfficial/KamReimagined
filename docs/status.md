@@ -37,7 +37,7 @@ zgodzie.
 | # | Etap | Cel | Wejście | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|---|:---:|:---:|:---:|:---:|
 | 11.14 | Generator | Rzeka: 1b działająca, przez całą mapę i zakończona jeziorem, zaraz po niej dowolne składy drużyn (drużyna wybierana dla każdego gracza w panelu, np. 5 na 1; dziś tylko podział po równo), potem 1c wygląd brzegów i wody; dalej skarpy, na końcu rozwidlenie i dwie rzeki ([notatka](handoff.md)) | `docs/design/generator-river.md`, `src/mapgen/src/starts.hpp`, `docs/recon/generator-recon/river-banks.md`, `src/mapgen/CLAUDE.md` | 1b 1500/850, 1c 700/300 | w toku | | |
-| 11.10 | Generator | Lasek przy starcie działa w różnych rodzajach; poprawić po uwagach właściciela z gry: miejscami płaskie brzegi ziemi, las rozpadający się na dwie grupy, słabo widoczne drobiazgi. Małe kępy i lasy z dala od startów później | `docs/design/generator-grove.md`, `src/mapgen/src/grove.cpp`, `src/mapgen/CLAUDE.md` | ? | czeka na uwagi | | |
+| 11.10 | Generator | Lasek przy starcie działa w różnych rodzajach; poprawić po uwagach właściciela z gry: miejscami płaskie brzegi ziemi, słabo widoczne drobiazgi. Małe kępy i lasy z dala od startów później | `docs/design/generator-grove.md`, `src/mapgen/src/grove.cpp`, `src/mapgen/CLAUDE.md` | ? | czeka na uwagi | | |
 | 11.12 | Generator | Skała z kamieniem, od małych ozdobnych po duże startowe; projekt z właścicielem, potem kod ([notatka](handoff.md)) | `src/mapgen/CLAUDE.md`, `docs/recon/generator-recon/rock-edges.md`, `src/mapgen/src/calm_ground.cpp` | ? | | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
