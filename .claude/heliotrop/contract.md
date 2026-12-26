@@ -36,6 +36,10 @@ separate task. Cut along topic seams that leave `main` green. Small fixes in one
 **Agents.** `sonnet` for every agent; `opus` only for the design review of a new mechanism and for a retry after a
 `sonnet` agent failed or returned a doubtful result. The orchestrator stays on `opus`.
 
+**Checking before an answer** (owner, 2026-12-26). The orchestrator makes at most two small lookups of known size. When
+they do not settle the question, it says what it knows and what it does not, and proposes an agent with its scope in one
+sentence.
+
 **Where implementers work.** In the main checkout (one at a time; the orchestrator commits nothing meanwhile) or in a
 persistent slot `.claude/slots/slotN` in the project (N = 1–3), which the orchestrator prepares with
 `tools/slot.ps1 -Slot N -Branch <branch>` and names in the brief as the working directory. Never the Agent tool's
