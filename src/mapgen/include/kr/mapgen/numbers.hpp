@@ -33,11 +33,27 @@ namespace kr::mapgen {
     };
 
     // The wood every player has near their storehouse.
+    // One sort of wood a start may get. Species are the map objects of their youngest trees.
+    struct GroveKind {
+        std::int32_t weight = 1; // how often it is drawn, against the other kinds
+        // The wood mixes three or four of these.
+        std::vector<std::uint8_t> species{97};
+        // Species that take `otherPercent` of the trees, in stretches of the wood; may be empty.
+        std::vector<std::uint8_t> others{};
+        std::int32_t otherPercent = 0;
+        std::int32_t earthPercent = 0; // chance that the ground is cleared to earth, not left grass
+        // How closed a wood is, drawn within the range: 0, no two trees touch; 100, crowns close.
+        std::int32_t densityLow = 0;
+        std::int32_t densityHigh = 100;
+        std::int32_t litterPercent = 0; // small objects per hundred trees
+        // The small objects, drawn evenly: one listed twice lies twice as often. None may block.
+        std::vector<std::uint8_t> litter{};
+    };
+
     struct GroveNumbers {
         std::int32_t startTrees = 40; // full-grown; a wood counts 4/5 to 6/5 of this
         std::int32_t clearRadius = 9; // no tree of a wood stands nearer to any storehouse entrance
-        // The species of a wood, each by the map object of its youngest tree; they should look alike.
-        std::vector<std::uint8_t> species{97};
+        std::vector<GroveKind> kinds{GroveKind{}};
     };
 
     // The tunable numbers of the generator, as mapgen/generator.json holds them. Lengths are in tiles.
