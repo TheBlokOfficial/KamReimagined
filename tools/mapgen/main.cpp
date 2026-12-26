@@ -1,24 +1,16 @@
-// Generates maps without the game: the map, a report and a terrain picture per seed, or a contact sheet of
-// 20 maps. With --plan it draws one SVG sheet of
-// the pencil plans of the seeds. Built to judge the generator by eye and to tune its numbers.
-
-#include "plan_svg.hpp"
+// Generates maps without the game: the map and a top-down terrain picture per seed, and with --sheet one
+// picture of all the seeds side by side. Built to judge the generator by eye.
 
 #include <kr/content/kr_map.hpp>
 #include <kr/mapgen/generate.hpp>
-#include <kr/sim/build_query.hpp>
-#include <kr/sim/passability.hpp>
 
 #include <stb_image_write.h>
 
 #include <algorithm>
 #include <array>
-#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
-#include <map>
-#include <span>
 #include <string>
 #include <vector>
 
@@ -65,17 +57,16 @@ namespace {
                 }
             }
         }
-        // Digits, '/' and 'x' in a 3 by 5 font, `scale` pixels per dot.
-        void text(int x, int y, const std::string& value, int scale) {
-            static constexpr std::array<int, 12> kGlyphs{075557, 026227, 071747, 071717, 055711, 074717,
-                                                         074757, 071111, 075757, 075717, 011244, 000525};
-            for (const char c : value) {
-                const int glyph = c >= '0' && c <= '9' ? c - '0' : (c == '/' ? 10 : (c == 'x' ? 11 : -1));
-                if (glyph >= 0) {
+        // Digits in a 3 by 5 font, `scale` pixels per dot.
+        void number(int x, int y, const std::string& digits, int scale) {
+            static constexpr std::array<int, 10> kGlyphs{075557, 026227, 071747, 071717, 055711,
+                                                         074717, 074757, 071111, 075757, 075717};
+            for (const char c : digits) {
+                if (c >= '0' && c <= '9') {
                     for (int row = 0; row < 5; ++row) {
                         for (int column = 0; column < 3; ++column) {
                             const int bit = (4 - row) * 3 + (2 - column);
-                            if ((kGlyphs[static_cast<std::size_t>(glyph)] >> bit) & 1) {
+                            if ((kGlyphs[static_cast<std::size_t>(c - '0')] >> bit) & 1) {
                                 fill(x + column * scale, y + row * scale, scale, scale, {255, 255, 255});
                             }
                         }
@@ -131,65 +122,8 @@ namespace {
         }
     }
 
-    // Height differences between neighbouring vertices along rows and columns, in map height units.
-    struct Steps {
-        std::vector<int> all;
-        std::vector<int> buildable; // the edges of the tiles that take a house
-
-        static int percentile(std::vector<int> values, int percent) {
-            if (values.empty()) {
-                return 0;
-            }
-            const auto nth =
-                values.begin() + static_cast<std::ptrdiff_t>((values.size() - 1) * percent / 100);
-            std::nth_element(values.begin(), nth, values.end());
-            return *nth;
-        }
-        [[nodiscard]] std::string text() const {
-            return "height step median/p90: map " + std::to_string(percentile(all, 50)) + "/" +
-                   std::to_string(percentile(all, 90)) + ", buildable ground " +
-                   std::to_string(percentile(buildable, 50)) + "/" +
-                   std::to_string(percentile(buildable, 90));
-        }
-        void add(const sim::Terrain& terrain, const sim::PassabilityRules& rules) {
-            const int width = terrain.width();
-            const int height = terrain.height();
-            const auto level = [&](int x, int y) {
-                return static_cast<int>(sim::remakeHeightOf(terrain.heightAt(x, y)));
-            };
-            const auto takesHouse = [&](int x, int y) {
-                return terrain.containsTile(x, y) &&
-                       sim::groundAllowsHouse(sim::tileSurroundings(terrain, x, y, sim::HeightScale::Terrain),
-                                              rules);
-            };
-            for (int y = 0; y <= height; ++y) {
-                for (int x = 0; x <= width; ++x) {
-                    if (x < width) {
-                        const int step = std::abs(level(x + 1, y) - level(x, y));
-                        all.push_back(step);
-                        if (takesHouse(x, y) || takesHouse(x, y - 1)) {
-                            buildable.push_back(step);
-                        }
-                    }
-                    if (y < height) {
-                        const int step = std::abs(level(x, y + 1) - level(x, y));
-                        all.push_back(step);
-                        if (takesHouse(x, y) || takesHouse(x - 1, y)) {
-                            buildable.push_back(step);
-                        }
-                    }
-                }
-            }
-        }
-    };
-
-    // The players' settlements in the plan of the map, by player.
-    std::span<const mapgen::pencil::Node> homes(const mapgen::GenerateResult& result) {
-        return std::span(result.plan.nodes).first(static_cast<std::size_t>(result.plan.settings.players));
-    }
-
-    Image terrainPicture(const mapgen::GenerateResult& result) {
-        const sim::Terrain& terrain = result.map->map.terrain;
+    Image terrainPicture(const content::MapDocument& document) {
+        const sim::Terrain& terrain = document.map.terrain;
         const int size = terrain.width();
         Image image(size * kScale, size * kScale);
         for (int y = 0; y < size; ++y) {
@@ -232,59 +166,14 @@ namespace {
                 }
             }
         }
-        for (std::size_t p = 0; p < homes(result).size(); ++p) {
-            const mapgen::Point home = homes(result)[p].centre;
-            const int x = home.x * kScale / mapgen::kSub;
-            const int y = home.y * kScale / mapgen::kSub;
-            image.disc(x, y, 9, {0, 0, 0});
-            image.disc(x, y, 8, {255, 255, 255});
-            image.disc(x, y, 6, kPlayers[p % kPlayers.size()]);
+        for (std::size_t p = 0; p < document.meta.locations.size(); ++p) {
+            if (const auto& start = document.map.centerScreens[p]) {
+                image.disc(start->x * kScale, start->y * kScale, 9, {0, 0, 0});
+                image.disc(start->x * kScale, start->y * kScale, 8, {255, 255, 255});
+                image.disc(start->x * kScale, start->y * kScale, 6, kPlayers[p % kPlayers.size()]);
+            }
         }
         return image;
-    }
-
-    std::string reportText(const mapgen::GeneratorSettings& settings, const mapgen::GenerateResult& result,
-                           long long milliseconds) {
-        const mapgen::Report& report = result.report;
-        const auto number = [](auto value) { return std::to_string(value); };
-        std::string text = "seed " + number(settings.seed) + ", players " + number(settings.players) +
-                           ", teams " + number(settings.teams) + ", size " + number(report.size) +
-                           "\naccepted " + (result.accepted ? "yes" : "no") + ", attempt " +
-                           number(report.attempt) + ", maps built " + number(report.mapsBuilt) + ", " +
-                           number(milliseconds) + " ms\nshares (per mille): walkable " +
-                           number(report.walkable) + ", buildable " + number(report.buildable) + ", water " +
-                           number(report.water) + ", trees " + number(report.trees) +
-                           ", small objects (of land) " + number(report.smallObjects) + "\ncrossings:";
-        // Per river crossing: the strip's direction, its first line and first end as vertices, its
-        // length, the water it crosses and how skewed its banks are.
-        for (const mapgen::Crossing& crossing : result.strips) {
-            text += std::string(crossing.bridge ? " bridge " : " causeway ") +
-                    (crossing.northSouth ? "ns " : "we ") + number(crossing.firstLine) + "," +
-                    number(crossing.from) + " length " + number(crossing.to - crossing.from) + " water " +
-                    number(crossing.water) + " skew " + number(crossing.skew) + ";";
-        }
-        text += "\nhomes:";
-        for (const mapgen::pencil::Node& home : homes(result)) {
-            text += " " + number(home.centre.x / mapgen::kSub) + "," + number(home.centre.y / mapgen::kSub);
-        }
-        // Per player: the tiles, then each field's tiles with its walk to an iron and a gold mine.
-        text += "\ncoal (reach " + number(report.coalReach) + "):";
-        for (const mapgen::CoalHolding& holding : report.coal) {
-            text += " " + number(holding.tiles) + "/" + number(holding.units) + " [";
-            for (const mapgen::CoalField& field : holding.fields) {
-                text += " " + number(field.tiles) + " (" + number(field.ironWalk) + "," +
-                        number(field.goldWalk) + ")";
-            }
-            text += " ]";
-        }
-        text += "\n";
-        for (const std::string& failure : report.failures) {
-            text += "failed: " + failure + "\n";
-        }
-        for (const std::string& failure : report.planFailures) {
-            text += "plan: " + failure + "\n";
-        }
-        return text;
     }
 
     // Pastes `source` into `sheet`, scaled to fit a square of `cell` pixels at (x, y).
@@ -301,66 +190,8 @@ namespace {
 
     int usage() {
         std::fprintf(stderr, "usage: mapgen [--seed a[..b]] [--players n] [--teams t] [--size s] [--sheet] "
-                             "[--stats] [--out <dir>] [--data <dir>]\n"
-                             "       mapgen --plan [--seed a[..b]] [--players n] [--teams t] [--width w] "
-                             "[--height h] [--attempts n] [--stats] [--out <dir>] [--data <dir>]\n");
+                             "[--out <dir>] [--data <dir>]\n");
         return 2;
-    }
-
-    // The pencil plans of the seeds on one SVG sheet, and how many of them each failure stopped.
-    int plans(const mapgen::pencil::Settings& first, std::uint64_t last,
-              const mapgen::pencil::Numbers& numbers, const fs::path& out, bool stats, int attempts) {
-        std::vector<mapgen::pencil::Plan> sheet;
-        std::map<std::string, int> failures;
-        int passed = 0;
-        for (std::uint64_t seed = first.seed; seed <= std::max(last, first.seed); ++seed) {
-            mapgen::pencil::Settings settings = first;
-            settings.seed = seed;
-            sheet.push_back(mapgen::pencil::composePlan(settings, numbers, attempts));
-            passed += sheet.back().failures.empty() ? 1 : 0;
-            for (const std::string& failure : sheet.back().failures) {
-                ++failures[failure];
-            }
-        }
-        const std::string name = "plan-p" + std::to_string(first.players) + "t" +
-                                 std::to_string(first.teams) + "-" + std::to_string(first.width) + "x" +
-                                 std::to_string(first.height);
-        std::printf("%s: passed %d of %d\n", name.c_str(), passed, static_cast<int>(sheet.size()));
-        for (const auto& [failure, count] : failures) {
-            std::printf("  %d x %s\n", count, failure.c_str());
-        }
-        if (stats) {
-            int atOnce = 0;
-            std::int64_t sum = 0;
-            std::int64_t most = 0;
-            for (const mapgen::pencil::Plan& plan : sheet) {
-                atOnce += plan.failures.empty() && plan.attempt == 0 ? 1 : 0;
-                const auto rock = std::ranges::count_if(plan.cells, [&](const mapgen::pencil::Cell& cell) {
-                    return cell.closed == mapgen::pencil::Closed::Mass ||
-                           (cell.closed == mapgen::pencil::Closed::Line &&
-                            plan.lines[static_cast<std::size_t>(cell.owner)].kind ==
-                                mapgen::pencil::LineKind::Range);
-                });
-                const std::int64_t share = plan.cells.empty() ? 0 : rock * 1000 / std::ssize(plan.cells);
-                sum += share;
-                most = std::max(most, share);
-            }
-            std::printf("  at once %d, rock per mille mean %d max %d\n", atOnce,
-                        static_cast<int>(sum / std::ssize(sheet)), static_cast<int>(most));
-            return 0;
-        }
-        fs::create_directories(out);
-        const PlanSheet drawn = drawPlanSheet(sheet);
-        const fs::path path = out / (name + ".svg");
-        std::FILE* file = std::fopen(path.string().c_str(), "wb");
-        if (file == nullptr) {
-            std::fprintf(stderr, "cannot write %s\n", path.string().c_str());
-            return 1;
-        }
-        std::fputs(drawn.svg.c_str(), file);
-        std::fclose(file);
-        std::printf("%s %dx%d\n", path.string().c_str(), drawn.width, drawn.height);
-        return 0;
     }
 
     int run(int argc, char** argv) {
@@ -369,23 +200,11 @@ namespace {
         mapgen::GeneratorSettings settings;
         std::uint64_t last = 0;
         bool sheet = false;
-        bool stats = false; // reports only, no files
-        bool pencilSheet = false;
-        int attempts = mapgen::pencil::kAttempts;
-        mapgen::pencil::Settings pencil;
         for (int i = 1; i < argc; ++i) {
             const std::string arg = argv[i];
             const char* value = i + 1 < argc ? argv[i + 1] : nullptr;
             if (arg == "--sheet") {
                 sheet = true;
-                continue;
-            }
-            if (arg == "--stats") {
-                stats = true;
-                continue;
-            }
-            if (arg == "--plan") {
-                pencilSheet = true;
                 continue;
             }
             if (value == nullptr) {
@@ -403,12 +222,6 @@ namespace {
                 settings.teams = std::atoi(value);
             } else if (arg == "--size") {
                 settings.size = std::atoi(value);
-            } else if (arg == "--width") {
-                pencil.width = std::atoi(value);
-            } else if (arg == "--attempts") {
-                attempts = std::atoi(value);
-            } else if (arg == "--height") {
-                pencil.height = std::atoi(value);
             } else if (arg == "--out") {
                 out = value;
             } else if (arg == "--data") {
@@ -416,24 +229,6 @@ namespace {
             } else {
                 return usage();
             }
-        }
-
-        if (pencilSheet) {
-            const auto numbers = mapgen::loadGeneratorNumbers(dataDir);
-            if (!numbers.ok()) {
-                std::fprintf(stderr, "%s\n", numbers.error.c_str());
-                return 1;
-            }
-            pencil.seed = settings.seed;
-            pencil.players = settings.players;
-            pencil.teams = settings.teams;
-            const auto tiles = [&](data::DepositResource resource) {
-                return numbers.numbers.deposits[static_cast<std::size_t>(resource)].tiles;
-            };
-            return plans(pencil, last,
-                         {.coalTiles = tiles(data::DepositResource::Coal),
-                          .stoneTiles = tiles(data::DepositResource::Stone)},
-                         out, stats, attempts);
         }
 
         const auto sim = content::loadSimData(dataDir, dataDir / "packs");
@@ -461,98 +256,52 @@ namespace {
                                            .playerColors = imported.data->playerColors};
         fs::create_directories(out);
 
-        std::vector<mapgen::GeneratorSettings> runs;
-        if (sheet) {
-            // Players, teams, size (0: from the players).
-            constexpr std::array<std::array<int, 3>, 20> kSheet{
-                {{2, 0, 0},   {2, 0, 128}, {2, 0, 192}, {3, 0, 0},  {4, 2, 0},  {4, 0, 0}, {4, 2, 192},
-                 {4, 2, 256}, {5, 0, 0},   {6, 2, 0},   {6, 3, 0},  {6, 0, 0},  {7, 0, 0}, {8, 2, 0},
-                 {8, 4, 0},   {8, 0, 0},   {8, 2, 256}, {10, 2, 0}, {12, 2, 0}, {12, 4, 0}}};
-            for (std::size_t i = 0; i < kSheet.size(); ++i) {
-                runs.push_back({.seed = settings.seed + i,
-                                .players = kSheet[i][0],
-                                .teams = kSheet[i][1],
-                                .size = kSheet[i][2]});
-            }
-        } else {
-            for (std::uint64_t seed = settings.seed; seed <= std::max(last, settings.seed); ++seed) {
-                runs.push_back(settings);
-                runs.back().seed = seed;
-            }
-        }
-
         constexpr int kColumns = 5;
         constexpr int kCell = 400;
-        constexpr int kRows = 4;
-        Image terrains(kColumns * (kCell + 6), kRows * (kCell + 24));
-        int accepted = 0;
-        int firstTry = 0;
-        int built = 0;
-        long long buildableShare = 0;
-        Steps total;
-        const sim::PassabilityRules passability(sim.data->terrainKinds, sim.data->mapElements,
-                                                sim.data->deposits);
-        for (std::size_t i = 0; i < runs.size(); ++i) {
-            const mapgen::GeneratorSettings& wanted = runs[i];
-            const auto started = std::chrono::steady_clock::now();
-            const mapgen::GenerateResult result = mapgen::generate(wanted, rules);
-            const auto milliseconds =
-                static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                                           std::chrono::steady_clock::now() - started)
-                                           .count());
+        constexpr int kLabel = 24;
+        const std::uint64_t first = settings.seed;
+        const std::uint64_t count = std::max(last, first) - first + 1;
+        const int rows = static_cast<int>((count + kColumns - 1) / kColumns);
+        Image contact(sheet ? kColumns * (kCell + 6) : 0, sheet ? rows * (kCell + kLabel) : 0);
+        int status = 0;
+        for (std::uint64_t i = 0; i < count; ++i) {
+            settings.seed = first + i;
+            const mapgen::GenerateResult result = mapgen::generate(settings, rules);
+            std::printf("seed %llu, players %d, teams %d, size %d: %s\n",
+                        static_cast<unsigned long long>(settings.seed), settings.players, settings.teams,
+                        result.report.size, result.accepted ? "accepted" : "failed");
+            for (const std::string& failure : result.report.failures) {
+                std::printf("failed: %s\n", failure.c_str());
+            }
+            status = result.accepted ? status : 1;
             if (!result.map) {
-                std::printf("seed %llu, players %d: no map\n", static_cast<unsigned long long>(wanted.seed),
-                            wanted.players);
-                for (const std::string& failure : result.report.failures) {
-                    std::printf("failed: %s\n", failure.c_str());
-                }
                 continue;
             }
-            accepted += result.accepted ? 1 : 0;
-            firstTry += result.accepted && result.report.attempt == 0 ? 1 : 0;
-            const std::string name = "seed-" + std::to_string(wanted.seed) + "-p" +
-                                     std::to_string(wanted.players) + "t" + std::to_string(wanted.teams) +
+            const std::string name = "seed-" + std::to_string(settings.seed) + "-p" +
+                                     std::to_string(settings.players) + "t" + std::to_string(settings.teams) +
                                      "-" + std::to_string(result.report.size);
-            built += result.report.mapsBuilt;
-            buildableShare += result.report.buildable;
-            Steps steps;
-            steps.add(result.map->map.terrain, passability);
-            total.add(result.map->map.terrain, passability);
-            const std::string text = reportText(wanted, result, milliseconds) + steps.text() + "\n";
-            std::printf("%s\n", text.c_str());
-            if (stats) {
-                continue;
-            }
-            if (std::FILE* file = std::fopen((out / (name + ".txt")).string().c_str(), "wb")) {
-                std::fputs(text.c_str(), file);
-                std::fclose(file);
-            }
             for (const content::MapIssue& issue :
                  content::writeKrMap(out / name, name, *result.map, mapRules)) {
                 std::fprintf(stderr, "%s: %s\n", issue.where.c_str(), issue.message.c_str());
+                status = 1;
             }
-            const Image terrain = terrainPicture(result);
-            terrain.save(out / (name + "-terrain.png"));
+            const Image terrain = terrainPicture(*result.map);
+            if (!terrain.save(out / (name + "-terrain.png"))) {
+                std::fprintf(stderr, "cannot write %s-terrain.png\n", name.c_str());
+                status = 1;
+            }
             if (sheet) {
-                const int x = static_cast<int>(i) % kColumns * (kCell + 6);
-                const int y = static_cast<int>(i) / kColumns * (kCell + 24);
-                const std::string label = std::to_string(wanted.seed) + "  " +
-                                          std::to_string(wanted.players) + "/" +
-                                          std::to_string(wanted.teams) + "  " +
-                                          std::to_string(result.report.size) + (result.accepted ? "" : "  x");
-                terrains.text(x + 4, y + 4, label, 3);
-                paste(terrains, terrain, x, y + 22, kCell);
+                const int x = static_cast<int>(i % kColumns) * (kCell + 6);
+                const int y = static_cast<int>(i / kColumns) * (kCell + kLabel);
+                contact.number(x + 4, y + 4, std::to_string(settings.seed), 3);
+                paste(contact, terrain, x, y + 22, kCell);
             }
         }
-        if (sheet) {
-            terrains.save(out / "sheet-terrain.png");
+        if (sheet && !contact.save(out / "sheet-terrain.png")) {
+            std::fprintf(stderr, "cannot write sheet-terrain.png\n");
+            status = 1;
         }
-        std::printf("accepted %d of %d, %d at the first attempt, %d maps built\n", accepted,
-                    static_cast<int>(runs.size()), firstTry, built);
-        std::printf("buildable %d per mille, %s\n",
-                    static_cast<int>(buildableShare / static_cast<long long>(runs.size())),
-                    total.text().c_str());
-        return 0;
+        return status;
     }
 
 }
