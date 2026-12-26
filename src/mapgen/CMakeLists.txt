@@ -3,6 +3,7 @@ kr_add_module(mapgen
         SOURCES
         src/calm_ground.cpp
         src/generate.cpp
+        src/grove.cpp
         src/meadow.cpp
         src/numbers.cpp
         src/start_place.cpp)

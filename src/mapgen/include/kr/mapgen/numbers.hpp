@@ -31,6 +31,12 @@ namespace kr::mapgen {
         std::int32_t fish = 30;
     };
 
+    // The wood every player has near their storehouse.
+    struct GroveNumbers {
+        std::int32_t startTrees = 40; // full-grown; a wood counts 4/5 to 6/5 of this
+        std::int32_t clearRadius = 9; // no tree of a wood stands nearer to any storehouse entrance
+    };
+
     // The tunable numbers of the generator, as mapgen/generator.json holds them. Lengths are in tiles.
     struct GeneratorNumbers {
         std::int32_t recommendedEdgeAt8 = 200; // map edge for 8 players
@@ -39,6 +45,7 @@ namespace kr::mapgen {
         std::int32_t tilesPerPlayer = 3500; // the least map area a player needs
         MeadowNumbers meadow{};
         StartPlaceNumbers startPlace{};
+        GroveNumbers grove{};
     };
 
     struct NumbersResult {

@@ -52,41 +52,12 @@ namespace kr::mapdoc {
         std::uint8_t treeFor(const Stroke& stroke, const sim::World& display, sim::TilePos pos,
                              TreeStage stage, std::optional<std::uint8_t> picked,
                              core::RandomStream& random) {
+            if (!treeFits(stroke, display, pos)) {
+                return sim::Terrain::kNoObject;
+            }
             const sim::Terrain& terrain = stroke.data().map.terrain;
             const sim::TreeRules& trees = stroke.rules().sim.treeRules;
             const auto [x, y] = pos;
-            const TileState state = stroke.tile(x, y);
-            if (state.object != sim::Terrain::kNoObject ||
-                terrain.overlayAt(x, y) != sim::TileOverlay::None || state.deposit != sim::kDepositNone ||
-                !display.houseAt(pos).empty() || !display.unitAt(pos).empty()) {
-                return sim::Terrain::kNoObject;
-            }
-            for (std::int32_t dy = -1; dy <= 1; ++dy) {
-                for (std::int32_t dx = -1; dx <= 1; ++dx) {
-                    const std::int32_t nx = x + dx;
-                    const std::int32_t ny = y + dy;
-                    if (!terrain.containsTile(nx, ny)) {
-                        continue;
-                    }
-                    if ((dx != 0 || dy != 0) && trees.dontPlantNear(terrain.objectAt(nx, ny))) {
-                        return sim::Terrain::kNoObject;
-                    }
-                    // A tree here would block a road or a house entrance to the west or north.
-                    if (dx <= 0 && dy <= 0 &&
-                        (roadAt(terrain, nx, ny) ||
-                         display.terrain().lockAt(nx, ny) != sim::TileLock::None)) {
-                        return sim::Terrain::kNoObject;
-                    }
-                }
-            }
-            const sim::TileSurroundings surroundings =
-                sim::tileSurroundings(terrain, x, y, sim::HeightScale::Terrain);
-            const sim::PassabilityRules& rules = display.passabilityRules();
-            const sim::PassabilityMask walk = sim::passabilityBit(sim::Passability::Walk);
-            if ((sim::computePassability(surroundings, rules) & walk) == 0 ||
-                !sim::tileIsSoil(surroundings, rules)) {
-                return sim::Terrain::kNoObject;
-            }
             if (!picked) {
                 const sim::TreeType type =
                     trees.treeTypeOf({static_cast<std::uint8_t>(terrain.kindAt(x, y)),
@@ -246,6 +217,41 @@ namespace kr::mapdoc {
 
     std::uint8_t treeStageObject(const sim::TreeRules& trees, std::uint8_t sapling, TreeStage stage) {
         return stagesOf(trees, sapling).at(stage);
+    }
+
+    bool treeFits(const Stroke& stroke, const sim::World& display, sim::TilePos pos) {
+        const sim::Terrain& terrain = stroke.data().map.terrain;
+        const sim::TreeRules& trees = stroke.rules().sim.treeRules;
+        const auto [x, y] = pos;
+        const TileState state = stroke.tile(x, y);
+        if (state.object != sim::Terrain::kNoObject || terrain.overlayAt(x, y) != sim::TileOverlay::None ||
+            state.deposit != sim::kDepositNone || !display.houseAt(pos).empty() ||
+            !display.unitAt(pos).empty()) {
+            return false;
+        }
+        for (std::int32_t dy = -1; dy <= 1; ++dy) {
+            for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                const std::int32_t nx = x + dx;
+                const std::int32_t ny = y + dy;
+                if (!terrain.containsTile(nx, ny)) {
+                    continue;
+                }
+                if ((dx != 0 || dy != 0) && trees.dontPlantNear(terrain.objectAt(nx, ny))) {
+                    return false;
+                }
+                // A tree here would block a road or a house entrance to the west or north.
+                if (dx <= 0 && dy <= 0 &&
+                    (roadAt(terrain, nx, ny) || display.terrain().lockAt(nx, ny) != sim::TileLock::None)) {
+                    return false;
+                }
+            }
+        }
+        const sim::TileSurroundings surroundings =
+            sim::tileSurroundings(terrain, x, y, sim::HeightScale::Terrain);
+        const sim::PassabilityRules& rules = display.passabilityRules();
+        const sim::PassabilityMask walk = sim::passabilityBit(sim::Passability::Walk);
+        return (sim::computePassability(surroundings, rules) & walk) != 0 &&
+               sim::tileIsSoil(surroundings, rules);
     }
 
     std::vector<sim::TilePos> brushTiles(const sim::TerrainView& terrain, BrushArea area,
