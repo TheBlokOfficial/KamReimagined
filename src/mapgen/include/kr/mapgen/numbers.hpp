@@ -17,6 +17,20 @@ namespace kr::mapgen {
         std::int32_t patchHigh = 180;  // calmest and in the liveliest stretches; 1..100 and from 100
     };
 
+    // What every player begins with: the road and the crew at their storehouse, and the wares in it.
+    struct StartPlaceNumbers {
+        std::int32_t roadTiles = 3; // in a row across the storehouse's front
+        std::int32_t serfs = 4;
+        std::int32_t builders = 3;
+        std::int32_t stone = 65; // the wares, 1..65535 each
+        std::int32_t timber = 50;
+        std::int32_t gold = 60;
+        std::int32_t wine = 60;
+        std::int32_t bread = 45;
+        std::int32_t sausage = 20;
+        std::int32_t fish = 30;
+    };
+
     // The tunable numbers of the generator, as mapgen/generator.json holds them. Lengths are in tiles.
     struct GeneratorNumbers {
         std::int32_t recommendedEdgeAt8 = 200; // map edge for 8 players
@@ -24,6 +38,7 @@ namespace kr::mapgen {
         std::int32_t maxEdge = 256;
         std::int32_t tilesPerPlayer = 3500; // the least map area a player needs
         MeadowNumbers meadow{};
+        StartPlaceNumbers startPlace{};
     };
 
     struct NumbersResult {

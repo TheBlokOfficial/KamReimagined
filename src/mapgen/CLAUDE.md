@@ -24,6 +24,10 @@ the order of those calls. `src/meadow.cpp` is the one to read as an example.
 - Calm ground (`meadowCalm`) is every player's equal share of gentle relief. Do not steepen it. `spreadCalm` takes the
   tiles no share may enter, for something that has to stand there.
 
+`src/start_place.cpp` is laid right after the meadow: every player's storehouse, road and crew. An element that plants
+or builds something goes after it and keeps off them, reading them from `map.data().map` (`houses`, `units`, road
+tiles of `terrain`) with the tiles round them that have to stay open.
+
 ## Arithmetic and randomness
 
 - `double` with `+ - * /` and `sqrt` only, rounded once when written, so that one seed is one map on every machine.

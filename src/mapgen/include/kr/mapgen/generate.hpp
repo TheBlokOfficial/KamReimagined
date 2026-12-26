@@ -34,7 +34,8 @@ namespace kr::mapgen {
     };
 
     struct GenerateResult {
-        // A meadow in relief with the players, their teams and start positions; no houses, units or wares.
+        // A meadow in relief with the players, their teams and start positions, and at each start a
+        // stocked storehouse with a road and a crew of serfs and builders.
         // Empty when the settings are out of range.
         std::optional<content::MapDocument> map;
         bool accepted = false; // the map passes the game's own checks of a map

@@ -3,6 +3,7 @@
 #include <kr/content/kr_map.hpp>
 #include <kr/content/match_assembly.hpp>
 #include <kr/content/world_assembly.hpp>
+#include <kr/data/house_footprint.hpp>
 #include <kr/mapdoc/editor_document.hpp>
 #include <kr/mapdoc/map_file.hpp>
 #include <kr/mapdoc/new_map.hpp>
@@ -104,6 +105,52 @@ TEST_CASE("Every setting of the panel gives an accepted map with the starts on i
                     CHECK(result.map->map.terrain.containsTile(start->x, start->y));
                 }
             }
+        }
+    }
+}
+
+TEST_CASE("Every player starts with a storehouse, the road across its front and the crew by it", "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    const StartPlaceNumbers& wanted = gameData().numbers.startPlace;
+    const auto& houseTypes = gameData().sim.houseTypes.types;
+    const auto& unitTypes = gameData().sim.unitDefinitions.types;
+    for (const std::int32_t players : {kMinPlayers, 8, kMaxPlayers}) {
+        CAPTURE(players);
+        const GenerateResult result = generate({.seed = 5, .players = players}, gameData().rules());
+        REQUIRE(result.map);
+        CHECK(result.accepted); // the map check refuses a house or unit on ground it cannot be on
+        const content::OriginalMap& map = result.map->map;
+        std::vector<sim::TilePos> taken;
+        for (std::int32_t p = 0; p < players; ++p) {
+            CAPTURE(p);
+            const auto own = [p](const auto& thing) { return thing.owner == p; };
+            REQUIRE(std::ranges::count_if(map.houses, own) == 1);
+            const content::MissionHouse& store = *std::ranges::find_if(map.houses, own);
+            CHECK(houseTypes[store.type].key == "store");
+            const data::FootprintTile door =
+                data::tileBelowEntrance(houseTypes[store.type], store.x, store.y);
+            // The entrance, the tile it opens onto and that tile's left and right neighbours.
+            CHECK(map.terrain.overlayAt(door.x, door.y - 1) == sim::TileOverlay::Road);
+            for (const std::int32_t dx : {-1, 0, 1}) {
+                CHECK(map.terrain.overlayAt(door.x + dx, door.y) == sim::TileOverlay::Road);
+            }
+            std::int32_t serfs = 0;
+            std::int32_t builders = 0;
+            for (const content::MissionUnit& unit : map.units) {
+                if (unit.owner != p) {
+                    continue;
+                }
+                const std::string& key = unitTypes.types[static_cast<std::size_t>(unit.type)].key;
+                serfs += key == "serf" ? 1 : 0;
+                builders += key == "builder" ? 1 : 0;
+                CHECK(map.terrain.overlayAt(unit.tile.x, unit.tile.y) != sim::TileOverlay::Road);
+                CHECK(std::ranges::find(taken, unit.tile) == taken.end());
+                taken.push_back(unit.tile);
+            }
+            CHECK(serfs == wanted.serfs);
+            CHECK(builders == wanted.builders);
         }
     }
 }

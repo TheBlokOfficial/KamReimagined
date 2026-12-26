@@ -4,4 +4,5 @@ kr_add_module(mapgen
         src/calm_ground.cpp
         src/generate.cpp
         src/meadow.cpp
-        src/numbers.cpp)
+        src/numbers.cpp
+        src/start_place.cpp)
