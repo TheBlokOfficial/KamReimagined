@@ -6,7 +6,7 @@ samples" of [groves.md](../recon/generator-recon/groves.md).
 others: about 40 grown trees, 32-48. Hand-made maps are the model, and the groves of one map differ:
 
 - A wood is broadleaf or conifer, never mixed, drawn for every player on their own.
-- Trees match the ground: conifers stand on earth about 90% of the time, broadleaves on grass whose colour shifts
+- Trees match the ground: conifers always stand on earth, broadleaves always on grass whose colour shifts
   softly. Earth never has a stair-stepped or square edge.
 - A loose wood is really loose: trees apart, air between the crowns, at uneven distances, never in rows.
 - A wood is long and irregular, not round or square.
@@ -117,8 +117,8 @@ x 6/5.
 
 | Kind | Weight | Species | Others | On earth | Density |
 |---|---|---|---|---|---|
-| Broadleaf | 45 | five broadleaves | 8% cypresses | 4% | 0-90 |
-| Conifer | 30 | five dark conifers | none | 90% | 10-100 |
+| Broadleaf | 45 | five broadleaves | 8% cypresses | never | 0-90 |
+| Conifer | 30 | five dark conifers | none | always | 10-100 |
 
 40 grown trees are 80 timber, which builds one each of 19 house types, beside 50 in store. Hand-made starts have a
 median of 33 full-grown trees within 30 tiles (quartiles 20 and 43); their nearest tree is at a median of 9.5 tiles.
