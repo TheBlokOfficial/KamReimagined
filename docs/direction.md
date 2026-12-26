@@ -10,21 +10,25 @@ Zakres wersji 1.0: [ADR-0054](decisions/0054-scope-of-1-0.md).
 
 ## Teraz
 
-**Zakład.** Najpierw naprawiamy współpracę z agentami, potem wracamy do generatora i robimy go porządnie.
+**Zakład.** Budujemy generator map od nowa, element po elemencie, zaczynając od rzeźby gruntu.
 
-**Gotowe, gdy** właściciel po kilku sesjach uzna, że agenci oceniają pomysły, zanim je zapiszą, i że widać, dokąd zmierza
-praca.
+**Gotowe, gdy** właściciel uzna w grze, że mapy z nowego generatora są warte rozegrania (założenie agenta, do
+potwierdzenia).
 
-**Dowody.** Przegląd z 25.12: uwagi z rozmów trafiały do dokumentów w kilka sekund, a w 21,5 godziny powstało pięć projektów
-rdzenia generatora.
+**Dowody.** Przegląd z 25.12: w 21,5 godziny powstało pięć projektów rdzenia generatora. Stary generator jest wycięty, został
+panel i płaska mapa ze startami. Rzeźbę ręcznych map zmierzyliśmy w
+[dziesięciu miejscach](recon/generator-recon/ground-relief.md); to próbka, nie reguła.
 
-**Następna decyzja właściciela.** Kierunek generatora: czy zaczynamy od próby ze scenami wyciętymi z ręcznych map.
+**Następna decyzja właściciela.** Która z trzech sił tła rzeźby gruntu jest właściwa.
 
 ## Decyzje właściciela
 
 | Data | Decyzja | Dlaczego |
 |---|---|---|
-| 25.12.2026 | Najpierw workflow, generator później i porządnie | generator ma być zrobiony porządnie, a dziś nie pozwala na to sposób pracy |
+| 26.12.2026 | Generator powstaje od nowa, zostaje tylko jego panel | generator ma być zrobiony porządnie |
+| 26.12.2026 | Każdy element projektujemy z właścicielem i sprawdzamy najpierw sam, potem z sąsiednimi; agent rusza dopiero po zgodzie właściciela | |
+| 26.12.2026 | Wzorem są ręcznie robione mapy; badamy tylko element, nad którym pracujemy | |
+| 26.12.2026 | Rzeźba gruntu jest pierwsza: spokojna tam, gdzie zaczynają gracze, dziksza dalej | na starcie musi być gdzie budować |
 
 ## Hipotezy
 
