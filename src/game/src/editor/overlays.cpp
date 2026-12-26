@@ -1,4 +1,4 @@
-#include "layers.hpp"
+#include "overlays.hpp"
 
 #include "../match_gizmo.hpp"
 
@@ -11,7 +11,7 @@ namespace kr::game {
     namespace {
 
         constexpr std::string_view kGridId = "terrain.grid";
-        constexpr std::int32_t kLayersSprite = 382; // GUI.rxx
+        constexpr std::int32_t kOverlaysSprite = 382; // GUI.rxx
 
         gizmo::Source sourceOf(const sim::World& world) {
             return {&world.terrain(), &world.passability(), &world};
@@ -32,7 +32,7 @@ namespace kr::game {
 
     }
 
-    Layers::Layers(ui::UiTree& tree, ui::ControlId strip, ui::Box button, const EditorContext& context)
+    Overlays::Overlays(ui::UiTree& tree, ui::ControlId strip, ui::Box button, const EditorContext& context)
         : m_settings(&context.settings), m_registry(gizmo::makeStandardRegistry()),
           m_drawing(GizmoDrawing::create(context.log)) {
         for (const auto& layer : m_registry.layers()) {
@@ -47,7 +47,7 @@ namespace kr::game {
         m_storedRevision = m_registry.revision();
 
         const data::LocalizedTexts& texts = context.ui.texts();
-        m_button = tree.addButton(button, tree.gui(kLayersSprite), strip);
+        m_button = tree.addButton(button, tree.gui(kOverlaysSprite), strip);
         tree.control(m_button).hint = texts.text(data::kTextEditorLayers);
         m_box = tree.addPanel({0, kBoxMargin, kBoxWidth, 0});
         m_panel.emplace(
@@ -57,16 +57,16 @@ namespace kr::game {
         tree.control(m_box).visible = false;
     }
 
-    void Layers::show(ui::UiTree& tree, bool columnShown) {
+    void Overlays::show(ui::UiTree& tree, bool columnShown) {
         tree.control(m_box).visible = columnShown && m_settings->editor.layersOpen;
         tree.control(m_box).box.height = m_panel->height();
     }
 
-    void Layers::place(ui::UiTree& tree, int windowWidth) {
+    void Overlays::place(ui::UiTree& tree, int windowWidth) {
         tree.control(m_box).box.x = windowWidth - kBoxWidth - kBoxMargin;
     }
 
-    void Layers::handle(const EditorFrame& frame) {
+    void Overlays::handle(const EditorFrame& frame) {
         bool& open = m_settings->editor.layersOpen;
         for (const ui::UiClick& click : frame.update.clicks) {
             if (click.button != platform::MouseButton::Left) {
@@ -93,34 +93,34 @@ namespace kr::game {
         }
     }
 
-    void Layers::refresh(ui::UiTree& tree, const EditorSession&) {
+    void Overlays::refresh(ui::UiTree& tree, const EditorSession&) {
         tree.control(m_button).down = m_settings->editor.layersOpen;
     }
 
-    MinimapTint Layers::minimapTint(const EditorSession& session) const {
+    MinimapTint Overlays::minimapTint(const EditorSession& session) const {
         if (enabledCount() == 0) {
             return {};
         }
         return gizmoMinimapTint(&m_registry, sourceOf(session.display.world()), false);
     }
 
-    void Layers::drawGround(const EditorSession& session, render::TerrainRenderer& terrain,
-                            const render::TerrainCamera& camera, render::Viewport view,
-                            std::uint64_t mapChanges) {
+    void Overlays::drawGround(const EditorSession& session, render::TerrainRenderer& terrain,
+                              const render::TerrainCamera& camera, render::Viewport view,
+                              std::uint64_t mapChanges) {
         if (m_drawing && enabledCount() != 0) {
             m_drawing->drawGround(m_registry, sourceOf(session.display.world()), mapChanges, camera, view,
                                   terrain.heightsTexture());
         }
     }
 
-    void Layers::drawTop(const render::TerrainRenderer& terrain, const render::TerrainCamera& camera,
-                         render::Viewport view) const {
+    void Overlays::drawTop(const render::TerrainRenderer& terrain, const render::TerrainCamera& camera,
+                           render::Viewport view) const {
         if (m_drawing && enabledCount() != 0) {
             m_drawing->drawTop(camera, view, terrain.heightsTexture());
         }
     }
 
-    int Layers::enabledCount() const {
+    int Overlays::enabledCount() const {
         int count = 0;
         for (const auto& layer : m_registry.layers()) {
             const gizmo::LayerInfo& info = layer->info();
@@ -129,15 +129,15 @@ namespace kr::game {
         return count;
     }
 
-    bool Layers::flatView() const noexcept {
+    bool Overlays::flatView() const noexcept {
         return m_registry.enabled(kFlatId);
     }
 
-    void Layers::showFlat() noexcept {
+    void Overlays::showFlat() noexcept {
         m_registry.setEnabled(kFlatId, true);
     }
 
-    void Layers::storeEnabled() {
+    void Overlays::storeEnabled() {
         std::vector<std::string>& ids = m_settings->editor.layers;
         ids.clear();
         for (const auto& layer : m_registry.layers()) {

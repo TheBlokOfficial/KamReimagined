@@ -59,7 +59,7 @@ namespace kr::game {
           m_head(addStonePanel(tree)), m_selector(tree, m_head, context), m_foot(addStonePanel(tree)),
           m_undo(tree.addButton(footButton(0), tree.gui(kUndoSprite), m_foot)),
           m_redo(tree.addButton(footButton(1), tree.gui(kRedoSprite), m_foot)),
-          m_checks(tree, m_foot, footButton(3), context), m_layers(tree, m_foot, footButton(2), context),
+          m_checks(tree, m_foot, footButton(3), context), m_overlays(tree, m_foot, footButton(2), context),
           m_minimap(tree, m_backdrop.minimap, context),
           m_pages({&m_terrain, &m_town, &m_players, &m_menu}, m_selection, m_checks.list()) {
         for (int i = 0; i < kEditorTabCount; ++i) {
@@ -96,7 +96,7 @@ namespace kr::game {
             }
         }
         if (show.flat) {
-            m_layers.showFlat();
+            m_overlays.showFlat();
         }
         m_terrain.preset(show);
         m_town.preset(show);
@@ -134,22 +134,22 @@ namespace kr::game {
             tree.control(page->root()).visible = shown && page == m_pages.shown();
         }
         m_minimap.show(tree, shown);
-        m_layers.show(tree, shown);
+        m_overlays.show(tree, shown);
     }
 
     void SideColumn::place(ui::UiTree& tree, platform::FramebufferSize logical) {
         ui::Control& stone = tree.control(m_backdrop.bottom);
         stone.box = {0, kStoneTop, kPanelWidth, std::max(logical.height - kStoneTop, 0)};
         tree.control(m_foot).box.y = logical.height - kFootHeight;
-        m_layers.place(tree, logical.width);
+        m_overlays.place(tree, logical.width);
     }
 
     void SideColumn::handle(const EditorFrame& frame) {
         // The map takes no edits while one is generated to replace it: only the minimap still works.
         if (generating()) {
             m_terrain.finishGeneration(frame.session);
-            m_minimap.handle(frame, m_layers.minimapTint(frame.session), m_layers.revision(), showsStarts(),
-                             mapdoc::MapResize{});
+            m_minimap.handle(frame, m_overlays.minimapTint(frame.session), m_overlays.revision(),
+                             showsStarts(), mapdoc::MapResize{});
             return;
         }
         bool undo = false;
@@ -180,8 +180,8 @@ namespace kr::game {
         if (!listWasOpen && m_checks.list().isOpen()) {
             m_selection.close(); // else the selection would hide the list the player asked for
         }
-        m_layers.handle(frame);
-        m_minimap.handle(frame, m_layers.minimapTint(frame.session), m_layers.revision(), showsStarts(),
+        m_overlays.handle(frame);
+        m_minimap.handle(frame, m_overlays.minimapTint(frame.session), m_overlays.revision(), showsStarts(),
                          m_pages.shown() == &m_menu ? m_menu.resizeEntered() : mapdoc::MapResize{});
 
         // Ctrl+Z takes a stroke back; Ctrl+Y and Ctrl+Shift+Z repeat it.
@@ -258,16 +258,16 @@ namespace kr::game {
 
         m_selector.refresh(tree, session);
         m_checks.refresh(tree, session);
-        m_layers.refresh(tree, session);
+        m_overlays.refresh(tree, session);
         if (EditorPage* page = m_pages.shown()) {
             page->refresh(tree, session);
         }
     }
     bool SideColumn::overBox(const ui::UiTree& tree, platform::PointerPosition pointer, int uiScale) const {
-        if (!tree.control(m_layers.box()).visible) {
+        if (!tree.control(m_overlays.box()).visible) {
             return false;
         }
-        const ui::Box box = tree.absoluteBox(m_layers.box());
+        const ui::Box box = tree.absoluteBox(m_overlays.box());
         const float factor = static_cast<float>(uiScale) / 100.0F;
         return pointer.x >= static_cast<float>(box.x) * factor &&
                pointer.x < static_cast<float>(box.x + box.width) * factor &&

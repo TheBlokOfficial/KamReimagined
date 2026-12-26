@@ -16,7 +16,7 @@ kr_add_module(game
         src/editor/editor_icons.cpp
         src/editor/generator_view.cpp
         src/gizmo_drawing.cpp
-        src/editor/layers.cpp
+        src/editor/overlays.cpp
         src/editor/lock_pages.cpp
         src/editor/map_settings_page.cpp
         src/editor/menu_page.cpp

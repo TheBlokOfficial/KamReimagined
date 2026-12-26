@@ -4,9 +4,9 @@
 #include "check_view.hpp"
 #include "editor_context.hpp"
 #include "editor_page.hpp"
-#include "layers.hpp"
 #include "menu_page.hpp"
 #include "minimap_view.hpp"
+#include "overlays.hpp"
 #include "page_switch.hpp"
 #include "player_selector.hpp"
 #include "players_page.hpp"
@@ -55,7 +55,7 @@ namespace kr::game {
         // Opens the tab and sub-tab and takes the tool settings that `show` sets.
         void preset(const EditorShow& show) noexcept;
         // Whether the overlays box asks for the map shown flat.
-        [[nodiscard]] bool flatView() const noexcept { return m_layers.flatView(); }
+        [[nodiscard]] bool flatView() const noexcept { return m_overlays.flatView(); }
         // Presses what `show` lists on the Generator page and on Undo and Redo.
         void script(const EditorShow& show, ui::UiTree& tree, EditorSession& session);
 
@@ -99,7 +99,7 @@ namespace kr::game {
         [[nodiscard]] bool drawOnGround(const EditorSession& session, render::TerrainRenderer& terrain,
                                         const render::TerrainCamera& camera, render::Viewport view,
                                         std::uint64_t mapChanges, render::MapDrawList& overlay) {
-            m_layers.drawGround(session, terrain, camera, view, mapChanges);
+            m_overlays.drawGround(session, terrain, camera, view, mapChanges);
             return m_players.updateRevealAreas(session, showsStarts(), overlay);
         }
         // Adds the shown page's marks to the sprites of the frame. `pointed` is the tile a press on the map
@@ -112,7 +112,7 @@ namespace kr::game {
         }
         void drawOnTop(const render::TerrainRenderer& terrain, const render::TerrainCamera& camera,
                        render::Viewport view) const {
-            m_layers.drawTop(terrain, camera, view);
+            m_overlays.drawTop(terrain, camera, view);
         }
 
     private:
@@ -141,7 +141,7 @@ namespace kr::game {
         ui::ControlId m_undo = ui::kNoControl;
         ui::ControlId m_redo = ui::kNoControl;
         CheckView m_checks;
-        Layers m_layers;
+        Overlays m_overlays;
         MinimapView m_minimap;
         PageSwitch m_pages;
         bool m_shown = true;
