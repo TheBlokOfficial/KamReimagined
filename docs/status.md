@@ -36,7 +36,9 @@ zgodzie.
 
 | # | Etap | Cel | Rozmiar | Status | Sesja | Audyt |
 |---|---|---|:---:|:---:|:---:|:---:|
-| 11.7b | Generator | Druga próbka tła rzeźby gruntu: najpierw kształt fałd, potem 3 siły ([pomiary](recon/generator-recon/ground-relief.md)); pierwsza wyszła kropkowana i w kratkę | ? | w toku | | |
+| 11.8 | Generator | Cienka konstrukcja z łąką jako pierwszym elementem i stroną „jak dodać element”: projekt, recenzja, zgoda właściciela, kod ([notatka](handoff.md)) | ? | | | |
+| 11.9 | Generator | Lasek: kępy drzew z gęstym środkiem i nieregularnym brzegiem | ? | | | |
+| 11.10 | Generator | Skała z kamieniem, od małych ozdobnych po duże startowe | ? | | | |
 
 G5 (trasy i zajętość jednostek) i G6 (warstwy AI) wchodzą z fazą 12. Zakres i kolejność do 1.0:
 [ADR-0054](decisions/0054-scope-of-1-0.md).

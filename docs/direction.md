@@ -19,7 +19,7 @@ potwierdzenia).
 panel i płaska mapa ze startami. Rzeźbę ręcznych map zmierzyliśmy w
 [dziesięciu miejscach](recon/generator-recon/ground-relief.md); to próbka, nie reguła.
 
-**Następna decyzja właściciela.** Która z trzech sił tła rzeźby gruntu jest właściwa.
+**Następna decyzja właściciela.** Czy projekt cienkiej konstrukcji generatora, po recenzji, wchodzi do kodu.
 
 ## Decyzje właściciela
 
@@ -29,6 +29,9 @@ panel i płaska mapa ze startami. Rzeźbę ręcznych map zmierzyliśmy w
 | 26.12.2026 | Każdy element projektujemy z właścicielem i sprawdzamy najpierw sam, potem z sąsiednimi; agent rusza dopiero po zgodzie właściciela | |
 | 26.12.2026 | Wzorem są ręcznie robione mapy; badamy tylko element, nad którym pracujemy | |
 | 26.12.2026 | Rzeźba gruntu jest pierwsza: spokojna tam, gdzie zaczynają gracze, dziksza dalej | na starcie musi być gdzie budować |
+| 26.12.2026 | Kształt łąki z trzeciej próbki jest przyjęty jako baza; dalej poprawiamy go już w generatorze | wygląda wystarczająco dobrze, a element da się później zmienić bez burzenia reszty |
+| 26.12.2026 | Generator składa się z osobnych elementów i ma jedną krótką stronę „jak dodać element” obok kodu | nowy agent ma przeczytać jedno miejsce i wiedzieć, jak dodać las albo rzekę |
+| 26.12.2026 | Kolejność: łąka, lasek, potem skała z kamieniem | lasek jest prostszy |
 
 ## Hipotezy
 

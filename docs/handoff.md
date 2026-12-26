@@ -1,34 +1,36 @@
-# Handover: map generator rebuilt from scratch, ground relief first
+# Handover: thin generator structure with the meadow, then groves, then stone
 
-Resume phrase: "generator: rzeźba".
+Resume phrase: "generator: konstrukcja".
 
-**Start with.** 11.7a: propose one agent for it and wait for the owner's yes. Then the owner's word on 11.7b.
+**Start with.** 11.8: a short design note of the structure, `reviewer` in direction mode, half a page for the owner. Code only
+after the owner's yes. The owner's decisions are in [direction.md](direction.md).
 
-**Owner's decisions (26.12).** The generator is new except its panel. Each element is designed with the owner and tested
-alone, then with its neighbours; hand-made maps are the model, and only the element in work is catalogued. No agent goes
-out before the owner agrees, and research stays short. Relief comes first: calm where players start, so that they can
-build, wilder further away; the game's slope limits measure whether ground can be built on or walked.
+**Structure, proposed to the owner in outline and to be challenged by the review.** Ordered steps, each its own source of
+randomness (adding one leaves the others unchanged), each can be switched off; numbers in a data file; one command that
+pictures an element beside a hand-made map. Five generator cores were designed and thrown away before, so build only what the
+meadow needs. The guide is `src/mapgen/CLAUDE.md`: at most about 60 lines, only how to add an element (steps, what a step may
+change, how to check, traps met), no ideas or history; written with the code. `documents.md` needs a row for it.
 
-**Proposed, not confirmed.**
+**Meadow.** Recipe and parameters: `screenshots/generator/relief-background-3/` (`README.md`, `relief3.py`; git-ignored,
+Python, to be rewritten in C++). Wanted when it enters the code: a stronger contrast between calm and lively patches (ours is
+too even, and small hollows get lost on lively ground). Small oddities (2-4 vertices, houses still fit) go everywhere,
+aggressive ones never near starts. Lay grass in patches as hand-made maps do: tiles drawn one by one show as a lattice.
 
-- Relief (heights only), cover (grass, dirt, sand, snow) and biome (the settings that join them) are separate. Order:
-  settings, sketch in which elements reserve their place, relief, cover, plants and small objects, check.
-- Relief is a background plus rare set pieces (hills, hollows). 11.7b is the background alone: broad swells, short lumps
-  about 4-5 x 8-12 tiles, fine roughness, strength growing from the middle outwards; three strengths beside `c1.png`,
-  each with its share of tiles fit for houses and for walking.
-- `direction.md` still names the workflow bet and the hand-made scenes as the next decision. Ask the owner to confirm a
-  new text. ADR-0061 to 0063 and the `design/generator-*` notes describe the removed generator: propose which to delete.
+**Grove.** Proposed: its own operation "plant a grove here" (shape, density falling to the edge, young trees at the rim,
+clearings), usable by the editor later, not built on `TreeBrush`, which strews evenly over its area. The owner finds the
+editor's forest brush lacking intensity and tree age; `terrain_page.cpp` has five densities and five ages, so check whether
+the panel shows them. Editor work is separate.
 
-**11.7a, what is known.** On "Complication in Simplicity" the owner's Remake screenshots show stronger folds than our
-editor. By reading the code, height import (x17/10), vertical lift, slope light (divisor 22 x 1.7), light gradient and
-blending equal the reference checkout, so the cause is unknown. Not checked: Remake's brightness setting, the version and
-map file behind the owner's screenshots, our capture itself. Pairs: `screenshots/generator/relief/c1..c3.png` and
-`screenshots/inspiration/owner-meadow-relief-2.webp`, `owner-big-folds.webp`, `owner-hollow.webp`. Do not raise relief
-heights to make up for it. The installed Python has no numpy or Pillow.
+**Stone, checked in the code.** The map keeps the ground kind and ground height under a mountain apart from the mountain's own
+height (`mapdoc/layers.hpp`), and mining lowers stone to that ground and uncovers its kind (`sim/stone_dig.cpp`,
+ADR-0058, ADR-0059). So the meadow is written as ground and rock on top of it. Stone borders exist only for grass, coast sand,
+dirt and snow. The owner: sizes from small decorative rocks to large starting ones; no level front needed. Iron and gold differ:
+they need a gentler front where a mine fits. Proposed, not confirmed: stone alone first, ore mountains as a later element
+that shares the shape.
 
-**Traps.**
+**Open.** Propose to the owner which old generator documents to delete (ADR-0061 to 0063, `design/generator-*`,
+`design/map-generator.md`). "Gotowe, gdy" in `direction.md` is an unconfirmed assumption. The owner has not yet looked at
+mountains, water and snow under the corrected ground light.
 
-- Lit pictures mislead: the light shows folds from upper left to lower right and hides the others. Judge heights too.
-- Relief notes count in Remake height units; the simulation uses 17/10 of them.
-- `heliotrop:researcher` has no shell, so it cannot take pictures or run scripts.
-- `tools/slot.ps1` must not be piped into `Select-Object -First`.
+**Traps.** Matching averages did not mean a matching look: judge by lit pictures beside a hand-made map. The owner does not
+want height pictures or whole-map views. `heliotrop:researcher` has no shell. The installed Python has no numpy or Pillow.
