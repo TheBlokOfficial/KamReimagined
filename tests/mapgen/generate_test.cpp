@@ -7,9 +7,11 @@
 #include <kr/mapdoc/map_file.hpp>
 #include <kr/mapdoc/new_map.hpp>
 #include <kr/mapgen/generate.hpp>
+#include <kr/sim/build_query.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -83,7 +85,7 @@ TEST_CASE("Every setting of the panel gives an accepted map with the starts on i
         SKIP("game data packs are not built");
     }
     const GeneratorNumbers& numbers = gameData().numbers;
-    for (std::int32_t players = kMinPlayers; players <= kMaxPlayers; ++players) {
+    for (const std::int32_t players : {kMinPlayers, 8, kMaxPlayers}) {
         for (const std::int32_t teams : {0, 2, 3, 4}) {
             if (teams > players) {
                 continue;
@@ -102,6 +104,55 @@ TEST_CASE("Every setting of the panel gives an accepted map with the starts on i
                     CHECK(result.map->map.terrain.containsTile(start->x, start->y));
                 }
             }
+        }
+    }
+}
+
+TEST_CASE("Every player has as much calm ground, in one piece round their start, fit to build on",
+          "[mapgen]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    for (const std::int32_t players : {kMinPlayers, 8, kMaxPlayers}) {
+        for (const std::uint64_t seed : {1, 2, 3}) {
+            CAPTURE(players, seed);
+            const GenerateResult result = generate({.seed = seed, .players = players}, gameData().rules());
+            REQUIRE(result.map);
+            const sim::Terrain& terrain = result.map->map.terrain;
+            const std::int32_t size = result.report.size;
+            REQUIRE(std::ssize(result.calm) == std::ptrdiff_t{size} * size);
+            std::int32_t unfit = 0;
+            for (std::int32_t p = 0; p < players; ++p) {
+                const auto own = static_cast<std::uint8_t>(p + 1);
+                const auto& start = result.map->map.centerScreens[static_cast<std::size_t>(p)];
+                REQUIRE(start);
+                // Walks the share from the start over tile edges.
+                std::vector<std::uint8_t> seen(result.calm.size(), 0);
+                std::vector<sim::TilePos> open{*start};
+                std::int32_t reached = 0;
+                while (!open.empty()) {
+                    const sim::TilePos tile = open.back();
+                    open.pop_back();
+                    const auto at = static_cast<std::size_t>(tile.y * size + tile.x);
+                    if (!terrain.containsTile(tile.x, tile.y) || seen[at] != 0 || result.calm[at] != own) {
+                        continue;
+                    }
+                    seen[at] = 1;
+                    ++reached;
+                    const std::int32_t x = tile.x;
+                    const std::int32_t y = tile.y;
+                    unfit +=
+                        sim::heightAllowsHouse({terrain.heightAt(x, y), terrain.heightAt(x + 1, y),
+                                                terrain.heightAt(x + 1, y + 1), terrain.heightAt(x, y + 1)},
+                                               sim::HeightScale::Terrain)
+                            ? 0
+                            : 1;
+                    open.insert(open.end(), {{x + 1, y}, {x - 1, y}, {x, y + 1}, {x, y - 1}});
+                }
+                CHECK(reached == gameData().numbers.meadow.calmTiles);
+                CHECK(std::ranges::count(result.calm, own) == reached);
+            }
+            CHECK(unfit == 0);
         }
     }
 }

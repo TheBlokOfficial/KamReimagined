@@ -3,11 +3,13 @@
 
 #include <kr/content/kr_map.hpp>
 #include <kr/mapgen/generate.hpp>
+#include <kr/sim/build_query.hpp>
 
 #include <stb_image_write.h>
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -176,6 +178,42 @@ namespace {
         return image;
     }
 
+    void tintCalm(Image& image, const std::vector<std::uint8_t>& calm, int size) {
+        for (int y = 0; y < image.height; ++y) {
+            for (int x = 0; x < image.width; ++x) {
+                const std::uint8_t owner = calm[static_cast<std::size_t>(y / kScale * size + x / kScale)];
+                if (owner == 0) {
+                    continue;
+                }
+                const auto i = static_cast<std::size_t>((y * image.width + x) * 3);
+                const Color player = kPlayers[static_cast<std::size_t>(owner - 1) % kPlayers.size()];
+                image.set(x, y,
+                          {(image.pixels[i] + player.r) / 2, (image.pixels[i + 1] + player.g) / 2,
+                           (image.pixels[i + 2] + player.b) / 2});
+            }
+        }
+    }
+
+    // The share of calm tiles and of the others whose slope allows a house.
+    void printHouseShares(const content::MapDocument& document, const std::vector<std::uint8_t>& calm) {
+        const sim::Terrain& terrain = document.map.terrain;
+        std::array<int, 2> tiles{};
+        std::array<int, 2> passing{};
+        for (int y = 0; y < terrain.height(); ++y) {
+            for (int x = 0; x < terrain.width(); ++x) {
+                const auto part =
+                    static_cast<std::size_t>(calm[static_cast<std::size_t>(y * terrain.width() + x)] == 0);
+                ++tiles[part];
+                passing[part] +=
+                    sim::heightAllowsHouse({terrain.heightAt(x, y), terrain.heightAt(x + 1, y),
+                                            terrain.heightAt(x + 1, y + 1), terrain.heightAt(x, y + 1)},
+                                           sim::HeightScale::Terrain);
+            }
+        }
+        std::printf("house rule: %.1f%% of calm tiles, %.1f%% of the others\n",
+                    100.0 * passing[0] / std::max(tiles[0], 1), 100.0 * passing[1] / std::max(tiles[1], 1));
+    }
+
     // Pastes `source` into `sheet`, scaled to fit a square of `cell` pixels at (x, y).
     void paste(Image& sheet, const Image& source, int x, int y, int cell) {
         for (int dy = 0; dy < cell; ++dy) {
@@ -190,7 +228,7 @@ namespace {
 
     int usage() {
         std::fprintf(stderr, "usage: mapgen [--seed a[..b]] [--players n] [--teams t] [--size s] [--sheet] "
-                             "[--out <dir>] [--data <dir>]\n");
+                             "[--calm] [--out <dir>] [--data <dir>]\n");
         return 2;
     }
 
@@ -200,11 +238,16 @@ namespace {
         mapgen::GeneratorSettings settings;
         std::uint64_t last = 0;
         bool sheet = false;
+        bool calm = false;
         for (int i = 1; i < argc; ++i) {
             const std::string arg = argv[i];
             const char* value = i + 1 < argc ? argv[i + 1] : nullptr;
             if (arg == "--sheet") {
                 sheet = true;
+                continue;
+            }
+            if (arg == "--calm") {
+                calm = true;
                 continue;
             }
             if (value == nullptr) {
@@ -266,10 +309,12 @@ namespace {
         int status = 0;
         for (std::uint64_t i = 0; i < count; ++i) {
             settings.seed = first + i;
+            const auto before = std::chrono::steady_clock::now();
             const mapgen::GenerateResult result = mapgen::generate(settings, rules);
-            std::printf("seed %llu, players %d, teams %d, size %d: %s\n",
+            const std::chrono::duration<double, std::milli> took = std::chrono::steady_clock::now() - before;
+            std::printf("seed %llu, players %d, teams %d, size %d: %s in %.0f ms\n",
                         static_cast<unsigned long long>(settings.seed), settings.players, settings.teams,
-                        result.report.size, result.accepted ? "accepted" : "failed");
+                        result.report.size, result.accepted ? "accepted" : "failed", took.count());
             for (const std::string& failure : result.report.failures) {
                 std::printf("failed: %s\n", failure.c_str());
             }
@@ -285,7 +330,16 @@ namespace {
                 std::fprintf(stderr, "%s: %s\n", issue.where.c_str(), issue.message.c_str());
                 status = 1;
             }
-            const Image terrain = terrainPicture(*result.map);
+            for (std::size_t p = 0; p < result.map->meta.locations.size(); ++p) {
+                if (const auto& start = result.map->map.centerScreens[p]) {
+                    std::printf("start %zu: %d,%d\n", p + 1, start->x, start->y);
+                }
+            }
+            printHouseShares(*result.map, result.calm);
+            Image terrain = terrainPicture(*result.map);
+            if (calm) {
+                tintCalm(terrain, result.calm, result.report.size);
+            }
             if (!terrain.save(out / (name + "-terrain.png"))) {
                 std::fprintf(stderr, "cannot write %s-terrain.png\n", name.c_str());
                 status = 1;

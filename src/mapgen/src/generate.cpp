@@ -1,3 +1,5 @@
+#include "meadow.hpp"
+
 #include <kr/content/kr_map.hpp>
 #include <kr/core/isqrt.hpp>
 #include <kr/core/logger.hpp>
@@ -5,6 +7,7 @@
 #include <kr/mapdoc/editor_document.hpp>
 #include <kr/mapdoc/validate.hpp>
 #include <kr/mapgen/generate.hpp>
+#include <kr/sim/rng_domain.hpp>
 
 #include <algorithm>
 
@@ -31,8 +34,22 @@ namespace kr::mapgen {
             }
         }
 
-        content::MapDocument flatMap(const GeneratorSettings& settings, std::int32_t size,
-                                     const GeneratorRules& rules) {
+        // Each element draws from the map generator's domain with a number of its own as the nonce, so
+        // that adding one changes no draw of another.
+        enum class Element : std::uint32_t { Meadow = 1 };
+
+        ElementInput inputOf(Element element, const GeneratorSettings& settings, std::int32_t size,
+                             std::span<const sim::TilePos> starts, const GeneratorRules& rules) {
+            return {.size = size,
+                    .starts = starts,
+                    .numbers = rules.numbers,
+                    .random = {.seed = settings.seed,
+                               .domain = static_cast<std::uint16_t>(sim::RngDomain::MapGen),
+                               .nonce = static_cast<std::uint32_t>(element)}};
+        }
+
+        content::MapDocument buildMap(const GeneratorSettings& settings, std::int32_t size,
+                                      std::span<const sim::TilePos> starts, const GeneratorRules& rules) {
             const mapdoc::EditRules editRules{.sim = rules.sim, .import = rules.import};
             mapdoc::EditorDocument flat = mapdoc::EditorDocument::flat(size, size, editRules);
             mapdoc::Stroke& stroke = flat.beginStroke();
@@ -47,9 +64,10 @@ namespace kr::mapgen {
                 wanted.ai = true;
                 wanted.team =
                     static_cast<std::uint8_t>(teamed ? p * settings.teams / settings.players + 1 : 0);
-                wanted.start = startOf(p, settings.players, size);
+                wanted.start = starts[static_cast<std::size_t>(p)];
                 (void)stroke.setPlayer(player, wanted);
             }
+            layMeadow(inputOf(Element::Meadow, settings, size, starts, rules), stroke);
             flat.endStroke();
             content::MapDocument document = flat.data();
             document.meta.fog = content::MapFog{};
@@ -104,7 +122,12 @@ namespace kr::mapgen {
             result.report.failures.emplace_back("settings out of range");
             return result;
         }
-        result.map = flatMap(settings, size, rules);
+        std::vector<sim::TilePos> starts;
+        for (std::int32_t p = 0; p < settings.players; ++p) {
+            starts.push_back(startOf(p, settings.players, size));
+        }
+        result.map = buildMap(settings, size, starts, rules);
+        result.calm = meadowCalm(inputOf(Element::Meadow, settings, size, starts, rules));
         result.report.size = size;
         checkDocument(*result.map, rules, result.report.failures);
         result.accepted = result.report.failures.empty();
