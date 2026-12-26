@@ -41,6 +41,9 @@ namespace kr::mapgen {
         // Species that take `otherPercent` of the trees, in stretches of the wood; may be empty.
         std::vector<std::uint8_t> others{};
         std::int32_t otherPercent = 0;
+        // The others take one end of the wood instead, and the earth of a cleared wood lies only under
+        // them.
+        bool othersOnEarth = false;
         std::int32_t earthPercent = 0; // chance that the ground is cleared to earth, not left grass
         // How closed a wood is, drawn within the range: 0, no two trees touch; 100, crowns close.
         std::int32_t densityLow = 0;

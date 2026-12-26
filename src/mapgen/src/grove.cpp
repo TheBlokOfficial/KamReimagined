@@ -33,11 +33,11 @@ namespace kr::mapgen {
         };
 
         // The noises of the wood and its ground, each its own layer.
-        enum class Layer : std::uint8_t { WarpX, WarpY, Rag, Patch, Moss, Gap, Wood, Count };
+        enum class Layer : std::uint8_t { WarpX, WarpY, Rag, Patch, Moss, Gap, Wood, Earth, Count };
 
         // Lattice spacing of each layer, in tenths of a tile.
         constexpr std::array<std::int32_t, static_cast<std::size_t>(Layer::Count)> kSpacing{80, 80, 32, 45,
-                                                                                            40, 30, 50};
+                                                                                            40, 30, 50, 70};
         constexpr std::uint16_t kNoiseSalt = 0x100;
         // How far outside the map a warped point may be read.
         constexpr std::int32_t kNoiseMargin = 32;
@@ -58,13 +58,31 @@ namespace kr::mapgen {
         constexpr double kHeartChance = 0.55;
         constexpr double kBodyChance = 0.4;
         constexpr double kFringeChance = 0.12;
-        constexpr double kGapNoise = 0.55;       // above it lies a gap of the wood
-        constexpr double kGapShare = 0.1;        // of the chance, in a gap
-        constexpr double kLooseChance = 0.45;    // of the chance of a closed wood, in the loosest one
-        constexpr std::int32_t kLooseSquare = 8; // least square distance between trees standing apart
+        constexpr double kGapNoise = 0.55;    // above it lies a gap of the wood
+        constexpr double kGapShare = 0.1;     // of the chance, in a gap
+        constexpr double kLooseChance = 0.45; // of the chance of a closed wood, in the loosest one
+        // A wood less dense than kLooseBelow is loose: every tree keeps its distance, so that air shows
+        // between the crowns, and the trees fill the outline evenly. Least square distances between them.
+        constexpr double kLooseBelow = 0.45;
+        constexpr double kOpenBelow = 0.2;
+        constexpr std::int32_t kOpenSquare = 10;
+        constexpr std::int32_t kLooseSquare = 8;
+        constexpr double kLooseFringeChance = 0.35;
         constexpr double kGroundReach = 5.0;     // the changed ground ends about this far from the trees
         constexpr double kGroundFade = 3.5;      // and thins out over this many tiles before that
         constexpr std::int32_t kLitterReach = 4; // small objects lie this near a tree at most
+        // A crown hides what lies up to this many tiles north of its trunk.
+        constexpr std::int32_t kCrownHides = 3;
+        // Earth reaches about this far from the trees that stand on it, ragged by two noises.
+        constexpr double kEarthReach = 3.8;
+        constexpr double kEarthBend = 2.0; // the coarse one, which shapes bays and tongues
+        constexpr double kEarthRag = 2.0;  // the fine one
+        // Outside the earth: loose tufts of it against its edge, then paler grass this far out.
+        constexpr double kEarthTuftChance = 0.35;
+        constexpr double kEarthHalo = 2.0;
+        constexpr double kEarthHaloChance = 0.45;
+        // How far the other trees of the wood may be nearer to a patch of earth than its own.
+        constexpr double kEarthShare = 1.0;
         // Value noise in [-1, 1] over map points. Each layer's lattice is turned by an angle of its own, so
         // that nothing cut from it lines up in rows.
         class Noises {
@@ -267,11 +285,13 @@ namespace kr::mapgen {
         }
 
         // How close the wood lets another tree come.
-        enum class Room : std::uint8_t { Heart, Body, Fringe, Apart };
+        enum class Room : std::uint8_t { Heart, Body, Fringe };
 
         // The tiles of the wood's trees, chosen in an order drawn per tile, so that no direction is favoured.
         std::vector<sim::TilePos> layWood(const ElementInput& in, const Noises& noise, Ground& ground,
                                           const Frame& frame, double density) {
+            const bool loose = density < kLooseBelow;
+            const std::int32_t apart = density < kOpenBelow ? kOpenSquare : kLooseSquare;
             struct Candidate {
                 std::uint32_t order = 0;
                 std::int32_t tile = 0;
@@ -295,17 +315,17 @@ namespace kr::mapgen {
                     if (noise.at(Layer::Gap, mx, my) > kGapNoise) {
                         chance *= kGapShare;
                     }
+                    chance *= kLooseChance + (1.0 - kLooseChance) * density;
+                    if (loose) {
+                        chance = depth > kBodyDepth ? 1.0 : kLooseFringeChance;
+                    }
                     const std::int32_t tile = y * in.size + x;
                     Draws draws(in, Salt::Tiles, static_cast<std::uint32_t>(tile));
                     const std::uint32_t order = draws.stream().nextU32();
-                    const bool chosen =
-                        draws.between(0.0, 1.0) < chance * (kLooseChance + (1.0 - kLooseChance) * density);
-                    // The looser the wood, the more of its trees keep a tile between them.
-                    const bool apart = draws.between(0.0, 1.0) >= density;
-                    const Room room = apart                 ? Room::Apart
-                                      : depth > kHeartDepth ? Room::Heart
-                                      : depth > kBodyDepth  ? Room::Body
-                                                            : Room::Fringe;
+                    const bool chosen = draws.between(0.0, 1.0) < chance;
+                    const Room room = depth > kHeartDepth  ? Room::Heart
+                                      : depth > kBodyDepth ? Room::Body
+                                                           : Room::Fringe;
                     candidates.push_back({order, tile, chosen, room});
                 }
             }
@@ -323,6 +343,17 @@ namespace kr::mapgen {
             // run of three, which would read as planted. Farther out they touch by corners at most, and
             // in the fringe not at all.
             const auto fits = [&](sim::TilePos p, Room room) {
+                if (loose) {
+                    constexpr std::int32_t kAround = 3;
+                    for (std::int32_t dy = -kAround; dy <= kAround; ++dy) {
+                        for (std::int32_t dx = -kAround; dx <= kAround; ++dx) {
+                            if (dx * dx + dy * dy < apart && tree(p.x + dx, p.y + dy)) {
+                                return false;
+                            }
+                        }
+                    }
+                    return true;
+                }
                 for (std::int32_t dy = -1; dy <= 1; ++dy) {
                     for (std::int32_t dx = -1; dx <= 1; ++dx) {
                         if ((dx == 0 && dy == 0) || !tree(p.x + dx, p.y + dy)) {
@@ -355,12 +386,142 @@ namespace kr::mapgen {
             return nearest;
         }
 
-        // Shifts the meadow's colour under and round the wood, or clears it to earth. Each vertex is drawn
-        // on its own with a chance that thins out, so the ground has no edge and no straight run.
-        void layGround(const ElementInput& in, const Noises& noise, const Look& look, const Frame& frame,
-                       std::span<const sim::TilePos> wood, const sim::World& display, mapdoc::Stroke& map) {
+        struct Planting {
+            sim::TilePos pos;
+            std::uint8_t sapling = 0;
+            bool earthy = false; // earth is laid round it
+        };
+
+        // Which species each tree of the wood is. The kind's other species take their share in stretches of
+        // the wood rather than tree by tree; where they stand on earth, they take one end of the wood.
+        std::vector<Planting> speciesOf(const ElementInput& in, const Noises& noise, const Look& look,
+                                        const Frame& frame, std::span<const sim::TilePos> wood) {
+            struct Tree {
+                double other = 0.0; // the higher, the sooner it is one of the others
+                std::int32_t tile = 0;
+                std::uint32_t pick = 0;
+            };
+            const bool beside = look.kind->othersOnEarth;
+            std::vector<Tree> planted;
+            for (const sim::TilePos pos : wood) {
+                const std::int32_t tile = pos.y * in.size + pos.x;
+                Draws draws(in, Salt::Trees, static_cast<std::uint32_t>(tile));
+                const double jitter = draws.between(-0.6, 0.6);
+                const std::uint32_t pick = draws.stream().nextU32();
+                const double patch = noise.at(Layer::Patch, pos.x, pos.y);
+                const double along = (pos.x - frame.x) * frame.ax + (pos.y - frame.y) * frame.ay;
+                planted.push_back({beside ? along + 3.0 * patch + jitter : patch + jitter, tile, pick});
+            }
+            std::ranges::sort(planted, std::greater{},
+                              [](const Tree& t) { return std::tie(t.other, t.tile); });
+
+            const std::vector<std::uint8_t>& others = look.kind->others;
+            const std::size_t share =
+                others.empty()
+                    ? 0
+                    : (planted.size() * static_cast<std::size_t>(look.kind->otherPercent) + 50) / 100;
+            std::vector<Planting> result;
+            for (std::size_t i = 0; i < planted.size(); ++i) {
+                const std::vector<std::uint8_t>& list = i < share ? others : look.species;
+                result.push_back({{planted[i].tile % in.size, planted[i].tile / in.size},
+                                  list[planted[i].pick % list.size()],
+                                  look.earth && (!beside || i < share)});
+            }
+            return result;
+        }
+
+        // Which vertices of `box` are cleared to earth: one wide patch round the earthy trees, reaching past
+        // them, its outline bent and frayed, with no holes and no crumbs.
+        class EarthPatch {
+        public:
+            EarthPatch(const Noises& noise, const Box& box, std::span<const Planting> trees)
+                : m_box(box), m_width(box.toX - box.fromX + 1),
+                  m_reach(static_cast<std::size_t>(m_width) *
+                              static_cast<std::size_t>(box.toY - box.fromY + 1),
+                          std::numeric_limits<double>::lowest()) {
+                std::vector<sim::TilePos> earthy;
+                std::vector<sim::TilePos> others;
+                for (const Planting& tree : trees) {
+                    (tree.earthy ? earthy : others).push_back(tree.pos);
+                }
+                if (earthy.empty()) {
+                    m_set.assign(m_reach.size(), 0);
+                    return;
+                }
+                for (std::int32_t y = box.fromY; y <= box.toY; ++y) {
+                    for (std::int32_t x = box.fromX; x <= box.toX; ++x) {
+                        const double own = std::sqrt(static_cast<double>(squareToWood(earthy, {x, y})));
+                        double reach = kEarthReach + kEarthBend * noise.at(Layer::Earth, x, y) +
+                                       kEarthRag * noise.at(Layer::Rag, x, y) - own;
+                        if (!others.empty()) {
+                            const double other = std::sqrt(static_cast<double>(squareToWood(others, {x, y})));
+                            reach = std::min(reach, other + kEarthShare - own +
+                                                        kEarthRag * noise.at(Layer::Rag, x, y));
+                        }
+                        m_reach[index(x, y)] = reach;
+                    }
+                }
+                for (const double reach : m_reach) {
+                    m_set.push_back(reach > 0.0 ? 1 : 0);
+                }
+                smooth();
+                smooth();
+            }
+
+            [[nodiscard]] bool earth(std::int32_t x, std::int32_t y) const {
+                return x >= m_box.fromX && y >= m_box.fromY && x <= m_box.toX && y <= m_box.toY &&
+                       m_set[index(x, y)] != 0;
+            }
+
+            // How many of the eight vertices round (x, y) are earth.
+            [[nodiscard]] std::int32_t around(std::int32_t x, std::int32_t y) const {
+                std::int32_t count = 0;
+                for (std::int32_t dy = -1; dy <= 1; ++dy) {
+                    for (std::int32_t dx = -1; dx <= 1; ++dx) {
+                        count += (dx != 0 || dy != 0) && earth(x + dx, y + dy) ? 1 : 0;
+                    }
+                }
+                return count;
+            }
+
+            // Tiles the patch's outline lies from (x, y), above 0 inside before the holes are filled.
+            [[nodiscard]] double reach(std::int32_t x, std::int32_t y) const { return m_reach[index(x, y)]; }
+
+        private:
+            [[nodiscard]] std::size_t index(std::int32_t x, std::int32_t y) const {
+                return static_cast<std::size_t>((y - m_box.fromY) * m_width + x - m_box.fromX);
+            }
+
+            void smooth() {
+                std::vector<std::uint8_t> next = m_set;
+                for (std::int32_t y = m_box.fromY; y <= m_box.toY; ++y) {
+                    for (std::int32_t x = m_box.fromX; x <= m_box.toX; ++x) {
+                        const std::int32_t count = around(x, y);
+                        if (count >= 5) {
+                            next[index(x, y)] = 1;
+                        } else if (count <= 2) {
+                            next[index(x, y)] = 0;
+                        }
+                    }
+                }
+                m_set = std::move(next);
+            }
+
+            Box m_box;
+            std::int32_t m_width;
+            std::vector<double> m_reach;
+            std::vector<std::uint8_t> m_set;
+        };
+
+        // Clears the earth of the wood's earthy trees and shifts the meadow's colour under and round the
+        // rest. Each grass vertex is drawn on its own with a chance that thins out, so the ground has no edge
+        // and no straight run.
+        void layGround(const ElementInput& in, const Noises& noise, const Frame& frame,
+                       std::span<const sim::TilePos> wood, std::span<const Planting> trees,
+                       const sim::World& display, mapdoc::Stroke& map) {
             const sim::Terrain& terrain = map.data().map.terrain;
             const Box box = boxOf(frame, terrain.width());
+            const EarthPatch patchOfEarth(noise, box, trees);
             const auto free = [&](std::int32_t x, std::int32_t y) {
                 return !terrain.containsTile(x, y) ||
                        (terrain.overlayAt(x, y) == sim::TileOverlay::None && display.houseAt({x, y}).empty());
@@ -371,7 +532,11 @@ namespace kr::mapgen {
                     const double r = std::sqrt(static_cast<double>(squareToWood(wood, {x, y})));
                     const double cover = std::clamp(
                         (kGroundReach + 2.5 * noise.at(Layer::Rag, x, y) - r) / kGroundFade, 0.0, 1.0);
-                    if (cover <= 0.0 || terrain.kindAt(x, y) != sim::TerrainKind::Grass ||
+                    const bool earth = patchOfEarth.earth(x, y);
+                    const std::int32_t near = patchOfEarth.around(x, y);
+                    const bool halo = patchOfEarth.reach(x, y) > -kEarthHalo;
+                    if ((cover <= 0.0 && !earth && near == 0 && !halo) ||
+                        terrain.kindAt(x, y) != sim::TerrainKind::Grass ||
                         !(free(x - 1, y - 1) && free(x, y - 1) && free(x - 1, y) && free(x, y))) {
                         continue;
                     }
@@ -380,9 +545,10 @@ namespace kr::mapgen {
                     const double patch = noise.at(Layer::Patch, x, y);
                     const bool moss = noise.at(Layer::Moss, x, y) > 0.4;
                     sim::TerrainKind kind = sim::TerrainKind::Grass;
-                    if (look.earth && draw < cover * cover * (0.6 + patch)) {
-                        kind = cover >= 1.0 && patch > 0.25 ? sim::TerrainKind::Dirt
-                                                            : sim::TerrainKind::GrassDirt;
+                    if (earth || (near > 0 && draw < kEarthTuftChance)) {
+                        kind = sim::TerrainKind::GrassDirt;
+                    } else if (halo && draw < kEarthHaloChance) {
+                        kind = sim::TerrainKind::PaleGrass;
                     } else if (draw < cover * std::clamp(0.55 + 0.6 * patch, 0.1, 0.9)) {
                         kind = moss ? sim::TerrainKind::Moss : sim::TerrainKind::PaleGrass;
                     }
@@ -404,36 +570,11 @@ namespace kr::mapgen {
             }
         }
 
-        // The kind's other species take their share in stretches of the wood rather than tree by tree.
-        void plant(const ElementInput& in, const Noises& noise, const Look& look,
-                   std::span<const sim::TilePos> wood, mapdoc::Stroke& map) {
-            struct Tree {
-                double other = 0.0; // the higher, the sooner it is one of the others
-                std::int32_t tile = 0;
-                std::uint32_t pick = 0;
-            };
-            std::vector<Tree> planted;
-            for (const sim::TilePos pos : wood) {
-                const std::int32_t tile = pos.y * in.size + pos.x;
-                Draws draws(in, Salt::Trees, static_cast<std::uint32_t>(tile));
-                const double jitter = draws.between(-0.6, 0.6);
-                const std::uint32_t pick = draws.stream().nextU32();
-                planted.push_back({noise.at(Layer::Patch, pos.x, pos.y) + jitter, tile, pick});
-            }
-            std::ranges::sort(planted, std::greater{},
-                              [](const Tree& t) { return std::tie(t.other, t.tile); });
-
-            const std::vector<std::uint8_t>& others = look.kind->others;
-            const std::size_t share =
-                others.empty()
-                    ? 0
-                    : (planted.size() * static_cast<std::size_t>(look.kind->otherPercent) + 50) / 100;
-            const sim::TreeRules& trees = map.rules().sim.treeRules;
-            for (std::size_t i = 0; i < planted.size(); ++i) {
-                const std::vector<std::uint8_t>& list = i < share ? others : look.species;
-                const std::uint8_t sapling = list[planted[i].pick % list.size()];
-                map.setObject(planted[i].tile % in.size, planted[i].tile / in.size,
-                              mapdoc::treeStageObject(trees, sapling, mapdoc::TreeStage::Full));
+        void plant(std::span<const Planting> trees, mapdoc::Stroke& map) {
+            const sim::TreeRules& rules = map.rules().sim.treeRules;
+            for (const Planting& tree : trees) {
+                map.setObject(tree.pos.x, tree.pos.y,
+                              mapdoc::treeStageObject(rules, tree.sapling, mapdoc::TreeStage::Full));
             }
         }
 
@@ -452,8 +593,12 @@ namespace kr::mapgen {
             for (std::int32_t y = box.fromY; y < box.toY; ++y) {
                 for (std::int32_t x = box.fromX; x < box.toX; ++x) {
                     const std::int32_t tile = y * in.size + x;
+                    const auto hides = [x, y](sim::TilePos tree) {
+                        return std::abs(tree.x - x) <= 1 && tree.y >= y && tree.y - y <= kCrownHides;
+                    };
                     if (calm[static_cast<std::size_t>(tile)] != 0 ||
-                        squareToWood(wood, {x, y}) > kLitterReach * kLitterReach) {
+                        squareToWood(wood, {x, y}) > kLitterReach * kLitterReach ||
+                        std::ranges::any_of(wood, hides)) {
                         continue;
                     }
                     Draws draws(in, Salt::Litter, static_cast<std::uint32_t>(tile));
@@ -591,8 +736,9 @@ namespace kr::mapgen {
                     return squareDistance(pos, entrances[player]) <= kMaxNearestTree * kMaxNearestTree;
                 };
                 if (count >= fewest && count <= most && std::ranges::any_of(wood, near)) {
-                    layGround(in, noise, look, frame, wood, display.world(), map);
-                    plant(in, noise, look, wood, map);
+                    const std::vector<Planting> planting = speciesOf(in, noise, look, frame, wood);
+                    layGround(in, noise, frame, wood, planting, display.world(), map);
+                    plant(planting, map);
                     layLitter(in, calm, look, frame, wood, ground, map);
                     laid = true;
                     break;
