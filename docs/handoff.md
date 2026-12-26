@@ -5,7 +5,9 @@ Resume phrase: "generator: rzeka".
 **Start with.** 11.14, slice 1b of `design/generator-river.md`: a working river, across the map and lake-ended, by an implementer.
 The owner agreed to code (2026-12-26). The starts already leave two gaps of at least 60 tiles; the slice reads
 `placeStarts(const ElementInput&)` (`src/mapgen/src/starts.hpp`: one tile per player in ring order) and `starts` and `teams` in
-`ElementInput`; the river takes `Element` number 5. Then 1c, the look, and only then scarps.
+`ElementInput`; the river takes `Element` number 5. Then any team line-up, which the owner decided and the code lacks: the settings
+and the panel give only a team count and equal teams, so 5v1 cannot be set; each player needs a team of their own there. Then 1c, the
+look, and only then scarps.
 
 If the owner comes with remarks on the groves from the game, they go into 11.10 together with what its row lists.
 
@@ -21,7 +23,8 @@ square blocks, and too flat a bank. Bare meadow makes any river look worse; rock
 the rim, less of the meadow's folds towards the middle. Stone borders exist only for grass, coast sand, dirt and snow. Iron and gold
 need a gentler front for a mine.
 
-**Open for the owner.** Do the groves look right in the game? Resources in the middle of the map (with the mountains). Ore mountains
+**Open for the owner.** Do the groves look right in the game? Starts always lie on a ring round the middle, only turned and unevenly
+spaced: is that varied enough once a river is on the map? Resources in the middle of the map (with the mountains). Ore mountains
 as a separate element after stone? "Gotowe, gdy" in `direction.md`. Mountains, water and snow under the corrected light.
 
 **Traps.** Not tried in a match: felling a dense wood, and walking over a shallow. A slot's `build/release` may hold objects newer than its sources,
