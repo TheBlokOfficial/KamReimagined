@@ -185,6 +185,48 @@ TEST_CASE("Scattering depends on the seed alone and keeps to bare ground", "[map
     CHECK(paintTwice(trees).first == planted.first);
 }
 
+TEST_CASE("A picked species stands alone, also on ground it does not suit", "[mapdoc]") {
+    if (content::testing::gamePackDir().empty()) {
+        SKIP("game data packs are not built");
+    }
+    EditorDocument document(testing::furnishedMap(), testing::rules());
+    DisplayWorld display(document.data(), testing::gameData().sim, content::testing::testLogger());
+    Stroke& sand = document.beginStroke();
+    paint(sand, display.world(), KindBrush{.kind = sim::TerrainKind::Sand},
+          {.shape = Shape::Square, .size = 8}, {26, 26}, 16, false);
+    display.mirror(document.data(), sand.takeChange());
+    document.endStroke();
+
+    // A species of the dirt trees; the ground around the sand is grass.
+    constexpr std::uint8_t sapling = 149;
+    const sim::TreeRules& trees = testing::gameData().sim.treeRules;
+    REQUIRE(trees.isSapling(sapling));
+    sample(document, display,
+           TreeBrush{.densityPercent = 100, .seed = 5, .stage = TreeStage::Mixed, .sapling = sapling});
+
+    std::vector<std::uint8_t> stages;
+    for (const TreeStage stage : {TreeStage::Young, TreeStage::Medium, TreeStage::Big, TreeStage::Full}) {
+        stages.push_back(treeStageObject(trees, sapling, stage));
+    }
+    const sim::Terrain& terrain = document.data().map.terrain;
+    int planted = 0;
+    for (std::int32_t y = 0; y < kEdge; ++y) {
+        for (std::int32_t x = 0; x < kEdge; ++x) {
+            const std::uint8_t object = terrain.objectAt(x, y);
+            INFO("tile " << x << ", " << y);
+            if (x >= 23 && x < 29 && y >= 23 && y < 29) {
+                REQUIRE(terrain.kindAt(x, y) == sim::TerrainKind::Sand);
+                CHECK(object == sim::Terrain::kNoObject);
+            }
+            if (object != sim::Terrain::kNoObject) {
+                ++planted;
+                CHECK(std::ranges::find(stages, object) != stages.end());
+            }
+        }
+    }
+    CHECK(planted > 0);
+}
+
 TEST_CASE("A cancelled stroke gives the document its objects back", "[mapdoc]") {
     if (content::testing::gamePackDir().empty()) {
         SKIP("game data packs are not built");

@@ -216,6 +216,12 @@ namespace kr::game {
                     return false;
                 }
                 show.build = tool->second;
+            } else if (key == "species") {
+                const auto species = parseUnsigned(value);
+                if (!species || *species > 255) {
+                    return false;
+                }
+                show.species = static_cast<std::uint8_t>(*species);
             } else if (key == "house") {
                 const auto house = parseUnsigned(value);
                 if (!house || *house > 255) {
@@ -283,7 +289,8 @@ namespace kr::game {
                            "ground "
                            "kind of the Painting page), size=0.." +
                            std::to_string(mapdoc::kMaxBrushSize) +
-                           ", shape=circle|square, tool=road|field|vineyard|erase, house=N (a house type), "
+                           ", shape=circle|square, species=N (a tree species of the Objects page, by its "
+                           "young tree's object), tool=road|field|vineyard|erase, house=N (a house type), "
                            "unit=N (a unit type), count=N, columns=N, fish=N, direction=0..7, at=X:Y, paint, "
                            "select, players=N, teams=N, map-size=N, seed=N (of the Generator page), "
                            "generate, "

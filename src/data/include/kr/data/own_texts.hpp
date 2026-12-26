@@ -139,6 +139,8 @@ namespace kr::data {
     inline constexpr std::uint32_t kTextEditorAgeFull = kOwnTextBase + 316;
     inline constexpr std::uint32_t kTextEditorAgeMixed = kOwnTextBase + 317;
     inline constexpr std::uint32_t kTextEditorAddObjects = kOwnTextBase + 318;
+    // The object page: the hint of a tree species' cell.
+    inline constexpr std::uint32_t kTextEditorTreeSpecies = kOwnTextBase + 480;
 
     // The map editor's menu page: the question before deleting a map and why renaming or deleting one
     // failed. %s is the map's name in the question, the reason in the others.

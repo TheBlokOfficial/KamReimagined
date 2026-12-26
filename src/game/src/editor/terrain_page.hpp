@@ -29,10 +29,13 @@ namespace kr::game {
     inline constexpr int kMixedCategory = 1;
     // The densities a category can be scattered at, numbered from 1.
     inline constexpr int kObjectDensities = 5;
+    // The cells of the object page's grid.
+    inline constexpr int kObjectCells = 20;
 
     // Scatters the chosen category of map objects along the drag with the left button, or stamps the picked
-    // object on the tile under the pointer; the right button removes objects. A press while picking takes
-    // the category and object under the pointer instead of painting.
+    // object on the tile under the pointer; with the trees, a picked species is scattered like the category.
+    // The right button removes objects. A press while picking takes the category and object or species under
+    // the pointer instead of painting.
     class ObjectTool final : public MapTool {
     public:
         // All four must outlive the tool; `area` is the brush the page's tools share.
@@ -48,17 +51,22 @@ namespace kr::game {
                         render::MapDrawList& overlay) const override;
 
         [[nodiscard]] int category() const noexcept { return m_category; }
-        // A click on the button of `category`: takes it, or lets go of the picked object; on the category
-        // already in use with no object picked, moves its density by `step`, wrapping.
-        void chooseCategory(int category, int step) noexcept;
+        // A click on the button of `category`: takes it, and lets go of the picked object.
+        void chooseCategory(int category) noexcept;
         // 1..kObjectDensities.
         [[nodiscard]] int density(int category) const noexcept {
             return m_densities[static_cast<std::size_t>(category)];
         }
-        // The objects the category offers one by one, each once; none for the trees.
+        // Of the chosen category; `density` is 1..kObjectDensities.
+        void setDensity(int density) noexcept { m_densities[static_cast<std::size_t>(m_category)] = density; }
+        // The objects the category offers one by one, each once; for the trees the species, each as its
+        // age1 object.
         [[nodiscard]] const std::vector<std::uint8_t>& objects(int category) const noexcept {
             return m_objects[static_cast<std::size_t>(category)];
         }
+        // The object whose picture stands for `listed`, an entry of objects(category()): for a species its
+        // tree at the chosen age.
+        [[nodiscard]] std::uint8_t shownObject(std::uint8_t listed) const noexcept;
         [[nodiscard]] std::optional<std::uint8_t> picked() const noexcept { return m_picked; }
         // Picks `object` of the chosen category, or lets go of it when it is the picked one.
         void togglePicked(std::uint8_t object) noexcept;
@@ -71,15 +79,20 @@ namespace kr::game {
         void setReplace(bool replace) noexcept { m_replace = replace; }
         // Whether a left press picks what is under the pointer; read at the press.
         void setPicking(bool picking) noexcept { m_picking = picking; }
-        // What a ground painting stroke with `seed` strews, at the chosen category's density and the trees'
-        // age.
+        // What a ground painting stroke with `seed` strews, at the chosen category's density, the trees' age
+        // and the picked species.
         [[nodiscard]] mapdoc::KindScatter kindScatter(std::uint32_t seed) const noexcept;
 
     private:
         [[nodiscard]] std::uint8_t densityPercent() const noexcept;
         [[nodiscard]] mapdoc::Brush brush() const noexcept;
         // Whether the left button stamps one object rather than using the brush area.
-        [[nodiscard]] bool stamping() const noexcept { return m_picked.has_value() && !m_erase; }
+        [[nodiscard]] bool stamping() const noexcept {
+            return m_picked.has_value() && m_category != kTreeCategory && !m_erase;
+        }
+        [[nodiscard]] std::optional<std::uint8_t> species() const noexcept {
+            return m_category == kTreeCategory ? m_picked : std::nullopt;
+        }
         // Whether the brush is centred on a vertex, which an even size is; else on a tile.
         [[nodiscard]] bool onVertex() const noexcept {
             return !stamping() && m_area.size > 0 && m_area.size % 2 == 0;
@@ -280,8 +293,7 @@ namespace kr::game {
             std::string name{};                    // its hint without the amount, for an ore kind
         };
 
-        // The cells of the object grid and the ages of the trees.
-        static constexpr int kObjectCells = 25;
+        // The ages of the trees.
         static constexpr int kAgeButtons = 5;
 
         void addObjectControls(ui::UiTree& tree, const data::LocalizedTexts& texts,
@@ -325,11 +337,12 @@ namespace kr::game {
         ui::ControlId m_objectControls = ui::kNoControl; // the panel of the object tool's own controls
         ui::ControlId m_replace = ui::kNoControl;
         std::array<ui::ControlId, kObjectCategories> m_categories{};
-        std::array<ui::ControlId, kObjectCategories> m_densityDigits{};
+        std::array<ui::ControlId, kObjectDensities> m_densityButtons{};
         std::array<ui::ControlId, kObjectCells> m_cells{};
         std::array<ui::ControlId, kAgeButtons> m_ages{};
         std::array<std::string, kObjectCategories> m_categoryNames;
-        std::string m_densityNote; // what the chosen category's hint adds, before filling in
+        std::string m_densityNote; // what a density button's hint adds to the category, before filling in
+        std::string m_speciesNote; // the hint of a species' cell
         GeneratorView m_generator;
         const ui::UiTree& m_tree;
     };

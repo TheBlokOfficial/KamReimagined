@@ -57,6 +57,7 @@ namespace kr::mapdoc {
         std::uint8_t densityPercent = 10;           // 0..100
         TreeStage stage = TreeStage::Mixed;
         std::uint32_t seed = 0;
+        std::optional<std::uint8_t> sapling = {}; // as TreeBrush::sapling
     };
 
     // A terrain kind on the vertices of brushVertices(). Every vertex is written, whatever stands on the
@@ -94,8 +95,9 @@ namespace kr::mapdoc {
         std::uint8_t style = 0; // data::makeTileStyle; 0: rotation by place and variants
     };
 
-    // Trees of the species that suit the ground, at `stage`. `densityPercent` of the tiles are chosen by
-    // tile and `seed` alone, so holding the brush over a place with one seed adds nothing more. A tile
+    // Trees at `stage`, of the species that suit the ground, or all of one species with `sapling` set; that
+    // one also stands on soil no species suits. `densityPercent` of the tiles are chosen by tile and `seed`
+    // alone, so holding the brush over a place with one seed adds nothing more. A tile
     // takes a tree only when it is walkable soil with no object, overlay, deposit, field, house or unit
     // on it, no house or road on it or to its west, north and north west, and no tree or stump next to
     // it. With `replace` a sample first removes every object of its area that is not a field's. Erasing
@@ -105,6 +107,7 @@ namespace kr::mapdoc {
         std::uint32_t seed = 0;
         TreeStage stage = TreeStage::Full;
         bool replace = false;
+        std::optional<std::uint8_t> sapling = {}; // the age1 object of the only species to place
     };
 
     // One map object on every tile of the area without a field or house; a blocking one not on a unit or

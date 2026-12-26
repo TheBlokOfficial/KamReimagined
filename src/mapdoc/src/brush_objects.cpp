@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <span>
 #include <type_traits>
 
@@ -46,9 +47,11 @@ namespace kr::mapdoc {
             return stages;
         }
 
-        // The object of a tree at `stage` for `pos`, or kNoObject where no tree may stand.
+        // The object of a tree at `stage` for `pos`, or kNoObject where no tree may stand. Without `picked`,
+        // the species suits the ground, and ground that suits none takes no tree.
         std::uint8_t treeFor(const Stroke& stroke, const sim::World& display, sim::TilePos pos,
-                             TreeStage stage, core::RandomStream& random) {
+                             TreeStage stage, std::optional<std::uint8_t> picked,
+                             core::RandomStream& random) {
             const sim::Terrain& terrain = stroke.data().map.terrain;
             const sim::TreeRules& trees = stroke.rules().sim.treeRules;
             const auto [x, y] = pos;
@@ -84,16 +87,18 @@ namespace kr::mapdoc {
                 !sim::tileIsSoil(surroundings, rules)) {
                 return sim::Terrain::kNoObject;
             }
-            const sim::TreeType type =
-                trees.treeTypeOf({static_cast<std::uint8_t>(terrain.kindAt(x, y)),
-                                  static_cast<std::uint8_t>(terrain.kindAt(x + 1, y)),
-                                  static_cast<std::uint8_t>(terrain.kindAt(x + 1, y + 1)),
-                                  static_cast<std::uint8_t>(terrain.kindAt(x, y + 1))});
-            if (type == sim::kNoTreeType) {
-                return sim::Terrain::kNoObject;
+            if (!picked) {
+                const sim::TreeType type =
+                    trees.treeTypeOf({static_cast<std::uint8_t>(terrain.kindAt(x, y)),
+                                      static_cast<std::uint8_t>(terrain.kindAt(x + 1, y)),
+                                      static_cast<std::uint8_t>(terrain.kindAt(x + 1, y + 1)),
+                                      static_cast<std::uint8_t>(terrain.kindAt(x, y + 1))});
+                if (type == sim::kNoTreeType) {
+                    return sim::Terrain::kNoObject;
+                }
+                picked = trees.pickSapling(type, random);
             }
-            const std::uint8_t sapling = trees.pickSapling(type, random);
-            const Stages stages = stagesOf(trees, sapling);
+            const Stages stages = stagesOf(trees, *picked);
             if (stage == TreeStage::Mixed) {
                 return stages.objects[random.below(static_cast<std::uint32_t>(stages.count))];
             }
@@ -196,7 +201,7 @@ namespace kr::mapdoc {
             if (random.below(100) >= brush.densityPercent) {
                 return;
             }
-            const std::uint8_t object = treeFor(stroke, display, pos, brush.stage, random);
+            const std::uint8_t object = treeFor(stroke, display, pos, brush.stage, brush.sapling, random);
             if (object != sim::Terrain::kNoObject) {
                 setObject(stroke, pos, object);
             }
@@ -305,7 +310,8 @@ namespace kr::mapdoc {
                 }
             }
             if (random.below(100) < scatter.densityPercent) {
-                const std::uint8_t tree = treeFor(stroke, display, pos, scatter.stage, random);
+                const std::uint8_t tree =
+                    treeFor(stroke, display, pos, scatter.stage, scatter.sapling, random);
                 if (tree != sim::Terrain::kNoObject) {
                     setObject(stroke, pos, tree);
                 }

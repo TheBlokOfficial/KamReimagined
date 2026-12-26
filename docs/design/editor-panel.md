@@ -179,20 +179,23 @@ Buttons are 34x34 at a step of 36 both ways (x = 10 + 36c, c 0..4).
 
 | Rows | What |
 |---|---|
-| 46, 82 | the ten categories: trees, mixed, flowers, mushrooms, stumps, deadwood, stones, bushes, cacti, ruins; one is chosen. Each shows its density 1..5 in the lower right corner (5, 10, 20, 35, 50 % of tiles; default 2, trees 3) |
-| 120 | checkbox "Zastąp obiekty": the brush first removes every object of its area |
-| 146 (trees) | the age: young, medium, big, full-grown, each a picture of that stage of one species at a common scale, and "?" for mixed (default) |
-| 146..290 (others) | the objects of the category, 5 x 5; with more than 25, pages of 24 and ">" in the last cell |
+| 46, 82 | the ten categories: trees, mixed, flowers, mushrooms, stumps, deadwood, stones, bushes, cacti, ruins; one is chosen |
+| 120 | the density of the chosen category: five buttons 1..5, 34x24, the current one pressed (5, 10, 20, 35, 50 % of tiles; default 2, trees 3) |
+| 146 | checkbox "Zastąp obiekty": the brush first removes every object of its area |
+| 170 (trees) | the age: young, medium, big, full-grown, each a picture of that stage of one species at a common scale, and "?" for mixed (default) |
+| 206..278 (trees) | the 13 species, each at the chosen age (full-grown with mixed); none picked by default |
+| 170..278 (others) | the objects of the category, 5 x 4; with more than 20, pages of 19 and ">" in the last cell |
 
 Mixed offers the placeable objects that are in no group and are no tree or stump. Ids 80 and 81, red no-entry signs, are
 markers and no scenery: `object_groups.json` lists them as `markers`, because nothing in the object definitions tells
 them apart.
 
-A first click on a category takes it; further ones step its density, left up and right down, wrapping. A picked object is
-stamped on the tile under the pointer, ignoring size, density and replace; a second click on it, or on a category, lets
-it go. Right drag erases. Alt and a left click take the category and object under the pointer. "Dodaj obiekty" on the
-Painting page scatters the objects that suit the painted ground, and trees, at the chosen category's density and the
-trees' age.
+A picked object is stamped on the tile under the pointer, ignoring size, density and replace; a second click on it, or
+on a category, lets it go. With no species picked the trees suit the ground under each tile. A picked species is strewn
+like the category, this species only, at the chosen density and age, on any ground where a tree may stand; it is let go
+of the same way. Right drag erases. Alt and a left click take the category and the object or species under the pointer.
+"Dodaj obiekty" on the Painting page scatters the objects that suit the painted ground, and trees, at the chosen
+category's density, the trees' age and the picked species.
 
 ### Ground swatches
 
