@@ -209,6 +209,7 @@
     "10316": { "eng": "Full-grown", "pol": "Dorosłe" },
     "10317": { "eng": "Mixed", "pol": "Różne" },
     "10318": { "eng": "Add objects", "pol": "Dodaj obiekty" },
+    "10480": { "eng": "Only this species. Click again to match the ground", "pol": "Tylko ten gatunek. Drugie kliknięcie: dobór do gruntu" },
     "10330": { "eng": "No problems", "pol": "Brak problemów" },
     "10331": { "eng": "No human player", "pol": "Brak gracza-człowieka" },
     "10332": { "eng": "No start set", "pol": "Brak startu" },

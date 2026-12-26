@@ -54,8 +54,10 @@ namespace kr::game {
             Generator // the Terrain tab's fourth sub-tab
         };
         std::optional<Page> page;
-        bool flat = false;                  // the flat terrain switch of the overlays box is on
-        std::optional<std::uint8_t> kind;   // number of a ground kind the Painting page offers
+        bool flat = false;                // the flat terrain switch of the overlays box is on
+        std::optional<std::uint8_t> kind; // number of a ground kind the Painting page offers
+        // A tree species picked on the Objects page, by its young tree's object; other numbers pick none.
+        std::optional<std::uint8_t> species;
         std::optional<std::int32_t> size;   // the value of the brush bar, cut to its range
         std::optional<bool> squareBrush;    // false: the circle
         std::optional<sim::TilePos> tile;   // the pointer stays on this tile, counted from 0

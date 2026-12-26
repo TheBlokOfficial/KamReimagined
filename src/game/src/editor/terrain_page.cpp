@@ -75,16 +75,19 @@ namespace kr::game {
             mapdoc::HeightMode::Raise, mapdoc::HeightMode::Flatten, mapdoc::HeightMode::Smooth,
             mapdoc::HeightMode::Constant};
         constexpr std::int32_t kSpeedWheelStep = 5; // height units a second for a notch with Shift
-        // The object page: the categories in two rows, the replace checkbox, then the grid of the chosen
-        // category, which for the trees is one row of ages.
+        // The object page: the categories in two rows, the row of densities, the replace checkbox, then the
+        // grid of the chosen category, whose first row holds the ages for the trees.
         constexpr int kCategoryY = kSliderHeight + ui::kSidePageGap;
-        constexpr int kReplaceY = 120;
-        constexpr int kCellY = 146;
-        // Both grids of the page are five cells wide.
+        constexpr int kDensityY = 120;
+        constexpr int kDensityHeight = 24;
+        constexpr int kReplaceY = 146;
+        constexpr int kCellY = 170;
+        // All rows of the page are five cells wide.
         constexpr int kCellSize = 34;
         constexpr int kCellStep = 36;
         constexpr int kCellColumns = 5;
-        constexpr int kCellX = 1; // centres the grid in the column
+        constexpr int kCellX = 1;                     // centres the grid in the column
+        constexpr int kPagedCells = kObjectCells - 1; // the last cell of a paged grid turns the page
         // The percent of tiles each density stands for.
         constexpr std::array<std::uint8_t, kObjectDensities> kDensityPercents{5, 10, 20, 35, 50};
         constexpr int kDefaultDensity = 2;
@@ -336,6 +339,11 @@ namespace kr::game {
         : m_area(area), m_groups(groups), m_trees(trees) {
         m_densities.fill(kDefaultDensity);
         m_densities[kTreeCategory] = kDefaultTreeDensity;
+        for (int id = 0; id < 256; ++id) {
+            if (trees.isSapling(static_cast<std::uint8_t>(id))) {
+                m_objects[kTreeCategory].push_back(static_cast<std::uint8_t>(id));
+            }
+        }
         m_objects[kMixedCategory] = mapdoc::mixedObjects(groups, elements, trees);
         for (std::size_t i = 0; i < groups.groups.size(); ++i) {
             std::vector<std::uint8_t>& list = m_objects[i + 2];
@@ -348,17 +356,12 @@ namespace kr::game {
         }
     }
 
-    void ObjectTool::chooseCategory(int category, int step) noexcept {
+    void ObjectTool::chooseCategory(int category) noexcept {
         if (category != m_category) {
             m_category = category;
-            m_picked.reset();
             m_gridPage = 0;
-        } else if (m_picked) {
-            m_picked.reset();
-        } else {
-            int& density = m_densities[static_cast<std::size_t>(category)];
-            density = 1 + (density - 1 + step + kObjectDensities) % kObjectDensities;
         }
+        m_picked.reset();
     }
 
     void ObjectTool::togglePicked(std::uint8_t object) noexcept {
@@ -370,10 +373,18 @@ namespace kr::game {
     }
 
     void ObjectTool::nextGridPage() noexcept {
-        // The last cell of a paged grid turns the page.
-        constexpr int perPage = kCellColumns * kCellColumns - 1;
         const auto count = static_cast<int>(objects(m_category).size());
-        m_gridPage = (m_gridPage + 1) % std::max(1, (count + perPage - 1) / perPage);
+        m_gridPage = (m_gridPage + 1) % std::max(1, (count + kPagedCells - 1) / kPagedCells);
+    }
+
+    std::uint8_t ObjectTool::shownObject(std::uint8_t listed) const noexcept {
+        if (m_category != kTreeCategory) {
+            return listed;
+        }
+        // No one picture shows every age, so mixed shows the full-grown tree.
+        const mapdoc::TreeStage stage =
+            m_stage == mapdoc::TreeStage::Mixed ? mapdoc::TreeStage::Full : m_stage;
+        return mapdoc::treeStageObject(m_trees, listed, stage);
     }
 
     std::uint8_t ObjectTool::densityPercent() const noexcept {
@@ -381,21 +392,26 @@ namespace kr::game {
     }
 
     mapdoc::KindScatter ObjectTool::kindScatter(std::uint32_t seed) const noexcept {
-        return {.groups = &m_groups, .densityPercent = densityPercent(), .stage = m_stage, .seed = seed};
+        return {.groups = &m_groups,
+                .densityPercent = densityPercent(),
+                .stage = m_stage,
+                .seed = seed,
+                .sapling = species()};
     }
 
     mapdoc::Brush ObjectTool::brush() const noexcept {
         if (m_erase) {
             return mapdoc::ObjectBrush{};
         }
-        if (m_picked) {
-            return mapdoc::ObjectBrush{.object = *m_picked};
-        }
         if (m_category == kTreeCategory) {
             return mapdoc::TreeBrush{.densityPercent = densityPercent(),
                                      .seed = m_strokeSeed,
                                      .stage = m_stage,
-                                     .replace = m_replace};
+                                     .replace = m_replace,
+                                     .sapling = species()};
+        }
+        if (m_picked) {
+            return mapdoc::ObjectBrush{.object = *m_picked};
         }
         mapdoc::ScatterBrush scatter{
             .densityPercent = densityPercent(), .seed = m_strokeSeed, .replace = m_replace};
@@ -416,6 +432,14 @@ namespace kr::game {
             m_category = kTreeCategory;
             m_picked.reset();
             m_gridPage = 0;
+            using Stage = mapdoc::TreeStage;
+            for (const std::uint8_t sapling : objects(kTreeCategory)) {
+                for (const Stage stage : {Stage::Young, Stage::Medium, Stage::Big, Stage::Full}) {
+                    if (mapdoc::treeStageObject(m_trees, sapling, stage) == object) {
+                        m_picked = sapling;
+                    }
+                }
+            }
             return;
         }
         for (int category = kMixedCategory; category < kObjectCategories; ++category) {
@@ -424,10 +448,10 @@ namespace kr::game {
             if (found == list.end()) {
                 continue;
             }
-            constexpr int cells = kCellColumns * kCellColumns;
             m_category = category;
             m_picked = object;
-            m_gridPage = std::ssize(list) > cells ? static_cast<int>(found - list.begin()) / (cells - 1) : 0;
+            m_gridPage =
+                std::ssize(list) > kObjectCells ? static_cast<int>(found - list.begin()) / kPagedCells : 0;
             return;
         }
     }
@@ -497,6 +521,10 @@ namespace kr::game {
         }
         if (show.squareBrush) {
             m_area.shape = *show.squareBrush ? mapdoc::Shape::Square : mapdoc::Shape::Circle;
+        }
+        const std::vector<std::uint8_t>& species = m_objects.objects(kTreeCategory);
+        if (show.species && std::ranges::find(species, *show.species) != species.end()) {
+            m_objects.togglePicked(*show.species);
         }
     }
 
@@ -595,6 +623,7 @@ namespace kr::game {
     void TerrainPage::addObjectControls(ui::UiTree& tree, const data::LocalizedTexts& texts,
                                         const sim::TreeRules& trees) {
         m_densityNote = texts.text(data::kTextEditorDensity);
+        m_speciesNote = texts.text(data::kTextEditorTreeSpecies);
         m_objectControls = tree.addPanel({0, 0, ui::kSidePageWidth, ui::kSidePageHeight}, root());
         const std::uint8_t sapling = shownSapling(trees);
         const auto treePicture = [&](mapdoc::TreeStage stage) {
@@ -611,13 +640,13 @@ namespace kr::game {
             m_categories[i] = tree.addFlatButton(cellBox(kCategoryY, category), picture, m_objectControls);
             m_categoryNames[i] = texts.text(kCategoryTexts[i]);
         }
-        // After the buttons, so each digit lies over its own.
-        for (int category = 0; category < kObjectCategories; ++category) {
-            const ui::Box box = cellBox(kCategoryY, category);
-            m_densityDigits[static_cast<std::size_t>(category)] =
-                tree.addLabel({box.x, box.y + kCellSize - ui::kSidePageTitleHeight, kCellSize - 3,
-                               ui::kSidePageTitleHeight},
-                              {}, ui::FontId::Outline, m_objectControls, ui::TextAlign::Right);
+        for (int i = 0; i < kObjectDensities; ++i) {
+            const ui::ControlId button =
+                tree.addFlatButton({kCellX + i * kCellStep, kDensityY, kCellSize, kDensityHeight},
+                                   render::kNoUiSprite, m_objectControls);
+            tree.control(button).text = std::to_string(i + 1);
+            tree.control(button).font = ui::FontId::Outline;
+            m_densityButtons[static_cast<std::size_t>(i)] = button;
         }
         m_replace = tree.addCheckbox({0, kReplaceY, ui::kSidePageWidth, kCheckHeight},
                                      texts.text(data::kTextEditorReplaceObjects), m_objectControls);
@@ -646,24 +675,29 @@ namespace kr::game {
         const bool left = click.button == platform::MouseButton::Left;
         if (const auto category = std::ranges::find(m_categories, click.control);
             category != m_categories.end()) {
-            m_objects.chooseCategory(static_cast<int>(category - m_categories.begin()), left ? 1 : -1);
+            m_objects.chooseCategory(static_cast<int>(category - m_categories.begin()));
             return;
         }
         if (!left) {
             return;
         }
-        if (const auto age = std::ranges::find(m_ages, click.control); age != m_ages.end()) {
+        if (const auto density = std::ranges::find(m_densityButtons, click.control);
+            density != m_densityButtons.end()) {
+            m_objects.setDensity(1 + static_cast<int>(density - m_densityButtons.begin()));
+        } else if (const auto age = std::ranges::find(m_ages, click.control); age != m_ages.end()) {
             m_objects.setStage(static_cast<mapdoc::TreeStage>(age - m_ages.begin()));
         } else if (const auto cell = std::ranges::find(m_cells, click.control); cell != m_cells.end()) {
             const std::vector<std::uint8_t>& list = m_objects.objects(m_objects.category());
             const bool paged = std::ssize(list) > kObjectCells;
             const int slot = static_cast<int>(cell - m_cells.begin());
-            if (paged && slot == kObjectCells - 1) {
+            if (paged && slot == kPagedCells) {
                 m_objects.nextGridPage();
                 return;
             }
-            const int at = slot + (paged ? m_objects.gridPage() * (kObjectCells - 1) : 0);
-            if (at < std::ssize(list)) {
+            // The ages take the grid's first row from the species.
+            const int shift = m_objects.category() == kTreeCategory ? kCellColumns : 0;
+            const int at = slot - shift + (paged ? m_objects.gridPage() * kPagedCells : 0);
+            if (at >= 0 && at < std::ssize(list)) {
                 m_objects.togglePicked(list[static_cast<std::size_t>(at)]);
             }
         }
@@ -674,17 +708,16 @@ namespace kr::game {
         for (int category = 0; category < kObjectCategories; ++category) {
             const auto i = static_cast<std::size_t>(category);
             tree.control(m_categories[i]).down = category == chosen;
-            const std::string density = std::to_string(m_objects.density(category));
-            tree.control(m_densityDigits[i]).text = density;
-            std::string hint = m_categoryNames[i];
-            if (category == chosen) {
-                std::string note = m_densityNote;
-                if (const std::size_t at = note.find("%d"); at != std::string::npos) {
-                    note.replace(at, 2, density);
-                }
-                hint += note;
+            tree.control(m_categories[i]).hint = m_categoryNames[i];
+        }
+        for (int i = 0; i < kObjectDensities; ++i) {
+            ui::Control& button = tree.control(m_densityButtons[static_cast<std::size_t>(i)]);
+            button.down = m_objects.density(chosen) == i + 1;
+            std::string note = m_densityNote;
+            if (const std::size_t at = note.find("%d"); at != std::string::npos) {
+                note.replace(at, 2, std::to_string(i + 1));
             }
-            tree.control(m_categories[i]).hint = std::move(hint);
+            button.hint = m_categoryNames[static_cast<std::size_t>(chosen)] + note;
         }
         tree.control(m_replace).value = m_objects.replace() ? 1 : 0;
 
@@ -694,12 +727,13 @@ namespace kr::game {
         }
         const std::vector<std::uint8_t>& list = m_objects.objects(chosen);
         const bool paged = std::ssize(list) > kObjectCells;
-        const int first = paged ? m_objects.gridPage() * (kObjectCells - 1) : 0;
+        const bool trees = chosen == kTreeCategory;
+        const int first = paged ? m_objects.gridPage() * kPagedCells : 0;
         for (int slot = 0; slot < kObjectCells; ++slot) {
             ui::Control& cell = tree.control(m_cells[static_cast<std::size_t>(slot)]);
-            const bool more = paged && slot == kObjectCells - 1;
-            const int at = first + slot;
-            cell.visible = more || at < std::ssize(list);
+            const bool more = paged && slot == kPagedCells;
+            const int at = first + slot - (trees ? kCellColumns : 0);
+            cell.visible = more || (at >= 0 && at < std::ssize(list));
             cell.text = more ? ">" : "";
             cell.font = ui::FontId::Outline;
             if (more || !cell.visible) {
@@ -709,8 +743,8 @@ namespace kr::game {
                 continue;
             }
             const std::uint8_t object = list[static_cast<std::size_t>(at)];
-            cell.sprite = objectPicture(tree, object);
-            cell.hint = std::to_string(object);
+            cell.sprite = objectPicture(tree, m_objects.shownObject(object));
+            cell.hint = trees ? m_speciesNote : std::to_string(object);
             cell.down = m_objects.picked() == object;
         }
     }
