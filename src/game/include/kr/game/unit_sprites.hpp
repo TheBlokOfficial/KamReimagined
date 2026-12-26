@@ -29,6 +29,9 @@ namespace kr::game {
     struct WorldDrawFilter {
         // Units standing on these tiles, and the flags they bear, are drawn whole in red.
         std::span<const sim::TilePos> redTiles{};
+        // Vertex heights (as TerrainView::heights, of the world's size) that lift the units and flags in
+        // place of the world's; empty: the world's.
+        std::span<const std::uint8_t> heights{};
         // Tiles whose units and flags (by their bearer) are drawn; houses are clipped by the layer itself.
         render::TileRect unitClip{0, 0, std::numeric_limits<std::int32_t>::max(),
                                   std::numeric_limits<std::int32_t>::max()};

@@ -21,10 +21,11 @@ namespace kr::game {
 
         // Draws the labels of `shown` over the map area of the frame, under whatever is drawn later. The
         // veins are counted again only when `revision` (that of the edited document) or the map's size
-        // differs from the last call, so the world must be settled whenever it does.
-        void draw(GameUi& ui, const sim::World& shown, std::uint64_t revision,
-                  const render::TerrainCamera& camera, const MapRect& map, int uiScale,
-                  render::Viewport framebuffer);
+        // differs from the last call, so the world must be settled whenever it does. A label stands as high
+        // as `terrain`, that of `shown`, is there.
+        void draw(GameUi& ui, const sim::World& shown, const sim::TerrainView& terrain,
+                  std::uint64_t revision, const render::TerrainCamera& camera, const MapRect& map,
+                  int uiScale, render::Viewport framebuffer);
 
     private:
         struct Label {

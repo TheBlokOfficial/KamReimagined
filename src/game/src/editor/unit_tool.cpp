@@ -178,18 +178,19 @@ namespace kr::game {
         } else if (mapdoc::canPlaceUnit(document, world, m_unit->type, tile)) {
             add(tile, sim::Direction::S, false);
         }
-        addUnitGhosts(ghosts, world, *m_unitDat, sprites);
+        addUnitGhosts(ghosts, world, session.shownTerrain(), *m_unitDat, sprites);
     }
 
     void addUnitGhosts(std::span<const StandingUnit> units, const sim::World& world,
-                       const data::UnitDatFile& unitDat, render::WorldSpriteLayer& sprites) {
+                       const sim::TerrainView& terrain, const data::UnitDatFile& unitDat,
+                       render::WorldSpriteLayer& sprites) {
         const data::UnitTypeTable& types = world.unitDefinitions().types;
         const UnitSpriteArchive archive{sprites.geometry(render::WorldArchive::Units),
                                         sprites.archiveBase(render::WorldArchive::Units)};
         std::vector<render::SpriteInstance> ghost;
         for (const StandingUnit& unit : units) {
             const std::size_t first = ghost.size();
-            addStandingUnit(types, unitDat, archive, world.terrainView(), unit, ghost);
+            addStandingUnit(types, unitDat, archive, terrain, unit, ghost);
             // Animals are small and close to the colour of what they live on, so half transparent they
             // vanish into it: they are drawn whole.
             const auto type = static_cast<std::size_t>(unit.type);

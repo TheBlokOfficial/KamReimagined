@@ -71,7 +71,8 @@ namespace kr::game {
 
     void GameSession::bindRenderers() {
         // No colours yet during construction; the renderer then keeps what it has.
-        uploadWorld(m_terrainRenderer, m_sprites, m_world, m_look, m_mapSeed, m_playerColors);
+        uploadWorld(m_terrainRenderer, m_sprites, m_world, m_world.terrainView(), m_look, m_mapSeed,
+                    m_playerColors);
         // The upload shows the live world without fog; the caches would hold the next draw back.
         m_fogBuilt = false;
         m_seenView = SeenTerrainView{};
@@ -556,7 +557,7 @@ namespace kr::game {
                                     sim::EntityId<sim::House> selectedHouse) {
         const std::optional<sim::House> pending = pendingHouse(m_world, pendingQueue(), selectedHouse);
         if (pending && pending->owner < m_playerColors.size()) {
-            game::drawRallyLine(m_terrainRenderer, camera, view, m_world, *pending,
+            game::drawRallyLine(m_terrainRenderer, camera, view, m_world, m_world.terrainView(), *pending,
                                 m_playerColors[pending->owner]);
         }
     }

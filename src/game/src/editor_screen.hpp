@@ -85,6 +85,8 @@ namespace kr::game {
         [[nodiscard]] bool overSelectable() const;
         // Shows what the document changed.
         void applyChange(const mapdoc::Change& change);
+        // Shows the map with its heights or flat, as the column's switch says.
+        void followHeightView();
         // Shows the map at its new size, everything on it `moved` tiles from where it was.
         void followResize(sim::TilePos moved);
         // Shows the other map that took the place of the one shown, from its first start.
@@ -114,6 +116,7 @@ namespace kr::game {
         // none of it, so it is uploaded again after another screen used them.
         std::optional<mapdoc::EditorDocument> m_document;
         std::optional<mapdoc::DisplayWorld> m_display;
+        HeightView m_heights; // the session refers to it
         std::optional<EditorSession> m_session;
         std::optional<SideColumn> m_column;       // made after the background, which it draws over
         std::optional<SettingsWindow> m_settings; // made last, so it draws over everything

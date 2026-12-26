@@ -2,6 +2,7 @@
 
 #include "../build_cursor.hpp"
 
+#include <kr/game/height_view.hpp>
 #include <kr/mapdoc/brush.hpp>
 #include <kr/mapdoc/display_world.hpp>
 #include <kr/mapdoc/editor_document.hpp>
@@ -32,6 +33,12 @@ namespace kr::game {
         // The map vertex nearest the pointer, for tools that work on vertices; kept from the last frame
         // while the pointer is off the map.
         sim::TilePos vertex{};
+        HeightView* heights = nullptr; // null: the map is always shown with its own heights
+        // The shown map's terrain with the heights it is drawn with, for placing things on screen.
+        [[nodiscard]] sim::TerrainView shownTerrain() const {
+            const sim::TerrainView terrain = display.world().terrainView();
+            return heights == nullptr ? terrain : heights->shown(terrain);
+        }
     };
 
     // The ground a left press would paint: `kind` over the brush of `shape` and `size` around `centre`, a

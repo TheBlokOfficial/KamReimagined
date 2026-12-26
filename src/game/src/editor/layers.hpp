@@ -15,8 +15,8 @@ namespace kr::game {
 
     // The layers over the edited map: the Layers button of the foot with the number of layers on, the
     // box over the top right of the map that switches them, L and G, and what the enabled layers draw. Which
-    // are on and whether the box is open are kept in the player's settings. Needs a current GL context for
-    // its whole lifetime.
+    // are on and whether the box is open are kept in the player's settings, except the flat terrain switch,
+    // which the box also holds and which starts off. Needs a current GL context for its whole lifetime.
     class Layers {
     public:
         static constexpr int kBoxWidth = 170;
@@ -38,6 +38,9 @@ namespace kr::game {
         // The tint of the enabled layers on the minimap, reading the world `session` shows now; empty with
         // none on. Valid while this and that world live.
         [[nodiscard]] MinimapTint minimapTint(const EditorSession& session) const;
+        // Whether the map is to be shown flat; showFlat() ticks that checkbox.
+        [[nodiscard]] bool flatView() const noexcept;
+        void showFlat() noexcept;
         // Differs after every switch of a layer.
         [[nodiscard]] std::uint32_t revision() const noexcept { return m_registry.revision(); }
 

@@ -27,9 +27,11 @@ namespace kr::game {
     void uploadTeamColors(render::WorldSpriteLayer* sprites, std::span<const data::Rgb8> playerColors);
 
     // Uploads all of `world` to the renderers, which every screen shares and which keep whatever was
-    // uploaded last. `look` and `mapSeed` pick the terrain's tiles. No fog is shown until it is set again.
+    // uploaded last. `shown` is the terrain of `world` with the heights it is to be drawn with. `look` and
+    // `mapSeed` pick the terrain's tiles. No fog is shown until it is set again.
     void uploadWorld(render::TerrainRenderer& terrain, render::WorldSpriteLayer* sprites,
-                     const sim::World& world, const data::SavedTerrainLook& look, std::uint64_t mapSeed,
+                     const sim::World& world, const sim::TerrainView& shown,
+                     const data::SavedTerrainLook& look, std::uint64_t mapSeed,
                      std::span<const data::Rgb8> playerColors);
 
     // One frame of the world as its viewer sees it. The references must outlive drawWorld.

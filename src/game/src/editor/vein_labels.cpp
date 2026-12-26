@@ -59,10 +59,9 @@ namespace kr::game {
         }
     }
 
-    void VeinLabels::draw(GameUi& ui, const sim::World& shown, std::uint64_t revision,
-                          const render::TerrainCamera& camera, const MapRect& map, int uiScale,
-                          render::Viewport framebuffer) {
-        const sim::TerrainView terrain = shown.terrainView();
+    void VeinLabels::draw(GameUi& ui, const sim::World& shown, const sim::TerrainView& terrain,
+                          std::uint64_t revision, const render::TerrainCamera& camera, const MapRect& map,
+                          int uiScale, render::Viewport framebuffer) {
         const Key key{revision, terrain.width, terrain.height};
         if (m_counted != key) {
             count(shown);

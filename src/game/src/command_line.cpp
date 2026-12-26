@@ -153,8 +153,9 @@ namespace kr::game {
                 show.select = true;
                 return true;
             }
-            constexpr std::array<std::pair<std::string_view, bool EditorShow::*>, 4> kPresses{
-                {{"generate", &EditorShow::generate},
+            constexpr std::array<std::pair<std::string_view, bool EditorShow::*>, 5> kPresses{
+                {{"flat", &EditorShow::flat},
+                 {"generate", &EditorShow::generate},
                  {"confirm", &EditorShow::confirm},
                  {"undo", &EditorShow::undo},
                  {"redo", &EditorShow::redo}}};

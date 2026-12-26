@@ -29,9 +29,11 @@ namespace kr::game {
     // The units of the page: citizens in the school's order, the barracks' warriors, the other warriors,
     // which the town hall trains, and the animals.
     [[nodiscard]] std::vector<UnitField> editorUnitFields(const content::SimData& sim);
-    // Draws `units` as ghosts over everything on the map: where a press would put them.
+    // Draws `units` as ghosts over everything on the map: where a press would put them, standing on the
+    // heights of `terrain`.
     void addUnitGhosts(std::span<const StandingUnit> units, const sim::World& world,
-                       const data::UnitDatFile& unitDat, render::WorldSpriteLayer& sprites);
+                       const sim::TerrainView& terrain, const data::UnitDatFile& unitDat,
+                       render::WorldSpriteLayer& sprites);
     // The text of the name of the animal `type`; animals have no name among the units' names.
     [[nodiscard]] std::uint32_t animalNameText(const data::UnitTypeTable& table, sim::UnitType type);
 

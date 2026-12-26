@@ -255,7 +255,7 @@ namespace kr::game {
     void RevealTool::cursorSprites(const EditorSession& session, sim::TilePos tile, bool,
                                    render::WorldSpriteLayer& sprites) const {
         std::vector<render::SpriteInstance> marks;
-        addMark(marks, session.display.world().terrainView(), sprites, kSunMark, tile, session.player);
+        addMark(marks, session.shownTerrain(), sprites, kSunMark, tile, session.player);
         sprites.addSprites(marks);
     }
 
