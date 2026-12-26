@@ -34,6 +34,8 @@ namespace kr::game {
         // while the pointer is off the map.
         sim::TilePos vertex{};
         ShownTerrain* view = nullptr; // null: the map is always shown as it is
+        // Set by a tool whose sample reached a mountain the view hides; the editor then shows the mountains.
+        bool reachedMountain = false;
         // The shown map's terrain as it is drawn, for placing things on screen.
         [[nodiscard]] sim::TerrainView shownTerrain() const {
             const sim::TerrainView terrain = display.world().terrainView();

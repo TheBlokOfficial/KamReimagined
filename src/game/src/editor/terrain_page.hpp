@@ -32,10 +32,10 @@ namespace kr::game {
     // The cells of the object page's grid.
     inline constexpr int kObjectCells = 20;
 
-    // Scatters the chosen category of map objects along the drag with the left button, or stamps the picked
-    // object on the tile under the pointer; with the trees, a picked species is scattered like the category.
-    // The right button removes objects. A press while picking takes the category and object or species under
-    // the pointer instead of painting.
+    // Scatters map objects along the drag with the left button: the chosen category, or the picked object or
+    // tree species alone, at the category's density. The smallest brush puts a picked one on the tile under
+    // the pointer at any density. The right button removes objects. A press while picking takes the category
+    // and object or species under the pointer instead of painting.
     class ObjectTool final : public MapTool {
     public:
         // All four must outlive the tool; `area` is the brush the page's tools share.
@@ -70,6 +70,9 @@ namespace kr::game {
         [[nodiscard]] std::optional<std::uint8_t> picked() const noexcept { return m_picked; }
         // Picks `object` of the chosen category, or lets go of it when it is the picked one.
         void togglePicked(std::uint8_t object) noexcept;
+        // Chooses the first category but the trees that offers `object` and picks it there; nothing when
+        // none does.
+        void pickListed(std::uint8_t object) noexcept;
         // Which part of objects(category()) the grid shows, from 0.
         [[nodiscard]] int gridPage() const noexcept { return m_gridPage; }
         void nextGridPage() noexcept;
@@ -89,17 +92,11 @@ namespace kr::game {
     private:
         [[nodiscard]] std::uint8_t densityPercent() const noexcept;
         [[nodiscard]] mapdoc::Brush brush() const noexcept;
-        // Whether the left button stamps one object rather than using the brush area.
-        [[nodiscard]] bool stamping() const noexcept {
-            return m_picked.has_value() && m_category != kTreeCategory && !m_erase;
-        }
         [[nodiscard]] std::optional<std::uint8_t> species() const noexcept {
             return m_category == kTreeCategory ? m_picked : std::nullopt;
         }
         // Whether the brush is centred on a vertex, which an even size is; else on a tile.
-        [[nodiscard]] bool onVertex() const noexcept {
-            return !stamping() && m_area.size > 0 && m_area.size % 2 == 0;
-        }
+        [[nodiscard]] bool onVertex() const noexcept { return m_area.size > 0 && m_area.size % 2 == 0; }
         void pickAt(const EditorSession& session, sim::TilePos tile) noexcept;
 
         const mapdoc::BrushArea& m_area;

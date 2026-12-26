@@ -97,7 +97,8 @@ namespace kr::mapdoc {
 
     // Trees at `stage`, of the species that suit the ground, or all of one species with `sapling` set; that
     // one also stands on soil no species suits. `densityPercent` of the tiles are chosen by tile and `seed`
-    // alone, so holding the brush over a place with one seed adds nothing more. A tile
+    // alone, so holding the brush over a place with one seed adds nothing more; with `sapling` set, a brush
+    // of BrushArea::size 0 or 1 takes its tile at any density. A tile
     // takes a tree only when it is walkable soil with no object, overlay, deposit, field, house or unit
     // on it, no house or road on it or to its west, north and north west, and no tree or stump next to
     // it. With `replace` a sample first removes every object of its area that is not a field's. Erasing
@@ -123,6 +124,9 @@ namespace kr::mapdoc {
     // With `mixed` set, the list is instead `mixed->byKind` for that kind, and `objects`, `ground` and
     // `kinds` are not read. With `replace` a sample first removes every object of its area that is not a
     // field's. Erasing removes whatever object a tile without a field has.
+    // With `object` set, only that one is strewn and `objects`, `ground` and `kinds` are not read. It takes
+    // walkable ground and, with `mixed` set, also ground whose mix lists it. A brush of BrushArea::size 0
+    // or 1 puts it on its tile at any density and on any ground.
     struct ScatterBrush {
         std::span<const std::uint8_t> objects = {}; // must outlive the call
         data::ObjectGround ground = data::ObjectGround::Walkable;
@@ -131,6 +135,7 @@ namespace kr::mapdoc {
         std::uint32_t seed = 0;
         bool replace = false;
         const data::ObjectGroups* mixed = nullptr; // must outlive the call
+        std::optional<std::uint8_t> object = {};   // a placeable id
     };
 
     enum class HeightMode : std::uint8_t { Raise, Lower, Flatten, Smooth, Constant };
