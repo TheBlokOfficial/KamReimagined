@@ -20,7 +20,7 @@ zmierzone pod kątem [rzeźby](recon/generator-recon/ground-relief.md), [lasków
 [rzek](recon/generator-recon/rivers.md) oraz [startów i granic](recon/generator-recon/starts-and-borders.md); to próbki, nie
 reguły.
 
-**Następna decyzja właściciela.** Czy projekt obszarów i rzeki oraz próbki rzeki wchodzą do kodu.
+**Następna decyzja właściciela.** Czy po drugiej turze próbek rzeka wchodzi do kodu.
 
 ## Decyzje właściciela
 
@@ -35,6 +35,8 @@ reguły.
 | 26.12.2026 | Granice mają kierować tym, którędy się chodzi i co się trzyma; granica nie musi prowadzić od razu do przeciwnika, a środek mapy może mieć własne granice i miejsca do trzymania | przy dynamicznej mgle przez otwarte pole wchodzi się do wioski za darmo ([strategia](design/strategy.md)) |
 | 26.12.2026 | Przejścia liczymy na granicę, nie na wroga; ma ich być dość dużo | za mało daje pat, za dużo zabija taktykę |
 | 26.12.2026 | Rzeka jest ciągła i ładna, niezależnie od tego, co odgradza (wzór: rzeki z Across the Desert i Golden Cliffs); zwykle dzieli wrogów, a mapa może jej nie mieć, jeśli granice tworzy coś innego | |
+| 26.12.2026 | Najpierw starty, potem jedna swobodnie wijąca się rzeka przez dwie poszerzone luki między nimi, więc starty wyznaczają, którędy rzeka wchodzi na mapę i z niej wychodzi; przejścia to zielone płycizny, nie piaszczyste brody | przy rzece kładzionej pierwszej brakowało miejsca na starty nierównych drużyn, a piasek przerywa rzekę ([przegląd](design/reviews/generator-river-review.md)) |
+| 26.12.2026 | Gdy każdy gra na każdego, rzeka może osłaniać tylko część graczy, a reszta granic zostaje otwarta do czasu gór | |
 | 26.12.2026 | Lasek to jeden element w trzech odmianach: gęsty las, luźny las i małe kępy, na nieregularnej plamie ściółki szerszej niż las; każdy gracz ma lasek przy starcie, z podobną liczbą drzew jak inni | tak wyglądają laski na ręcznych mapach, a drewno jest potrzebne od początku |
 
 ## Hipotezy
