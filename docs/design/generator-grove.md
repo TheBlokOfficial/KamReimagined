@@ -38,9 +38,13 @@ A wood may put a tree on a tile only when all of these hold:
   across its top-left corner, so every such step keeps a way round in two straight steps and no walk area changes.
 - The tile is in the player's walk area, nearer to their entrance than to any other, at least `clearRadius` from every
   entrance and at least 4 tiles from the map's edge.
-- The wood so far has no tree on its 8 neighbours and no third tree at an even spacing in line: for no offset `v` up to
-  3 tiles (Chebyshev) does it hold both `p-v` and `p+v`, or both `p+v` and `p+2v`.
 
+`treeFits` refuses a neighbouring tree only for what is already written; how the trees of one wood stand to each other
+is under "Laying the floor and the trees".
+
+A woodcutter fells from one of the four tiles round the tree's vertex, the tree's own among them. Trees and stumps
+close no tile, only the diagonal step across one corner, so every tree of a dense wood stays reachable while its
+neighbours go.
 ## Choosing the site
 Players are served in player order, each from their own stream (`subject` = player).
 
@@ -56,52 +60,44 @@ Players are served in player order, each from their own stream (`subject` = play
 over coordinates in tenths of a tile, with a salt per layer below `0x2000`. Vertices are read at (x, y), tiles at their
 middle.
 
-**Floor depth** `f` (tiles, above 0 inside). Turn the point, warped by 3.5 N(8), into the frame (u along the centre's
-direction, v across). With `a` = 13k and `b` = 9k take three ellipses: main semi-axes (0.8a, 0.9b) at (0, 0); lobes
-(0.48a, 0.62b) at (0.55a, 0.45b) and (0.5a, 0.6b) at (-0.55a, -0.45b). Each has depth `(1-d)*sqrt(AB)`, `d` its
-normalised radius and A, B its semi-axes. `f0` is the largest; `f` = `f0` + 2 N(3.2) + 1.3 N(1.6).
+**Outline depth** `f0` (tiles, above 0 inside). Turn the point, warped by 2.5 N(8), into the frame (u along the
+centre's direction, v across). With `a` = 9k and `b` = 6.5k take three ellipses: main semi-axes (0.8a, 0.9b) at (0, 0);
+lobes (0.48a, 0.62b) at (0.55a, 0.45b) and (0.5a, 0.6b) at (-0.55a, -0.45b). Each has depth `(1-d)*sqrt(AB)`, `d` its
+normalised radius and A, B its semi-axes. `f0` is the largest.
 
-**Ground**, per vertex, later rules win; the tone noises (all but those in `f`) are read at a point warped by 1.8 N(3).
+**Trees.** A tile's depth is `d` = `f0` + 1.6 N(5). Its chance and how close another tree may come:
+
+| Part | Depth | Chance | Neighbours of the same wood |
+|---|---|---|---|
+| Heart | d > 1.5 | 0.55 | side by side or by corners, but no square of four and no run of three |
+| Body | 0.2 < d <= 1.5 | 0.4 | by corners only |
+| Fringe | -1 < d <= 0.2 | 0.12 | none |
+
+Where N(4) > 0.55 the chance is a tenth: a gap. No tree stands outside the fringe. Give each tile one stream
+(`subject` = tile index); visit tiles sorted by (first draw, tile index); a tree goes where the chance is met, the
+spacing holds and "A tree tile" holds. Objects are `mapdoc::treeStageObject(..., TreeStage::Full)`.
+
+The result against hand maps, over 240 woods (seeds 1-20, 12 players): .53 of the trees have a tree on a side
+neighbour and .63 on a corner neighbour, the nearest tree is 1.36 tiles away on average, and there are .22 trees per
+tile of the wood's area (tiles within 2 of a tree, eroded by 1; before the denser rules .13 and 2.3 tiles). Hand-made
+dense woods measure .17-.22 per tile, side .18-.55 (.83 in one belt), diagonal .41-.54.
+
+**Floor**, one patch per wood. With `r` the distance from the vertex to the nearest tree,
+`f` = max(3 - r, `f0` - 1.5) + 1.1 N(3.2) + 0.6 N(1.6).
 
 | Kind | Where |
 |---|---|
 | `GrassDirt` | f > 0 |
-| `Dirt` | f > 1.5 and N(4.5) + 0.45 N(1.8) > 0.08 |
-| `Moss` | f > 0 and N(3) + 0.4 N(1.4) > 0.62 |
-| `Grass` (glade) | f > 0 and N(4) + 0.45 N(1.5) > 0.66 |
-| `Grass` | 0 < f < 2 and N(2.2) > 0.25 |
-| `GrassDirt` (flecks) | -3.5 < f <= 0 and N(2) > 0.42 |
+| `Dirt` | f > 1.4 and, at a point warped by 1.8 N(3), N(4.5) + 0.45 N(1.8) > -0.25 |
 
 A vertex is repainted only if it is still `Grass` and none of the four tiles round it has a house or a road or field
 overlay. So a bank, a rock's foot or a road laid earlier stays.
 
-**Wood** is where `f0` - 2.4 + 2.4 N(5) > 0; call that value `d`.
-
-**Bunches.** One centre at a drawn point in each 4.6-tile cell of the map; a tile takes the nearest, its point warped by
-1.2 N(3.5). A bunch is tight, loose or empty with shares .80 / .15 / .05.
-
-| Tile | Chance of a tree |
-|---|---|
-| Wood, tight bunch, within 2.8 of its centre | 1.0 |
-| Wood, tight bunch, farther | 0.6 |
-| Wood, loose bunch | 0.4 |
-| Wood, empty bunch | 0.03 |
-| Wood with `d` <= 1.5 | the above times 0.6 |
-| Outside the wood with `f` > -3 | 0.012 |
-
-The shares and the chances .6 and .4 are an **assumption**: denser than sample A (.70 / .22 / .08, .4, .3), which reads
-thin. The sheet judges them.
-
-**Trees.** Give each tile one stream (`subject` = tile index); visit tiles sorted by (first draw, tile index); a tree
-goes where the chance is met and "A tree tile" holds. Objects are `mapdoc::treeStageObject(..., TreeStage::Full)`.
-
-**Species** (**assumption**): the wood draws four with `pickSapling` from the tree type of `GrassDirt` ground, which is
-what a woodcutter replants on this floor. Each bunch has one of the four as its own. A tree is a guest of `Grass`'s
-type with 6%; of the rest 70% take the bunch's own, else any of the four.
-
+**Species.** The five dark conifers of `generator.json`, which look alike; a species of another look reads as dropped
+in by chance. The wood draws one as its main species; a tree takes it with 70%, else any of the five.
 ## Numbers and space
-Section `grove` in `generator.json`: `startTrees` 40, `clearRadius` 9. The band is `startTrees` x 4/5 to x 6/5. All
-other numbers above define the shape and stay in the code.
+Section `grove` in `generator.json`: `startTrees` 40, `clearRadius` 9, `species` (sapling objects of the wood's trees).
+The band is `startTrees` x 4/5 to x 6/5. All other numbers above define the shape and stay in the code.
 
 40 grown trees are 80 timber, which builds one each of 19 house types, beside 50 in store. Hand-made starts have a
 median of 33 full-grown trees within 30 tiles (quartiles 20 and 43); their nearest tree is at a median of 9.5 tiles.
@@ -157,6 +153,5 @@ In `tests/mapgen/generate_test.cpp`. Determinism and save and load are covered b
 The table and `--without` make a commit of their own.
 
 ## Open for the owner
-- **Dense wood without touching trees?** Assumption: yes, as the brush and planting do; judged on the sheet. Hand maps
-  have trees side by side, and lifting the rule for dense woods would not close any path.
-- **May far woods be much larger than start woods?** Recommendation: yes, a reason to expand.
+- **Trees side by side.** The hearts of generated woods have them, as hand maps do; the brush and woodcutter planting
+  still refuse a neighbour, so a felled dense wood does not grow back as dense. Judged on the sheet.- **May far woods be much larger than start woods?** Recommendation: yes, a reason to expand.
